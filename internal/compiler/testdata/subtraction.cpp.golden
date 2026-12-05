@@ -1,0 +1,9 @@
+#include <cstdint>
+#include <iostream>
+
+int main() {
+    constexpr std::int64_t left = 7LL;
+    constexpr std::int64_t right = 3LL;
+    std::cout << (left - right) << '\n';
+    return 0;
+}
