@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rista WASM 試作</title>
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <main>
+    <h1>Rista WASM 試作</h1>
+    <form id="program">
+      <label for="source">ソース</label><br>
+      <textarea id="source" rows="3" cols="32" spellcheck="false">print(7 - 3)</textarea><br>
+      <button type="submit" disabled>実行</button>
+    </form>
+    <p id="status" role="status">WASM を読み込み中</p>
+    <p><output id="result" for="source"></output></p>
+    <p id="execution"></p>
+  </main>
+</body>
+</html>
