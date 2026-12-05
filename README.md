@@ -8,6 +8,11 @@ Rista aims to make magic circles executable programs, combining historical writi
 
 **Status: early design. No compiler or editor is implemented yet.**
 
+## 開発方針
+- [開発エージェント共通規約](AGENTS.md)
+- [コントリビューションガイド](CONTRIBUTING.md)
+- [開発ロードマップ](docs/roadmap.md)
+
 ## 設計資料
 - [背景・先行研究・命名](docs/research-and-background.md)
 - [初期言語仕様](specification/language-spec.md)

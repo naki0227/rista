@@ -6,6 +6,8 @@
 | 完了 | 初期調査の資料化 | 出典と調査限界を記録 |
 | 完了 | 名称・実作業リポジトリ確定 | Rista、.rist、naki0227/rista |
 | 完了 | 既存構成確認 | 空リポジトリ、既存コード・CIなし |
+| 完了 | 開発方針・ロードマップ・エージェント規約 | AGENTS/CLAUDE/CONTRIBUTING/roadmap |
+| 未着手 | メンテナー用共通bootstrapの導入・検証 | 認証環境で公式インストーラー、hook/skill、安全な公開設定の確認 |
 | 要確認 | 既存言語の再利用範囲・ライセンス | Grimoire等のコード・テスト・CI・著作権を確認し、Forkと新規実装を比較 |
 | 未着手 | 実装言語・ビルド方式の決定 | Go等を比較しADR |
 | 未着手 | CI整備 | 言語選定後、機能実装に先立ちformatter/lint/typecheck相当/unit test/build、Goならvet/raceも整備。別コミット |
