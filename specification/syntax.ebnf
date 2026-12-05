@@ -1,0 +1,24 @@
+(* 試作向け線形構文、未実装。大文字の予約語は内部トークン。 *)
+Program = { Function } ;
+Function = "FUNC" Identifier "(" [ Parameter { "᛫" Parameter } ] ")" [ Type ] Block ;
+Parameter = Identifier Type ;
+Type = "Int" | "Bool" | "String" ;
+Block = "{" { Statement } "}" ;
+Statement = Simple "᛬" | If | For | Block ;
+Simple = "VAR" Identifier Type [ "=" Expression ]
+       | "CONST" Identifier [ Type ] "=" Expression
+       | Identifier ( "=" | ":=" ) Expression
+       | "RETURN" [ Expression ] | "BREAK" | "CONTINUE" | Call ;
+If = "IF" Expression Block [ "ELSE" ( If | Block ) ] ;
+For = "FOR" [ Expression ] Block ;
+Expression = LogicalOr ;
+LogicalOr = LogicalAnd { "||" LogicalAnd } ;
+LogicalAnd = Equality { "&&" Equality } ;
+Equality = Comparison { ( "==" | "!=" ) Comparison } ;
+Comparison = Additive { ( "<" | ">" | "<=" | ">=" ) Additive } ;
+Additive = Multiplicative { ( "+" | "-" ) Multiplicative } ;
+Multiplicative = Unary { ( "*" | "/" | "%" ) Unary } ;
+Unary = ( "!" | "-" | "+" ) Unary | Primary ;
+Primary = Call | Identifier | Integer | String | "TRUE" | "FALSE" | "(" Expression ")" ;
+Call = Identifier "(" [ Expression { "᛫" Expression } ] ")" ;
+(* Identifier, Integer, String は字句トークン。クラス・配列・for三節形式は後続草案。 *)
