@@ -1,0 +1,15 @@
+# 草案。Go regexp想定。マクロ名は説明用。最長一致、数値境界、不正末尾、空文字拒否をLexerで保証する。
+ELDER_IDENTIFIER = [ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ]+
+YOUNGER_IDENTIFIER = [ᚠᚢᚦᚬᚱᚴᚼᚾᛁᛅᛋᛏᛒᛘᛚᛦ]+
+INTEGER = (0|[1-9][0-9]*)
+FLOAT = (0|[1-9][0-9]*)\.[0-9]+
+STRING = "([^"\\\r\n]|\\["\\nrt])*"
+SPACE = [ \t\r\n]+
+COMMENT = //[^\r\n]*
+ITEM_SEPARATOR = ᛫
+STATEMENT_SEPARATOR = ᛬
+ENTRY_MARKER = ᛭
+OPERATOR = :=|\+=|-=|\*=|/=|%=|\+\+|--|==|!=|<=|>=|&&|\|\||[=+\-*/%<>!]
+DELIMITER = [(){}\[\].:]
+# ローマ数字・歴史数詞は未採用。
+
