@@ -32,4 +32,12 @@ case "${1-go}" in
 esac
 
 cp "$shim" "$out/wasm_exec.js"
-cp web/index.html web/app.mjs web/wasm.mjs "$out/"
+cp web/app.mjs web/wasm.mjs "$out/"
+if [ "$out" = dist-tinygo ]; then
+    sed -e 's/Rista WASM 試作/Rista WASM 試作（TinyGo 版）/g' \
+        -e '/<\/h1>/a\
+    <p><a href="https://rista-wasm.enludus.com/">標準 Go 版を試す</a></p>
+' web/index.html > "$out/index.html"
+else
+    cp web/index.html "$out/"
+fi

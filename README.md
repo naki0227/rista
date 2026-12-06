@@ -53,6 +53,11 @@ python3 -m http.server 8001 --bind 127.0.0.1 --directory dist-tinygo
 
 ### Cloudflare Workers Static Assets
 
+- [標準 Go 版](https://rista-wasm.enludus.com/)
+- [TinyGo 版](https://rista-wasm-tiny.enludus.com/)（[workers.dev](https://ai-rista-wasm-tiny.nakinakipal.workers.dev/)）
+
+TinyGo 版は `sh scripts/build-wasm.sh tinygo` の出力 `dist-tinygo/` を別 Worker `ai-rista-wasm-tiny` に配信する。標準 Go 版の配信先には下記の手順で `dist/` を使う。
+
 [Cloudflare CLI 公式手順](https://developers.cloudflare.com/cf/projects/#deploy-a-static-assets-directory)に従い、`cf` を利用できる環境でリポジトリのルートから実行する。`cloudflare.config.ts` の Worker 名は `rista-wasm-prototype`。
 
 ```sh
@@ -65,3 +70,4 @@ cf deploy ./dist
 
 ローカルの Node.js 実測と条件は [WASM 作業報告](docs/work-logs/2026-12-05-wasm-prototype.md) を参照。
 TinyGo とのオフライン比較は [TinyGo 作業報告](docs/work-logs/2026-12-06-tinygo-wasm.md) を参照。
+公開 URL の転送量と TTFB は [公開比較の作業報告](docs/work-logs/2026-12-06-public-wasm-comparison.md) を参照。
