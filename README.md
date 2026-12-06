@@ -29,39 +29,29 @@ Rista aims to make magic circles executable programs, combining historical writi
 
 ## WASM 試作
 
-Go 1.23 以上で、同じツールチェーンの `wasm_exec.js` と静的ページを `dist/` にまとめる。入力範囲と整数の扱いは [ADR 0002](docs/adr/0002-minimal-compiler-prototype.md) を参照。
+WASM の標準ツールチェーンは TinyGo とし、今後の機能は TinyGo で動く形で実装する。TinyGo に必要な機能が足りない場合は、TinyGo で動く実装に変えるか TinyGo 自体を改良する案と、標準 Go 版へ切り替える案を、サイズ・速さ・実装や保守の手間で比較し、切り替え前にオーナーの判断を仰ぐ。
+
+TinyGo 0.45、対応する Go（検証環境は 1.27）、Node.js 24 を用意する。引数なしまたは `tinygo` は `dist/` に、`go` は比較用の `dist-go/` に出力する。どちらもビルドしたツールチェーンの `wasm_exec.js` を同梱する。入力範囲と整数の扱いは [ADR 0002](docs/adr/0002-minimal-compiler-prototype.md)、配信方針は [ADR 0003](docs/adr/0003-tinygo-wasm-distribution.md) を参照。
 
 ```sh
-sh scripts/build-wasm.sh
-node scripts/check-wasm.mjs  # Node.js 22 でオフライン検証・計測
+sh tools/check.sh  # 両版をビルドし、別々の Node.js プロセスで出力と診断の一致を確認
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
-ブラウザで `http://127.0.0.1:8000/` を開き、実行を押すと `print(7 - 3)` の出力 `4` が表示される。末尾に `;` を加えて実行すると診断が表示される。
-
-### TinyGo 版
-
-TinyGo 0.45 の `tinygo build -target wasm -opt z -no-debug` で同じ `./cmd/rista-wasm` をビルドする。サイズを優先して最適化し、デバッグ情報を省く。TinyGo 同梱の `$(tinygo env TINYGOROOT)/targets/wasm_exec.js` を WASM と一緒に `dist-tinygo/` に配置する。
-
-```sh
-sh scripts/build-wasm.sh tinygo
-node scripts/check-wasm.mjs tinygo
-python3 -m http.server 8001 --bind 127.0.0.1 --directory dist-tinygo
-```
-
-`http://127.0.0.1:8001/` で TinyGo 版を試せる。両版の Node.js 検証は上記のコマンドで個別に実行する。同じ期待値で正常出力、空入力と不正入力の診断、符号付き64ビット整数の範囲外診断、試作で表現可能な正負の最大絶対値、1,000回の連続評価を確認する。
+ブラウザで `http://127.0.0.1:8000/` を開き、実行を押すと `print(7 - 3)` の出力 `4` が表示される。末尾に `;` を加えると診断が表示される。標準 Go 版だけをビルドするときは `sh scripts/build-wasm.sh go` を実行し、`dist-go/` を配信する。
 
 ### Cloudflare Workers Static Assets
 
-- [標準 Go 版](https://rista-wasm.enludus.com/)
-- [TinyGo 版](https://rista-wasm-tiny.enludus.com/)（[workers.dev](https://ai-rista-wasm-tiny.nakinakipal.workers.dev/)）
+- [TinyGo 版の本命ドメイン](https://rista-wasm.enludus.com/)
+- [標準 Go 版の比較用ドメイン](https://rista-wasm-go.enludus.com/)
+- [以前の TinyGo 比較用ページ](https://rista-wasm-tiny.enludus.com/)
 
-TinyGo 版は `sh scripts/build-wasm.sh tinygo` の出力 `dist-tinygo/` を別 Worker `ai-rista-wasm-tiny` に配信する。標準 Go 版の配信先には下記の手順で `dist/` を使う。
+workshop では検査済みの `dist-go/` を name と subdomain がともに `rista-wasm-go` の指定で公開し、`dist/` を両指定が `rista-wasm` の指定で公開する。公開結果は [切り替えの作業報告](docs/work-logs/2026-12-06-tinygo-default.md) を参照。
 
-[Cloudflare CLI 公式手順](https://developers.cloudflare.com/cf/projects/#deploy-a-static-assets-directory)に従い、`cf` を利用できる環境でリポジトリのルートから実行する。`cloudflare.config.ts` の Worker 名は `rista-wasm-prototype`。
+CLI ではリポジトリのルートで次を実行する。`cloudflare.config.ts` は本命の Worker `ai-rista-wasm` を指定する。初回のカスタムドメイン割り当ては Cloudflare 側で確認する。[Cloudflare CLI 公式手順](https://developers.cloudflare.com/cf/projects/#deploy-a-static-assets-directory)
 
 ```sh
-sh scripts/build-wasm.sh
+sh tools/check.sh
 cf auth login
 cf deploy ./dist
 ```

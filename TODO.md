@@ -23,3 +23,4 @@
 | 一部完了 | 標準 Go 版の Cloudflare 配信と公開計測 | 既存の公開 URL で WASM の転送量・TTFB・CDN キャッシュを確認済み。ブラウザでの出力・診断・起動時間と公開 WASM の展開後サイズは未確認 |
 | 完了 | TinyGo 版 WASM のビルドとオフライン比較 | 標準 Go 版と同じ入力を個別プロセスで検証し、TinyGo の配信用ファイルを `dist-tinygo/` に出力 |
 | 一部完了 | TinyGo 版の配信と公開 URL の比較 | 2026-12-06 に別 Worker へ配信し、両版を同条件で計測。結果と残項目は [公開比較の作業報告](docs/work-logs/2026-12-06-public-wasm-comparison.md) を参照 |
+| 一部完了 | TinyGo の既定化と本命ドメイン切り替え | 両版の一致検査・公開・HTTP 計測を完了。公開ページ本文の版名・リンクとブラウザ操作・起動実測は [切り替えの作業報告](docs/work-logs/2026-12-06-tinygo-default.md) から再開 |

@@ -1,0 +1,39 @@
+#!/bin/sh
+set -eu
+
+cd "$(dirname "$0")/.."
+
+unformatted=$(gofmt -l cmd internal)
+if [ -n "$unformatted" ]; then
+    printf 'Run gofmt on:\n%s\n' "$unformatted" >&2
+    exit 1
+fi
+go vet ./...
+go test ./...
+go build ./...
+GOOS=js GOARCH=wasm go vet ./...
+
+sh -n scripts/build-wasm.sh
+node --check web/app.mjs
+node --check web/wasm.mjs
+node --check scripts/check-wasm.mjs
+
+sh scripts/build-wasm.sh
+sh scripts/build-wasm.sh go
+node scripts/check-wasm.mjs
+
+tinygoroot=$(tinygo env TINYGOROOT)
+cmp "$tinygoroot/targets/wasm_exec.js" dist/wasm_exec.js
+goroot=$(go env GOROOT)
+shim="$goroot/lib/wasm/wasm_exec.js"
+if [ ! -f "$shim" ]; then
+    shim="$goroot/misc/wasm/wasm_exec.js"
+fi
+cmp "$shim" dist-go/wasm_exec.js
+
+grep -F '<title>Rista WASM 試作（TinyGo 版）</title>' dist/index.html
+grep -F '<h1>Rista WASM 試作（TinyGo 版）</h1>' dist/index.html
+grep -F '<a href="https://rista-wasm-go.enludus.com/">標準 Go 版を試す</a>' dist/index.html
+grep -F '<title>Rista WASM 試作（標準 Go 版）</title>' dist-go/index.html
+grep -F '<h1>Rista WASM 試作（標準 Go 版）</h1>' dist-go/index.html
+grep -F '<a href="https://rista-wasm.enludus.com/">TinyGo 版を試す</a>' dist-go/index.html
