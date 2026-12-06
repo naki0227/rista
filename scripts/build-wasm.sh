@@ -7,9 +7,12 @@ if [ "$#" -gt 1 ]; then
     exit 2
 fi
 
-case "${1-go}" in
+case "${1-tinygo}" in
     go)
-        out=dist
+        out=dist-go
+        edition='標準 Go 版'
+        other_edition='TinyGo 版'
+        other_host=rista-wasm.enludus.com
         goroot=$(go env GOROOT)
         shim="$goroot/lib/wasm/wasm_exec.js"
         if [ ! -f "$shim" ]; then
@@ -19,7 +22,10 @@ case "${1-go}" in
         GOOS=js GOARCH=wasm go build -o "$out/rista.wasm" ./cmd/rista-wasm
         ;;
     tinygo)
-        out=dist-tinygo
+        out=dist
+        edition='TinyGo 版'
+        other_edition='標準 Go 版'
+        other_host=rista-wasm-go.enludus.com
         tinygoroot=$(tinygo env TINYGOROOT)
         shim="$tinygoroot/targets/wasm_exec.js"
         mkdir -p "$out"
@@ -33,11 +39,6 @@ esac
 
 cp "$shim" "$out/wasm_exec.js"
 cp web/app.mjs web/wasm.mjs "$out/"
-if [ "$out" = dist-tinygo ]; then
-    sed -e 's/Rista WASM 試作/Rista WASM 試作（TinyGo 版）/g' \
-        -e '/<\/h1>/a\
-    <p><a href="https://rista-wasm.enludus.com/">標準 Go 版を試す</a></p>
-' web/index.html > "$out/index.html"
-else
-    cp web/index.html "$out/"
-fi
+sed -e "s/@EDITION@/$edition/g" \
+    -e "s/@OTHER_EDITION@/$other_edition/g" \
+    -e "s/@OTHER_HOST@/$other_host/g" web/index.html > "$out/index.html"
