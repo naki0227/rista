@@ -129,6 +129,7 @@ func TestCompileErrors(t *testing.T) {
 		// precedence levels and a deep parenthesised operand add up.
 		{"print(" + strings.Repeat("1+", 200) + "1<1)", "1:408: nesting is too deep"},
 		{"print(" + strings.Repeat("1+", 150) + strings.Repeat("1<", 60) + "1)", "1:408: nesting is too deep"},
+		{"print(" + strings.Repeat("1*", 150) + "1" + strings.Repeat("+1", 60) + ")", "1:408: nesting is too deep"},
 		{"print(" + strings.Repeat("(", 150) + "1" + strings.Repeat(")", 150) + strings.Repeat("+1", 60) + ")", "1:408: nesting is too deep"},
 		{"print(-" + strings.Repeat("(", 100) + strings.Repeat("1+", 100) + "1" + strings.Repeat(")", 100) + ")", "1:307: nesting is too deep"},
 		{strings.Repeat("{", 100) + "print(" + strings.Repeat("1+", 101) + "1)" + strings.Repeat("}", 100), "1:308: nesting is too deep"},
