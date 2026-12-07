@@ -1,5 +1,5 @@
 // Package intops implements Rista's checked Int arithmetic (ADR 0004,
-// proposed option A). The interpreter, the constant checker and the C++
+// option A, accepted). The interpreter, the constant checker and the C++
 // runtime helpers in package cppgen must agree with these functions.
 package intops
 
