@@ -10,7 +10,7 @@
 | 未着手 | メンテナー用共通bootstrapの導入・検証 | 認証環境で公式インストーラー、hook/skill、安全な公開設定の確認 |
 | 要確認 | 既存言語の再利用範囲・ライセンス | Grimoire等のコード・テスト・CI・著作権を確認し、Forkと新規実装を比較 |
 | 未着手 | 実装言語・ビルド方式の決定 | Go等を比較しADR |
-| 未着手 | CI整備 | 言語選定後、機能実装に先立ちformatter/lint/typecheck相当/unit test/build、Goならvet/raceも整備。別コミット |
+| 一部完了 | CI整備 | GitHub Actions に `tools/check.sh`（gofmt/vet/test/build・TinyGo と標準 Go の WASM 一致）、race、生成 C++ のコンパイル実行を追加。初回の Actions 実行結果と main の必須チェック設定は [CI 作業報告](docs/work-logs/2026-12-07-ci.md) から確認 |
 | 未着手 | 文字・語彙・数詞の調査 | 原義、時代、出典、確定状態、衝突検査 |
 | 未着手 | 空間文法とレイアウトの縦切り | 短い魔法陣と対応テキスト、回転・ネスト、同値性 |
 | 未着手 | Lexer・Parser・型検査 | 正常/異常/境界・未定義/型不一致のテスト |

@@ -14,6 +14,7 @@ go build ./...
 GOOS=js GOARCH=wasm go vet ./...
 
 sh -n scripts/build-wasm.sh
+sh -n scripts/check-cpp.sh
 node --check web/app.mjs
 node --check web/wasm.mjs
 node --check scripts/check-wasm.mjs
