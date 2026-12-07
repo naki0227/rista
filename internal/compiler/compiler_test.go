@@ -86,7 +86,7 @@ func TestCompileErrors(t *testing.T) {
 		{"print := 1", "1:1: print is predeclared"},
 		{"VAR b Bool = 1", "1:14: cannot initialize b (Bool) with a Int value"},
 		{"b := TRUE᛬b = 1", "1:15: cannot assign a Int value to b (Bool)"},
-		{"print(TRUE + 1)", "1:12: operator + needs Int operands, got Bool and Int"},
+		{"print(TRUE + 1)", "1:12: operator + needs two Int or two String operands, got Bool and Int"},
 		{"print(1 == TRUE)", "1:9: operator == needs operands of the same type"},
 		{"print(!1)", "1:7: operator ! needs a Bool operand, got Int"},
 		{"print(-TRUE)", "1:7: operator - needs a Int operand, got Bool"},
@@ -96,7 +96,7 @@ func TestCompileErrors(t *testing.T) {
 		{"print(1)\u3000", "1:9: unexpected character U+3000"},
 		{"print(1)\xff", "1:9: unexpected invalid UTF-8 byte 0xFF"},
 		{"x := print(1)", "1:6: print(...) cannot be used as a value"},
-		{"VAR x Float", `1:7: unexpected "Float", expected type Int or Bool`},
+		{"VAR x Float", `1:7: unexpected "Float", expected type Int, Bool or String`},
 		// Phase 2: functions.
 		{"FUNC f() Int { print(1) }", "1:1: missing RETURN at the end of f, which returns Int"},
 		{"FUNC f(x Int) Int { IF x > 0 { RETURN 1 } }", "1:1: missing RETURN at the end of f"},

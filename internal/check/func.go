@@ -78,6 +78,9 @@ func (c *checker) returnStmt(r *ast.Return) error {
 // call checks a call and returns the function's result type (Invalid for
 // a function without a value).
 func (c *checker) call(e *ast.Call) (ast.Type, error) {
+	if e.Name == "len" {
+		return c.lenCall(e)
+	}
 	d, ok := c.info.Funcs[e.Name]
 	if !ok {
 		if _, isVar := c.lookup(e.Name); isVar {
@@ -98,6 +101,22 @@ func (c *checker) call(e *ast.Call) (ast.Type, error) {
 		}
 	}
 	return d.Result, nil
+}
+
+// lenCall checks the predeclared len(s): the number of characters (code
+// points) of a String (ADR 0006).
+func (c *checker) lenCall(e *ast.Call) (ast.Type, error) {
+	if len(e.Args) != 1 {
+		return ast.Invalid, errorf(e.Pos, "len takes 1 argument(s), got %s", strconv.Itoa(len(e.Args)))
+	}
+	t, err := c.expr(e.Args[0])
+	if err != nil {
+		return ast.Invalid, err
+	}
+	if t != ast.String {
+		return ast.Invalid, errorf(e.Args[0].ExprPos(), "argument 1 of len must be String, got %s", t.String())
+	}
+	return ast.Int, nil
 }
 
 // terminates reports whether s never completes normally: it returns, or

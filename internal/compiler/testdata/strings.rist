@@ -1,0 +1,22 @@
+print(᚛Hello, world᚜)᛬
+FUNC greet(name String) String {
+    RETURN ᚛ᚺᚨᛚ ᚜ + name + ᚛!᚜᛬
+}
+s := greet(᚛ᚱᛁᛊᛏᚨ᚜)᛬
+print(s)᛬
+print(len(s))᛬
+print(s == ᚛ᚺᚨᛚ ᚱᛁᛊᛏᚨ!᚜)᛬
+print(s != s + ᚛᚜)᛬
+VAR e String᛬
+print(len(e))᛬
+print(e == ᚛᚜)᛬
+VAR line String = ᚛"quoted" ??= \\ tab	end\nnext ᚜ + ᚛\᚜᚜᛬
+print(line)᛬
+print(len(line))᛬
+VAR i Int᛬
+FOR len(e) < 5 {
+    e = e + ᚛ᚠ᚜᛬
+    i = i + 1᛬
+}
+print(e)᛬
+print(i + len(e))᛬

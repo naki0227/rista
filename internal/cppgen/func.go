@@ -61,6 +61,10 @@ func (g *gen) args(b *block, e *ast.Call) string {
 	for i, a := range e.Args {
 		args[i] = g.expr(b, a)
 	}
+	if e.Name == "len" { // predeclared (ADR 0006)
+		g.helpers["rista_len"] = true
+		return "rista_len(" + args[0] + ")"
+	}
 	return FuncName(e.Name) + "(" + strings.Join(args, ", ") + ")"
 }
 

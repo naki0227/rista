@@ -28,6 +28,7 @@ type Limits struct {
 	Iterations int // FOR iterations in the whole run
 	Output     int // bytes of standard output
 	Depth      int // nested blocks and expressions being evaluated, across calls
+	Strings    int // bytes of strings made by + in the whole run (ADR 0006)
 }
 
 // DefaultLimits are used by Run. Depth bounds recursion of any kind (calls,
@@ -35,7 +36,7 @@ type Limits struct {
 // on its 2 MB goroutine stack (scripts/build-wasm.sh) and on V8's native
 // stack, so 1500 leaves a margin of about two; simple recursion such as
 // fact(n) gets about 200 levels deep.
-var DefaultLimits = Limits{Iterations: 1_000_000, Output: 1 << 20, Depth: 1500}
+var DefaultLimits = Limits{Iterations: 1_000_000, Output: 1 << 20, Depth: 1500, Strings: 16 << 20}
 
 // Run executes prog with DefaultLimits.
 func Run(prog *ast.Program, info *check.Info) (string, error) {
@@ -58,10 +59,11 @@ type binding struct {
 	v    value
 }
 
-// value holds an Int or a Bool; the checker guarantees which.
+// value holds an Int, a Bool or a String; the checker guarantees which.
 type value struct {
 	i int64
 	b bool
+	s string
 }
 
 type machine struct {
@@ -71,6 +73,7 @@ type machine struct {
 	out        strings.Builder
 	limits     Limits
 	iterations int
+	strings    int   // bytes made by string +, against limits.Strings
 	depth      int   // current block and expression depth
 	ret        value // value of the last RETURN
 }
@@ -143,8 +146,11 @@ func (m *machine) stmt(s ast.Stmt) (flow, error) {
 			return normal, err
 		}
 		text := strconv.FormatInt(v.i, 10)
-		if m.info.Types[s.Value] == ast.Bool {
+		switch m.info.Types[s.Value] {
+		case ast.Bool:
 			text = strconv.FormatBool(v.b)
+		case ast.String:
+			text = v.s
 		}
 		if m.out.Len()+len(text)+1 > m.limits.Output {
 			return normal, &RuntimeError{Pos: s.Pos, Msg: "output limit exceeded (more than " + strconv.Itoa(m.limits.Output) + " bytes)"}
@@ -208,6 +214,8 @@ func (m *machine) eval(e ast.Expr) (value, error) {
 		return value{i: m.info.Ints[e]}, nil
 	case *ast.BoolLit:
 		return value{b: e.Value}, nil
+	case *ast.StringLit:
+		return value{s: e.Value}, nil
 	case *ast.Ident:
 		return *m.lookup(e.Name), nil
 	case *ast.Unary:
@@ -250,6 +258,9 @@ func (m *machine) binary(e *ast.Binary) (value, error) {
 	case "&&", "||":
 		return y, nil
 	case "+", "-", "*", "/", "%":
+		if e.Op == "+" && m.info.Types[e] == ast.String {
+			return m.join(e.Pos, x.s, y.s)
+		}
 		v, fault := intops.Arith(e.Op, x.i, y.i)
 		if fault != intops.OK {
 			return value{}, &RuntimeError{Pos: e.Pos, Msg: fault.Message()}

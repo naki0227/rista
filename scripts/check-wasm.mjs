@@ -40,7 +40,7 @@ async function checkVariant(directory) {
       ["print(0 - 9223372036854775808)", { error: "1:11: integer literal 9223372036854775808 exceeds the Int range (0 to 9223372036854775807)" }],
       ["print(9223372036854775807 - 0)", { output: "9223372036854775807\n" }],
       ["print(-9223372036854775807 - 1)", { output: "-9223372036854775808\n" }],
-      ["print(TRUE + 1)", { error: "1:12: operator + needs Int operands, got Bool and Int" }],
+      ["print(TRUE + 1)", { error: "1:12: operator + needs two Int or two String operands, got Bool and Int" }],
       [`m := 9223372036854775807${sep} print(m)${sep} print(m + 1)`, {
         output: "9223372036854775807\n",
         error: "1:45: integer overflow: the result is outside the Int range",
@@ -68,6 +68,11 @@ async function checkVariant(directory) {
       ["{".repeat(100) + "print(" + "(".repeat(99) + "1" + ")".repeat(99) + ")" + "}".repeat(100), { output: "1\n" }],
       ["print(" + "(".repeat(200) + "1" + ")".repeat(200) + ")", { output: "1\n" }],
       ["{".repeat(201) + "}".repeat(201), { error: "1:201: nesting is too deep (more than 200 levels of blocks, parentheses or operators)" }],
+      // Strings (ADR 0006): ᚛…᚜ literals, + joins, len counts code points.
+      [`print(\u169bHello, world\u169c)${sep} s := \u169bᚱᛁᛊᛏᚨ\u169c + \u169b\\n!\u169c${sep} print(s)${sep} print(len(s))`, { output: "Hello, world\nᚱᛁᛊᛏᚨ\n!\n7\n" }],
+      ["print(\u169babc)", { error: "1:7: unterminated string literal: expected \u169c" }],
+      ["print(\u169ba\u202eb\u169c)", { error: "1:9: bidirectional control character U+202E in string literal" }],
+      [`s := \u169bab\u169c${sep} FOR { s = s + s }`, { output: "", error: "1:24: string limit exceeded (more than 16777216 bytes made by + in one run)" }],
     ];
     let firstRunMs;
     const results = cases.map(([source, expected], index) => {

@@ -21,13 +21,14 @@ func (p Pos) String() string {
 	return p.Unit + ":" + lc
 }
 
-// Type is a Rista value type: Int and Bool so far.
+// Type is a Rista value type.
 type Type int
 
 const (
 	Invalid Type = iota
 	Int
 	Bool
+	String // ADR 0006
 )
 
 func (t Type) String() string {
@@ -36,6 +37,8 @@ func (t Type) String() string {
 		return "Int"
 	case Bool:
 		return "Bool"
+	case String:
+		return "String"
 	default:
 		return "invalid"
 	}
@@ -101,6 +104,12 @@ type BoolLit struct {
 	Value bool
 }
 
+// StringLit is a ᚛…᚜ literal; Value has its escapes resolved.
+type StringLit struct {
+	Pos   Pos
+	Value string
+}
+
 // Ident refers to a variable.
 type Ident struct {
 	Pos  Pos
@@ -121,13 +130,15 @@ type Binary struct {
 	X, Y Expr
 }
 
-func (e *IntLit) ExprPos() Pos  { return e.Pos }
-func (e *BoolLit) ExprPos() Pos { return e.Pos }
-func (e *Ident) ExprPos() Pos   { return e.Pos }
-func (e *Unary) ExprPos() Pos   { return e.Pos }
-func (e *Binary) ExprPos() Pos  { return e.Pos }
-func (*IntLit) expr()           {}
-func (*BoolLit) expr()          {}
-func (*Ident) expr()            {}
-func (*Unary) expr()            {}
-func (*Binary) expr()           {}
+func (e *IntLit) ExprPos() Pos    { return e.Pos }
+func (e *BoolLit) ExprPos() Pos   { return e.Pos }
+func (e *StringLit) ExprPos() Pos { return e.Pos }
+func (e *Ident) ExprPos() Pos     { return e.Pos }
+func (e *Unary) ExprPos() Pos     { return e.Pos }
+func (e *Binary) ExprPos() Pos    { return e.Pos }
+func (*IntLit) expr()             {}
+func (*BoolLit) expr()            {}
+func (*StringLit) expr()          {}
+func (*Ident) expr()              {}
+func (*Unary) expr()              {}
+func (*Binary) expr()             {}

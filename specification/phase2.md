@@ -58,6 +58,23 @@ For       = "FOR" [ Expr ] Block ;
   - ADR 0004 の「定数ならコンパイルエラー」を、Go と同じく「除数が定数の 0」と解釈した。オーナーの判断で変える場合は `internal/check/const.go` だけを直せばよい。
 - 生成 C++ では `rista_mul`・`rista_div`・`rista_rem` で検査してから計算する（C++ では範囲外の乗算・ゼロ除算・`最小値 / -1`・`最小値 % -1` が未定義動作）。乗算の検査は除算だけで書き、コンパイラ固有の組み込み関数は使わない。
 
+## 文字列（`String`）
+
+[ADR 0006](../docs/adr/0006-strings.md)。型の範囲と、ルーン系の区切り記号を使うことはオーナーが決めた。記号の選定・`len` の単位・エスケープ・上限は提案のまま。
+
+- リテラルは `᚛`（U+169B）で始め `᚜`（U+169C）で終える: `print(᚛Hello, world᚜)`。エスケープは `\n`（改行）、`\\`、`\᚜` だけ。次のものはエラーになる。
+  - ほかの `\` の組み合わせ
+  - リテラル内の改行
+  - タブ以外の制御文字
+  - 双方向テキストの制御文字
+  - 不正な UTF-8
+  - 閉じ忘れ
+- 型名は `String`、ゼロ値は空文字列 `᚛᚜`。変数・引数・戻り値に使える。
+- `+` は `Int + Int` か `String + String` だけ（暗黙の変換なし）。`==`・`!=` は同じ型どうし。`<` などの順序比較はない。
+- `len(s)` は文字（コードポイント）の数を返す `Int`。`len` は予約名で、変数・関数の名前にできない。値を使わない `len(...)` だけの文はエラー。
+- `print` は文字列をそのまま出力し、改行を付ける。
+- C++ では `std::string`。`len` は補助関数 `rista_len` で、UTF-8 の継続バイト以外を数える。
+
 ## 実行環境の上限（言語の意味ではない）
 
 Go インタプリタ（WASM 版・CLI の `run`）は、ページや端末が止まらないように次の上限を持つ。超えると、それまでの出力を残して実行時エラーで止まる。
@@ -67,6 +84,7 @@ Go インタプリタ（WASM 版・CLI の `run`）は、ページや端末が�
 | `FOR` の反復回数（実行全体の合計） | 1,000,000 | `iteration limit exceeded (more than 1000000 FOR iterations)`（`FOR` の位置） |
 | 標準出力 | 1 MiB | `output limit exceeded (more than 1048576 bytes)`（`print` の位置） |
 | 評価中のブロック・式の入れ子（関数呼び出しをまたいで合計） | 1,500 | `evaluation depth limit exceeded (more than 1500 nested blocks and expressions; recursion too deep)` |
+| `+` が作る文字列（実行全体の合計、UTF-8 のバイト数） | 16 MiB | `string limit exceeded (more than 16777216 bytes made by + in one run)`（`+` の位置） |
 
 評価の深さの上限は再帰の深さの上限でもある。`fact(n)` のような単純な再帰でおよそ200段まで。TinyGo 版は goroutine のスタック（`-stack-size 2MB`）とブラウザ（V8）の WASM 用スタックの両方で約3000段で落ちることを実測し、その半分にした。
 
