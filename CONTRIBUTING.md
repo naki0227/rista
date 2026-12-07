@@ -9,5 +9,5 @@ Rista is in the design stage. Contributions should help test the language's sema
 - Keep changes small and testable; add regression tests for bugs and examples for language changes.
 - Cite historical and technical sources, and identify attested, reconstructed and invented forms.
 - Do not copy upstream code or assets until licensing and notices have been reviewed. The project's own license is not yet finalized.
-- Compiler and editor commands are not implemented yet. CI will be established before feature implementation.
+- Compiler and editor commands are not implemented yet. CI runs `sh tools/check.sh`, the race test and `sh scripts/check-cpp.sh` on every pull request; run them locally before opening one.
 - Private maintainer notes are optional and not needed to participate; all normative specifications must be public here.

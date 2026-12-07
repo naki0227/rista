@@ -35,6 +35,7 @@ TinyGo 0.45、対応する Go（検証環境は 1.27）、Node.js 24 を用意�
 
 ```sh
 sh tools/check.sh  # 両版をビルドし、別々の Node.js プロセスで出力と診断の一致を確認
+sh scripts/check-cpp.sh  # 生成 C++ のゴールデンを C++20・警告エラー・サニタイザ付きでコンパイルして実行
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
@@ -57,6 +58,8 @@ cf deploy ./dist
 ```
 
 デプロイ結果に表示された公開 URL を開き、ローカルと同じ正常入力と不正入力を確認する。計測時は同じブラウザと端末を使い、開発者ツールでキャッシュを無効化してページを5回再読み込みする。各回の「実行可能まで」と、初回クリック時の「実行」を記録する。WASM サイズは画面に表示される展開後のバイト数を使う。起動時間は WASM の取得開始から Go の評価関数が呼び出せるまで、実行時間は JavaScript から評価関数を呼び出して結果を受け取るまで。計測には HTML と JavaScript の取得や画面描画は含まれない。ブラウザのバージョン、端末、回線、日時とともに記録する。
+
+CI（`.github/workflows/ci.yml`）は push to main と PR で `tools/check.sh`、`go test -race ./...`、`scripts/check-cpp.sh` を実行する。TinyGo は公式リリースの deb を SHA-256 照合して導入する。
 
 ローカルの Node.js 実測と条件は [WASM 作業報告](docs/work-logs/2026-12-05-wasm-prototype.md) を参照。
 TinyGo とのオフライン比較は [TinyGo 作業報告](docs/work-logs/2026-12-06-tinygo-wasm.md) を参照。
