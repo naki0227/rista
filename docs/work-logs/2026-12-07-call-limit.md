@@ -1,6 +1,6 @@
 # 作業報告: 関数の呼び出し回数の上限
 
-- 日時: 2026-12-07 08:25 UTC 頃（`date -u` で取得）
+- 日時: 2026-12-07 08:02 UTC 頃（`date -u` で取得）
 - ブランチ: `claude/call-limit`（`claude/atcoder-builtins`（PR #23）の上に積んだ）
 
 ## 目的
