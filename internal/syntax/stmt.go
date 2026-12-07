@@ -113,7 +113,13 @@ func (p *parser) ifStmt() (*ast.If, error) {
 	}
 	p.next()
 	if p.tok.Kind == KwIf {
+		// An ELSE IF chain nests each IF in the previous one's Else, so
+		// each link is one level (check.MaxDepth counts it the same way).
+		if err := p.enter(); err != nil {
+			return nil, err
+		}
 		s.Else, err = p.ifStmt()
+		p.leave()
 	} else if p.isOp("{") {
 		s.Else, err = p.block()
 	} else {
