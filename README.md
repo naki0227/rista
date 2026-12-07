@@ -26,7 +26,20 @@ Rista aims to make magic circles executable programs, combining historical writi
 - [Todo](TODO.md)
 - [作業報告](docs/work-logs/2026-12-05-design-capture.md)
 
-実装言語・既存コードの再利用・ライセンスは未決定。CLIコマンド例は将来の構想であり、実行可能な機能ではない。
+実装言語・既存コードの再利用・ライセンスは未決定。
+
+## CLI（試作）
+
+線形表記の `.rist` を扱う。魔法陣データの保存形式は未決定のため、CLI はまだ読まない。
+
+```sh
+go run ./cmd/rista run examples/answer.rist    # インタプリタで実行
+go run ./cmd/rista check examples/answer.rist  # 構文と型の検査のみ
+go run ./cmd/rista fmt examples/answer.rist    # 正規の整形を出力
+go run ./cmd/rista cpp examples/answer.rist > answer.cpp && c++ -std=c++20 answer.cpp -o answer && ./answer
+```
+
+ファイル名に `-` を渡すと標準入力を読む。終了コードはコンパイル・実行時エラーで 1、使い方の誤りで 2。
 
 ## WASM 試作
 
