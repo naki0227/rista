@@ -93,7 +93,7 @@ func TestOrderErrors(t *testing.T) {
 		{"start off circle", func(c *Circle) { c.Start = c.Center }, "start marker"},
 		{"no segments", func(c *Circle) { c.Segments = nil }, "no statements"},
 		{"anchor off circle", func(c *Circle) { c.Segments[1].At = Point{100, 110} }, "segment s2: anchor is not on the circumference"},
-		{"duplicate ID", func(c *Circle) { c.Segments[1].ID = "s1" }, "duplicate segment ID"},
+		{"duplicate ID", func(c *Circle) { c.Segments[1].ID = "s1" }, "segment s1: duplicate segment or circle ID"},
 		{"bad ID", func(c *Circle) { c.Segments[0].ID = "a\"b" }, "segment IDs"},
 		{"near start", func(c *Circle) { c.Segments[0].At = sample([]string{""}, []float64{359}).Segments[0].At }, "of the start marker"},
 		{"ambiguous pair", func(c *Circle) { c.Segments[1].At = sample([]string{""}, []float64{91.5}).Segments[0].At }, "of segment s1"},

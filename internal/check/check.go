@@ -37,6 +37,9 @@ func Check(prog *ast.Program) (*Info, error) {
 	c := &checker{
 		info: &Info{Types: map[ast.Expr]ast.Type{}, Ints: map[*ast.IntLit]int64{}, Funcs: map[string]*ast.FuncDecl{}},
 	}
+	if err := nesting(prog.Stmts, 0); err != nil {
+		return nil, err
+	}
 	if err := c.declareFuncs(prog.Stmts); err != nil {
 		return nil, err
 	}

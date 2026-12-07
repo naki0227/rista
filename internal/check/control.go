@@ -32,6 +32,10 @@ func (c *checker) control(s ast.Stmt) error {
 			return errorf(s.Pos, "%s is not inside a FOR loop", s.Keyword())
 		}
 	case *ast.FuncDecl:
+		// The linear parser already rejects this; other front ends may not.
+		if len(c.scopes) != 1 || c.fn != nil {
+			return errorf(s.Pos, "FUNC is only allowed at the top level, not inside a block")
+		}
 		return c.funcBody(s)
 	case *ast.Return:
 		return c.returnStmt(s)

@@ -12,6 +12,37 @@ export const sampleCircle = {
   ],
 };
 
+const round = (v) => Math.round(v * 100) / 100;
+const polar = (cx, cy, r, degrees) => {
+  const a = ((degrees - 90) * Math.PI) / 180;
+  return { x: round(cx + r * Math.cos(a)), y: round(cy + r * Math.sin(a)) };
+};
+
+// ring builds a circle with its start marker at the top and statements at
+// the given clockwise angles (degrees).
+function ring(id, center, radius, texts, degrees) {
+  return {
+    id,
+    center,
+    radius,
+    start: { x: center.x, y: round(center.y - radius) },
+    segments: texts.map((text, i) => ({ id: `${id}-${i + 1}`, ...polar(center.x, center.y, radius, degrees[i]), text })),
+  };
+}
+
+// A circle inside another is a block. A header segment (IF, ELSE, FOR,
+// FUNC) takes the child circle that follows it clockwise as its block.
+const mainCenter = { x: 160, y: 160 };
+const loopCenter = polar(mainCenter.x, mainCenter.y, 48, 130);
+export const sampleNested = {
+  circles: [
+    ring("main", mainCenter, 120, ["VAR i Int", "FOR i < 3", "print(i)"], [20, 60, 300]),
+    ring("loop", loopCenter, 36, ["i = i + 1", "IF i == 2", "ELSE"], [30, 120, 240]),
+    ring("then", polar(loopCenter.x, loopCenter.y, 16, 180), 8, ["print(0)"], [90]),
+    ring("else", polar(loopCenter.x, loopCenter.y, 16, 290), 8, ["print(i)"], [90]),
+  ],
+};
+
 const svgNS = "http://www.w3.org/2000/svg";
 
 function element(name, attributes, text) {
@@ -21,21 +52,104 @@ function element(name, attributes, text) {
   return node;
 }
 
-// renderCircle draws circle data into svg. Text is set with textContent, so
-// segment text is never interpreted as markup.
-export function renderCircle(svg, circle) {
+function validCircle(circle) {
+  const { center, radius, start, segments } = circle ?? {};
+  return [center?.x, center?.y, radius, start?.x, start?.y].every(Number.isFinite) && radius > 0 && Array.isArray(segments);
+}
+
+const HEADER = /^\s*(IF|ELSE|FOR)\b/;
+
+function clockwise(center, start, p) {
+  const a = Math.atan2(p.y - center.y, p.x - center.x) - Math.atan2(start.y - center.y, start.x - center.x);
+  return ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+}
+
+function parentOf(circle, circles) {
+  let best = null;
+  for (const other of circles) {
+    if (other === circle || other.radius <= circle.radius) continue;
+    const d = Math.hypot(other.center.x - circle.center.x, other.center.y - circle.center.y);
+    if (d + circle.radius < other.radius && (!best || other.radius < best.radius)) best = other;
+  }
+  return best;
+}
+
+// renderCircle draws one circle or {circles: [...]} into svg. A header
+// statement (IF, ELSE, FOR) is linked to the child circle that holds its
+// block; a function circle shows its signature at the centre. Text is set
+// with textContent, so it is never interpreted as markup.
+export function renderCircle(svg, data) {
   svg.replaceChildren();
-  const { center, radius, start, segments } = circle;
-  if (![center?.x, center?.y, radius, start?.x, start?.y].every(Number.isFinite) || !Array.isArray(segments)) {
-    return;
-  }
-  const margin = radius * 0.6;
+  const circles = (Array.isArray(data?.circles) ? data.circles : [data]).filter(validCircle);
+  if (circles.length === 0) return;
+  const outer = circles.reduce((a, b) => (b.radius > a.radius ? b : a));
+  const { center, radius } = outer;
+  const margin = radius * 0.35;
   svg.setAttribute("viewBox", `${center.x - radius - margin} ${center.y - radius - margin} ${2 * (radius + margin)} ${2 * (radius + margin)}`);
-  svg.append(element("circle", { cx: center.x, cy: center.y, r: radius, fill: "none", stroke: "currentColor" }));
-  svg.append(element("text", { x: start.x, y: start.y, "text-anchor": "middle", "dominant-baseline": "middle", "font-size": radius * 0.16 }, "᛭"));
-  for (const segment of segments) {
-    if (!Number.isFinite(segment?.x) || !Number.isFinite(segment?.y)) continue;
-    svg.append(element("circle", { cx: segment.x, cy: segment.y, r: radius * 0.025, fill: "currentColor" }));
-    svg.append(element("text", { x: segment.x, y: segment.y - radius * 0.06, "text-anchor": "middle", "font-size": radius * 0.1 }, `${segment.id}: ${segment.text}`));
+  const parents = new Map(circles.map((c) => [c, parentOf(c, circles)]));
+  const depth = (c) => (parents.get(c) ? depth(parents.get(c)) + 1 : 0);
+  const links = svg.appendChild(element("g", { class: "links" }));
+  for (const circle of [...circles].sort((a, b) => b.radius - a.radius)) {
+    const level = depth(circle);
+    const size = Math.min(radius * 0.075, Math.max(radius * 0.03, circle.radius * 0.16));
+    const g = svg.appendChild(element("g", { class: `circle level-${level % 4}${circle.label ? " function" : ""}`, "data-id": String(circle.id ?? "") }));
+    // The whole disc takes the click, so a circle can be chosen for zooming.
+    g.append(element("circle", { class: "ring", cx: circle.center.x, cy: circle.center.y, r: circle.radius }));
+    g.append(element("circle", { class: "ring inner", cx: circle.center.x, cy: circle.center.y, r: circle.radius * 0.94 }));
+    g.append(element("text", { class: "start", x: circle.start.x, y: circle.start.y, "font-size": size * 1.5 }, "᛭"));
+    if (circle.label) {
+      // Shrink a long signature so it stays inside the inner ring.
+      const label = String(circle.label);
+      const fit = (1.7 * circle.radius) / (0.62 * Math.max(1, label.length));
+      g.append(element("text", { class: "label", x: circle.center.x, y: circle.center.y, "font-size": Math.min(size * 1.1, fit) }, label));
+    }
+    // Reading order: segments and child circles by clockwise angle.
+    const children = circles.filter((c) => parents.get(c) === circle);
+    const items = [
+      ...circle.segments.filter((s) => Number.isFinite(s?.x) && Number.isFinite(s?.y)).map((s) => ({ s, angle: clockwise(circle.center, circle.start, s) })),
+      ...children.map((c) => ({ c, angle: clockwise(circle.center, circle.start, c.center) })),
+    ].sort((a, b) => a.angle - b.angle);
+    items.forEach((item, i) => {
+      if (!item.s) return;
+      const { s } = item;
+      const header = HEADER.test(String(s.text));
+      g.append(element("circle", { class: header ? "anchor header" : "anchor", cx: s.x, cy: s.y, r: size * 0.28 }));
+      // Text sits just outside the anchor, on the side away from the centre.
+      const dx = s.x - circle.center.x;
+      const dy = s.y - circle.center.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const tx = s.x + (dx / len) * size * 0.9;
+      const ty = s.y + (dy / len) * size * 0.9;
+      const anchor = Math.abs(dx / len) < 0.3 ? "middle" : dx > 0 ? "start" : "end";
+      g.append(element("text", { class: header ? "text header" : "text", x: tx, y: ty, "font-size": size, "text-anchor": anchor }, String(s.text)));
+      const next = items[i + 1];
+      if (header && next?.c) {
+        // Stop the line at the child's ring.
+        const cx = next.c.center.x - s.x;
+        const cy = next.c.center.y - s.y;
+        const cl = Math.hypot(cx, cy) || 1;
+        const end = Math.max(0, cl - next.c.radius) / cl;
+        links.append(element("line", { class: "link", x1: s.x, y1: s.y, x2: s.x + cx * end, y2: s.y + cy * end }));
+      }
+    });
   }
+  focus(svg, null);
+}
+
+// focus fits the view to one drawn circle (by id) with its statements, or
+// to the whole drawing for null. It returns whether that circle exists.
+// getBBox needs a rendered page, so without one the view set above stays.
+export function focus(svg, id) {
+  const target = id === null ? svg : [...svg.querySelectorAll("g.circle")].find((g) => g.dataset.id === id);
+  if (!target) return false;
+  try {
+    const box = target.getBBox();
+    if (box.width > 0 && box.height > 0) {
+      const pad = Math.max(box.width, box.height) * 0.04;
+      svg.setAttribute("viewBox", `${box.x - pad} ${box.y - pad} ${box.width + 2 * pad} ${box.height + 2 * pad}`);
+    }
+  } catch {
+    // Not rendered (for example in a hidden panel); keep the current view.
+  }
+  return true;
 }

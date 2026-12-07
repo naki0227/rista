@@ -4,34 +4,84 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Rista WASM 試作（@EDITION@）</title>
+  <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.mjs"></script>
 </head>
 <body>
-  <main>
-    <h1>Rista WASM 試作（@EDITION@）</h1>
-    <p><a href="https://@OTHER_HOST@/">@OTHER_EDITION@を試す</a></p>
-    <form id="program">
-      <label for="source">ソース</label><br>
-      <textarea id="source" rows="6" cols="40" spellcheck="false">x := 7 - 3᛬
+  <header class="bar">
+    <h1>Rista <span class="edition">WASM 試作（@EDITION@）</span></h1>
+    <p id="status" role="status">WASM を読み込み中</p>
+    <a href="https://@OTHER_HOST@/">@OTHER_EDITION@を試す</a>
+  </header>
+
+  <main class="workspace">
+    <section class="panel code" aria-labelledby="code-title">
+      <div class="panel-head">
+        <h2 id="code-title">コード</h2>
+        <label class="examples">例
+          <select id="example">
+            <option value="basic">はじめの一歩</option>
+            <option value="control">条件と繰り返し</option>
+            <option value="fizzbuzz">FizzBuzz（数で表示）</option>
+            <option value="functions">関数と再帰</option>
+          </select>
+        </label>
+      </div>
+      <form id="program">
+        <textarea id="source" rows="14" spellcheck="false" aria-label="Rista のソース">x := 7 - 3᛬
 VAR big Bool = x > 3᛬
 print(x)᛬
-print(big)</textarea><br>
-      <button type="submit" disabled>実行</button>
-    </form>
-    <pre><output id="result" for="source"></output></pre>
-    <h2>魔法陣（1つの円）</h2>
-    <p>᛭ から時計回りに文を読みます。データを編集すると図が更新されます。</p>
-    <form id="circle-program">
-      <label for="circle-source">魔法陣データ（JSON）</label><br>
-      <textarea id="circle-source" rows="14" cols="48" spellcheck="false"></textarea><br>
-      <button type="submit" disabled>魔法陣を実行</button>
-    </form>
-    <svg id="circle-preview" width="320" height="320" role="img" aria-label="魔法陣のプレビュー"></svg>
-    <p>同じ意味の線形表記</p>
-    <pre id="circle-linear"></pre>
-    <pre><output id="circle-result" for="circle-source"></output></pre>
-    <p id="status" role="status">WASM を読み込み中</p>
-    <p id="execution"></p>
+print(big)</textarea>
+        <div class="actions">
+          <button type="submit" class="primary" disabled>▶ 実行</button>
+          <button type="button" id="insert-sep" title="文の区切り ᛬ を入れる">᛬ を入力</button>
+          <button type="button" id="insert-item" title="引数の区切り ᛫ を入れる">᛫ を入力</button>
+        </div>
+      </form>
+      <div class="help">
+        <p>文は <code>᛬</code> で区切ります。<code>IF</code>・<code>FOR</code>・<code>FUNC</code> のブロックは <code>{ }</code> で囲みます。引数は <code>᛫</code> で区切ります。</p>
+      </div>
+    </section>
+
+    <section class="panel circle" aria-labelledby="circle-title">
+      <div class="panel-head">
+        <h2 id="circle-title">魔法陣</h2>
+        <button type="button" id="zoom-out" class="secondary" hidden>全体を見る</button>
+        <button type="button" id="run-circle" disabled title="描いた魔法陣そのものを読んで実行します">▶ 魔法陣から実行</button>
+      </div>
+      <svg id="circle-preview" role="img" aria-label="コードと同じ意味の魔法陣"></svg>
+      <p id="circle-note" class="note"></p>
+      <ul class="legend">
+        <li><span class="key start">᛭</span> ここから時計回りに読む</li>
+        <li><span class="key ring-in">◯</span> 円の中の円はブロック（入れ子のスコープ）</li>
+        <li><span class="key header">●</span> IF・ELSE・FOR は線でつながった子の円がブロック</li>
+        <li><span class="key fn">f</span> 中心に名前がある円は関数</li>
+      </ul>
+    </section>
+
+    <section class="panel output" aria-labelledby="output-title">
+      <div class="panel-head">
+        <h2 id="output-title">出力</h2>
+        <p id="execution" class="note"></p>
+      </div>
+      <pre><output id="result" for="source"></output></pre>
+    </section>
   </main>
+
+  <details class="advanced">
+    <summary>魔法陣データ（JSON）を直接編集する</summary>
+    <form id="circle-program">
+      <p>円の中心・半径・᛭ の位置・円周上の文の位置を座標で書きます（y は下向き）。関数の円は <code>label</code> に署名を書きます。</p>
+      <textarea id="circle-source" rows="14" spellcheck="false" aria-label="魔法陣データ"></textarea>
+      <div class="actions">
+        <button type="submit" disabled>魔法陣データを実行</button>
+        <button type="button" id="sample-single">円1つの例</button>
+        <button type="button" id="sample-nested">入れ子の例</button>
+      </div>
+      <p>同じ意味の線形表記</p>
+      <pre id="circle-linear"></pre>
+      <pre><output id="circle-result" for="circle-source"></output></pre>
+    </form>
+  </details>
 </body>
 </html>
