@@ -78,6 +78,8 @@ func TestCompileErrors(t *testing.T) {
 		{"print(1 + 9223372036854775807 + 1 < 0)", "1:9: constant integer overflow"},
 		{"print(x)", "1:7: undefined: x"},
 		{"x = 1", "1:1: undefined: x"},
+		{"x := x + 1", "1:6: undefined: x"},
+		{"VAR b Bool = !b", "1:15: undefined: b"},
 		{"x := 1᛬x := 2", "1:8: x is already declared"},
 		{"print := 1", "1:1: print is predeclared"},
 		{"VAR b Bool = 1", "1:14: cannot initialize b (Bool) with a Int value"},
