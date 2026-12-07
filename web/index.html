@@ -20,26 +20,30 @@
         <h2 id="code-title">コード</h2>
         <label class="examples">例
           <select id="example">
+            <option value="hello">Hello world（文字列）</option>
             <option value="basic">はじめの一歩</option>
             <option value="control">条件と繰り返し</option>
-            <option value="fizzbuzz">FizzBuzz（数で表示）</option>
+            <option value="fizzbuzz">FizzBuzz</option>
             <option value="functions">関数と再帰</option>
           </select>
         </label>
       </div>
       <form id="program">
-        <textarea id="source" rows="14" spellcheck="false" aria-label="Rista のソース">x := 7 - 3᛬
-VAR big Bool = x > 3᛬
-print(x)᛬
-print(big)</textarea>
+        <textarea id="source" rows="14" spellcheck="false" aria-label="Rista のソース">print(᚛Hello, world᚜)᛬
+FUNC greet(name String) String {
+    RETURN ᚛ᚺᚨᛚ ᚜ + name + ᚛!᚜
+}
+print(greet(᚛ᚱᛁᛊᛏᚨ᚜))᛬
+print(len(᚛ᚱᛁᛊᛏᚨ᚜))</textarea>
         <div class="actions">
           <button type="submit" class="primary" disabled>▶ 実行</button>
           <button type="button" id="insert-sep" title="文の区切り ᛬ を入れる">᛬ を入力</button>
           <button type="button" id="insert-item" title="引数の区切り ᛫ を入れる">᛫ を入力</button>
+          <button type="button" id="insert-string" title="文字列の印 ᚛ ᚜ を入れる（カーソルは間に）">᚛᚜ 文字列</button>
         </div>
       </form>
       <div class="help">
-        <p>文は <code>᛬</code> で区切ります。<code>IF</code>・<code>FOR</code>・<code>FUNC</code> のブロックは <code>{ }</code> で囲みます。引数は <code>᛫</code> で区切ります。</p>
+        <p>文は <code>᛬</code> で区切ります。<code>IF</code>・<code>FOR</code>・<code>FUNC</code> のブロックは <code>{ }</code> で囲みます。引数は <code>᛫</code> で区切ります。文字列は <code>᚛</code> と <code>᚜</code> で囲みます（<code>\n</code> で改行）。</p>
       </div>
     </section>
 

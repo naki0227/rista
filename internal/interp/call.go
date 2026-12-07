@@ -2,6 +2,7 @@ package interp
 
 import (
 	"strconv"
+	"unicode/utf8"
 
 	"github.com/naki0227/rista/internal/ast"
 )
@@ -35,6 +36,10 @@ func (m *machine) loop(s *ast.For) (flow, error) {
 // name while the others are evaluated, so they cannot hide a variable of the
 // caller; they are named once all are known.
 func (m *machine) call(e *ast.Call) (value, error) {
+	if e.Name == "len" { // predeclared; no function can take its name
+		v, err := m.expr(e.Args[0])
+		return value{i: int64(utf8.RuneCountInString(v.s))}, err
+	}
 	d := m.info.Funcs[e.Name]
 	base := len(m.vars)
 	for _, a := range e.Args {
@@ -66,4 +71,13 @@ func (m *machine) enter(pos ast.Pos) error {
 		return &RuntimeError{Pos: pos, Msg: "evaluation depth limit exceeded (more than " + strconv.Itoa(m.limits.Depth) + " nested blocks and expressions; recursion too deep)"}
 	}
 	return nil
+}
+
+// join concatenates two Strings within the run's string budget.
+func (m *machine) join(pos ast.Pos, x, y string) (value, error) {
+	m.strings += len(x) + len(y)
+	if m.strings > m.limits.Strings {
+		return value{}, &RuntimeError{Pos: pos, Msg: "string limit exceeded (strings made by + total more than " + strconv.Itoa(m.limits.Strings) + " bytes in one run)"}
+	}
+	return value{s: x + y}, nil
 }

@@ -30,6 +30,8 @@ const (
 	KwFunc   // FUNC
 	KwReturn // RETURN
 	ItemSep  // ᛫ (U+16EB), the separator of parameters and arguments
+	String   // ᚛…᚜ literal; Text is the value with escapes resolved
+	BadToken // a malformed literal; Text is the diagnostic
 )
 
 // StmtSep is the statement separator rune of the linear notation.
@@ -44,6 +46,7 @@ var keywords = map[string]Kind{
 	"FALSE":    KwFalse,
 	"Int":      TypeName,
 	"Bool":     TypeName,
+	"String":   TypeName,
 	"IF":       KwIf,
 	"ELSE":     KwElse,
 	"FOR":      KwFor,
@@ -145,6 +148,9 @@ func (l *Lexer) Next() Token {
 		return Token{Kind: Op, Text: string(c), Pos: pos}
 	}
 	r, size := utf8.DecodeRuneInString(l.src[start:])
+	if r == StringOpen {
+		return l.stringLit(pos)
+	}
 	l.advance()
 	if r == StmtSep {
 		return Token{Kind: StmtEnd, Text: string(r), Pos: pos}

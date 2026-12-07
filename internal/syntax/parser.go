@@ -75,6 +75,8 @@ func describe(t Token) string {
 	switch t.Kind {
 	case EOF:
 		return "end of input"
+	case String:
+		return "string literal"
 	case Illegal:
 		r, size := utf8.DecodeRuneInString(t.Text)
 		if r == utf8.RuneError && size <= 1 {
@@ -95,6 +97,9 @@ func describe(t Token) string {
 func quote(text string) string { return `"` + text + `"` }
 
 func (p *parser) unexpected(want string) error {
+	if p.tok.Kind == BadToken {
+		return &Error{Pos: p.tok.Pos, Msg: p.tok.Text}
+	}
 	return &Error{Pos: p.tok.Pos, Msg: "unexpected " + describe(p.tok) + ", expected " + want}
 }
 
@@ -182,6 +187,9 @@ func (p *parser) primary() (ast.Expr, error) {
 		}
 		p.next()
 		return &ast.IntLit{Pos: t.Pos, Digits: t.Text}, nil
+	case t.Kind == String:
+		p.next()
+		return &ast.StringLit{Pos: t.Pos, Value: t.Text}, nil
 	case t.Kind == KwTrue || t.Kind == KwFalse:
 		p.next()
 		return &ast.BoolLit{Pos: t.Pos, Value: t.Kind == KwTrue}, nil

@@ -27,7 +27,7 @@ type Info struct {
 }
 
 // Predeclared names that a program may not declare.
-var predeclared = map[string]bool{"print": true}
+var predeclared = map[string]bool{"print": true, "len": true}
 
 // Check type-checks prog. Each block opens a scope. It fills in the type of `:=`
 // declarations. Integer semantics follow ADR 0004 (option A, accepted):
@@ -188,6 +188,8 @@ func (c *checker) exprType(e ast.Expr) (ast.Type, error) {
 		return ast.Int, nil
 	case *ast.BoolLit:
 		return ast.Bool, nil
+	case *ast.StringLit:
+		return ast.String, nil
 	case *ast.Ident:
 		t, ok := c.lookup(e.Name)
 		if !ok {
@@ -232,7 +234,13 @@ func (c *checker) binary(e *ast.Binary) (ast.Type, error) {
 		return ast.Invalid, err
 	}
 	switch e.Op {
-	case "+", "-", "*", "/", "%", "<", ">", "<=", ">=":
+	case "+":
+		// + adds Ints or joins Strings (ADR 0006); nothing is converted.
+		if x == y && (x == ast.Int || x == ast.String) {
+			return x, nil
+		}
+		return ast.Invalid, errorf(e.Pos, "operator + needs two Int or two String operands, got %s and %s", x.String(), y.String())
+	case "-", "*", "/", "%", "<", ">", "<=", ">=":
 		if x != ast.Int || y != ast.Int {
 			return ast.Invalid, errorf(e.Pos, "operator %s needs Int operands, got %s and %s", e.Op, x.String(), y.String())
 		}

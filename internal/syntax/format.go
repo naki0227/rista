@@ -133,6 +133,8 @@ func FormatExpr(e ast.Expr) string {
 			return "TRUE"
 		}
 		return "FALSE"
+	case *ast.StringLit:
+		return QuoteString(e.Value)
 	case *ast.Ident:
 		return e.Name
 	case *ast.Call:

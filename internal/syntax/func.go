@@ -4,11 +4,14 @@ import "github.com/naki0227/rista/internal/ast"
 
 func (p *parser) typeName() (ast.Type, error) {
 	if p.tok.Kind != TypeName {
-		return ast.Invalid, p.unexpected("type Int or Bool")
+		return ast.Invalid, p.unexpected("type Int, Bool or String")
 	}
 	t := ast.Int
-	if p.tok.Text == "Bool" {
+	switch p.tok.Text {
+	case "Bool":
 		t = ast.Bool
+	case "String":
+		t = ast.String
 	}
 	p.next()
 	return t, nil

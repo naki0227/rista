@@ -4,11 +4,11 @@ FOR i < 30 {
     fizz := i % 3 == 0᛬
     buzz := i % 5 == 0᛬
     IF fizz && buzz {
-        print(-15)᛬
+        print(᚛FizzBuzz᚜)᛬
     } ELSE IF fizz {
-        print(-3)᛬
+        print(᚛Fizz᚜)᛬
     } ELSE IF buzz {
-        print(-5)᛬
+        print(᚛Buzz᚜)᛬
     } ELSE {
         print(i)᛬
     }

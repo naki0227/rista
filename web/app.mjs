@@ -4,10 +4,13 @@ import { layout } from "./layout.mjs";
 
 const sep = "᛬";
 const item = "᛫";
+const open = "᚛";
+const close = "᚜";
 const examples = {
+  hello: `print(${open}Hello, world${close})${sep}\nFUNC greet(name String) String {\n    RETURN ${open}ᚺᚨᛚ ${close} + name + ${open}!${close}\n}\nprint(greet(${open}ᚱᛁᛊᛏᚨ${close}))${sep}\nprint(len(${open}ᚱᛁᛊᛏᚨ${close}))`,
   basic: `x := 7 - 3${sep}\nVAR big Bool = x > 3${sep}\nprint(x)${sep}\nprint(big)`,
   control: `VAR i Int${sep}\nFOR i < 5 {\n    i = i + 1${sep}\n    IF i == 3 {\n        CONTINUE\n    }\n    print(i * i)\n}`,
-  fizzbuzz: `VAR i Int${sep}\nFOR i < 15 {\n    i = i + 1${sep}\n    IF i % 15 == 0 {\n        print(-15)\n    } ELSE IF i % 3 == 0 {\n        print(-3)\n    } ELSE IF i % 5 == 0 {\n        print(-5)\n    } ELSE {\n        print(i)\n    }\n}`,
+  fizzbuzz: `VAR i Int${sep}\nFOR i < 15 {\n    i = i + 1${sep}\n    IF i % 15 == 0 {\n        print(${open}FizzBuzz${close})\n    } ELSE IF i % 3 == 0 {\n        print(${open}Fizz${close})\n    } ELSE IF i % 5 == 0 {\n        print(${open}Buzz${close})\n    } ELSE {\n        print(i)\n    }\n}`,
   functions: `FUNC fact(n Int) Int {\n    IF n <= 1 {\n        RETURN 1\n    }\n    RETURN n * fact(n - 1)\n}\nFUNC gcd(a Int${item} b Int) Int {\n    FOR b != 0 {\n        t := a % b${sep}\n        a = b${sep}\n        b = t\n    }\n    RETURN a\n}\nprint(fact(10))${sep}\nprint(gcd(1071${item} 462))`,
 };
 
@@ -38,9 +41,11 @@ function show(target, run, label) {
   execution.textContent = `${label} ${run.runMs.toFixed(3)} ms`;
 }
 
-function insert(text) {
+// insert puts text at the cursor; with after, the cursor ends up between
+// text and after (for a string literal's marks).
+function insert(text, after = "") {
   const { selectionStart: a, selectionEnd: b, value } = source;
-  source.value = value.slice(0, a) + text + value.slice(b);
+  source.value = value.slice(0, a) + text + after + value.slice(b);
   source.selectionStart = source.selectionEnd = a + text.length;
   source.focus();
   source.dispatchEvent(new Event("input"));
@@ -94,6 +99,7 @@ $("#example").addEventListener("change", (event) => {
 });
 $("#insert-sep").addEventListener("click", () => insert(sep));
 $("#insert-item").addEventListener("click", () => insert(item));
+$("#insert-string").addEventListener("click", () => insert(open, close));
 
 function parseCircle() {
   try {
