@@ -1,0 +1,16 @@
+FUNC fib(n Int) Int {
+    IF n < 2 {
+        RETURN n᛬
+    }
+    RETURN fib(n - 1) + fib(n - 2)᛬
+}
+FUNC gcd(a Int᛫ b Int) Int {
+    FOR b != 0 {
+        t := a % b᛬
+        a = b᛬
+        b = t᛬
+    }
+    RETURN a᛬
+}
+print(fib(20))᛬
+print(gcd(1071᛫ 462))᛬

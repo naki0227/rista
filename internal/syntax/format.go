@@ -79,6 +79,26 @@ func writeStmt(b *strings.Builder, s ast.Stmt, indent int) {
 		writeBlock(b, s.Body, indent)
 	case *ast.Branch:
 		b.WriteString(s.Keyword())
+	case *ast.Return:
+		b.WriteString("RETURN")
+		if s.Value != nil {
+			b.WriteString(" " + FormatExpr(s.Value))
+		}
+	case *ast.CallStmt:
+		b.WriteString(FormatExpr(s.Call))
+	case *ast.FuncDecl:
+		b.WriteString("FUNC " + s.Name + "(")
+		for i, p := range s.Params {
+			if i > 0 {
+				b.WriteString("᛫ ")
+			}
+			b.WriteString(p.Name + " " + p.Type.String())
+		}
+		b.WriteString(") ")
+		if s.Result != ast.Invalid {
+			b.WriteString(s.Result.String() + " ")
+		}
+		writeBlock(b, s.Body, indent)
 	default:
 		panic("syntax: unknown statement")
 	}
@@ -115,6 +135,17 @@ func FormatExpr(e ast.Expr) string {
 		return "FALSE"
 	case *ast.Ident:
 		return e.Name
+	case *ast.Call:
+		var b strings.Builder
+		b.WriteString(e.Name + "(")
+		for i, a := range e.Args {
+			if i > 0 {
+				b.WriteString("᛫ ")
+			}
+			b.WriteString(FormatExpr(a))
+		}
+		b.WriteString(")")
+		return b.String()
 	case *ast.Unary:
 		return e.Op + operand(e.X, precedence(e), false)
 	case *ast.Binary:

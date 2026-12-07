@@ -50,6 +50,7 @@ func TestFormat(t *testing.T) {
 		{"IF a{print(1)}ELSE IF b{}ELSE{x=1᛬{}}᛬print(2)", "IF a {\n    print(1)᛬\n} ELSE IF b {} ELSE {\n    x = 1᛬\n    {}\n}\nprint(2)᛬\n"},
 		{"print(a+b*c-(d-e)/f%(g*h))", "print(a + b * c - (d - e) / f % (g * h))᛬\n"},
 		{"print((a*b)*c - -a*-b)", "print(a * b * c - -a * -b)᛬\n"},
+		{"FUNC f(a Int᛫b Bool)Int{RETURN g(a᛫-a)}FUNC g(){RETURN}᛬g()", "FUNC f(a Int᛫ b Bool) Int {\n    RETURN g(a᛫ -a)᛬\n}\nFUNC g() {\n    RETURN᛬\n}\ng()᛬\n"},
 		{"FOR{FOR i<3{BREAK᛬CONTINUE}}", "FOR {\n    FOR i < 3 {\n        BREAK᛬\n        CONTINUE᛬\n    }\n}\n"},
 	}
 	for _, tt := range tests {
@@ -82,7 +83,8 @@ func TestParseStmt(t *testing.T) {
 // Format(Parse(Format(Parse(x)))) == Format(Parse(x)).
 func FuzzParseFormat(f *testing.F) {
 	for _, s := range []string{"print(7 - 3)", "x := -(1 - -2) <= 3 && !TRUE᛬print(x)", "VAR b Bool᛬b = (b == b) != b",
-		"IF a {print(1)} ELSE IF b {} ELSE {FOR x < 2 {BREAK}}", "{{x := 1}᛬FOR {CONTINUE᛬}}"} {
+		"IF a {print(1)} ELSE IF b {} ELSE {FOR x < 2 {BREAK}}", "{{x := 1}᛬FOR {CONTINUE᛬}}",
+		"FUNC f(a Int᛫ b Bool) Int { RETURN f(a᛫ b) * 2 }᛬print(f(1᛫ TRUE))", "FUNC g() { RETURN }"} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, src string) {

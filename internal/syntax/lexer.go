@@ -27,10 +27,16 @@ const (
 	KwFor    // FOR
 	KwBreak  // BREAK
 	KwContinue
+	KwFunc   // FUNC
+	KwReturn // RETURN
+	ItemSep  // ᛫ (U+16EB), the separator of parameters and arguments
 )
 
 // StmtSep is the statement separator rune of the linear notation.
 const StmtSep = '᛬'
+
+// ItemSepRune separates parameters and arguments.
+const ItemSepRune = '᛫'
 
 var keywords = map[string]Kind{
 	"VAR":      KwVar,
@@ -43,6 +49,8 @@ var keywords = map[string]Kind{
 	"FOR":      KwFor,
 	"BREAK":    KwBreak,
 	"CONTINUE": KwContinue,
+	"FUNC":     KwFunc,
+	"RETURN":   KwReturn,
 }
 
 // Token is a lexeme and where it starts.
@@ -140,6 +148,9 @@ func (l *Lexer) Next() Token {
 	l.advance()
 	if r == StmtSep {
 		return Token{Kind: StmtEnd, Text: string(r), Pos: pos}
+	}
+	if r == ItemSepRune {
+		return Token{Kind: ItemSep, Text: string(r), Pos: pos}
 	}
 	return Token{Kind: Illegal, Text: l.src[start : start+size], Pos: pos}
 }

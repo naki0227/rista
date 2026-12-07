@@ -51,6 +51,18 @@ async function checkVariant(directory) {
       ["print(2 + 3 * 4 - -7 / 2 % 3)", { output: "14\n" }],
       [`d := 2${sep} FOR { d = d - 1${sep} print(10 / d) }`, { output: "10\n", error: "1:35: integer division by zero" }],
       ["print(7 % (1 - 1))", { error: "1:9: integer division by zero" }],
+      [`FUNC fact(n Int) Int { IF n <= 1 { RETURN 1 }${sep} RETURN n * fact(n - 1) }${sep} print(fact(20))`, { output: "2432902008176640000\n" }],
+      [`FUNC f(a Int\u16eb b Bool) { IF b { print(a) } }${sep} f(7\u16eb TRUE)${sep} f(8\u16eb FALSE)`, { output: "7\n" }],
+      [`FUNC f() {}${sep} print(f())`, { error: "1:20: f(...) has no value" }],
+      // Recursion of every shape must stop with a diagnostic, not overflow the TinyGo or V8 stack.
+      [`FUNC d(n Int) Int { RETURN e(e(e(e(e(e(e(e(d(n - 1))))))))) }${sep} FUNC e(x Int) Int { RETURN x }${sep} print(d(1))`, {
+        output: "",
+        error: "1:42: evaluation depth limit exceeded (more than 1500 nested blocks and expressions; recursion too deep)",
+      }],
+      [`FUNC d(n Int) Int { ${"{".repeat(190)} RETURN 1 + d(n - 1) ${"}".repeat(190)} }${sep} print(d(1))`, {
+        output: "",
+        error: "1:168: evaluation depth limit exceeded (more than 1500 nested blocks and expressions; recursion too deep)",
+      }],
       // The TinyGo build must survive the nesting limit (scripts/build-wasm.sh -stack-size).
       ["print(" + "(".repeat(200) + "-1" + ")".repeat(200) + ")", { error: "1:207: nesting is too deep (more than 200 levels of blocks, parentheses or operators)" }],
       ["{".repeat(100) + "print(" + "(".repeat(99) + "1" + ")".repeat(99) + ")" + "}".repeat(100), { output: "1\n" }],
