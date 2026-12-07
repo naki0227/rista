@@ -22,6 +22,7 @@ Rista aims to make magic circles executable programs, combining historical writi
 - [歴史語彙・数詞・記号](specification/language-packs.md)
 - [型・実行・デバッグ](specification/runtime.md)
 - [ADR候補](docs/adr/0001-frontend-semantics.md)
+- [整数の意味（提案）](docs/adr/0004-integer-semantics.md)
 - [Todo](TODO.md)
 - [作業報告](docs/work-logs/2026-12-05-design-capture.md)
 
