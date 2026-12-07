@@ -34,6 +34,18 @@ func main() {
 		program, err := compiler.CompileAST(prog)
 		return result(program, err, prog)
 	}))
+	// ristaCircleTree returns the magic-circle structure of linear source,
+	// which the page lays out and draws.
+	js.Global().Set("ristaCircleTree", js.FuncOf(func(_ js.Value, args []js.Value) any {
+		if len(args) != 1 || args[0].Type() != js.TypeString {
+			return map[string]any{"error": "expected a source string"}
+		}
+		prog, err := syntax.Parse(args[0].String())
+		if err != nil {
+			return map[string]any{"error": err.Error()}
+		}
+		return map[string]any{"tree": treeToJS(spatial.FromProgram(prog))}
+	}))
 	select {}
 }
 

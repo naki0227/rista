@@ -1,0 +1,100 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f6f3ec;
+  --panel: #fffdf8;
+  --ink: #2b2620;
+  --muted: #6d655a;
+  --line: #d8cfbf;
+  --accent: #9c4a1a;
+  --level-0: #3d3428;
+  --level-1: #1f5f8b;
+  --level-2: #6a3d8f;
+  --level-3: #2e7d4f;
+  --fn: #b0471c;
+  font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17140f;
+    --panel: #211d17;
+    --ink: #ece4d6;
+    --muted: #a99d8b;
+    --line: #3b342a;
+    --accent: #e08a4f;
+    --level-0: #e3d6bf;
+    --level-1: #7cb8e4;
+    --level-2: #c3a0e6;
+    --level-3: #84d1a2;
+    --fn: #f0a070;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); }
+code, textarea, pre, select { font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; }
+.bar {
+  display: flex; align-items: baseline; gap: 1.5rem; flex-wrap: wrap;
+  padding: 0.8rem 1.5rem; border-bottom: 1px solid var(--line); background: var(--panel);
+}
+.bar h1 { margin: 0; font-size: 1.4rem; letter-spacing: 0.05em; }
+.bar .edition { font-size: 0.85rem; font-weight: normal; color: var(--muted); }
+.bar #status { margin: 0; color: var(--muted); font-size: 0.85rem; flex: 1; }
+.bar a { color: var(--accent); font-size: 0.85rem; }
+.workspace {
+  display: grid; gap: 1rem; padding: 1rem 1.5rem;
+  grid-template-columns: minmax(300px, 1fr) minmax(340px, 1.3fr);
+  grid-template-areas: "code circle" "output circle";
+}
+@media (max-width: 860px) {
+  .workspace { grid-template-columns: 1fr; grid-template-areas: "code" "circle" "output"; }
+}
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0.9rem 1rem; min-width: 0; }
+.code { grid-area: code; }
+.circle { grid-area: circle; display: flex; flex-direction: column; }
+.output { grid-area: output; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.6rem; }
+.panel-head h2 { margin: 0; font-size: 1rem; }
+textarea {
+  width: 100%; font-size: 0.95rem; line-height: 1.5; padding: 0.6rem;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); resize: vertical;
+}
+.actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem; }
+button {
+  font: inherit; font-size: 0.9rem; padding: 0.4rem 0.9rem; border-radius: 6px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer;
+}
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: 0.5; cursor: default; }
+button.primary, #run-circle { background: var(--accent); border-color: var(--accent); color: #fff; }
+select { font-size: 0.85rem; padding: 0.2rem; }
+.examples { font-size: 0.85rem; color: var(--muted); display: flex; gap: 0.4rem; align-items: center; }
+.help p, .note { font-size: 0.85rem; color: var(--muted); margin: 0.6rem 0 0; }
+#circle-preview { width: 100%; aspect-ratio: 1; max-height: 70vh; }
+.legend { list-style: none; padding: 0; margin: 0.6rem 0 0; display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; font-size: 0.8rem; color: var(--muted); }
+.legend .key { display: inline-block; width: 1.2em; text-align: center; font-weight: bold; }
+.legend .header { color: var(--accent); }
+.legend .fn { color: var(--fn); font-style: italic; }
+.output pre { margin: 0; min-height: 4rem; white-space: pre-wrap; }
+.output .error { color: #c0392b; }
+.advanced { margin: 0 1.5rem 2rem; }
+.advanced summary { cursor: pointer; color: var(--muted); }
+.advanced form { margin-top: 0.6rem; }
+.advanced pre { background: var(--panel); padding: 0.5rem; border-radius: 6px; }
+
+/* Magic circle */
+svg .ring, svg .link { vector-effect: non-scaling-stroke; }
+svg .ring { fill: none; stroke: currentColor; stroke-width: 1.4; pointer-events: all; cursor: zoom-in; }
+svg .ring.inner { pointer-events: none; }
+svg .circle:hover > .ring:not(.inner) { fill: currentColor; fill-opacity: 0.05; }
+svg .ring.inner { stroke-width: 0.6; stroke-dasharray: 3 3; }
+svg .level-0 { color: var(--level-0); }
+svg .level-1 { color: var(--level-1); }
+svg .level-2 { color: var(--level-2); }
+svg .level-3 { color: var(--level-3); }
+svg .function { color: var(--fn); }
+svg .function .ring { stroke-width: 2.4; }
+svg text { fill: currentColor; dominant-baseline: middle; }
+svg .start { text-anchor: middle; }
+svg .label { text-anchor: middle; font-weight: bold; font-style: italic; paint-order: stroke; stroke: var(--panel); stroke-width: 0.35em; stroke-linejoin: round; }
+svg .anchor { fill: currentColor; }
+svg .anchor.header, svg .text.header { fill: var(--accent); font-weight: bold; }
+svg .link { stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 4 3; opacity: 0.8; }

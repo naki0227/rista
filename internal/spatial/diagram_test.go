@@ -92,9 +92,10 @@ func TestNestedInvariance(t *testing.T) {
 }
 
 func TestPlainChildBlockAndFunc(t *testing.T) {
-	root := ring("main", 0, 0, 100, []string{"FUNC twice(x Int) Int", "x := 1", "print(twice(x))"}, []float64{30, 150, 270})
+	root := ring("main", 0, 0, 100, []string{"x := 1", "print(twice(x))"}, []float64{150, 270})
 	fAt := inside(root, 80, 0.5)
 	body := ring("body", fAt.X, fAt.Y, 25, []string{"RETURN x * 2"}, []float64{90})
+	body.Label = "FUNC twice(x Int) Int"
 	bAt := inside(root, 210, 0.5)
 	blk := ring("blk", bAt.X, bAt.Y, 25, nil, nil) // an empty child circle is an empty block
 	got := lowerDiagram(t, Diagram{Circles: []Circle{root, body, blk}})
@@ -127,7 +128,9 @@ func TestDiagramErrors(t *testing.T) {
 		{"segment uses circle ID", func(d *Diagram) { d.Circles[2].Segments[0].ID = "loop" }, "segment loop: duplicate segment or circle ID"},
 		{"ELSE without IF", func(d *Diagram) { d.Circles[1].Segments[1].Text = "print(5)" }, "segment loops3: ELSE must come right after an IF"},
 		{"bad header", func(d *Diagram) { d.Circles[2].Segments[1].Text = "FOR i <" }, "mains2:1:8: unexpected end of input"},
-		{"FUNC in child", func(d *Diagram) { d.Circles[1].Segments[1].Text = "FUNC f()" }, "FUNC is only allowed in the outermost circle"},
+		{"FUNC header on circumference", func(d *Diagram) { d.Circles[2].Segments[1].Text = "FUNC f()" }, "segment mains2: write a FUNC signature at the centre of a circle"},
+		{"label on outermost", func(d *Diagram) { d.Circles[2].Label = "FUNC main()" }, "circle main: the outermost circle has no centre text yet"},
+		{"header followed by function circle", func(d *Diagram) { d.Circles[0].Label = "FUNC g()" }, "segment loops3: this header needs a child circle"},
 		{"FUNC statement in child", func(d *Diagram) { d.Circles[1].Segments[0].Text = "FUNC f() {}" }, "FUNC is only allowed in the outermost circle"},
 		{"child at centre", func(d *Diagram) {
 			d.Circles = []Circle{d.Circles[2], ring("loop", 0, 0, 30, []string{"print(1)"}, []float64{90})}
@@ -165,4 +168,79 @@ func TestNestingLimit(t *testing.T) {
 	if _, err := LowerDiagram(d); err == nil || !strings.Contains(err.Error(), "nested more than 50 deep") {
 		t.Errorf("error = %v", err)
 	}
+}
+
+// plainNest is main{print(1), blk{fn{}}}; tests set labels on it.
+func plainNest() Diagram {
+	root := ring("main", 0, 0, 100, []string{"print(1)"}, []float64{90})
+	bAt := inside(root, 200, 0.45)
+	blk := ring("blk", bAt.X, bAt.Y, 30, nil, nil)
+	fAt := inside(blk, 90, 0.4)
+	fn := ring("fn", fAt.X, fAt.Y, 8, nil, nil)
+	return Diagram{Circles: []Circle{root, blk, fn}}
+}
+
+func TestLabelErrors(t *testing.T) {
+	tests := []struct{ blk, fn, want string }{
+		{"", "FUNC f()", "circle fn: a function circle must be directly inside the outermost circle"},
+		{"IF TRUE", "", "circle blk: the centre text must be a function signature"},
+		{"FUNC f(x)", "", "blk:1:9: unexpected \")\", expected type Int or Bool"},
+		{"FUNC f() {}", "", "circle blk: the centre text must be a function signature"},
+	}
+	for _, tt := range tests {
+		d := plainNest()
+		d.Circles[1].Label, d.Circles[2].Label = tt.blk, tt.fn
+		if _, err := LowerDiagram(d); err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("labels %q/%q: error = %v, want %q", tt.blk, tt.fn, err, tt.want)
+		}
+	}
+	d := plainNest()
+	d.Circles[1].Label = "FUNC f()"
+	if got := lowerDiagram(t, d); got != "print(1)᛬\nFUNC f() {\n    {}\n}\n" {
+		t.Errorf("got %q", got)
+	}
+}
+
+// TestFromProgramRoundTrip lays a tree out with a simple test layout and
+// checks that lowering gives back the same program.
+func TestFromProgramRoundTrip(t *testing.T) {
+	src := `FUNC f(a Int᛫ b Bool) Int { IF b { RETURN a } ELSE IF a > 0 { RETURN 1 } ELSE { {} } RETURN 0 }᛬
+VAR i Int᛬ FOR i < 3 { i = i + 1᛬ FOR { BREAK } }᛬ print(f(i᛫ TRUE))`
+	prog, err := syntax.Parse(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := layoutForTest(FromProgram(prog))
+	if got, want := lowerDiagram(t, d), syntax.Format(prog); got != want {
+		t.Errorf("round trip:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// layoutForTest places items evenly; a child circle's radius is a quarter
+// of its parent's, which is small enough for the containment margins.
+func layoutForTest(tree *Tree) Diagram {
+	var d Diagram
+	n := 0
+	var place func(t *Tree, center Point, r float64)
+	place = func(t *Tree, center Point, r float64) {
+		n++
+		c := Circle{ID: "c" + string(rune('a'+n/26)) + string(rune('a'+n%26)), Label: t.Label, Center: center, Radius: r, Start: Point{center.X, center.Y - r}}
+		k := len(t.Items)
+		var children []func()
+		for i, it := range t.Items {
+			deg := float64(i+1) * 360 / float64(k+1)
+			if it.Child != nil {
+				child, cc := it.Child, inside(c, deg, 0.55)
+				children = append(children, func() { place(child, cc, r*0.1) })
+				continue
+			}
+			c.Segments = append(c.Segments, Segment{ID: c.ID + "-" + string(rune('a'+i)), At: at(c, deg), Text: it.Text})
+		}
+		d.Circles = append(d.Circles, c)
+		for _, f := range children {
+			f()
+		}
+	}
+	place(tree, Point{0, 0}, 1e4)
+	return d
 }

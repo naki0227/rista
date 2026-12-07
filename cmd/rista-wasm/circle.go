@@ -58,6 +58,11 @@ func circleFromJS(v js.Value) (spatial.Circle, error) {
 	} else if id.Type() != js.TypeUndefined {
 		return c, errors.New("circle: id must be a string")
 	}
+	if label := v.Get("label"); label.Type() == js.TypeString {
+		c.Label = label.String()
+	} else if label.Type() != js.TypeUndefined {
+		return c, errors.New("circle: label must be a string")
+	}
 	var err error
 	if c.Center, err = pointFromJS(v.Get("center"), "center"); err != nil {
 		return c, err
@@ -110,4 +115,17 @@ func number(v js.Value, what string) (float64, error) {
 		return 0, errors.New("circle: " + what + " must be a number")
 	}
 	return v.Float(), nil
+}
+
+// treeToJS converts a circle tree to {label, items: [{text} | {circle}]}.
+func treeToJS(t *spatial.Tree) map[string]any {
+	items := make([]any, len(t.Items))
+	for i, it := range t.Items {
+		if it.Child != nil {
+			items[i] = map[string]any{"circle": treeToJS(it.Child)}
+		} else {
+			items[i] = map[string]any{"text": it.Text}
+		}
+	}
+	return map[string]any{"label": t.Label, "items": items}
 }

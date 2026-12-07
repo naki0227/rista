@@ -28,8 +28,11 @@ type Segment struct {
 
 // Circle is a recognized circle with its start marker and segments. ID
 // names it in diagnostics; it may be empty for a diagram of one circle.
+// Label is the text written at the centre: a function's signature
+// (FUNC name(params) [Type]) makes the circle that function's body.
 type Circle struct {
 	ID       string
+	Label    string
 	Center   Point
 	Radius   float64
 	Start    Point

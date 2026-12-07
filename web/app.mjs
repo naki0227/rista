@@ -1,27 +1,99 @@
 import { loadRista } from "./wasm.mjs";
-import { renderCircle, sampleCircle, sampleNested } from "./circle.mjs";
+import { focus, renderCircle, sampleCircle, sampleNested } from "./circle.mjs";
+import { layout } from "./layout.mjs";
 
-const form = document.querySelector("#program");
-const button = form.querySelector("button");
-const source = document.querySelector("#source");
-const status = document.querySelector("#status");
-const result = document.querySelector("#result");
-const execution = document.querySelector("#execution");
+const sep = "᛬";
+const item = "᛫";
+const examples = {
+  basic: `x := 7 - 3${sep}\nVAR big Bool = x > 3${sep}\nprint(x)${sep}\nprint(big)`,
+  control: `VAR i Int${sep}\nFOR i < 5 {\n    i = i + 1${sep}\n    IF i == 3 {\n        CONTINUE\n    }\n    print(i * i)\n}`,
+  fizzbuzz: `VAR i Int${sep}\nFOR i < 15 {\n    i = i + 1${sep}\n    IF i % 15 == 0 {\n        print(-15)\n    } ELSE IF i % 3 == 0 {\n        print(-3)\n    } ELSE IF i % 5 == 0 {\n        print(-5)\n    } ELSE {\n        print(i)\n    }\n}`,
+  functions: `FUNC fact(n Int) Int {\n    IF n <= 1 {\n        RETURN 1\n    }\n    RETURN n * fact(n - 1)\n}\nFUNC gcd(a Int${item} b Int) Int {\n    FOR b != 0 {\n        t := a % b${sep}\n        a = b${sep}\n        b = t\n    }\n    RETURN a\n}\nprint(fact(10))${sep}\nprint(gcd(1071${item} 462))`,
+};
 
-const circleForm = document.querySelector("#circle-program");
-const circleButton = circleForm.querySelector("button");
-const circleSource = document.querySelector("#circle-source");
-const circlePreview = document.querySelector("#circle-preview");
-const circleLinear = document.querySelector("#circle-linear");
-const circleResult = document.querySelector("#circle-result");
+const $ = (selector) => document.querySelector(selector);
+const form = $("#program");
+const runButton = form.querySelector("button[type=submit]");
+const source = $("#source");
+const status = $("#status");
+const result = $("#result");
+const execution = $("#execution");
+const preview = $("#circle-preview");
+const note = $("#circle-note");
+const runCircleButton = $("#run-circle");
 
-function show(target, run) {
+const circleForm = $("#circle-program");
+const circleButton = circleForm.querySelector("button[type=submit]");
+const circleSource = $("#circle-source");
+const circleLinear = $("#circle-linear");
+const circleResult = $("#circle-result");
+
+function show(target, run, label) {
   const lines = [];
   if (run.output) lines.push(run.output.replace(/\n$/, ""));
   if (run.error) lines.push(`診断 — ${run.error}`);
+  if (lines.length === 0) lines.push("（出力なし）");
   target.textContent = lines.join("\n");
-  execution.textContent = `実行 ${run.runMs.toFixed(3)} ms`;
+  target.classList.toggle("error", Boolean(run.error) && !run.output);
+  execution.textContent = `${label} ${run.runMs.toFixed(3)} ms`;
 }
+
+function insert(text) {
+  const { selectionStart: a, selectionEnd: b, value } = source;
+  source.value = value.slice(0, a) + text + value.slice(b);
+  source.selectionStart = source.selectionEnd = a + text.length;
+  source.focus();
+  source.dispatchEvent(new Event("input"));
+}
+
+let rista;
+let diagram = null;
+let zoomed = null; // id of the circle shown close up, or null for all
+const zoomOut = $("#zoom-out");
+
+// zoom shows one circle close up, so the small inner circles can be read.
+function zoom(id) {
+  zoomed = id !== null && focus(preview, id) ? id : null;
+  if (zoomed === null) focus(preview, null);
+  preview.classList.toggle("zoomed", zoomed !== null);
+  zoomOut.hidden = zoomed === null;
+}
+preview.addEventListener("click", (event) => {
+  const g = event.target.closest?.("g.circle");
+  const id = g?.dataset.id || null;
+  // The outermost circle, or the one already close up, goes back to all.
+  zoom(id === zoomed || g === preview.querySelector("g.circle") ? null : id);
+});
+zoomOut.addEventListener("click", () => zoom(null));
+
+// draw turns the code into a magic circle. A syntax error keeps the last
+// drawing and says why.
+function draw() {
+  if (!rista) return;
+  const tree = rista.tree(source.value);
+  if (tree.error) {
+    note.textContent = `描けません — ${tree.error}`;
+    runCircleButton.disabled = true;
+    return;
+  }
+  diagram = layout(tree.tree);
+  renderCircle(preview, diagram);
+  zoom(zoomed);
+  note.textContent = `円 ${diagram.circles.length} 個、文 ${diagram.circles.reduce((n, c) => n + c.segments.length, 0)} 個 — 円をクリックすると拡大します`;
+  runCircleButton.disabled = false;
+}
+
+let timer;
+source.addEventListener("input", () => {
+  clearTimeout(timer);
+  timer = setTimeout(draw, 150);
+});
+$("#example").addEventListener("change", (event) => {
+  source.value = examples[event.target.value];
+  draw();
+});
+$("#insert-sep").addEventListener("click", () => insert(sep));
+$("#insert-item").addEventListener("click", () => insert(item));
 
 function parseCircle() {
   try {
@@ -30,25 +102,22 @@ function parseCircle() {
     return { error: `JSON — ${error.message}` };
   }
 }
-
 function loadSample(sample) {
   circleSource.value = JSON.stringify(sample, null, 2);
-  renderCircle(circlePreview, sample);
 }
 loadSample(sampleCircle);
-document.querySelector("#sample-single").addEventListener("click", () => loadSample(sampleCircle));
-document.querySelector("#sample-nested").addEventListener("click", () => loadSample(sampleNested));
-circleSource.addEventListener("input", () => {
-  const { circle } = parseCircle();
-  if (circle) renderCircle(circlePreview, circle);
-});
+$("#sample-single").addEventListener("click", () => loadSample(sampleCircle));
+$("#sample-nested").addEventListener("click", () => loadSample(sampleNested));
 
 try {
-  const rista = await loadRista(new URL("./rista.wasm", import.meta.url));
+  rista = await loadRista(new URL("./rista.wasm", import.meta.url));
   status.textContent = `実行可能まで ${rista.readyMs.toFixed(2)} ms（WASM ${rista.wasmBytes} bytes）`;
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    show(result, rista.run(source.value));
+    show(result, rista.run(source.value), "コードの実行");
+  });
+  runCircleButton.addEventListener("click", () => {
+    if (diagram) show(result, rista.runCircle(diagram), "魔法陣の実行");
   });
   circleForm.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -58,12 +127,16 @@ try {
       circleResult.textContent = `診断 — ${error}`;
       return;
     }
+    renderCircle(preview, circle);
+    zoom(null);
+    note.textContent = "JSON の魔法陣を表示しています";
     const run = rista.runCircle(circle);
     circleLinear.textContent = run.linear ?? "";
-    show(circleResult, run);
+    show(circleResult, run, "魔法陣データの実行");
   });
-  button.disabled = false;
+  runButton.disabled = false;
   circleButton.disabled = false;
+  draw();
 } catch (error) {
   status.textContent = `起動エラー — ${error.message}`;
 }

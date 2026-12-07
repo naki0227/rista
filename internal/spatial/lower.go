@@ -11,10 +11,11 @@ func Lower(c Circle) (*ast.Program, error) {
 }
 
 // LowerDiagram validates a diagram and returns its program. The outermost
-// circle holds the top-level statements and must not be empty. A segment
-// whose text is a header (IF cond, ELSE, ELSE IF cond, FOR [cond],
-// FUNC name(...) [Type]) takes the child circle that follows it in reading
-// order as its block; any other child circle is a plain block.
+// circle holds the top-level statements and must not be empty. A child
+// circle with a FUNC signature at its centre is that function; a segment
+// whose text is a control header (IF cond, ELSE, ELSE IF cond, FOR [cond])
+// takes the child circle that follows it in reading order as its block;
+// any other child circle is a plain block.
 func LowerDiagram(d Diagram) (*ast.Program, error) {
 	root, err := tree(d)
 	if err != nil {
@@ -28,6 +29,9 @@ func LowerDiagram(d Diagram) (*ast.Program, error) {
 		if c.ID != "" {
 			l.seen[c.ID] = true
 		}
+	}
+	if root.circle.Label != "" {
+		return nil, &Error{Circle: root.circle.ID, Msg: "the outermost circle has no centre text yet; write a function in a circle inside it"}
 	}
 	stmts, err := l.circle(root)
 	if err != nil {
@@ -48,6 +52,14 @@ func (l *lowerer) circle(n *node) ([]ast.Stmt, error) {
 	var stmts []ast.Stmt
 	for i := 0; i < len(items); i++ {
 		it := items[i]
+		if it.child != nil && it.child.circle.Label != "" {
+			fn, err := l.function(it.child, n.depth)
+			if err != nil {
+				return nil, err
+			}
+			stmts = append(stmts, fn)
+			continue
+		}
 		if it.child != nil {
 			blk, err := l.block(it.child)
 			if err != nil {
@@ -72,7 +84,10 @@ func (l *lowerer) circle(n *node) ([]ast.Stmt, error) {
 			stmts = append(stmts, s)
 			continue
 		}
-		if i+1 == len(items) || items[i+1].child == nil {
+		if h.Kind == syntax.HeaderFunc {
+			return nil, &Error{ID: seg.ID, Msg: "write a FUNC signature at the centre of a circle inside this one; that circle is its body"}
+		}
+		if i+1 == len(items) || items[i+1].child == nil || items[i+1].child.circle.Label != "" {
 			return nil, &Error{ID: seg.ID, Msg: "this header needs a child circle right after it, which holds its block"}
 		}
 		i++
@@ -80,11 +95,32 @@ func (l *lowerer) circle(n *node) ([]ast.Stmt, error) {
 		if err != nil {
 			return nil, err
 		}
-		if stmts, err = attach(stmts, h, blk, seg.ID, n.depth); err != nil {
+		if stmts, err = attach(stmts, h, blk, seg.ID); err != nil {
 			return nil, err
 		}
 	}
 	return stmts, nil
+}
+
+// function lowers a circle whose centre holds a FUNC signature. Its unit in
+// positions is the circle ID.
+func (l *lowerer) function(n *node, parentDepth int) (*ast.FuncDecl, error) {
+	h, isHeader, err := syntax.ParseHeader(n.circle.ID, n.circle.Label)
+	if err != nil {
+		return nil, err
+	}
+	if !isHeader || h.Kind != syntax.HeaderFunc {
+		return nil, &Error{Circle: n.circle.ID, Msg: "the centre text must be a function signature such as FUNC f(x Int) Int"}
+	}
+	if parentDepth > 0 {
+		return nil, &Error{Circle: n.circle.ID, Msg: "a function circle must be directly inside the outermost circle"}
+	}
+	blk, err := l.block(n)
+	if err != nil {
+		return nil, err
+	}
+	h.Func.Body = blk
+	return h.Func, nil
 }
 
 func (l *lowerer) block(n *node) (*ast.Block, error) {
@@ -97,18 +133,12 @@ func (l *lowerer) block(n *node) (*ast.Block, error) {
 
 // attach turns a header and its block into a statement. ELSE and ELSE IF
 // extend the IF statement just before them.
-func attach(stmts []ast.Stmt, h *syntax.Header, blk *ast.Block, id string, depth int) ([]ast.Stmt, error) {
+func attach(stmts []ast.Stmt, h *syntax.Header, blk *ast.Block, id string) ([]ast.Stmt, error) {
 	switch h.Kind {
 	case syntax.HeaderIf:
 		return append(stmts, &ast.If{Pos: h.Pos, Cond: h.Cond, Then: blk}), nil
 	case syntax.HeaderFor:
 		return append(stmts, &ast.For{Pos: h.Pos, Cond: h.Cond, Body: blk}), nil
-	case syntax.HeaderFunc:
-		if depth > 0 {
-			return nil, &Error{ID: id, Msg: "FUNC is only allowed in the outermost circle"}
-		}
-		h.Func.Body = blk
-		return append(stmts, h.Func), nil
 	}
 	var last *ast.If
 	if len(stmts) > 0 {
