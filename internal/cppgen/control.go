@@ -60,6 +60,16 @@ func (g *gen) control(b *block, s ast.Stmt) {
 		} else {
 			b.add("break;")
 		}
+	case *ast.FuncDecl:
+		// Emitted before main by funcs.
+	case *ast.Return:
+		if s.Value == nil {
+			b.add("return;")
+		} else {
+			b.add("return %s;", g.expr(b, s.Value))
+		}
+	case *ast.CallStmt:
+		b.add("%s;", g.args(b, s.Call))
 	default:
 		panic("cppgen: unknown statement")
 	}

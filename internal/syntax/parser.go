@@ -165,7 +165,10 @@ func (p *parser) primary() (ast.Expr, error) {
 	case t.Kind == Ident:
 		p.next()
 		if p.isOp("(") {
-			return nil, &Error{Pos: t.Pos, Msg: t.Text + "(...) cannot be used as a value"}
+			if t.Text == "print" {
+				return nil, &Error{Pos: t.Pos, Msg: "print(...) cannot be used as a value"}
+			}
+			return p.callArgs(t)
 		}
 		return &ast.Ident{Pos: t.Pos, Name: t.Text}, nil
 	case p.isOp("("):

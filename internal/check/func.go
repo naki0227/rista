@@ -1,0 +1,139 @@
+package check
+
+import (
+	"strconv"
+
+	"github.com/naki0227/rista/internal/ast"
+)
+
+// declareFuncs records every top-level function before any body is checked,
+// so a function can call itself and functions declared after it.
+func (c *checker) declareFuncs(stmts []ast.Stmt) error {
+	for _, s := range stmts {
+		d, ok := s.(*ast.FuncDecl)
+		if !ok {
+			continue
+		}
+		if predeclared[d.Name] {
+			return errorf(d.NamePos, "%s is predeclared and cannot be declared", d.Name)
+		}
+		if _, dup := c.info.Funcs[d.Name]; dup {
+			return errorf(d.NamePos, "function %s is already declared", d.Name)
+		}
+		c.info.Funcs[d.Name] = d
+	}
+	return nil
+}
+
+// funcBody checks a function body in a scope of its own: it sees its
+// parameters and other functions, not the variables of the top level.
+func (c *checker) funcBody(d *ast.FuncDecl) error {
+	params := map[string]ast.Type{}
+	for _, p := range d.Params {
+		if _, ok := c.info.Funcs[p.Name]; ok || predeclared[p.Name] {
+			return errorf(p.NamePos, "parameter %s has the name of a function", p.Name)
+		}
+		if _, dup := params[p.Name]; dup {
+			return errorf(p.NamePos, "duplicate parameter %s", p.Name)
+		}
+		params[p.Name] = p.Type
+	}
+	scopes, loops, fn := c.scopes, c.loops, c.fn
+	c.scopes, c.loops, c.fn = []map[string]ast.Type{params}, 0, d
+	err := c.stmts(d.Body.Stmts)
+	c.scopes, c.loops, c.fn = scopes, loops, fn
+	if err != nil {
+		return err
+	}
+	if d.Result != ast.Invalid && !terminates(d.Body) {
+		return errorf(d.Pos, "missing RETURN at the end of %s, which returns %s", d.Name, d.Result.String())
+	}
+	return nil
+}
+
+func (c *checker) returnStmt(r *ast.Return) error {
+	if c.fn == nil {
+		return errorf(r.Pos, "RETURN is not inside a FUNC")
+	}
+	want := c.fn.Result
+	if r.Value == nil {
+		if want != ast.Invalid {
+			return errorf(r.Pos, "RETURN needs a %s value in %s", want.String(), c.fn.Name)
+		}
+		return nil
+	}
+	if want == ast.Invalid {
+		return errorf(r.Value.ExprPos(), "%s returns no value", c.fn.Name)
+	}
+	t, err := c.typedExpr(r.Value)
+	if err != nil {
+		return err
+	}
+	if t != want {
+		return errorf(r.Value.ExprPos(), "cannot return a %s value from %s, which returns %s", t.String(), c.fn.Name, want.String())
+	}
+	return nil
+}
+
+// call checks a call and returns the function's result type (Invalid for
+// a function without a value).
+func (c *checker) call(e *ast.Call) (ast.Type, error) {
+	d, ok := c.info.Funcs[e.Name]
+	if !ok {
+		if _, isVar := c.lookup(e.Name); isVar {
+			return ast.Invalid, errorf(e.Pos, "%s is a variable, not a function", e.Name)
+		}
+		return ast.Invalid, errorf(e.Pos, "undefined: %s", e.Name)
+	}
+	if len(e.Args) != len(d.Params) {
+		return ast.Invalid, errorf(e.Pos, "%s takes %s argument(s), got %s", e.Name, strconv.Itoa(len(d.Params)), strconv.Itoa(len(e.Args)))
+	}
+	for i, a := range e.Args {
+		t, err := c.expr(a)
+		if err != nil {
+			return ast.Invalid, err
+		}
+		if want := d.Params[i].Type; t != want {
+			return ast.Invalid, errorf(a.ExprPos(), "argument %s of %s must be %s, got %s", strconv.Itoa(i+1), e.Name, want.String(), t.String())
+		}
+	}
+	return d.Result, nil
+}
+
+// terminates reports whether s never completes normally: it returns, or
+// loops forever without BREAK. It is deliberately simple, like Go's rule.
+func terminates(s ast.Stmt) bool {
+	switch s := s.(type) {
+	case *ast.Return:
+		return true
+	case *ast.Block:
+		return len(s.Stmts) > 0 && terminates(s.Stmts[len(s.Stmts)-1])
+	case *ast.If:
+		return s.Else != nil && terminates(s.Then) && terminates(s.Else)
+	case *ast.For:
+		return s.Cond == nil && !hasBreak(s.Body.Stmts)
+	}
+	return false
+}
+
+// hasBreak reports whether stmts contain a BREAK of the enclosing loop
+// (not one inside a nested FOR).
+func hasBreak(stmts []ast.Stmt) bool {
+	for _, s := range stmts {
+		switch s := s.(type) {
+		case *ast.Branch:
+			if !s.Continue {
+				return true
+			}
+		case *ast.Block:
+			if hasBreak(s.Stmts) {
+				return true
+			}
+		case *ast.If:
+			if hasBreak(s.Then.Stmts) || s.Else != nil && hasBreak([]ast.Stmt{s.Else}) {
+				return true
+			}
+		}
+	}
+	return false
+}

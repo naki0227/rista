@@ -20,6 +20,7 @@ import (
 // Generate returns the C++ source for prog.
 func Generate(prog *ast.Program, info *check.Info) string {
 	g := &gen{info: info, helpers: map[string]bool{}}
+	funcs := g.funcs(prog)
 	body := &block{indent: 1}
 	for _, s := range prog.Stmts {
 		g.stmt(body, s)
@@ -52,6 +53,7 @@ func Generate(prog *ast.Program, info *check.Info) string {
 		}
 		b.WriteString("}  // namespace\n\n")
 	}
+	b.WriteString(funcs)
 	b.WriteString("int main() {\n")
 	b.WriteString(body.String())
 	b.WriteString("    return 0;\n}\n")
@@ -156,6 +158,8 @@ func (g *gen) expr(b *block, e ast.Expr) string {
 		return x
 	case *ast.Binary:
 		return g.binary(b, e)
+	case *ast.Call:
+		return g.call(b, e)
 	}
 	panic("cppgen: unknown expression")
 }

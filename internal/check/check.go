@@ -23,6 +23,7 @@ func (e *Error) Error() string { return e.Pos.String() + ": " + e.Msg }
 type Info struct {
 	Types map[ast.Expr]ast.Type
 	Ints  map[*ast.IntLit]int64
+	Funcs map[string]*ast.FuncDecl // every function, by name
 }
 
 // Predeclared names that a program may not declare.
@@ -34,7 +35,10 @@ var predeclared = map[string]bool{"print": true}
 // constant expression that leaves the Int range is a compile-time error.
 func Check(prog *ast.Program) (*Info, error) {
 	c := &checker{
-		info: &Info{Types: map[ast.Expr]ast.Type{}, Ints: map[*ast.IntLit]int64{}},
+		info: &Info{Types: map[ast.Expr]ast.Type{}, Ints: map[*ast.IntLit]int64{}, Funcs: map[string]*ast.FuncDecl{}},
+	}
+	if err := c.declareFuncs(prog.Stmts); err != nil {
+		return nil, err
 	}
 	if err := c.stmts(prog.Stmts); err != nil {
 		return nil, err
@@ -46,6 +50,7 @@ type checker struct {
 	info   *Info
 	scopes []map[string]ast.Type // innermost last
 	loops  int                   // number of enclosing FOR loops
+	fn     *ast.FuncDecl         // function being checked, nil at the top level
 }
 
 // stmts checks a statement list in a new scope.
@@ -92,6 +97,9 @@ func (c *checker) stmt(s ast.Stmt) error {
 		if predeclared[s.Name] {
 			return errorf(s.NamePos, "%s is predeclared and cannot be declared", s.Name)
 		}
+		if _, ok := c.info.Funcs[s.Name]; ok {
+			return errorf(s.NamePos, "%s is already declared as a function", s.Name)
+		}
 		inner := c.scopes[len(c.scopes)-1]
 		if _, ok := inner[s.Name]; ok {
 			return errorf(s.NamePos, "%s is already declared", s.Name)
@@ -130,41 +138,6 @@ func (c *checker) stmt(s ast.Stmt) error {
 		return err
 	default:
 		return c.control(s)
-	}
-	return nil
-}
-
-// control checks blocks, IF, FOR, BREAK and CONTINUE.
-func (c *checker) control(s ast.Stmt) error {
-	switch s := s.(type) {
-	case *ast.Block:
-		return c.stmts(s.Stmts)
-	case *ast.If:
-		if err := c.cond("IF", s.Cond); err != nil {
-			return err
-		}
-		if err := c.stmts(s.Then.Stmts); err != nil {
-			return err
-		}
-		if s.Else != nil {
-			return c.stmt(s.Else)
-		}
-	case *ast.For:
-		if s.Cond != nil {
-			if err := c.cond("FOR", s.Cond); err != nil {
-				return err
-			}
-		}
-		c.loops++
-		err := c.stmts(s.Body.Stmts)
-		c.loops--
-		return err
-	case *ast.Branch:
-		if c.loops == 0 {
-			return errorf(s.Pos, "%s is not inside a FOR loop", s.Keyword())
-		}
-	default:
-		panic("check: unknown statement")
 	}
 	return nil
 }
@@ -215,9 +188,18 @@ func (c *checker) exprType(e ast.Expr) (ast.Type, error) {
 	case *ast.Ident:
 		t, ok := c.lookup(e.Name)
 		if !ok {
+			if _, isFunc := c.info.Funcs[e.Name]; isFunc {
+				return ast.Invalid, errorf(e.Pos, "%s is a function; call it as %s(...)", e.Name, e.Name)
+			}
 			return ast.Invalid, errorf(e.Pos, "undefined: %s", e.Name)
 		}
 		return t, nil
+	case *ast.Call:
+		t, err := c.call(e)
+		if err == nil && t == ast.Invalid {
+			return t, errorf(e.Pos, "%s(...) has no value", e.Name)
+		}
+		return t, err
 	case *ast.Unary:
 		x, err := c.expr(e.X)
 		if err != nil {

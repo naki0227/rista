@@ -27,10 +27,15 @@ func (e *RuntimeError) Error() string { return e.Pos.String() + ": " + e.Msg }
 type Limits struct {
 	Iterations int // FOR iterations in the whole run
 	Output     int // bytes of standard output
+	Depth      int // nested blocks and expressions being evaluated, across calls
 }
 
-// DefaultLimits are used by Run.
-var DefaultLimits = Limits{Iterations: 1_000_000, Output: 1 << 20}
+// DefaultLimits are used by Run. Depth bounds recursion of any kind (calls,
+// nested blocks, nested expressions). The TinyGo build fails at about 3000
+// on its 2 MB goroutine stack (scripts/build-wasm.sh) and on V8's native
+// stack, so 1500 leaves a margin of about two; simple recursion such as
+// fact(n) gets about 200 levels deep.
+var DefaultLimits = Limits{Iterations: 1_000_000, Output: 1 << 20, Depth: 1500}
 
 // Run executes prog with DefaultLimits.
 func Run(prog *ast.Program, info *check.Info) (string, error) {
@@ -57,6 +62,8 @@ type machine struct {
 	out        strings.Builder
 	limits     Limits
 	iterations int
+	depth      int   // current block and expression depth
+	ret        value // value of the last RETURN
 }
 
 // flow says how a statement finished.
@@ -66,10 +73,16 @@ const (
 	normal flow = iota
 	breakLoop
 	continueLoop
+	returnFunc
 )
 
 // block runs stmts in a new scope and stops at the first BREAK or CONTINUE.
 func (m *machine) block(stmts []ast.Stmt) (flow, error) {
+	if len(stmts) > 0 {
+		if err := m.enter(stmts[0].StmtPos()); err != nil {
+			return normal, err
+		}
+	}
 	m.scopes = append(m.scopes, map[string]value{})
 	f, err := normal, error(nil)
 	for _, s := range stmts {
@@ -78,6 +91,9 @@ func (m *machine) block(stmts []ast.Stmt) (flow, error) {
 		}
 	}
 	m.scopes = m.scopes[:len(m.scopes)-1]
+	if len(stmts) > 0 {
+		m.depth--
+	}
 	return f, err
 }
 
@@ -135,40 +151,44 @@ func (m *machine) stmt(s ast.Stmt) (flow, error) {
 			return m.stmt(s.Else)
 		}
 	case *ast.For:
-		return normal, m.loop(s)
+		return m.loop(s)
 	case *ast.Branch:
 		if s.Continue {
 			return continueLoop, nil
 		}
 		return breakLoop, nil
+	case *ast.FuncDecl:
+		// Declarations have no effect when reached.
+	case *ast.Return:
+		if s.Value != nil {
+			v, err := m.expr(s.Value)
+			if err != nil {
+				return normal, err
+			}
+			m.ret = v
+		}
+		return returnFunc, nil
+	case *ast.CallStmt:
+		_, err := m.call(s.Call)
+		return normal, err
 	default:
 		panic("interp: unknown statement")
 	}
 	return normal, nil
 }
 
-func (m *machine) loop(s *ast.For) error {
-	for {
-		if s.Cond != nil {
-			c, err := m.expr(s.Cond)
-			if err != nil || !c.b {
-				return err
-			}
-		}
-		m.iterations++
-		if m.iterations > m.limits.Iterations {
-			return &RuntimeError{Pos: s.Pos, Msg: "iteration limit exceeded (more than " + strconv.Itoa(m.limits.Iterations) + " FOR iterations)"}
-		}
-		f, err := m.block(s.Body.Stmts)
-		if err != nil || f == breakLoop {
-			return err
-		}
-	}
-}
-
 func overflow(pos ast.Pos) error { return &RuntimeError{Pos: pos, Msg: intops.OverflowMessage} }
 
 func (m *machine) expr(e ast.Expr) (value, error) {
+	if err := m.enter(e.ExprPos()); err != nil {
+		return value{}, err
+	}
+	v, err := m.eval(e)
+	m.depth--
+	return v, err
+}
+
+func (m *machine) eval(e ast.Expr) (value, error) {
 	switch e := e.(type) {
 	case *ast.IntLit:
 		return value{i: m.info.Ints[e]}, nil
@@ -194,6 +214,8 @@ func (m *machine) expr(e ast.Expr) (value, error) {
 		return x, nil
 	case *ast.Binary:
 		return m.binary(e)
+	case *ast.Call:
+		return m.call(e)
 	}
 	panic("interp: unknown expression")
 }

@@ -40,7 +40,7 @@ func ParseStmt(unit, src string) (ast.Stmt, error) {
 // endsWithBlock reports whether s ends with "}", so it needs no ᛬ after it.
 func endsWithBlock(s ast.Stmt) bool {
 	switch s.(type) {
-	case *ast.Block, *ast.If, *ast.For:
+	case *ast.Block, *ast.If, *ast.For, *ast.FuncDecl:
 		return true
 	}
 	return false
@@ -157,6 +157,10 @@ func (p *parser) stmt() (ast.Stmt, error) {
 		return &ast.Branch{Pos: start.Pos, Continue: start.Kind == KwContinue}, nil
 	case start.Kind == KwVar:
 		return p.varDecl()
+	case start.Kind == KwFunc:
+		return p.funcDecl()
+	case start.Kind == KwReturn:
+		return p.returnStmt()
 	case start.Kind == Ident:
 		p.next()
 		switch {
@@ -170,6 +174,12 @@ func (p *parser) stmt() (ast.Stmt, error) {
 				return nil, err
 			}
 			return &ast.Print{Pos: start.Pos, Value: value}, nil
+		case p.isOp("("):
+			call, err := p.callArgs(start)
+			if err != nil {
+				return nil, err
+			}
+			return &ast.CallStmt{Call: call}, nil
 		case p.isOp(":="):
 			p.next()
 			init, err := p.expr()
@@ -187,7 +197,7 @@ func (p *parser) stmt() (ast.Stmt, error) {
 		}
 		return nil, p.unexpected(`":=", "=" or "("`)
 	}
-	return nil, p.unexpected("a statement (VAR, assignment, print, IF, FOR or a block)")
+	return nil, p.unexpected("a statement (VAR, assignment, call, IF, FOR, RETURN, FUNC or a block)")
 }
 
 func (p *parser) varDecl() (ast.Stmt, error) {
@@ -198,14 +208,10 @@ func (p *parser) varDecl() (ast.Stmt, error) {
 	}
 	name := p.tok
 	p.next()
-	if p.tok.Kind != TypeName {
-		return nil, p.unexpected("type Int or Bool")
+	typ, err := p.typeName()
+	if err != nil {
+		return nil, err
 	}
-	typ := ast.Int
-	if p.tok.Text == "Bool" {
-		typ = ast.Bool
-	}
-	p.next()
 	decl := &ast.VarDecl{Pos: start.Pos, Name: name.Text, NamePos: name.Pos, Type: typ}
 	if p.isOp("=") {
 		p.next()

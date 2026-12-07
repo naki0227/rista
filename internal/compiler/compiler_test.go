@@ -95,6 +95,33 @@ func TestCompileErrors(t *testing.T) {
 		{"print(1)\xff", "1:9: unexpected invalid UTF-8 byte 0xFF"},
 		{"x := print(1)", "1:6: print(...) cannot be used as a value"},
 		{"VAR x Float", `1:7: unexpected "Float", expected type Int or Bool`},
+		// Phase 2: functions.
+		{"FUNC f() Int { print(1) }", "1:1: missing RETURN at the end of f, which returns Int"},
+		{"FUNC f(x Int) Int { IF x > 0 { RETURN 1 } }", "1:1: missing RETURN at the end of f"},
+		{"FUNC f() Int { FOR { BREAK } }", "1:1: missing RETURN at the end of f"},
+		{"FUNC f() {}᛬FUNC f() {}", "1:18: function f is already declared"},
+		{"FUNC print() {}", "1:6: print is predeclared"},
+		{"FUNC f(a Int᛫ a Bool) {}", "1:15: duplicate parameter a"},
+		{"FUNC f(f Int) {}", "1:8: parameter f has the name of a function"},
+		{"x := 1᛬FUNC x() {}", "1:1: x is already declared as a function"},
+		{"x := 1᛬FUNC f() Int { RETURN x }", "1:30: undefined: x"},
+		{"FUNC f() {}᛬print(f)", "1:19: f is a function; call it as f(...)"},
+		{"FUNC f() {}᛬print(f())", "1:19: f(...) has no value"},
+		{"FUNC f() {}᛬x := f()", "1:18: f(...) has no value"},
+		{"FUNC f(a Int) {}᛬f()", "1:18: f takes 1 argument(s), got 0"},
+		{"FUNC f(a Int) {}᛬f(TRUE)", "1:20: argument 1 of f must be Int, got Bool"},
+		{"x := 1᛬x(2)", "1:8: x is a variable, not a function"},
+		{"g(1)", "1:1: undefined: g"},
+		{"FUNC f() Int { RETURN }", "1:16: RETURN needs a Int value in f"},
+		{"FUNC f() { RETURN 1 }", "1:19: f returns no value"},
+		{"FUNC f() Int { RETURN TRUE }", "1:23: cannot return a Bool value from f, which returns Int"},
+		{"RETURN", "1:1: RETURN is not inside a FUNC"},
+		{"IF TRUE { FUNC f() {} }", "1:11: FUNC is only allowed at the top level"},
+		{"FUNC f() { FOR { BREAK } ᛬ CONTINUE }", "1:28: CONTINUE is not inside a FOR loop"},
+		{"FUNC f() { BREAK }᛬FOR { f() }", "1:12: BREAK is not inside a FOR loop"},
+		{"FUNC f(a Int b Int) {}", `1:14: unexpected "b", expected ᛫ or ")"`},
+		{"FUNC f(a Int) {}᛬f(1 2)", `1:22: unexpected "2", expected ᛫ or ")"`},
+		{"FUNC f(a Int) {}᛬f(9223372036854775807 + 1)", "1:40: constant integer overflow"},
 		// Phase 2: * / % (ADR 0004).
 		{"print(TRUE * 2)", "1:12: operator * needs Int operands, got Bool and Int"},
 		{"print(3037000500 * 3037000500)", "1:18: constant integer overflow"},
@@ -161,5 +188,23 @@ func TestRunLimits(t *testing.T) {
 	}
 	if len(out) > 1<<20 || len(out)%20 != 0 {
 		t.Errorf("output kept %d bytes, want whole lines within the limit", len(out))
+	}
+}
+
+// An inner BREAK does not end the outer loop, so f never falls off its end.
+func TestTerminatingLoop(t *testing.T) {
+	if _, err := Compile("FUNC f() Int { FOR { FOR { BREAK } } }᛬print(1)"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDepthLimit(t *testing.T) {
+	c, err := Compile("FUNC down(n Int) Int { IF n == 0 { RETURN 0 } RETURN down(n - 1) }᛬print(down(100))᛬print(down(1000))")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := c.Run()
+	if out != "0\n" || err == nil || !strings.Contains(err.Error(), "evaluation depth limit exceeded (more than 1500 nested blocks and expressions; recursion too deep)") {
+		t.Errorf("got %q, %v", out, err)
 	}
 }
