@@ -123,3 +123,30 @@ func TestBoundaryTolerance(t *testing.T) {
 		t.Error("anchor just outside the tolerance accepted")
 	}
 }
+
+// TestAngleGapBoundary pins which side of MinAngleGap (3°) is accepted:
+// a gap of at least 3° is fine, anything smaller is ambiguous. Exactly 3°
+// cannot be represented reliably in floating point, so 3.01° and 2.99° are
+// used on either side, for the start marker and for neighbouring anchors.
+func TestAngleGapBoundary(t *testing.T) {
+	tests := []struct {
+		name    string
+		degrees []float64
+		ok      bool
+	}{
+		{"after start 3.01°", []float64{3.01, 180}, true},
+		{"after start 2.99°", []float64{2.99, 180}, false},
+		{"before start 356.99°", []float64{90, 356.99}, true},
+		{"before start 357.01°", []float64{90, 357.01}, false},
+		{"neighbours 3.01° apart", []float64{90, 93.01}, true},
+		{"neighbours 2.99° apart", []float64{90, 92.99}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := Lower(sample([]string{"print(1)", "print(2)"}, tt.degrees))
+			if (err == nil) != tt.ok {
+				t.Errorf("Lower error = %v, want ok=%v", err, tt.ok)
+			}
+		})
+	}
+}
