@@ -88,21 +88,28 @@ func (a *array) truncate() {
 	}
 }
 
-// zero returns the zero value of t: a new empty array for array types.
-func zero(t ast.Type) value {
-	if t.IsArray() {
-		return value{a: newArray(t.Elem())}
-	}
-	return value{}
-}
+// arrayCost is what making one array counts against the element budget,
+// besides its elements: an array takes about 64 bytes in the WASM build,
+// the size of 8 Ints, even when it is empty (ADR 0008).
+const arrayCost = 8
 
-// alloc counts n new elements against the run's element budget.
+// alloc counts a new array of n elements against the run's budget.
 func (m *machine) alloc(pos ast.Pos, n int) error {
-	m.elements += n
+	m.elements += n + arrayCost
 	if m.elements > m.limits.Elements {
 		return &RuntimeError{Pos: pos, Msg: "array limit exceeded (more than " + strconv.Itoa(m.limits.Elements) + " elements made in one run)"}
 	}
 	return nil
+}
+
+// grow counts one element pushed onto an array.
+func (m *machine) grow(pos ast.Pos) error { return m.alloc(pos, 1-arrayCost) }
+
+// emptyArray is the zero value of an array type: a new array each time.
+//
+//go:noinline
+func (m *machine) emptyArray(pos ast.Pos, elem ast.Type) (value, error) {
+	return value{a: newArray(elem)}, m.alloc(pos, 0)
 }
 
 // deepCopy copies a and every array inside it.
