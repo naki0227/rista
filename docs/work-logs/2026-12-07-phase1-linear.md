@@ -15,7 +15,7 @@
 - `RISTA_CPP_DIFF=600 go test -run TestCPPDifferential ./internal/compiler`: 乱択600件で一致（246件は定数の範囲外でコンパイルエラーになり比較対象外）。最初の実行で、自分自身との比較（`v1 < v1`）が GCC の `-Wtautological-compare` で `-Werror` に落ちる不具合を見つけ、生成コードでその警告を無効にした。
 - `go test -fuzz FuzzParseFormat` 45秒（約557万入力）: 整形の不動点が成立。
 - 展開後の WASM: TinyGo 157,308 bytes（手書きパーサ時点の 102,338 から増加、言語の拡張分）、標準 Go 2,324,454 bytes。
-- Clang は作業環境にサニタイザのランタイムがなく未確認。
+- Clang 18.1.3（`libclang-rt-18-dev` を導入）でもゴールデン6件と乱択400件が一致。その過程で、自己代入（`v0 = v0`）が Clang の `-Wself-assign` で `-Werror` に落ちる不具合を見つけ、Clang のときだけその警告を無効にした。CI の cpp ジョブに Clang での同じ検査を加えた。
 
 ## 互換性
 

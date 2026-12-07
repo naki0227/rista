@@ -65,3 +65,13 @@ jobs:
       - run: sh scripts/check-cpp.sh
       - name: Differential test (interpreter vs generated C++)
         run: RISTA_CPP_DIFF=80 go test -run TestCPPDifferential -v ./internal/compiler
+      - name: Install Clang sanitizer runtime
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q clang libclang-rt-dev
+      - name: Same checks with Clang
+        env:
+          CXX: clang++
+        run: |
+          sh scripts/check-cpp.sh
+          RISTA_CPP_DIFF=80 go test -run TestCPPDifferential -v ./internal/compiler

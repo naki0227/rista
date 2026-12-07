@@ -5,6 +5,9 @@
 #include <limits>
 
 #pragma GCC diagnostic ignored "-Wtautological-compare"
+#ifdef __clang__
+#pragma clang diagnostic ignored "-Wself-assign"
+#endif
 
 namespace {
 
