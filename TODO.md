@@ -9,8 +9,8 @@
 | 完了 | 開発方針・ロードマップ・エージェント規約 | AGENTS/CLAUDE/CONTRIBUTING/roadmap |
 | 未着手 | メンテナー用共通bootstrapの導入・検証 | 認証環境で公式インストーラー、hook/skill、安全な公開設定の確認 |
 | 要確認 | 既存言語の再利用範囲・ライセンス | Grimoire等のコード・テスト・CI・著作権を確認し、Forkと新規実装を比較 |
-| 未着手 | 実装言語・ビルド方式の決定 | Go等を比較しADR |
-| 一部完了 | CI整備 | GitHub Actions に `tools/check.sh`（gofmt/vet/test/build・TinyGo と標準 Go の WASM 一致）、race、生成 C++ のコンパイル実行を追加。初回の Actions 実行結果と main の必須チェック設定は [CI 作業報告](docs/work-logs/2026-12-07-ci.md) から確認 |
+| 一部完了 | 実装言語・ビルド方式の決定 | 試作は Go（ADR 0002）、WASM は TinyGo（ADR 0003）。全体の正式決定は未了 |
+| 完了 | CI整備 | GitHub Actions に `tools/check.sh`（gofmt/vet/test/build・TinyGo と標準 Go の WASM 一致）、race、生成 C++ のコンパイル実行を追加。Actions で初回から成功（naki0227/rista#5）。main の必須チェック設定は管理者の操作が必要で未設定（[CI 作業報告](docs/work-logs/2026-12-07-ci.md)） |
 | 未着手 | 文字・語彙・数詞の調査 | 原義、時代、出典、確定状態、衝突検査 |
 | 一部完了 | 空間文法とレイアウトの縦切り | 円1つの魔法陣データを共通 AST に下ろし、線形と同値・回転/拡大/平行移動で不変・曖昧な配置はエラー。ページで SVG 表示と実行が可能。ネスト・反復・保存形式は未着手（[作業報告](docs/work-logs/2026-12-07-spatial-circle.md)） |
 | 一部完了 | Lexer・Parser・型検査 | Phase 1 の線形の縦切り（Int/Bool、変数、+ -、比較、論理、print、位置つき診断、型検査）を実装。仕様は [phase1.md](specification/phase1.md)。関数・if/for は Phase 2 |
@@ -24,3 +24,6 @@
 | 完了 | TinyGo 版 WASM のビルドとオフライン比較 | 標準 Go 版と同じ入力を個別プロセスで検証し、TinyGo の配信用ファイルを `dist-tinygo/` に出力 |
 | 一部完了 | TinyGo 版の配信と公開 URL の比較 | 2026-12-06 に別 Worker へ配信し、両版を同条件で計測。結果と残項目は [公開比較の作業報告](docs/work-logs/2026-12-06-public-wasm-comparison.md) を参照 |
 | 一部完了 | TinyGo の既定化と本命ドメイン切り替え | 両版の一致検査・公開・HTTP 計測を完了。公開ページ本文の版名・リンクとブラウザ操作・起動実測は [切り替えの作業報告](docs/work-logs/2026-12-06-tinygo-default.md) から再開 |
+| 完了 | 試作 CLI | `rista run/check/fmt/cpp`（線形の `.rist`）。例は `examples/` |
+| 完了 | Phase 1 最小の縦切り（ロードマップの完了条件） | 線形と円1つの魔法陣が同じ AST・同じ結果になる、型エラーを検出、生成 C++ を GCC/Clang でコンパイル・実行し Go と一致。[完了報告](docs/work-logs/2026-12-07-phase1-complete.md) |
+| 要オーナー操作 | 公開ドメインへの再配信・main の必須チェック設定 | Cloudflare の権限と、リポジトリ管理者の設定が必要。手順は完了報告を参照 |
