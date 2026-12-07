@@ -25,3 +25,5 @@
 | 一部完了 | TinyGo 版の配信と公開 URL の比較 | 2026-12-06 に別 Worker へ配信し、両版を同条件で計測。結果と残項目は [公開比較の作業報告](docs/work-logs/2026-12-06-public-wasm-comparison.md) を参照 |
 | 一部完了 | TinyGo の既定化と本命ドメイン切り替え | 両版の一致検査・公開・HTTP 計測を完了。公開ページ本文の版名・リンクとブラウザ操作・起動実測は [切り替えの作業報告](docs/work-logs/2026-12-06-tinygo-default.md) から再開 |
 | 完了 | 試作 CLI | `rista run/check/fmt/cpp`（線形の `.rist`）。例は `examples/` |
+| 完了 | Phase 1 最小の縦切り（ロードマップの完了条件） | 線形と円1つの魔法陣が同じ AST・同じ結果になる、型エラーを検出、生成 C++ を GCC/Clang でコンパイル・実行し Go と一致。[完了報告](docs/work-logs/2026-12-07-phase1-complete.md) |
+| 要オーナー操作 | 公開ドメインへの再配信・main の必須チェック設定 | Cloudflare の権限と、リポジトリ管理者の設定が必要。手順は完了報告を参照 |
