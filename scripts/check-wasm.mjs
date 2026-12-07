@@ -45,6 +45,14 @@ async function checkVariant(directory) {
         output: "9223372036854775807\n",
         error: "1:45: integer overflow: the result is outside the Int range",
       }],
+      [`i := 0${sep} FOR i < 5 { i = i + 1${sep} IF i == 2 { CONTINUE } ELSE IF i > 3 { BREAK }${sep} print(i) }`, { output: "1\n3\n" }],
+      [`i := 0${sep} FOR { i = i + 1 }`, { output: "", error: "1:9: iteration limit exceeded (more than 1000000 FOR iterations)" }],
+      [`{ x := 1 }${sep} print(x)`, { error: "1:19: undefined: x" }],
+      // The TinyGo build must survive the nesting limit (scripts/build-wasm.sh -stack-size).
+      ["print(" + "(".repeat(200) + "-1" + ")".repeat(200) + ")", { error: "1:207: nesting is too deep (more than 200 levels of blocks, parentheses or operators)" }],
+      ["{".repeat(100) + "print(" + "(".repeat(99) + "1" + ")".repeat(99) + ")" + "}".repeat(100), { output: "1\n" }],
+      ["print(" + "(".repeat(200) + "1" + ")".repeat(200) + ")", { output: "1\n" }],
+      ["{".repeat(201) + "}".repeat(201), { error: "1:201: nesting is too deep (more than 200 levels of blocks, parentheses or operators)" }],
     ];
     let firstRunMs;
     const results = cases.map(([source, expected], index) => {

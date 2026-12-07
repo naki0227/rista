@@ -29,7 +29,10 @@ case "${1-tinygo}" in
         tinygoroot=$(tinygo env TINYGOROOT)
         shim="$tinygoroot/targets/wasm_exec.js"
         mkdir -p "$out"
-        tinygo build -target wasm -opt z -no-debug -o "$out/rista.wasm" ./cmd/rista-wasm
+        # Goroutine stacks do not grow in TinyGo (64 KB by default for wasm).
+        # 1 MB is about twice what the parser needs at the nesting limit of
+        # 200 levels (internal/syntax maxDepth); the file size is unchanged.
+        tinygo build -target wasm -opt z -no-debug -stack-size 1MB -o "$out/rista.wasm" ./cmd/rista-wasm
         ;;
     *)
         echo "Usage: sh scripts/build-wasm.sh [go|tinygo]" >&2

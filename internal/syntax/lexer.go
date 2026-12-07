@@ -22,17 +22,27 @@ const (
 	KwTrue   // TRUE
 	KwFalse  // FALSE
 	TypeName // Int, Bool
+	KwIf     // IF
+	KwElse   // ELSE
+	KwFor    // FOR
+	KwBreak  // BREAK
+	KwContinue
 )
 
 // StmtSep is the statement separator rune of the linear notation.
 const StmtSep = '᛬'
 
 var keywords = map[string]Kind{
-	"VAR":   KwVar,
-	"TRUE":  KwTrue,
-	"FALSE": KwFalse,
-	"Int":   TypeName,
-	"Bool":  TypeName,
+	"VAR":      KwVar,
+	"TRUE":     KwTrue,
+	"FALSE":    KwFalse,
+	"Int":      TypeName,
+	"Bool":     TypeName,
+	"IF":       KwIf,
+	"ELSE":     KwElse,
+	"FOR":      KwFor,
+	"BREAK":    KwBreak,
+	"CONTINUE": KwContinue,
 }
 
 // Token is a lexeme and where it starts.
@@ -122,7 +132,7 @@ func (l *Lexer) Next() Token {
 		}
 	}
 	switch c {
-	case '(', ')', '+', '-', '!', '=', '<', '>':
+	case '(', ')', '{', '}', '+', '-', '!', '=', '<', '>':
 		l.advance()
 		return Token{Kind: Op, Text: string(c), Pos: pos}
 	}

@@ -1,0 +1,25 @@
+VAR i Int᛬
+VAR sum Int᛬
+FOR i < 10 {
+    i = i + 1᛬
+    IF i == 3 {
+        CONTINUE
+    }
+    IF i > 6 {
+        BREAK
+    }
+    sum = sum + i
+}
+print(sum)᛬
+print(i)᛬
+n := 0᛬
+FOR {
+    n = n + 1᛬
+    j := 0᛬
+    FOR j < n {
+        j = j + 1᛬
+        IF j == 2 { CONTINUE }
+        print(n - j)
+    }
+    IF n >= 3 { BREAK }
+}

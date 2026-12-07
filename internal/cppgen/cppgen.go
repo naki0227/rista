@@ -147,7 +147,7 @@ func (g *gen) stmt(b *block, s ast.Stmt) {
 		}
 		b.add("std::cout << %s << '\\n';", v)
 	default:
-		panic("cppgen: unknown statement")
+		g.control(b, s)
 	}
 }
 
