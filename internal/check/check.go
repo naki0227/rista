@@ -247,14 +247,15 @@ func (c *checker) binary(e *ast.Binary) (ast.Type, error) {
 		return ast.Invalid, err
 	}
 	switch e.Op {
-	case "+", "-", "<", ">", "<=", ">=":
+	case "+", "-", "*", "/", "%", "<", ">", "<=", ">=":
 		if x != ast.Int || y != ast.Int {
 			return ast.Invalid, errorf(e.Pos, "operator %s needs Int operands, got %s and %s", e.Op, x.String(), y.String())
 		}
-		if e.Op == "+" || e.Op == "-" {
-			return ast.Int, nil
+		switch e.Op {
+		case "<", ">", "<=", ">=":
+			return ast.Bool, nil
 		}
-		return ast.Bool, nil
+		return ast.Int, nil
 	case "&&", "||":
 		if x != ast.Bool || y != ast.Bool {
 			return ast.Invalid, errorf(e.Pos, "operator %s needs Bool operands, got %s and %s", e.Op, x.String(), y.String())

@@ -95,6 +95,14 @@ func TestCompileErrors(t *testing.T) {
 		{"print(1)\xff", "1:9: unexpected invalid UTF-8 byte 0xFF"},
 		{"x := print(1)", "1:6: print(...) cannot be used as a value"},
 		{"VAR x Float", `1:7: unexpected "Float", expected type Int or Bool`},
+		// Phase 2: * / % (ADR 0004).
+		{"print(TRUE * 2)", "1:12: operator * needs Int operands, got Bool and Int"},
+		{"print(3037000500 * 3037000500)", "1:18: constant integer overflow"},
+		{"print((0 - 9223372036854775807 - 1) / -1)", "1:37: constant integer overflow"},
+		{"print(1 / 0)", "1:9: integer division by zero"},
+		{"x := 5᛬print(x % (2 - 2))", "1:16: integer division by zero"},
+		{"x := 5᛬print(x / x * 0 % (3 - 3))", "1:24: integer division by zero"},
+		{"print(1 */ 2)", `1:10: unexpected "/", expected an expression`},
 		// Phase 2: blocks, IF, FOR and scopes.
 		{"IF 1 { print(1) }", "1:4: IF condition must be Bool, got Int"},
 		{"FOR 1 - 1 { BREAK }", "1:7: FOR condition must be Bool, got Int"},

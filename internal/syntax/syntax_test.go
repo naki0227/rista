@@ -48,6 +48,8 @@ func TestFormat(t *testing.T) {
 		{"print(!(a && b) || c == (d != e))", "print(!(a && b) || c == (d != e))᛬\n"},
 		{"VAR x Int᛬VAR b Bool = TRUE᛬y := x᛬x = 1", "VAR x Int᛬\nVAR b Bool = TRUE᛬\ny := x᛬\nx = 1᛬\n"},
 		{"IF a{print(1)}ELSE IF b{}ELSE{x=1᛬{}}᛬print(2)", "IF a {\n    print(1)᛬\n} ELSE IF b {} ELSE {\n    x = 1᛬\n    {}\n}\nprint(2)᛬\n"},
+		{"print(a+b*c-(d-e)/f%(g*h))", "print(a + b * c - (d - e) / f % (g * h))᛬\n"},
+		{"print((a*b)*c - -a*-b)", "print(a * b * c - -a * -b)᛬\n"},
 		{"FOR{FOR i<3{BREAK᛬CONTINUE}}", "FOR {\n    FOR i < 3 {\n        BREAK᛬\n        CONTINUE᛬\n    }\n}\n"},
 	}
 	for _, tt := range tests {
