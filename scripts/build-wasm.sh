@@ -38,7 +38,7 @@ case "${1-tinygo}" in
 esac
 
 cp "$shim" "$out/wasm_exec.js"
-cp web/app.mjs web/wasm.mjs "$out/"
+cp web/app.mjs web/wasm.mjs web/circle.mjs "$out/"
 sed -e "s/@EDITION@/$edition/g" \
     -e "s/@OTHER_EDITION@/$other_edition/g" \
     -e "s/@OTHER_HOST@/$other_host/g" web/index.html > "$out/index.html"
