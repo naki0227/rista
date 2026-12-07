@@ -1,19 +1,17 @@
 // Package spatial lowers recognized magic-circle data to the common AST.
 //
-// Phase 1 supports one circle: its statements are written along the
-// circumference and read clockwise from the start marker ᛭ (see
-// specification/spatial-grammar.md). Geometry decides only the reading order;
-// each segment's text is parsed with the linear statement grammar, so the
-// result is the same AST the linear front end produces.
+// Statements are written along a circle's circumference and read clockwise
+// from its start marker ᛭; a circle drawn inside another is a block of the
+// outer one (see specification/spatial-grammar.md). Geometry decides only
+// the reading order and the nesting; each segment's text is parsed with the
+// linear grammar, so the result is the same AST the linear front end
+// produces.
 package spatial
 
 import (
 	"math"
 	"sort"
 	"strconv"
-
-	"github.com/naki0227/rista/internal/ast"
-	"github.com/naki0227/rista/internal/syntax"
 )
 
 // Point is a position in a y-down plane (as in SVG), so increasing angle
@@ -28,8 +26,10 @@ type Segment struct {
 	Text string
 }
 
-// Circle is a recognized circle with its start marker and segments.
+// Circle is a recognized circle with its start marker and segments. ID
+// names it in diagnostics; it may be empty for a diagram of one circle.
 type Circle struct {
+	ID       string
 	Center   Point
 	Radius   float64
 	Start    Point
@@ -48,15 +48,19 @@ const (
 
 // Error is a geometric or structural problem in circle data.
 type Error struct {
-	ID  string // segment ID, or "" for the circle itself
-	Msg string
+	ID     string // segment ID, or "" for a circle
+	Circle string // circle ID when ID is ""; may be empty
+	Msg    string
 }
 
 func (e *Error) Error() string {
-	if e.ID == "" {
-		return "circle: " + e.Msg
+	switch {
+	case e.ID != "":
+		return "segment " + e.ID + ": " + e.Msg
+	case e.Circle != "":
+		return "circle " + e.Circle + ": " + e.Msg
 	}
-	return "segment " + e.ID + ": " + e.Msg
+	return "circle: " + e.Msg
 }
 
 func finite(vs ...float64) bool {
@@ -103,30 +107,37 @@ func deg(rad float64) string {
 	return strconv.Itoa(tenths/10) + "." + strconv.Itoa(tenths%10) + "°"
 }
 
-// Order validates the geometry and returns the segments in reading order.
-func Order(c Circle) ([]Segment, error) {
+// item is a segment or a child circle placed on a circle's reading order.
+type item struct {
+	seg   *Segment
+	child *node
+	angle float64
+	name  string // for diagnostics: "segment s1" or "circle c2"
+}
+
+// check validates the circle's own geometry.
+func (c Circle) check() error {
 	if !finite(c.Center.X, c.Center.Y, c.Radius, c.Start.X, c.Start.Y) || c.Radius <= 0 {
-		return nil, &Error{Msg: "centre, radius and start marker must be finite and the radius positive"}
+		return &Error{Circle: c.ID, Msg: "centre, radius and start marker must be finite and the radius positive"}
 	}
 	if !c.onCircle(c.Start) {
-		return nil, &Error{Msg: "start marker ᛭ is not on the circumference"}
+		return &Error{Circle: c.ID, Msg: "start marker ᛭ is not on the circumference"}
 	}
-	if len(c.Segments) == 0 {
-		return nil, &Error{Msg: "no statements on the circumference"}
-	}
+	return nil
+}
 
-	type placed struct {
-		seg   Segment
-		angle float64
-	}
-	seen := map[string]bool{}
-	order := make([]placed, 0, len(c.Segments))
-	for _, s := range c.Segments {
+// order validates the segments of n and returns them with n's child
+// circles in reading order.
+func (n *node) order(seen map[string]bool) ([]item, error) {
+	c := n.circle
+	items := make([]item, 0, len(c.Segments)+len(n.children))
+	for i := range c.Segments {
+		s := &c.Segments[i]
 		if !validID(s.ID) {
 			return nil, &Error{Msg: "segment IDs must be 1-64 characters of A-Z, a-z, 0-9, '-' or '_'"}
 		}
 		if seen[s.ID] {
-			return nil, &Error{ID: s.ID, Msg: "duplicate segment ID"}
+			return nil, &Error{ID: s.ID, Msg: "duplicate segment or circle ID"}
 		}
 		seen[s.ID] = true
 		if !finite(s.At.X, s.At.Y) {
@@ -135,36 +146,30 @@ func Order(c Circle) ([]Segment, error) {
 		if !c.onCircle(s.At) {
 			return nil, &Error{ID: s.ID, Msg: "anchor is not on the circumference"}
 		}
-		a := clockwise(c.Center, c.Start, s.At)
-		if a < MinAngleGap || a > 2*math.Pi-MinAngleGap {
-			return nil, &Error{ID: s.ID, Msg: "anchor is within " + deg(MinAngleGap) + " of the start marker, so its order is ambiguous"}
-		}
-		order = append(order, placed{s, a})
+		items = append(items, item{seg: s, angle: clockwise(c.Center, c.Start, s.At), name: "segment " + s.ID})
 	}
-	sort.SliceStable(order, func(i, j int) bool { return order[i].angle < order[j].angle })
-	segs := make([]Segment, len(order))
-	for i, p := range order {
-		if i > 0 && p.angle-order[i-1].angle < MinAngleGap {
-			return nil, &Error{ID: p.seg.ID, Msg: "anchor is within " + deg(MinAngleGap) + " of segment " + order[i-1].seg.ID + ", so their order is ambiguous"}
+	for _, ch := range n.children {
+		// A child at the centre has no direction, so no place in the order.
+		if math.Hypot(ch.circle.Center.X-c.Center.X, ch.circle.Center.Y-c.Center.Y) < RadiusTolerance*c.Radius {
+			return nil, &Error{Circle: ch.circle.ID, Msg: "centre is too close to the centre of circle " + c.ID + ", so its place in the order is ambiguous"}
 		}
-		segs[i] = p.seg
+		items = append(items, item{child: ch, angle: clockwise(c.Center, c.Start, ch.circle.Center), name: "circle " + ch.circle.ID})
 	}
-	return segs, nil
+	sort.SliceStable(items, func(i, j int) bool { return items[i].angle < items[j].angle })
+	for i, it := range items {
+		if it.angle < MinAngleGap || it.angle > 2*math.Pi-MinAngleGap {
+			return nil, itemError(it, "is within "+deg(MinAngleGap)+" of the start marker, so its order is ambiguous")
+		}
+		if i > 0 && it.angle-items[i-1].angle < MinAngleGap {
+			return nil, itemError(it, "is within "+deg(MinAngleGap)+" of "+items[i-1].name+", so their order is ambiguous")
+		}
+	}
+	return items, nil
 }
 
-// Lower validates the circle and returns its program.
-func Lower(c Circle) (*ast.Program, error) {
-	segs, err := Order(c)
-	if err != nil {
-		return nil, err
+func itemError(it item, msg string) error {
+	if it.seg != nil {
+		return &Error{ID: it.seg.ID, Msg: "anchor " + msg}
 	}
-	prog := &ast.Program{}
-	for _, s := range segs {
-		stmt, err := syntax.ParseStmt(s.ID, s.Text)
-		if err != nil {
-			return nil, err
-		}
-		prog.Stmts = append(prog.Stmts, stmt)
-	}
-	return prog, nil
+	return &Error{Circle: it.child.circle.ID, Msg: "centre " + msg}
 }

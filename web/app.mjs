@@ -1,5 +1,5 @@
 import { loadRista } from "./wasm.mjs";
-import { renderCircle, sampleCircle } from "./circle.mjs";
+import { renderCircle, sampleCircle, sampleNested } from "./circle.mjs";
 
 const form = document.querySelector("#program");
 const button = form.querySelector("button");
@@ -31,8 +31,13 @@ function parseCircle() {
   }
 }
 
-circleSource.value = JSON.stringify(sampleCircle, null, 2);
-renderCircle(circlePreview, sampleCircle);
+function loadSample(sample) {
+  circleSource.value = JSON.stringify(sample, null, 2);
+  renderCircle(circlePreview, sample);
+}
+loadSample(sampleCircle);
+document.querySelector("#sample-single").addEventListener("click", () => loadSample(sampleCircle));
+document.querySelector("#sample-nested").addEventListener("click", () => loadSample(sampleNested));
 circleSource.addEventListener("input", () => {
   const { circle } = parseCircle();
   if (circle) renderCircle(circlePreview, circle);

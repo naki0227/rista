@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/naki0227/rista/internal/ast"
 )
 
 var update = flag.Bool("update", false, "rewrite testdata/*.cpp.golden")
@@ -206,5 +208,15 @@ func TestDepthLimit(t *testing.T) {
 	out, err := c.Run()
 	if out != "0\n" || err == nil || !strings.Contains(err.Error(), "evaluation depth limit exceeded (more than 1500 nested blocks and expressions; recursion too deep)") {
 		t.Errorf("got %q, %v", out, err)
+	}
+}
+
+// Front ends other than the linear parser may build any AST; the checker
+// still rejects a function inside a block.
+func TestCheckRejectsNestedFunc(t *testing.T) {
+	fn := &ast.FuncDecl{Name: "f", Body: &ast.Block{}}
+	prog := &ast.Program{Stmts: []ast.Stmt{&ast.Block{Stmts: []ast.Stmt{fn}}}}
+	if _, err := CompileAST(prog); err == nil || !strings.Contains(err.Error(), "FUNC is only allowed at the top level") {
+		t.Errorf("error = %v", err)
 	}
 }

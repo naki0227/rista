@@ -23,11 +23,11 @@ func main() {
 		if len(args) != 1 {
 			return map[string]any{"error": "expected one circle object"}
 		}
-		circle, err := circleFromJS(args[0])
+		diagram, err := diagramFromJS(args[0])
 		if err != nil {
 			return map[string]any{"error": err.Error()}
 		}
-		prog, err := spatial.Lower(circle)
+		prog, err := spatial.LowerDiagram(diagram)
 		if err != nil {
 			return map[string]any{"error": err.Error()}
 		}
