@@ -1,6 +1,6 @@
 # Phase 2 実装済みの範囲（試作）
 
-2026-12-07 時点で `internal/` に実装済みの範囲。[phase1.md](phase1.md) に追加する部分だけを書く。試作であり、正式な言語仕様ではない。字句・構文は `syntax.ebnf` の草案（`If`・`For`・`Block`・`Multiplicative`）に従う。入れ子の魔法陣と文字列は後続の作業で扱う。
+2026-12-07 時点で `internal/` に実装済みの範囲。[phase1.md](phase1.md) に追加する部分だけを書く。試作であり、正式な言語仕様ではない。字句・構文は `syntax.ebnf` の草案（`If`・`For`・`Block`・`Multiplicative`）に従う。入れ子の魔法陣は [spatial-grammar.md](spatial-grammar.md)、文字列・標準入力・配列は下の各節を参照。
 
 ## 字句
 
@@ -129,7 +129,7 @@ Go インタプリタ（WASM 版・CLI の `run`）は、ページや端末が�
 | `FOR` の反復回数（実行全体の合計） | 1,000,000 | `iteration limit exceeded (more than 1000000 FOR iterations)`（`FOR` の位置） |
 | 標準出力 | 1 MiB | `output limit exceeded (more than 1048576 bytes)`（`print` の位置） |
 | 評価中のブロック・式の入れ子（関数呼び出しをまたいで合計） | 1,200 | `evaluation depth limit exceeded (more than 1200 nested blocks and expressions; recursion too deep)` |
-| 作る配列の要素（実行全体の合計。`fill`・`push`・`copy`・リテラル） | 16,777,216 | `array limit exceeded (more than 16777216 elements made in one run)` |
+| 作る配列の要素（実行全体の合計。`fill`・`push`・`copy`・リテラル・`VAR`。配列を1つ作るごとに、要素とは別に8と数える） | 16,777,216 | `array limit exceeded (more than 16777216 elements made in one run)` |
 | `+` が作る文字列（実行全体の合計、UTF-8 のバイト数） | 16 MiB | `string limit exceeded (strings made by + total more than 16777216 bytes in one run)`（`+` の位置） |
 
 評価の深さの上限は再帰の深さの上限でもある。`fact(n)` のような単純な再帰でおよそ400段まで（1段で3つ数える）。TinyGo 版は、Node 24（V8 の Liftoff）で、入れ子の呼び出しを重ねる再帰が約1900段、単純な再帰が約2500段で、V8 のネイティブスタックがあふれた（配列の追加後の実測。追加前は約3000段）。そのため上限を1500から1200に下げ、約1.6倍の余裕を残した（[作業報告](../docs/work-logs/2026-12-07-arrays.md)）。Float の追加後は、入れ子の呼び出しで約1,790段（余裕約1.5倍）、単純な再帰で約2,390段（約2.0倍）だった（[作業報告](../docs/work-logs/2026-12-07-float.md)）。
@@ -142,4 +142,4 @@ Rista のブロックは C++ のブロックに、`IF` は `if`／`else` に下�
 
 ## 魔法陣
 
-円周上の文のテキストは線形の文法で1文として読むので、`IF x { print(1) }` のような制御文も1つの文として書ける。入れ子の円（子スコープ）と三角形などの図形は未対応で、後続の作業で扱う。
+円周上の文のテキストは線形の文法で1文として読むので、`IF x { print(1) }` のような制御文も1つの文として書ける。入れ子の円（子スコープ）は実装済みで、[spatial-grammar.md](spatial-grammar.md) の Phase 2 の節に書いた。反復の経路と三角形などの図形は未対応で、後続の作業で扱う。
