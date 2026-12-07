@@ -30,7 +30,7 @@ type Info struct {
 var predeclared = map[string]bool{"print": true}
 
 // Check type-checks prog. Each block opens a scope. It fills in the type of `:=`
-// declarations. Integer semantics follow ADR 0004 (proposed, option A):
+// declarations. Integer semantics follow ADR 0004 (option A, accepted):
 // Int is a signed 64-bit integer, literals range over 0..2^63-1, and a
 // constant expression that leaves the Int range is a compile-time error.
 func Check(prog *ast.Program) (*Info, error) {
