@@ -31,21 +31,28 @@ func (m *machine) loop(s *ast.For) (flow, error) {
 }
 
 // call evaluates the arguments left to right and runs the function body in
-// a fresh scope chain holding only the parameters.
+// a new frame holding only the parameters. Arguments are pushed without a
+// name while the others are evaluated, so they cannot hide a variable of the
+// caller; they are named once all are known.
 func (m *machine) call(e *ast.Call) (value, error) {
 	d := m.info.Funcs[e.Name]
-	params := make(map[string]value, len(d.Params))
-	for i, a := range e.Args {
+	base := len(m.vars)
+	for _, a := range e.Args {
 		v, err := m.expr(a)
 		if err != nil {
+			m.vars = m.vars[:base]
 			return value{}, err
 		}
-		params[d.Params[i].Name] = v
+		m.vars = append(m.vars, binding{v: v})
 	}
-	saved := m.scopes
-	m.scopes = []map[string]value{params}
+	for i, p := range d.Params {
+		m.vars[base+i].name = p.Name
+	}
+	saved := m.frame
+	m.frame = base
 	_, err := m.block(d.Body.Stmts)
-	m.scopes = saved
+	m.frame = saved
+	m.vars = m.vars[:base]
 	v := m.ret
 	m.ret = value{}
 	return v, err

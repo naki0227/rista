@@ -50,6 +50,14 @@ func RunLimited(prog *ast.Program, info *check.Info, limits Limits) (string, err
 	return m.out.String(), err
 }
 
+// binding is one variable. Blocks and calls push bindings on one stack
+// and cut it back when they end, so running a block or a call allocates
+// nothing once the stack has grown (the TinyGo GC is simple and slow).
+type binding struct {
+	name string
+	v    value
+}
+
 // value holds an Int or a Bool; the checker guarantees which.
 type value struct {
 	i int64
@@ -58,7 +66,8 @@ type value struct {
 
 type machine struct {
 	info       *check.Info
-	scopes     []map[string]value // innermost last
+	vars       []binding // variables in scope, innermost last
+	frame      int       // index in vars where the current function's variables start
 	out        strings.Builder
 	limits     Limits
 	iterations int
@@ -83,25 +92,30 @@ func (m *machine) block(stmts []ast.Stmt) (flow, error) {
 			return normal, err
 		}
 	}
-	m.scopes = append(m.scopes, map[string]value{})
+	mark := len(m.vars)
 	f, err := normal, error(nil)
 	for _, s := range stmts {
 		if f, err = m.stmt(s); f != normal || err != nil {
 			break
 		}
 	}
-	m.scopes = m.scopes[:len(m.scopes)-1]
+	m.vars = m.vars[:mark]
 	if len(stmts) > 0 {
 		m.depth--
 	}
 	return f, err
 }
 
-// lookup returns the scope that declares name; the checker guarantees one.
-func (m *machine) lookup(name string) map[string]value {
-	for i := len(m.scopes) - 1; ; i-- {
-		if _, ok := m.scopes[i][name]; ok {
-			return m.scopes[i]
+// lookup returns the variable called name in the current function (or
+// at the top level); the checker guarantees one. Shadowing is not allowed,
+// so the first match from the end is the only one.
+func (m *machine) lookup(name string) *value {
+	for i := len(m.vars) - 1; ; i-- {
+		if i < m.frame {
+			panic("interp: undefined variable " + name)
+		}
+		if m.vars[i].name == name {
+			return &m.vars[i].v
 		}
 	}
 }
@@ -116,13 +130,13 @@ func (m *machine) stmt(s ast.Stmt) (flow, error) {
 				return normal, err
 			}
 		}
-		m.scopes[len(m.scopes)-1][s.Name] = v
+		m.vars = append(m.vars, binding{s.Name, v})
 	case *ast.Assign:
 		v, err := m.expr(s.Value)
 		if err != nil {
 			return normal, err
 		}
-		m.lookup(s.Name)[s.Name] = v
+		*m.lookup(s.Name) = v
 	case *ast.Print:
 		v, err := m.expr(s.Value)
 		if err != nil {
@@ -195,7 +209,7 @@ func (m *machine) eval(e ast.Expr) (value, error) {
 	case *ast.BoolLit:
 		return value{b: e.Value}, nil
 	case *ast.Ident:
-		return m.lookup(e.Name)[e.Name], nil
+		return *m.lookup(e.Name), nil
 	case *ast.Unary:
 		x, err := m.expr(e.X)
 		if err != nil {
