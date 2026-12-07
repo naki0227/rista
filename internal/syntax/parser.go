@@ -17,28 +17,54 @@ type Error struct {
 func (e *Error) Error() string { return e.Pos.String() + ": " + e.Msg }
 
 type parser struct {
-	lex   *Lexer
-	tok   Token
-	depth int
+	lex     *Lexer
+	tok     Token
+	depth   int              // enclosing blocks, parentheses and unary operators
+	heights map[ast.Expr]int // height of each parsed expression; 0 if absent
 }
 
 // maxDepth bounds the nesting of blocks, parentheses and operators so
 // that the recursive parser, checker, interpreter and C++ generator cannot
 // exhaust the stack (the TinyGo WASM build has a small fixed stack).
+//
+// The parser's own recursion is bounded by depth (enter). A chain of binary
+// operators is parsed by a loop but builds a deep tree, so the tree itself
+// is measured: every expression has a height (a binary operator, unary
+// operator or pair of parentheses is one more than its tallest operand), and
+// depth plus the height of any expression must stay within maxDepth. Chains
+// at different precedence levels and parenthesised operands therefore add
+// up, while sibling operands do not.
 const maxDepth = 200
+
+const tooDeep = "nesting is too deep (more than 200 levels of blocks, parentheses or operators)"
 
 func (p *parser) enter() error {
 	p.depth++
 	if p.depth > maxDepth {
-		return &Error{Pos: p.tok.Pos, Msg: "nesting is too deep (more than 200 levels of blocks, parentheses or operators)"}
+		return &Error{Pos: p.tok.Pos, Msg: tooDeep}
 	}
+	return nil
+}
+
+// grow records that e is one level above its tallest operand and checks
+// the limit at pos.
+func (p *parser) grow(e ast.Expr, pos ast.Pos, operands ...ast.Expr) error {
+	h := 0
+	for _, x := range operands {
+		h = max(h, p.heights[x])
+	}
+	h++
+	if p.depth+h > maxDepth {
+		return &Error{Pos: pos, Msg: tooDeep}
+	}
+	p.heights[e] = h
 	return nil
 }
 
 func (p *parser) leave() { p.depth-- }
 
 func newParser(unit, src string) *parser {
-	p := &parser{lex: NewLexer(unit, src)}
+	p := &parser{lex: NewLexer(unit, src), heights: map[ast.Expr]int{}}
 	p.next()
 	return p
 }
@@ -103,25 +129,21 @@ func (p *parser) binary(level int) (ast.Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	// A chain such as 1 + 1 + 1 builds a left-deep tree, so each operator
-	// counts as one level of nesting.
-	chain := 0
 	for {
 		op, ok := p.matchOp(binaryLevels[level])
 		if !ok {
-			p.depth -= chain
 			return x, nil
 		}
-		if err := p.enter(); err != nil {
-			return nil, err
-		}
-		chain++
 		p.next()
 		y, err := p.binary(level + 1)
 		if err != nil {
 			return nil, err
 		}
-		x = &ast.Binary{Pos: op.Pos, Op: op.Text, X: x, Y: y}
+		b := &ast.Binary{Pos: op.Pos, Op: op.Text, X: x, Y: y}
+		if err := p.grow(b, op.Pos, x, y); err != nil {
+			return nil, err
+		}
+		x = b
 	}
 }
 
@@ -145,7 +167,8 @@ func (p *parser) unary() (ast.Expr, error) {
 		if err != nil {
 			return nil, err
 		}
-		return &ast.Unary{Pos: op.Pos, Op: op.Text, X: x}, nil
+		u := &ast.Unary{Pos: op.Pos, Op: op.Text, X: x}
+		return u, p.grow(u, op.Pos, x)
 	}
 	return p.primary()
 }
@@ -184,6 +207,8 @@ func (p *parser) primary() (ast.Expr, error) {
 			return nil, err
 		}
 		p.leave()
+		// Parentheses leave no node; count them on the expression inside.
+		p.heights[x] = p.heights[x] + 1
 		return x, nil
 	}
 	return nil, p.unexpected("an expression")

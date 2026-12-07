@@ -99,5 +99,5 @@ func (p *parser) callArgs(name Token) (*ast.Call, error) {
 	}
 	p.leave()
 	p.next() // ")"
-	return call, nil
+	return call, p.grow(call, name.Pos, call.Args...)
 }
