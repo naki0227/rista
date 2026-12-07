@@ -26,3 +26,18 @@ func TestScopes(t *testing.T) {
 		}
 	}
 }
+
+// TestErrorInArgument stops at a runtime error raised while arguments are
+// being pushed, with the output so far and the right position. A runtime
+// error ends the run, so the variable stack is not used afterwards.
+func TestErrorInArgument(t *testing.T) {
+	src := "FUNC g(n Int) Int { RETURN 10 / n }᛬ FUNC f(a Int᛫ b Int) Int { RETURN a + b }᛬ x := 7᛬ print(f(x᛫ g(x)))᛬ print(f(1᛫ g(0)))᛬ print(x)"
+	c, err := compiler.Compile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := c.Run()
+	if out != "8\n" || err == nil || err.Error() != "1:31: integer division by zero" {
+		t.Errorf("got %q, %v", out, err)
+	}
+}
