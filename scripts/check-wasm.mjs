@@ -54,6 +54,11 @@ async function checkVariant(directory) {
       [`FUNC fact(n Int) Int { IF n <= 1 { RETURN 1 }${sep} RETURN n * fact(n - 1) }${sep} print(fact(20))`, { output: "2432902008176640000\n" }],
       [`FUNC f(a Int\u16eb b Bool) { IF b { print(a) } }${sep} f(7\u16eb TRUE)${sep} f(8\u16eb FALSE)`, { output: "7\n" }],
       [`FUNC f() {}${sep} print(f())`, { error: "1:20: f(...) has no value" }],
+      // A recursion that needs no FOR stops at the call limit instead of running for days.
+      [`FUNC f(n Int) Int { IF n == 0 { RETURN 1 }${sep} RETURN f(n - 1) + f(n - 1) }${sep} print(f(8))${sep} print(f(40))`, {
+        output: "256\n",
+        error: "1:52: call limit exceeded (more than 1000000 function calls; a sort counts as several calls)",
+      }],
       // Recursion of every shape must stop with a diagnostic, not overflow the TinyGo or V8 stack.
       [`FUNC d(n Int) Int { RETURN e(e(e(e(e(e(e(e(d(n - 1))))))))) }${sep} FUNC e(x Int) Int { RETURN x }${sep} print(d(1))`, {
         output: "",
