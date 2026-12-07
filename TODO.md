@@ -13,8 +13,8 @@
 | 一部完了 | CI整備 | GitHub Actions に `tools/check.sh`（gofmt/vet/test/build・TinyGo と標準 Go の WASM 一致）、race、生成 C++ のコンパイル実行を追加。初回の Actions 実行結果と main の必須チェック設定は [CI 作業報告](docs/work-logs/2026-12-07-ci.md) から確認 |
 | 未着手 | 文字・語彙・数詞の調査 | 原義、時代、出典、確定状態、衝突検査 |
 | 未着手 | 空間文法とレイアウトの縦切り | 短い魔法陣と対応テキスト、回転・ネスト、同値性 |
-| 着手 | Lexer・Parser・型検査 | 正常/異常/境界・未定義/型不一致のテスト。現行の1文を手書きの字句・構文解析に置換済み（[作業報告](docs/work-logs/2026-12-07-handwritten-parser.md)）。式・変数・型検査は整数の意味の判断待ち |
-| 未着手 | C++コード生成 | コンパイル実行、ゴールデンテスト、安全な生成 |
+| 一部完了 | Lexer・Parser・型検査 | Phase 1 の線形の縦切り（Int/Bool、変数、+ -、比較、論理、print、位置つき診断、型検査）を実装。仕様は [phase1.md](specification/phase1.md)。関数・if/for は Phase 2 |
+| 一部完了 | C++コード生成 | Phase 1 の範囲で検査付き生成、ゴールデン6件と乱択差分テストで Go インタプリタと一致。[作業報告](docs/work-logs/2026-12-07-phase1-linear.md) |
 | 未着手 | クラス・配列 | オブジェクトモデルと配列境界、固定レイアウト |
 | 未着手 | エディタ・formatter | 手書き補助、入力、Undo、意味保存テスト |
 | 未着手 | 認識とデバッグ | 誤認識修正、ID対応、ステップ表示 |

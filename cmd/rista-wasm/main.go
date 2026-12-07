@@ -3,7 +3,6 @@
 package main
 
 import (
-	"strconv"
 	"syscall/js"
 
 	"github.com/naki0227/rista/internal/compiler"
@@ -14,11 +13,15 @@ func main() {
 		if len(args) != 1 || args[0].Type() != js.TypeString {
 			return map[string]any{"error": "expected a source string"}
 		}
-		program, err := compiler.Parse(args[0].String())
+		program, err := compiler.Compile(args[0].String())
 		if err != nil {
 			return map[string]any{"error": err.Error()}
 		}
-		return map[string]any{"output": strconv.FormatInt(program.Evaluate(), 10)}
+		output, err := program.Run()
+		if err != nil {
+			return map[string]any{"output": output, "error": err.Error()}
+		}
+		return map[string]any{"output": output}
 	})
 	js.Global().Set("ristaEvaluate", evaluate)
 	select {}

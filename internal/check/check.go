@@ -1,0 +1,198 @@
+// Package check type-checks the common AST and records the facts that the
+// interpreter and the C++ generator share: expression types and literal
+// values.
+package check
+
+import (
+	"math"
+	"strconv"
+	"strings"
+
+	"github.com/naki0227/rista/internal/ast"
+)
+
+// Error is a type or name error at a source position.
+type Error struct {
+	Pos ast.Pos
+	Msg string
+}
+
+func (e *Error) Error() string { return e.Pos.String() + ": " + e.Msg }
+
+// Info holds the results of checking a program.
+type Info struct {
+	Types map[ast.Expr]ast.Type
+	Ints  map[*ast.IntLit]int64
+}
+
+// Predeclared names that a program may not declare.
+var predeclared = map[string]bool{"print": true}
+
+// Check type-checks prog in a single scope. It fills in the type of `:=`
+// declarations. Integer semantics follow ADR 0004 (proposed, option A):
+// Int is a signed 64-bit integer, literals range over 0..2^63-1, and a
+// constant expression that leaves the Int range is a compile-time error.
+func Check(prog *ast.Program) (*Info, error) {
+	c := &checker{
+		info:  &Info{Types: map[ast.Expr]ast.Type{}, Ints: map[*ast.IntLit]int64{}},
+		scope: map[string]ast.Type{},
+	}
+	for _, s := range prog.Stmts {
+		if err := c.stmt(s); err != nil {
+			return nil, err
+		}
+	}
+	return c.info, nil
+}
+
+type checker struct {
+	info  *Info
+	scope map[string]ast.Type
+}
+
+// errorf substitutes args for successive %s verbs. It avoids package fmt,
+// which would add reflection to the TinyGo WASM build.
+func errorf(pos ast.Pos, format string, args ...string) error {
+	var b strings.Builder
+	for {
+		i := strings.Index(format, "%s")
+		if i < 0 || len(args) == 0 {
+			b.WriteString(format)
+			return &Error{Pos: pos, Msg: b.String()}
+		}
+		b.WriteString(format[:i])
+		b.WriteString(args[0])
+		format, args = format[i+2:], args[1:]
+	}
+}
+
+func (c *checker) stmt(s ast.Stmt) error {
+	switch s := s.(type) {
+	case *ast.VarDecl:
+		if predeclared[s.Name] {
+			return errorf(s.NamePos, "%s is predeclared and cannot be declared", s.Name)
+		}
+		if _, ok := c.scope[s.Name]; ok {
+			return errorf(s.NamePos, "%s is already declared", s.Name)
+		}
+		if s.Init != nil {
+			t, err := c.typedExpr(s.Init)
+			if err != nil {
+				return err
+			}
+			if s.Inferred {
+				s.Type = t
+			} else if t != s.Type {
+				return errorf(s.Init.ExprPos(), "cannot initialize %s (%s) with a %s value", s.Name, s.Type.String(), t.String())
+			}
+		}
+		c.scope[s.Name] = s.Type
+	case *ast.Assign:
+		want, ok := c.scope[s.Name]
+		if !ok {
+			return errorf(s.Pos, "undefined: %s", s.Name)
+		}
+		t, err := c.typedExpr(s.Value)
+		if err != nil {
+			return err
+		}
+		if t != want {
+			return errorf(s.Value.ExprPos(), "cannot assign a %s value to %s (%s)", t.String(), s.Name, want.String())
+		}
+	case *ast.Print:
+		_, err := c.typedExpr(s.Value)
+		return err
+	default:
+		panic("check: unknown statement")
+	}
+	return nil
+}
+
+// typedExpr checks e and verifies that its constant Int subexpressions stay
+// in range.
+func (c *checker) typedExpr(e ast.Expr) (ast.Type, error) {
+	t, err := c.expr(e)
+	if err != nil {
+		return ast.Invalid, err
+	}
+	if _, _, err := c.constant(e); err != nil {
+		return ast.Invalid, err
+	}
+	return t, nil
+}
+
+func (c *checker) expr(e ast.Expr) (ast.Type, error) {
+	t, err := c.exprType(e)
+	if err == nil {
+		c.info.Types[e] = t
+	}
+	return t, err
+}
+
+func (c *checker) exprType(e ast.Expr) (ast.Type, error) {
+	switch e := e.(type) {
+	case *ast.IntLit:
+		v, err := strconv.ParseInt(e.Digits, 10, 64)
+		if err != nil {
+			return ast.Invalid, errorf(e.Pos, "integer literal %s exceeds the Int range (0 to %s)", e.Digits, strconv.FormatInt(math.MaxInt64, 10))
+		}
+		c.info.Ints[e] = v
+		return ast.Int, nil
+	case *ast.BoolLit:
+		return ast.Bool, nil
+	case *ast.Ident:
+		t, ok := c.scope[e.Name]
+		if !ok {
+			return ast.Invalid, errorf(e.Pos, "undefined: %s", e.Name)
+		}
+		return t, nil
+	case *ast.Unary:
+		x, err := c.expr(e.X)
+		if err != nil {
+			return ast.Invalid, err
+		}
+		want := ast.Int
+		if e.Op == "!" {
+			want = ast.Bool
+		}
+		if x != want {
+			return ast.Invalid, errorf(e.Pos, "operator %s needs a %s operand, got %s", e.Op, want.String(), x.String())
+		}
+		return want, nil
+	case *ast.Binary:
+		return c.binary(e)
+	}
+	panic("check: unknown expression")
+}
+
+func (c *checker) binary(e *ast.Binary) (ast.Type, error) {
+	x, err := c.expr(e.X)
+	if err != nil {
+		return ast.Invalid, err
+	}
+	y, err := c.expr(e.Y)
+	if err != nil {
+		return ast.Invalid, err
+	}
+	switch e.Op {
+	case "+", "-", "<", ">", "<=", ">=":
+		if x != ast.Int || y != ast.Int {
+			return ast.Invalid, errorf(e.Pos, "operator %s needs Int operands, got %s and %s", e.Op, x.String(), y.String())
+		}
+		if e.Op == "+" || e.Op == "-" {
+			return ast.Int, nil
+		}
+		return ast.Bool, nil
+	case "&&", "||":
+		if x != ast.Bool || y != ast.Bool {
+			return ast.Invalid, errorf(e.Pos, "operator %s needs Bool operands, got %s and %s", e.Op, x.String(), y.String())
+		}
+		return ast.Bool, nil
+	case "==", "!=":
+		if x != y {
+			return ast.Invalid, errorf(e.Pos, "operator %s needs operands of the same type, got %s and %s", e.Op, x.String(), y.String())
+		}
+		return ast.Bool, nil
+	}
+	panic("check: unknown binary operator " + e.Op)
+}

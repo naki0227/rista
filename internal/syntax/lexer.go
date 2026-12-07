@@ -1,0 +1,135 @@
+// Package syntax reads Rista's linear notation into the common AST and
+// formats the AST back to canonical linear text.
+package syntax
+
+import (
+	"unicode/utf8"
+
+	"github.com/naki0227/rista/internal/ast"
+)
+
+// Kind classifies a token.
+type Kind int
+
+const (
+	EOF Kind = iota
+	Illegal
+	Ident
+	Int
+	Op       // operators and punctuation, see Token.Text
+	StmtEnd  // ᛬ (U+16EC), the statement separator
+	KwVar    // VAR
+	KwTrue   // TRUE
+	KwFalse  // FALSE
+	TypeName // Int, Bool
+)
+
+// StmtSep is the statement separator rune of the linear notation.
+const StmtSep = '᛬'
+
+var keywords = map[string]Kind{
+	"VAR":   KwVar,
+	"TRUE":  KwTrue,
+	"FALSE": KwFalse,
+	"Int":   TypeName,
+	"Bool":  TypeName,
+}
+
+// Token is a lexeme and where it starts.
+type Token struct {
+	Kind Kind
+	Text string
+	Pos  ast.Pos
+}
+
+// Lexer splits linear source into tokens. Whitespace is ASCII space, tab, CR
+// and LF only; identifiers are ASCII for now (rune vocabulary comes later).
+type Lexer struct {
+	src       string
+	off       int
+	line, col int
+	unit      string
+}
+
+// NewLexer returns a lexer for src; unit names the source in positions.
+func NewLexer(unit, src string) *Lexer {
+	return &Lexer{src: src, line: 1, col: 1, unit: unit}
+}
+
+func (l *Lexer) pos() ast.Pos { return ast.Pos{Unit: l.unit, Line: l.line, Col: l.col} }
+
+func (l *Lexer) peek(ahead int) byte {
+	if l.off+ahead < len(l.src) {
+		return l.src[l.off+ahead]
+	}
+	return 0
+}
+
+// advance consumes one code point (or one invalid byte) and updates the
+// position.
+func (l *Lexer) advance() {
+	if l.src[l.off] == '\n' {
+		l.off++
+		l.line++
+		l.col = 1
+		return
+	}
+	_, size := utf8.DecodeRuneInString(l.src[l.off:])
+	l.off += size
+	l.col++
+}
+
+func isSpace(c byte) bool { return c == ' ' || c == '\t' || c == '\r' || c == '\n' }
+func isDigit(c byte) bool { return '0' <= c && c <= '9' }
+func isLetter(c byte) bool {
+	return 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || c == '_'
+}
+
+var twoCharOps = [...]string{":=", "==", "!=", "<=", ">=", "&&", "||"}
+
+// Next returns the next token.
+func (l *Lexer) Next() Token {
+	for l.off < len(l.src) && isSpace(l.src[l.off]) {
+		l.advance()
+	}
+	pos := l.pos()
+	start := l.off
+	if start == len(l.src) {
+		return Token{Kind: EOF, Pos: pos}
+	}
+	c := l.src[start]
+	switch {
+	case isDigit(c):
+		for l.off < len(l.src) && isDigit(l.src[l.off]) {
+			l.advance()
+		}
+		return Token{Kind: Int, Text: l.src[start:l.off], Pos: pos}
+	case isLetter(c):
+		for l.off < len(l.src) && (isLetter(l.src[l.off]) || isDigit(l.src[l.off])) {
+			l.advance()
+		}
+		text := l.src[start:l.off]
+		if kind, ok := keywords[text]; ok {
+			return Token{Kind: kind, Text: text, Pos: pos}
+		}
+		return Token{Kind: Ident, Text: text, Pos: pos}
+	}
+	for _, op := range twoCharOps {
+		if c == op[0] && l.peek(1) == op[1] {
+			l.advance()
+			l.advance()
+			return Token{Kind: Op, Text: op, Pos: pos}
+		}
+	}
+	switch c {
+	case '(', ')', '+', '-', '!', '=', '<', '>':
+		l.advance()
+		return Token{Kind: Op, Text: string(c), Pos: pos}
+	}
+	r, size := utf8.DecodeRuneInString(l.src[start:])
+	l.advance()
+	if r == StmtSep {
+		return Token{Kind: StmtEnd, Text: string(r), Pos: pos}
+	}
+	return Token{Kind: Illegal, Text: l.src[start : start+size], Pos: pos}
+}

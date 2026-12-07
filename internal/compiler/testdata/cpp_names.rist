@@ -1,0 +1,10 @@
+int := 1᛬
+class := 2᛬
+main := 3᛬
+_x := 4᛬
+a__b := 5᛬
+t1 := 6᛬
+rista_add := 7᛬
+std := 8᛬
+VAR unused Bool᛬
+print(int + class + main + _x + a__b + t1 + rista_add + std)᛬

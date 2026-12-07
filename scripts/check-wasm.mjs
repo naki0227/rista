@@ -29,14 +29,21 @@ async function checkVariant(directory) {
     const rista = await loadRista(url);
     assert.equal(rista.wasmBytes, wasm.byteLength);
 
+    const sep = "\u16ec";
     const cases = [
-      ["print(7 - 3)", { output: "4" }],
-      ["print(7 - 3);", { error: "expected exactly one print(<integer> - <integer>)" }],
-      ["", { error: "empty input: expected print(<integer> - <integer>)" }],
-      ["print(9223372036854775808 - 0)", { error: "left operand exceeds the signed 64-bit integer range" }],
-      ["print(0 - 9223372036854775808)", { error: "right operand exceeds the signed 64-bit integer range" }],
-      ["print(9223372036854775807 - 0)", { output: "9223372036854775807" }],
-      ["print(0 - 9223372036854775807)", { output: "-9223372036854775807" }],
+      ["print(7 - 3)", { output: "4\n" }],
+      [`x := 40${sep} VAR ok Bool = x + 2 > 41${sep} print(x + 2)${sep} print(ok)`, { output: "42\ntrue\n" }],
+      ["print(7 - 3);", { error: '1:13: unexpected character ";", expected \u16ec or end of input' }],
+      ["", { error: "1:1: empty input: expected a statement such as print(7 - 3)" }],
+      ["print(9223372036854775808 - 0)", { error: "1:7: integer literal 9223372036854775808 exceeds the Int range (0 to 9223372036854775807)" }],
+      ["print(0 - 9223372036854775808)", { error: "1:11: integer literal 9223372036854775808 exceeds the Int range (0 to 9223372036854775807)" }],
+      ["print(9223372036854775807 - 0)", { output: "9223372036854775807\n" }],
+      ["print(-9223372036854775807 - 1)", { output: "-9223372036854775808\n" }],
+      ["print(TRUE + 1)", { error: "1:12: operator + needs Int operands, got Bool and Int" }],
+      [`m := 9223372036854775807${sep} print(m)${sep} print(m + 1)`, {
+        output: "9223372036854775807\n",
+        error: "1:45: integer overflow: the result is outside the Int range",
+      }],
     ];
     let firstRunMs;
     const results = cases.map(([source, expected], index) => {
@@ -49,7 +56,7 @@ async function checkVariant(directory) {
     const iterations = 1000;
     const start = performance.now();
     for (let i = 0; i < iterations; i++) {
-      assert.equal(rista.run("print(7 - 3)").output, "4");
+      assert.equal(rista.run("print(7 - 3)").output, "4\n");
     }
     const meanRunMs = (performance.now() - start) / iterations;
     return {

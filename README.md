@@ -6,7 +6,7 @@ Rista derives its name from Old Norse *rísta* (to carve or incise). Source file
 
 Rista aims to make magic circles executable programs, combining historical writing systems with programming education. Elder Futhark is the primary script; Younger Futhark is planned as an alternative. The language targets static typing, object-oriented programming and C++ code generation.
 
-**Status: early design. A minimal Go compiler prototype supports subtraction and print.**
+**Status: early design. A Go prototype implements the Phase 1 linear slice (Int/Bool, variables, + and -, comparisons, logic, print) with a type checker, an interpreter and checked C++ generation. See [specification/phase1.md](specification/phase1.md).**
 
 ## 開発方針
 - [開発エージェント共通規約](AGENTS.md)
@@ -18,6 +18,7 @@ Rista aims to make magic circles executable programs, combining historical writi
 - [初期言語仕様](specification/language-spec.md)
 - [字句規則草案](specification/lexical.regex)
 - [線形構文の検証用草案](specification/syntax.ebnf)
+- [Phase 1 実装済みの言語（試作）](specification/phase1.md)
 - [空間文法・レイアウト](specification/spatial-grammar.md)
 - [歴史語彙・数詞・記号](specification/language-packs.md)
 - [型・実行・デバッグ](specification/runtime.md)
@@ -35,11 +36,12 @@ TinyGo 0.45、対応する Go（検証環境は 1.27）、Node.js 24 を用意�
 
 ```sh
 sh tools/check.sh  # 両版をビルドし、別々の Node.js プロセスで出力と診断の一致を確認
-sh scripts/check-cpp.sh  # 生成 C++ のゴールデンを C++20・警告エラー・サニタイザ付きでコンパイルして実行
+sh scripts/check-cpp.sh  # 生成 C++ のゴールデンを C++20・警告エラー・サニタイザ付きでコンパイルし、Go インタプリタと同じ出力・診断か確認
+RISTA_CPP_DIFF=200 go test -run TestCPPDifferential ./internal/compiler  # ランダムなプログラムで同じ比較
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
-ブラウザで `http://127.0.0.1:8000/` を開き、実行を押すと `print(7 - 3)` の出力 `4` が表示される。末尾に `;` を加えると診断が表示される。標準 Go 版だけをビルドするときは `sh scripts/build-wasm.sh go` を実行し、`dist-go/` を配信する。
+ブラウザで `http://127.0.0.1:8000/` を開き、実行を押すとサンプルの出力 `4` と `true` が表示される。末尾に `;` を加えると位置つきの診断が表示される。標準 Go 版だけをビルドするときは `sh scripts/build-wasm.sh go` を実行し、`dist-go/` を配信する。
 
 ### Cloudflare Workers Static Assets
 
