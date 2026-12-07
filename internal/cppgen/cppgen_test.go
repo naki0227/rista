@@ -40,7 +40,12 @@ func TestBare(t *testing.T) {
 		"(!v_b)":              "!v_b",
 		"(v_a) && (v_b)":      "(v_a) && (v_b)",
 		"((v_a < 1LL) || t1)": "(v_a < 1LL) || t1",
-		"(":                   "(",
+		// C++ reads == before &, so the inner parentheses must stay.
+		"((v_x & 1LL) == 1LL)": "(v_x & 1LL) == 1LL",
+		"(v_x & 1LL) == 1LL":   "(v_x & 1LL) == 1LL",
+		"(v_x & (1LL == 1LL))": "v_x & (1LL == 1LL)",
+		"(v_a | v_b) < (v_c)":  "(v_a | v_b) < (v_c)",
+		"(":                    "(",
 	} {
 		if got := bare(in); got != want {
 			t.Errorf("bare(%q) = %q, want %q", in, got, want)
