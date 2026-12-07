@@ -48,6 +48,9 @@ async function checkVariant(directory) {
       [`i := 0${sep} FOR i < 5 { i = i + 1${sep} IF i == 2 { CONTINUE } ELSE IF i > 3 { BREAK }${sep} print(i) }`, { output: "1\n3\n" }],
       [`i := 0${sep} FOR { i = i + 1 }`, { output: "", error: "1:9: iteration limit exceeded (more than 1000000 FOR iterations)" }],
       [`{ x := 1 }${sep} print(x)`, { error: "1:19: undefined: x" }],
+      ["print(2 + 3 * 4 - -7 / 2 % 3)", { output: "14\n" }],
+      [`d := 2${sep} FOR { d = d - 1${sep} print(10 / d) }`, { output: "10\n", error: "1:35: integer division by zero" }],
+      ["print(7 % (1 - 1))", { error: "1:9: integer division by zero" }],
       // The TinyGo build must survive the nesting limit (scripts/build-wasm.sh -stack-size).
       ["print(" + "(".repeat(200) + "-1" + ")".repeat(200) + ")", { error: "1:207: nesting is too deep (more than 200 levels of blocks, parentheses or operators)" }],
       ["{".repeat(100) + "print(" + "(".repeat(99) + "1" + ")".repeat(99) + ")" + "}".repeat(100), { output: "1\n" }],

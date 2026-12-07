@@ -5,6 +5,29 @@ package intops
 
 import "math"
 
+// Fault is why an Int operation has no result.
+type Fault int
+
+const (
+	OK Fault = iota
+	Overflow
+	DivByZero
+)
+
+// Message is the diagnostic text for f.
+func (f Fault) Message() string {
+	if f == DivByZero {
+		return DivByZeroMessage
+	}
+	return OverflowMessage
+}
+
+// OverflowMessage is the diagnostic text for an out-of-range result.
+const OverflowMessage = "integer overflow: the result is outside the Int range"
+
+// DivByZeroMessage is the diagnostic text for x / 0 and x % 0.
+const DivByZeroMessage = "integer division by zero"
+
 // Add returns x+y and whether the result is in the Int range.
 func Add(x, y int64) (int64, bool) {
 	if y > 0 && x > math.MaxInt64-y || y < 0 && x < math.MinInt64-y {
@@ -29,5 +52,74 @@ func Neg(x int64) (int64, bool) {
 	return -x, true
 }
 
-// OverflowMessage is the diagnostic text for an out-of-range result.
-const OverflowMessage = "integer overflow: the result is outside the Int range"
+// Mul returns x*y and whether the result is in the Int range. The test is
+// written with division only, as in the generated C++ (rista_mul).
+func Mul(x, y int64) (int64, bool) {
+	if x > 0 {
+		if y > 0 && x > math.MaxInt64/y || y < 0 && y < math.MinInt64/x {
+			return 0, false
+		}
+	} else if x < 0 {
+		if y > 0 && x < math.MinInt64/y || y < 0 && y < math.MaxInt64/x {
+			return 0, false
+		}
+	}
+	return x * y, true
+}
+
+// Div returns x/y truncated toward zero. y == 0 is DivByZero and
+// MinInt64 / -1 is Overflow.
+func Div(x, y int64) (int64, Fault) {
+	if y == 0 {
+		return 0, DivByZero
+	}
+	if x == math.MinInt64 && y == -1 {
+		return 0, Overflow
+	}
+	return x / y, OK
+}
+
+// Rem returns the remainder of x/y, with the sign of x. y == 0 is
+// DivByZero; MinInt64 % -1 is 0, its mathematical value (ADR 0004).
+func Rem(x, y int64) (int64, Fault) {
+	if y == 0 {
+		return 0, DivByZero
+	}
+	if y == -1 {
+		return 0, OK
+	}
+	return x % y, OK
+}
+
+// IsArith reports whether op is a binary Int operator with an Int result.
+func IsArith(op string) bool {
+	switch op {
+	case "+", "-", "*", "/", "%":
+		return true
+	}
+	return false
+}
+
+// Arith applies the binary Int operator op (see IsArith).
+func Arith(op string, x, y int64) (int64, Fault) {
+	var v int64
+	var inRange bool
+	switch op {
+	case "+":
+		v, inRange = Add(x, y)
+	case "-":
+		v, inRange = Sub(x, y)
+	case "*":
+		v, inRange = Mul(x, y)
+	case "/":
+		return Div(x, y)
+	case "%":
+		return Rem(x, y)
+	default:
+		panic("intops: unknown operator " + op)
+	}
+	if !inRange {
+		return 0, Overflow
+	}
+	return v, OK
+}

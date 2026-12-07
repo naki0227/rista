@@ -6,9 +6,10 @@ import (
 )
 
 // constant evaluates e if it is built only from Int literals and the Int
-// operators + and -. It reports a compile-time error when any constant
-// subexpression of e, at any depth, leaves the Int range. ok is false for
-// non-constant expressions.
+// operators. It reports a compile-time error when any constant
+// subexpression of e, at any depth, leaves the Int range, and when the
+// divisor of / or % is a constant zero even if the dividend is not
+// constant. ok is false for non-constant expressions.
 func (c *checker) constant(e ast.Expr) (v int64, ok bool, err error) {
 	switch e := e.(type) {
 	case *ast.IntLit:
@@ -32,17 +33,21 @@ func (c *checker) constant(e ast.Expr) (v int64, ok bool, err error) {
 			return 0, false, err
 		}
 		y, okY, err := c.constant(e.Y)
-		if err != nil || !okX || !okY || e.Op != "+" && e.Op != "-" {
+		if err != nil {
 			return 0, false, err
 		}
-		var inRange bool
-		if e.Op == "+" {
-			v, inRange = intops.Add(x, y)
-		} else {
-			v, inRange = intops.Sub(x, y)
+		if (e.Op == "/" || e.Op == "%") && okY && y == 0 {
+			return 0, false, errorf(e.Pos, "%s", intops.DivByZeroMessage)
 		}
-		if !inRange {
-			return 0, false, errorf(e.Pos, "constant %s", intops.OverflowMessage)
+		if !okX || !okY {
+			return 0, false, nil
+		}
+		if !intops.IsArith(e.Op) {
+			return 0, false, nil
+		}
+		v, fault := intops.Arith(e.Op, x, y)
+		if fault != intops.OK {
+			return 0, false, errorf(e.Pos, "constant %s", fault.Message())
 		}
 		return v, true, nil
 	}

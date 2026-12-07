@@ -1,0 +1,13 @@
+VAR i Int᛬
+FOR i < 15 {
+    i = i + 1᛬
+    IF i % 15 == 0 {
+        print(-15)
+    } ELSE IF i % 5 == 0 {
+        print(-5)
+    } ELSE IF i % 3 == 0 {
+        print(-3)
+    } ELSE {
+        print(i)
+    }
+}

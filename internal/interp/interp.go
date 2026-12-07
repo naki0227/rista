@@ -213,14 +213,10 @@ func (m *machine) binary(e *ast.Binary) (value, error) {
 	switch e.Op {
 	case "&&", "||":
 		return y, nil
-	case "+", "-":
-		add := intops.Add
-		if e.Op == "-" {
-			add = intops.Sub
-		}
-		v, ok := add(x.i, y.i)
-		if !ok {
-			return value{}, overflow(e.Pos)
+	case "+", "-", "*", "/", "%":
+		v, fault := intops.Arith(e.Op, x.i, y.i)
+		if fault != intops.OK {
+			return value{}, &RuntimeError{Pos: e.Pos, Msg: fault.Message()}
 		}
 		return value{i: v}, nil
 	case "==":

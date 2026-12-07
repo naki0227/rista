@@ -32,12 +32,14 @@ func TestCPPDifferential(t *testing.T) {
 	}
 	dir := t.TempDir()
 	skipped := 0
-	defer func() { t.Logf("%d programs, %d rejected at compile time (constant overflow)", n, skipped) }()
+	defer func() {
+		t.Logf("%d programs, %d rejected at compile time (constant overflow or division by zero)", n, skipped)
+	}()
 	for i := 0; i < n; i++ {
 		g := &progGen{rng: rand.New(rand.NewSource(seed + int64(i)))}
 		src := g.program()
 		c, err := Compile(src)
-		if err != nil && strings.Contains(err.Error(), "constant integer overflow") {
+		if err != nil && (strings.Contains(err.Error(), "constant integer overflow") || strings.Contains(err.Error(), "division by zero")) {
 			skipped++
 			continue
 		}
@@ -88,7 +90,7 @@ type progGen struct {
 	loops int // enclosing FOR loops
 }
 
-var edgeInts = []string{"0", "1", "2", "9223372036854775807", "9223372036854775806", "4611686018427387904"}
+var edgeInts = []string{"0", "1", "2", "3", "9223372036854775807", "9223372036854775806", "4611686018427387904", "3037000500"}
 
 func (g *progGen) program() string {
 	var b strings.Builder
@@ -182,11 +184,20 @@ func (g *progGen) intExpr(depth int) string {
 		}
 		return edgeInts[g.rng.Intn(len(edgeInts))]
 	}
-	switch g.rng.Intn(4) {
+	switch g.rng.Intn(7) {
 	case 0:
 		return "-" + "(" + g.intExpr(depth-1) + ")"
 	case 1:
 		return "(" + g.intExpr(depth-1) + " - " + g.intExpr(depth-1) + ")"
+	case 2:
+		return "(" + g.intExpr(depth-1) + " * " + g.intExpr(depth-1) + ")"
+	case 3:
+		// A divisor that is often 0, -1 or 1 at run time.
+		divisor := g.intExpr(depth - 1)
+		if g.rng.Intn(2) == 0 {
+			divisor = "(" + divisor + " - " + divisor + " - " + []string{"0", "1"}[g.rng.Intn(2)] + ")"
+		}
+		return "(" + g.intExpr(depth-1) + " " + []string{"/", "%"}[g.rng.Intn(2)] + " " + divisor + ")"
 	default:
 		return "(" + g.intExpr(depth-1) + " + " + g.intExpr(depth-1) + ")"
 	}

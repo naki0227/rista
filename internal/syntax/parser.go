@@ -116,6 +116,7 @@ var binaryLevels = [][]string{
 	{"==", "!="},
 	{"<", ">", "<=", ">="},
 	{"+", "-"},
+	{"*", "/", "%"},
 }
 
 func (p *parser) expr() (ast.Expr, error) { return p.binary(0) }
