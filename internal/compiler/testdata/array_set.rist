@@ -1,0 +1,4 @@
+a := fill(2᛫ 0)᛬
+i := 0 - 1᛬
+print(᚛set᚜)᛬
+a[i] = readInt()

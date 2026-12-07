@@ -60,6 +60,8 @@ func writeStmt(b *strings.Builder, s ast.Stmt, indent int) {
 		}
 	case *ast.Assign:
 		b.WriteString(s.Name + " = " + FormatExpr(s.Value))
+	case *ast.SetIndex:
+		b.WriteString(FormatExpr(s.Target) + " = " + FormatExpr(s.Value))
 	case *ast.Print:
 		b.WriteString("print(" + FormatExpr(s.Value) + ")")
 	case *ast.Block:
@@ -147,6 +149,19 @@ func FormatExpr(e ast.Expr) string {
 			b.WriteString(FormatExpr(a))
 		}
 		b.WriteString(")")
+		return b.String()
+	case *ast.Index:
+		return operand(e.X, len(binaryLevels)+1, false) + "[" + FormatExpr(e.Index) + "]"
+	case *ast.ArrayLit:
+		var b strings.Builder
+		b.WriteString("[")
+		for i, x := range e.Elems {
+			if i > 0 {
+				b.WriteString("᛫ ")
+			}
+			b.WriteString(FormatExpr(x))
+		}
+		b.WriteString("]")
 		return b.String()
 	case *ast.Unary:
 		return e.Op + operand(e.X, precedence(e), false)

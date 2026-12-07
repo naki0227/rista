@@ -61,9 +61,15 @@ func (g *gen) args(b *block, e *ast.Call) string {
 	for i, a := range e.Args {
 		args[i] = g.expr(b, a)
 	}
-	if e.Name == "len" { // predeclared (ADR 0006)
-		g.helpers["rista_len"] = true
+	switch e.Name {
+	case "len":
+		if g.info.Types[e.Args[0]].IsArray() {
+			return g.arrayCall(e, args)
+		}
+		g.helpers["rista_len"] = true // ADR 0006
 		return "rista_len(" + args[0] + ")"
+	case "push", "pop", "copy", "fill":
+		return g.arrayCall(e, args)
 	}
 	if helper, ok := readers[e.Name]; ok {
 		g.helpers[helper] = true

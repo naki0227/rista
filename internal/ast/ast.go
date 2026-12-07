@@ -21,7 +21,9 @@ func (p Pos) String() string {
 	return p.Unit + ":" + lc
 }
 
-// Type is a Rista value type.
+// Type is a Rista value type: a base type, or an array of a type
+// (ADR 0008). The low bits hold the base type and the rest the number of
+// array dimensions, so a Type is still a comparable integer.
 type Type int
 
 const (
@@ -31,7 +33,25 @@ const (
 	String // ADR 0006
 )
 
+// arrayStep is the difference between a type and an array of it.
+const arrayStep = 16
+
+// ArrayOf returns the type []t.
+func ArrayOf(t Type) Type { return t + arrayStep }
+
+// IsArray reports whether t is an array type.
+func (t Type) IsArray() bool { return t >= arrayStep }
+
+// Elem returns the element type of an array type.
+func (t Type) Elem() Type { return t - arrayStep }
+
+// Base returns t without its array dimensions.
+func (t Type) Base() Type { return t % arrayStep }
+
 func (t Type) String() string {
+	if t.IsArray() {
+		return "[]" + t.Elem().String()
+	}
 	switch t {
 	case Int:
 		return "Int"
@@ -72,18 +92,27 @@ type Assign struct {
 	Value Expr
 }
 
+// SetIndex is `Target = Value` where Target is an element of an array,
+// such as `a[i]` or `grid[y][x]` (ADR 0008).
+type SetIndex struct {
+	Target *Index
+	Value  Expr
+}
+
 // Print is `print(Value)`.
 type Print struct {
 	Pos   Pos
 	Value Expr
 }
 
-func (s *VarDecl) StmtPos() Pos { return s.Pos }
-func (s *Assign) StmtPos() Pos  { return s.Pos }
-func (s *Print) StmtPos() Pos   { return s.Pos }
-func (*VarDecl) stmt()          {}
-func (*Assign) stmt()           {}
-func (*Print) stmt()            {}
+func (s *VarDecl) StmtPos() Pos  { return s.Pos }
+func (s *Assign) StmtPos() Pos   { return s.Pos }
+func (s *Print) StmtPos() Pos    { return s.Pos }
+func (s *SetIndex) StmtPos() Pos { return s.Target.X.ExprPos() }
+func (*SetIndex) stmt()          {}
+func (*VarDecl) stmt()           {}
+func (*Assign) stmt()            {}
+func (*Print) stmt()             {}
 
 // Expr is an expression node.
 type Expr interface {
@@ -130,6 +159,23 @@ type Binary struct {
 	X, Y Expr
 }
 
+// Index is `X[Index]`. Pos is the position of "[".
+type Index struct {
+	Pos   Pos
+	X     Expr
+	Index Expr
+}
+
+// ArrayLit is `[E1 ᛫ E2 ...]` with at least one element; Pos is "[".
+type ArrayLit struct {
+	Pos   Pos
+	Elems []Expr
+}
+
+func (e *Index) ExprPos() Pos     { return e.Pos }
+func (e *ArrayLit) ExprPos() Pos  { return e.Pos }
+func (*Index) expr()              {}
+func (*ArrayLit) expr()           {}
 func (e *IntLit) ExprPos() Pos    { return e.Pos }
 func (e *BoolLit) ExprPos() Pos   { return e.Pos }
 func (e *StringLit) ExprPos() Pos { return e.Pos }

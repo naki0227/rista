@@ -87,6 +87,17 @@ For       = "FOR" [ Expr ] Block ;
 - `readInt`・`readString`・`readLine` は予約名。値を使わない呼び出しの文も書ける（1語・1行を読み捨てる）。
 - C++ では補助関数 `rista_read_int`・`rista_read_string`・`rista_read_line` が、最初の読み取りで標準入力をすべて読む。
 
+## 配列
+
+[ADR 0008](../docs/adr/0008-arrays.md)。参照の意味（代入・引数で共有、`copy` で複製）はオーナーが決めた。細部は提案のまま。
+
+- 型 `[]T`（T は Int・Bool・String・配列、8次元まで）。`VAR a []Int` は空の配列。リテラル `[1᛫ 2]`（空のリテラルは書けない）。
+- `a[i]` で読み、`a[i] = v`・`g[y][x] = v` で書く。添字は Int。範囲外は実行時エラー（`[` の位置）。
+- `len(a)`・`push(a᛫ v)`・`pop(a)`・`copy(a)`（深いコピー）・`fill(n᛫ v)`（`v` が配列なら要素ごとに深いコピー）。
+- 配列どうしの `==`・`!=` は型エラー。`print(a)` は1次元の配列を空白区切りで1行に出す。
+- 評価の順序: `a[i]` は `a`→`i`→範囲の検査。`a[i] = v` は `a`→`i`→`v`→範囲の検査と書き込み。
+- C++ では `std::shared_ptr<std::vector<T>>`（`rista_array<T>`）と、検査つきの補助関数。
+
 ## 実行環境の上限（言語の意味ではない）
 
 Go インタプリタ（WASM 版・CLI の `run`）は、ページや端末が止まらないように次の上限を持つ。超えると、それまでの出力を残して実行時エラーで止まる。
@@ -95,10 +106,11 @@ Go インタプリタ（WASM 版・CLI の `run`）は、ページや端末が�
 |---|---|---|
 | `FOR` の反復回数（実行全体の合計） | 1,000,000 | `iteration limit exceeded (more than 1000000 FOR iterations)`（`FOR` の位置） |
 | 標準出力 | 1 MiB | `output limit exceeded (more than 1048576 bytes)`（`print` の位置） |
-| 評価中のブロック・式の入れ子（関数呼び出しをまたいで合計） | 1,500 | `evaluation depth limit exceeded (more than 1500 nested blocks and expressions; recursion too deep)` |
+| 評価中のブロック・式の入れ子（関数呼び出しをまたいで合計） | 1,200 | `evaluation depth limit exceeded (more than 1200 nested blocks and expressions; recursion too deep)` |
+| 作る配列の要素（実行全体の合計。`fill`・`push`・`copy`・リテラル） | 16,777,216 | `array limit exceeded (more than 16777216 elements made in one run)` |
 | `+` が作る文字列（実行全体の合計、UTF-8 のバイト数） | 16 MiB | `string limit exceeded (strings made by + total more than 16777216 bytes in one run)`（`+` の位置） |
 
-評価の深さの上限は再帰の深さの上限でもある。`fact(n)` のような単純な再帰でおよそ200段まで。TinyGo 版は goroutine のスタック（`-stack-size 2MB`）とブラウザ（V8）の WASM 用スタックの両方で約3000段で落ちることを実測し、その半分にした。
+評価の深さの上限は再帰の深さの上限でもある。`fact(n)` のような単純な再帰でおよそ400段まで（1段で3つ数える）。TinyGo 版は、Node 24（V8 の Liftoff）で、入れ子の呼び出しを重ねる再帰が約1900段、単純な再帰が約2500段で、V8 のネイティブスタックがあふれた（配列の追加後の実測。追加前は約3000段）。そのため上限を1500から1200に下げ、約1.6倍の余裕を残した（[作業報告](../docs/work-logs/2026-12-07-arrays.md)）。
 
 生成 C++ にはこの上限がない。上限に達するプログラムでは、Go と C++ の結果が一致しない（差分テストは停止するプログラムだけを生成する）。値は試作の値で、`specification/runtime.md` の資源制限の設計時に見直す。
 

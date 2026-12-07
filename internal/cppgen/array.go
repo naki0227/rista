@@ -1,0 +1,183 @@
+package cppgen
+
+import (
+	"strings"
+
+	"github.com/naki0227/rista/internal/arrays"
+	"github.com/naki0227/rista/internal/ast"
+)
+
+// Arrays (ADR 0008) are std::shared_ptr<std::vector<T>>, so copies of an
+// array value share it, as in the interpreter. Every helper takes its
+// element type explicitly: std::int64_t and long long are different types
+// on some platforms, so deduction from a literal would pick the wrong one.
+
+// arrayHelper is emitted once when the program uses arrays.
+const arrayHelper = `template <class T>
+using rista_array = std::shared_ptr<std::vector<T>>;
+
+[[maybe_unused]] [[noreturn]] void rista_array_error(const char* pos, const std::string& msg) {
+    std::cout.flush();
+    std::cerr << pos << ": " << msg << "\n";
+    std::exit(1);
+}
+
+template <class T>
+rista_array<T> rista_new() {
+    return std::make_shared<std::vector<T>>();
+}
+
+template <class T>
+rista_array<T> rista_make(std::initializer_list<T> elems) {
+    return std::make_shared<std::vector<T>>(elems);
+}
+
+template <class T>
+std::size_t rista_index(const rista_array<T>& a, std::int64_t i, const char* pos) {
+    if (i < 0 || static_cast<std::uint64_t>(i) >= a->size()) {
+        rista_array_error(pos, "` + arrays.IndexPrefix + `" + std::to_string(i) + "` + arrays.IndexMiddle + `" + std::to_string(a->size()) + "` + arrays.IndexSuffix + `");
+    }
+    return static_cast<std::size_t>(i);
+}
+
+template <class T>
+T rista_get(const rista_array<T>& a, std::int64_t i, const char* pos) {
+    return (*a)[rista_index(a, i, pos)];
+}
+
+template <class T>
+void rista_set(const rista_array<T>& a, std::int64_t i, const T& v, const char* pos) {
+    (*a)[rista_index(a, i, pos)] = v;
+}
+
+template <class T>
+std::int64_t rista_size(const rista_array<T>& a) {
+    return static_cast<std::int64_t>(a->size());
+}
+
+template <class T>
+void rista_push(const rista_array<T>& a, const T& v) {
+    a->push_back(v);
+}
+
+template <class T>
+T rista_pop(const rista_array<T>& a, const char* pos) {
+    if (a->empty()) {
+        rista_array_error(pos, "` + arrays.PopEmptyMessage + `");
+    }
+    T v = a->back();
+    a->pop_back();
+    return v;
+}
+
+// rista_deep copies a value; an array is copied with every array in it.
+template <class T>
+T rista_deep(const T& v);
+template <class T>
+rista_array<T> rista_deep(const rista_array<T>& a);
+
+template <class T>
+T rista_deep(const T& v) {
+    return v;
+}
+
+template <class T>
+rista_array<T> rista_deep(const rista_array<T>& a) {
+    rista_array<T> c = rista_new<T>();
+    c->reserve(a->size());
+    for (const T& v : *a) {
+        c->push_back(rista_deep(v));
+    }
+    return c;
+}
+
+template <class T>
+rista_array<T> rista_fill(std::int64_t n, const T& v, const char* pos) {
+    if (n < 0) {
+        rista_array_error(pos, "` + arrays.FillPrefix + `" + std::to_string(n) + "` + arrays.FillSuffix + `");
+    }
+    rista_array<T> a = rista_new<T>();
+    a->reserve(static_cast<std::size_t>(n));
+    for (std::int64_t i = 0; i < n; ++i) {
+        a->push_back(rista_deep(v));
+    }
+    return a;
+}
+
+[[maybe_unused]] void rista_put(std::int64_t v) { std::cout << v; }
+[[maybe_unused]] void rista_put(bool v) { std::cout << (v ? "true" : "false"); }
+[[maybe_unused]] void rista_put(const std::string& v) { std::cout << v; }
+
+template <class T>
+void rista_print(const rista_array<T>& a) {
+    for (std::size_t i = 0; i < a->size(); ++i) {
+        if (i > 0) {
+            std::cout << ' ';
+        }
+        rista_put(static_cast<T>((*a)[i]));
+    }
+    std::cout << '\n';
+}
+
+`
+
+// arrayFuncs maps the array functions to their helpers.
+var arrayFuncs = map[string]string{
+	"push": "rista_push",
+	"pop":  "rista_pop",
+	"copy": "rista_deep",
+	"fill": "rista_fill",
+}
+
+// arrayCall returns the C++ call of len on an array, push, pop, copy or
+// fill; args are already evaluated.
+func (g *gen) arrayCall(e *ast.Call, args []string) string {
+	g.arrays = true
+	if e.Name == "len" {
+		return "rista_size<" + cppType(g.info.Types[e.Args[0]].Elem()) + ">(" + args[0] + ")"
+	}
+	elem := g.info.Types[e.Args[0]].Elem()
+	switch e.Name {
+	case "fill":
+		elem = g.info.Types[e.Args[1]]
+		args = append(args, cString(e.Pos.String()))
+	case "pop":
+		args = append(args, cString(e.Pos.String()))
+	}
+	return arrayFuncs[e.Name] + "<" + cppType(elem) + ">(" + strings.Join(args, ", ") + ")"
+}
+
+// index emits a checked read of x[i] as its own statement.
+func (g *gen) index(b *block, e *ast.Index) string {
+	g.arrays = true
+	x := g.expr(b, e.X)
+	i := g.expr(b, e.Index)
+	elem := g.info.Types[e]
+	t := g.temp()
+	b.add("const %s %s = rista_get<%s>(%s, %s, %s);", cppType(elem), t, cppType(elem), x, i, cString(e.Pos.String()))
+	return t
+}
+
+// arrayLit emits a new array holding the elements, left to right.
+func (g *gen) arrayLit(b *block, e *ast.ArrayLit) string {
+	g.arrays = true
+	elems := make([]string, len(e.Elems))
+	for i, x := range e.Elems {
+		elems[i] = g.expr(b, x)
+	}
+	t := g.temp()
+	typ := g.info.Types[e]
+	b.add("const %s %s = rista_make<%s>({%s});", cppType(typ), t, cppType(typ.Elem()), strings.Join(elems, ", "))
+	return t
+}
+
+// setIndex emits `a[i]... = v`: the array, the index and the value are
+// evaluated in that order, then the index is checked by the store.
+func (g *gen) setIndex(b *block, s *ast.SetIndex) {
+	g.arrays = true
+	x := g.expr(b, s.Target.X)
+	i := g.expr(b, s.Target.Index)
+	v := g.expr(b, s.Value)
+	elem := cppType(g.info.Types[s.Target])
+	b.add("rista_set<%s>(%s, %s, %s, %s);", elem, x, i, v, cString(s.Target.Pos.String()))
+}

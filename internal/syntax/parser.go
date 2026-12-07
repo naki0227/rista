@@ -175,7 +175,70 @@ func (p *parser) unary() (ast.Expr, error) {
 		u := &ast.Unary{Pos: op.Pos, Op: op.Text, X: x}
 		return u, p.grow(u, op.Pos, x)
 	}
-	return p.primary()
+	return p.postfix()
+}
+
+// postfix reads an operand followed by any number of indexes `[i]`.
+func (p *parser) postfix() (ast.Expr, error) {
+	x, err := p.primary()
+	if err != nil {
+		return nil, err
+	}
+	return p.indexes(x)
+}
+
+// indexes reads `[i]` suffixes after x. Each index is one level above
+// both the indexed value and the index.
+func (p *parser) indexes(x ast.Expr) (ast.Expr, error) {
+	for p.isOp("[") {
+		lb := p.tok
+		if err := p.enter(); err != nil {
+			return nil, err
+		}
+		p.next()
+		i, err := p.expr()
+		if err != nil {
+			return nil, err
+		}
+		if err := p.expectOp("]"); err != nil {
+			return nil, err
+		}
+		p.leave()
+		e := &ast.Index{Pos: lb.Pos, X: x, Index: i}
+		if err := p.grow(e, lb.Pos, x, i); err != nil {
+			return nil, err
+		}
+		x = e
+	}
+	return x, nil
+}
+
+// arrayLit reads `[a ᛫ b ...]`; an empty literal has no element type.
+func (p *parser) arrayLit() (ast.Expr, error) {
+	lit := &ast.ArrayLit{Pos: p.tok.Pos}
+	if err := p.enter(); err != nil {
+		return nil, err
+	}
+	p.next() // "["
+	if p.isOp("]") {
+		return nil, &Error{Pos: lit.Pos, Msg: "empty array literal: declare an empty array with VAR name []T"}
+	}
+	for !p.isOp("]") {
+		if len(lit.Elems) > 0 {
+			if p.tok.Kind != ItemSep {
+				return nil, p.unexpected(`᛫ or "]"`)
+			}
+			p.next()
+		}
+		e, err := p.expr()
+		if err != nil {
+			return nil, err
+		}
+		lit.Elems = append(lit.Elems, e)
+	}
+	p.leave()
+	p.next() // "]"
+	return lit, p.grow(lit, lit.Pos, lit.Elems...)
 }
 
 func (p *parser) primary() (ast.Expr, error) {
@@ -202,6 +265,8 @@ func (p *parser) primary() (ast.Expr, error) {
 			return p.callArgs(t)
 		}
 		return &ast.Ident{Pos: t.Pos, Name: t.Text}, nil
+	case p.isOp("["):
+		return p.arrayLit()
 	case p.isOp("("):
 		if err := p.enter(); err != nil {
 			return nil, err

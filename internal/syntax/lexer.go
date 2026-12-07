@@ -143,7 +143,7 @@ func (l *Lexer) Next() Token {
 		}
 	}
 	switch c {
-	case '(', ')', '{', '}', '+', '-', '*', '/', '%', '!', '=', '<', '>':
+	case '(', ')', '{', '}', '[', ']', '+', '-', '*', '/', '%', '!', '=', '<', '>':
 		l.advance()
 		return Token{Kind: Op, Text: string(c), Pos: pos}
 	}

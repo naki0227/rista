@@ -17,8 +17,13 @@ type builtin struct {
 // builtins are the predeclared functions (ADR 0006, ADR 0007). Their
 // names cannot be declared, so the interpreter and the C++ generator can
 // recognise a call by its name alone.
+// The array functions and len take several types; arrayCall checks them.
 var builtins = map[string]builtin{
-	"len":        {params: []ast.Type{ast.String}, result: ast.Int, pure: true},
+	"len":        {result: ast.Int, pure: true},
+	"push":       {},
+	"pop":        {},
+	"copy":       {pure: true},
+	"fill":       {pure: true},
 	"readInt":    {result: ast.Int, reads: true},
 	"readString": {result: ast.String, reads: true},
 	"readLine":   {result: ast.String, reads: true},
@@ -36,6 +41,10 @@ func predeclared(name string) bool { return name == "print" || IsBuiltin(name) }
 // builtinCall checks a call of a predeclared function.
 func (c *checker) builtinCall(e *ast.Call, b builtin) (ast.Type, error) {
 	c.info.Reads = c.info.Reads || b.reads
+	switch e.Name {
+	case "len", "push", "pop", "copy", "fill":
+		return c.arrayCall(e)
+	}
 	if len(e.Args) != len(b.params) {
 		return ast.Invalid, errorf(e.Pos, "%s takes %s argument(s), got %s", e.Name, strconv.Itoa(len(b.params)), strconv.Itoa(len(e.Args)))
 	}
@@ -49,4 +58,65 @@ func (c *checker) builtinCall(e *ast.Call, b builtin) (ast.Type, error) {
 		}
 	}
 	return b.result, nil
+}
+
+// arrayCall checks the functions whose types depend on their arguments
+// (ADR 0006, ADR 0008):
+//
+//	len(s String) Int     len(a []T) Int
+//	push(a []T ᛫ v T)     pop(a []T) T
+//	copy(a []T) []T       fill(n Int ᛫ v T) []T
+func (c *checker) arrayCall(e *ast.Call) (ast.Type, error) {
+	want := map[string]int{"len": 1, "push": 2, "pop": 1, "copy": 1, "fill": 2}[e.Name]
+	if len(e.Args) != want {
+		return ast.Invalid, errorf(e.Pos, "%s takes %s argument(s), got %s", e.Name, strconv.Itoa(want), strconv.Itoa(len(e.Args)))
+	}
+	types := make([]ast.Type, len(e.Args))
+	for i, a := range e.Args {
+		t, err := c.expr(a)
+		if err != nil {
+			return ast.Invalid, err
+		}
+		types[i] = t
+	}
+	first := e.Args[0].ExprPos()
+	switch e.Name {
+	case "len":
+		if types[0] != ast.String && !types[0].IsArray() {
+			return ast.Invalid, errorf(first, "argument 1 of len must be String or an array, got %s", types[0].String())
+		}
+		return ast.Int, nil
+	case "fill":
+		if types[0] != ast.Int {
+			return ast.Invalid, errorf(first, "argument 1 of fill must be Int (the length), got %s", types[0].String())
+		}
+		if dims(types[1]) >= maxDims {
+			return ast.Invalid, errorf(e.Args[1].ExprPos(), "too many array dimensions")
+		}
+		return ast.ArrayOf(types[1]), nil
+	}
+	if !types[0].IsArray() {
+		return ast.Invalid, errorf(first, "argument 1 of %s must be an array, got %s", e.Name, types[0].String())
+	}
+	switch e.Name {
+	case "push":
+		if elem := types[0].Elem(); types[1] != elem {
+			return ast.Invalid, errorf(e.Args[1].ExprPos(), "cannot push a %s value onto %s", types[1].String(), types[0].String())
+		}
+		return ast.Invalid, nil
+	case "pop":
+		return types[0].Elem(), nil
+	}
+	return types[0], nil // copy
+}
+
+// maxDims matches the parser's limit on []...[]T.
+const maxDims = 8
+
+func dims(t ast.Type) int {
+	n := 0
+	for ; t.IsArray(); t = t.Elem() {
+		n++
+	}
+	return n
 }

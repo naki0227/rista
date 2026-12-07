@@ -5,7 +5,6 @@
 package interp
 
 import (
-	"strconv"
 	"strings"
 
 	"github.com/naki0227/rista/internal/ast"
@@ -29,14 +28,16 @@ type Limits struct {
 	Output     int // bytes of standard output
 	Depth      int // nested blocks and expressions being evaluated, across calls
 	Strings    int // bytes of strings made by + in the whole run (ADR 0006)
+	Elements   int // array elements made in the whole run (ADR 0008)
 }
 
 // DefaultLimits are used by Run. Depth bounds recursion of any kind (calls,
-// nested blocks, nested expressions). The TinyGo build fails at about 3000
-// on its 2 MB goroutine stack (scripts/build-wasm.sh) and on V8's native
-// stack, so 1500 leaves a margin of about two; simple recursion such as
-// fact(n) gets about 200 levels deep.
-var DefaultLimits = Limits{Iterations: 1_000_000, Output: 1 << 20, Depth: 1500, Strings: 16 << 20}
+// nested blocks, nested expressions). The TinyGo build in Node (V8's
+// Liftoff tier, about 1 MB of native stack) fails at about 1900 levels for
+// a recursion through nested calls and about 2500 for a simple one; the 2
+// MB goroutine stack (scripts/build-wasm.sh) holds more. 1200 leaves a
+// margin of about 1.6. See docs/work-logs/2026-12-07-arrays.md.
+var DefaultLimits = Limits{Iterations: 1_000_000, Output: 1 << 20, Depth: 1200, Strings: 16 << 20, Elements: 1 << 24}
 
 // Run executes prog with DefaultLimits and the given standard input.
 func Run(prog *ast.Program, info *check.Info, input string) (string, error) {
@@ -59,12 +60,23 @@ type binding struct {
 	v    value
 }
 
-// value holds an Int, a Bool or a String; the checker guarantees which.
+// value holds an Int, a Bool (in i: 1 or 0), a String or an array; the
+// checker guarantees which. It is kept small because every level of
+// evaluation passes values on TinyGo's fixed stack.
 type value struct {
 	i int64
-	b bool
 	s string
+	a *array
 }
+
+func boolean(b bool) value {
+	if b {
+		return value{i: 1}
+	}
+	return value{}
+}
+
+func (v value) truth() bool { return v.i != 0 }
 
 type machine struct {
 	info       *check.Info
@@ -75,6 +87,7 @@ type machine struct {
 	limits     Limits
 	iterations int
 	strings    int   // bytes made by string +, against limits.Strings
+	elements   int   // array elements made, against limits.Elements
 	depth      int   // current block and expression depth
 	ret        value // value of the last RETURN
 }
@@ -127,7 +140,7 @@ func (m *machine) lookup(name string) *value {
 func (m *machine) stmt(s ast.Stmt) (flow, error) {
 	switch s := s.(type) {
 	case *ast.VarDecl:
-		var v value
+		v := zero(s.Type)
 		if s.Init != nil {
 			var err error
 			if v, err = m.expr(s.Init); err != nil {
@@ -141,23 +154,14 @@ func (m *machine) stmt(s ast.Stmt) (flow, error) {
 			return normal, err
 		}
 		*m.lookup(s.Name) = v
+	case *ast.SetIndex:
+		return normal, m.setIndex(s)
 	case *ast.Print:
 		v, err := m.expr(s.Value)
 		if err != nil {
 			return normal, err
 		}
-		text := strconv.FormatInt(v.i, 10)
-		switch m.info.Types[s.Value] {
-		case ast.Bool:
-			text = strconv.FormatBool(v.b)
-		case ast.String:
-			text = v.s
-		}
-		if m.out.Len()+len(text)+1 > m.limits.Output {
-			return normal, &RuntimeError{Pos: s.Pos, Msg: "output limit exceeded (more than " + strconv.Itoa(m.limits.Output) + " bytes)"}
-		}
-		m.out.WriteString(text)
-		m.out.WriteByte('\n')
+		return normal, m.print(s.Pos, m.info.Types[s.Value], v)
 	case *ast.Block:
 		return m.block(s.Stmts)
 	case *ast.If:
@@ -165,7 +169,7 @@ func (m *machine) stmt(s ast.Stmt) (flow, error) {
 		if err != nil {
 			return normal, err
 		}
-		if c.b {
+		if c.truth() {
 			return m.block(s.Then.Stmts)
 		}
 		if s.Else != nil {
@@ -214,7 +218,7 @@ func (m *machine) eval(e ast.Expr) (value, error) {
 	case *ast.IntLit:
 		return value{i: m.info.Ints[e]}, nil
 	case *ast.BoolLit:
-		return value{b: e.Value}, nil
+		return boolean(e.Value), nil
 	case *ast.StringLit:
 		return value{s: e.Value}, nil
 	case *ast.Ident:
@@ -226,7 +230,7 @@ func (m *machine) eval(e ast.Expr) (value, error) {
 		}
 		switch e.Op {
 		case "!":
-			return value{b: !x.b}, nil
+			return boolean(!x.truth()), nil
 		case "-":
 			v, ok := intops.Neg(x.i)
 			if !ok {
@@ -239,6 +243,10 @@ func (m *machine) eval(e ast.Expr) (value, error) {
 		return m.binary(e)
 	case *ast.Call:
 		return m.call(e)
+	case *ast.Index:
+		return m.index(e)
+	case *ast.ArrayLit:
+		return m.arrayLit(e)
 	}
 	panic("interp: unknown expression")
 }
@@ -248,7 +256,7 @@ func (m *machine) binary(e *ast.Binary) (value, error) {
 	if err != nil {
 		return value{}, err
 	}
-	if e.Op == "&&" && !x.b || e.Op == "||" && x.b {
+	if e.Op == "&&" && !x.truth() || e.Op == "||" && x.truth() {
 		return x, nil
 	}
 	y, err := m.expr(e.Y)
@@ -268,17 +276,17 @@ func (m *machine) binary(e *ast.Binary) (value, error) {
 		}
 		return value{i: v}, nil
 	case "==":
-		return value{b: x == y}, nil
+		return boolean(x == y), nil
 	case "!=":
-		return value{b: x != y}, nil
+		return boolean(x != y), nil
 	case "<":
-		return value{b: x.i < y.i}, nil
+		return boolean(x.i < y.i), nil
 	case ">":
-		return value{b: x.i > y.i}, nil
+		return boolean(x.i > y.i), nil
 	case "<=":
-		return value{b: x.i <= y.i}, nil
+		return boolean(x.i <= y.i), nil
 	case ">=":
-		return value{b: x.i >= y.i}, nil
+		return boolean(x.i >= y.i), nil
 	}
 	panic("interp: unknown binary operator " + e.Op)
 }

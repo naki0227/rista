@@ -32,8 +32,14 @@ func Generate(prog *ast.Program, info *check.Info) string {
 	// Only programs with String values need <string> (ADR 0006); every use
 	// is spelled std::string.
 	reads := g.helpers["rista_read_int"] || g.helpers["rista_read_string"] || g.helpers["rista_read_line"]
-	if reads || strings.Contains(funcs, "std::string") || strings.Contains(body.String(), "std::string") {
+	if g.arrays {
+		b.WriteString("#include <initializer_list>\n#include <memory>\n")
+	}
+	if g.arrays || reads || strings.Contains(funcs, "std::string") || strings.Contains(body.String(), "std::string") {
 		b.WriteString("#include <string>\n")
+	}
+	if g.arrays {
+		b.WriteString("#include <vector>\n")
 	}
 	if reads {
 		b.WriteString("#include <iterator>\n")
@@ -44,8 +50,11 @@ func Generate(prog *ast.Program, info *check.Info) string {
 	// -Wall -Werror with GCC and Clang.
 	b.WriteString("#pragma GCC diagnostic ignored \"-Wtautological-compare\"\n")
 	b.WriteString("#ifdef __clang__\n#pragma clang diagnostic ignored \"-Wself-assign\"\n#endif\n\n")
-	if len(g.helpers) > 0 {
+	if len(g.helpers) > 0 || g.arrays {
 		b.WriteString("namespace {\n\n")
+		if g.arrays {
+			b.WriteString(arrayHelper)
+		}
 		if g.helpers["rista_add"] || g.helpers["rista_sub"] || g.helpers["rista_mul"] || g.helpers["rista_div"] || g.helpers["rista_neg"] {
 			b.WriteString(overflowHelper)
 		}
@@ -76,6 +85,7 @@ type gen struct {
 	info    *check.Info
 	helpers map[string]bool
 	temps   int
+	arrays  bool // the program uses arrays (ADR 0008)
 }
 
 // block collects statements at one indentation level.
@@ -103,6 +113,9 @@ func Name(name string) string {
 }
 
 func cppType(t ast.Type) string {
+	if t.IsArray() {
+		return "rista_array<" + cppType(t.Elem()) + ">"
+	}
 	switch t {
 	case ast.Bool:
 		return "bool"
@@ -116,10 +129,13 @@ func (g *gen) stmt(b *block, s ast.Stmt) {
 	switch s := s.(type) {
 	case *ast.VarDecl:
 		init := "0"
-		switch s.Type {
-		case ast.Bool:
+		switch {
+		case s.Type.IsArray():
+			g.arrays = true
+			init = "rista_new<" + cppType(s.Type.Elem()) + ">()"
+		case s.Type == ast.Bool:
 			init = "false"
-		case ast.String:
+		case s.Type == ast.String:
 			init = "std::string()"
 		}
 		if s.Init != nil {
@@ -128,8 +144,14 @@ func (g *gen) stmt(b *block, s ast.Stmt) {
 		b.add("[[maybe_unused]] %s %s = %s;", cppType(s.Type), Name(s.Name), init)
 	case *ast.Assign:
 		b.add("%s = %s;", Name(s.Name), g.expr(b, s.Value))
+	case *ast.SetIndex:
+		g.setIndex(b, s)
 	case *ast.Print:
 		v := g.expr(b, s.Value)
+		if t := g.info.Types[s.Value]; t.IsArray() {
+			b.add("rista_print<%s>(%s);", cppType(t.Elem()), v)
+			return
+		}
 		if g.info.Types[s.Value] == ast.Bool {
 			v = "(" + v + " ? \"true\" : \"false\")"
 		}
@@ -181,6 +203,10 @@ func (g *gen) expr(b *block, e ast.Expr) string {
 		return g.binary(b, e)
 	case *ast.Call:
 		return g.call(b, e)
+	case *ast.Index:
+		return g.index(b, e)
+	case *ast.ArrayLit:
+		return g.arrayLit(b, e)
 	}
 	panic("cppgen: unknown expression")
 }

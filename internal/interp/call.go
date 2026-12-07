@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"unicode/utf8"
 
+	"github.com/naki0227/rista/internal/arrays"
 	"github.com/naki0227/rista/internal/ast"
 )
 
@@ -13,7 +14,7 @@ func (m *machine) loop(s *ast.For) (flow, error) {
 	for {
 		if s.Cond != nil {
 			c, err := m.expr(s.Cond)
-			if err != nil || !c.b {
+			if err != nil || !c.truth() {
 				return normal, err
 			}
 		}
@@ -36,21 +37,10 @@ func (m *machine) loop(s *ast.For) (flow, error) {
 // name while the others are evaluated, so they cannot hide a variable of the
 // caller; they are named once all are known.
 func (m *machine) call(e *ast.Call) (value, error) {
-	switch e.Name { // predeclared; no function can take these names
-	case "len":
-		v, err := m.expr(e.Args[0])
-		return value{i: int64(utf8.RuneCountInString(v.s))}, err
-	case "readInt":
-		n, err := m.in.readInt(e.Pos)
-		return value{i: n}, err
-	case "readString":
-		w, err := m.in.word(e.Pos, "readString")
-		return value{s: w}, err
-	case "readLine":
-		l, err := m.in.readLine(e.Pos)
-		return value{s: l}, err
+	d, ok := m.info.Funcs[e.Name]
+	if !ok { // predeclared; no function can take these names
+		return m.builtin(e)
 	}
-	d := m.info.Funcs[e.Name]
 	base := len(m.vars)
 	for _, a := range e.Args {
 		v, err := m.expr(a)
@@ -73,6 +63,35 @@ func (m *machine) call(e *ast.Call) (value, error) {
 	return v, err
 }
 
+// builtin runs a predeclared function. Like every case that is not on the
+// path of an ordinary recursion, it stays out of line: TinyGo's stack does
+// not grow, and a larger frame in call, eval or stmt lowers the depth that
+// the WASM build reaches (DefaultLimits.Depth).
+//
+//go:noinline
+func (m *machine) builtin(e *ast.Call) (value, error) {
+	switch e.Name {
+	case "len":
+		v, err := m.expr(e.Args[0])
+		if v.a != nil {
+			return value{i: int64(v.a.len())}, err
+		}
+		return value{i: int64(utf8.RuneCountInString(v.s))}, err
+	case "push", "pop", "copy", "fill":
+		return m.arrayCall(e)
+	case "readInt":
+		n, err := m.in.readInt(e.Pos)
+		return value{i: n}, err
+	case "readString":
+		w, err := m.in.word(e.Pos, "readString")
+		return value{s: w}, err
+	case "readLine":
+		l, err := m.in.readLine(e.Pos)
+		return value{s: l}, err
+	}
+	panic("interp: unknown function " + e.Name)
+}
+
 // enter counts one level of the interpreter's recursion (a block or an
 // expression) and stops the program when the depth limit is reached.
 func (m *machine) enter(pos ast.Pos) error {
@@ -90,4 +109,40 @@ func (m *machine) join(pos ast.Pos, x, y string) (value, error) {
 		return value{}, &RuntimeError{Pos: pos, Msg: "string limit exceeded (strings made by + total more than " + strconv.Itoa(m.limits.Strings) + " bytes in one run)"}
 	}
 	return value{s: x + y}, nil
+}
+
+// arrayCall runs push, pop, copy and fill (ADR 0008); the arguments are
+// evaluated left to right first.
+//
+//go:noinline
+func (m *machine) arrayCall(e *ast.Call) (value, error) {
+	args := make([]value, len(e.Args))
+	for i, a := range e.Args {
+		v, err := m.expr(a)
+		if err != nil {
+			return value{}, err
+		}
+		args[i] = v
+	}
+	switch e.Name {
+	case "push":
+		if err := m.alloc(e.Pos, 1); err != nil {
+			return value{}, err
+		}
+		args[0].a.push(args[1])
+		return value{}, nil
+	case "pop":
+		a := args[0].a
+		n := a.len()
+		if n == 0 {
+			return value{}, &RuntimeError{Pos: e.Pos, Msg: arrays.PopEmptyMessage}
+		}
+		v := a.get(n - 1)
+		a.truncate()
+		return v, nil
+	case "copy":
+		c, err := m.deepCopy(e.Pos, args[0].a)
+		return value{a: c}, err
+	}
+	return m.fill(e.Pos, args[0].i, args[1], m.info.Types[e].Elem())
 }

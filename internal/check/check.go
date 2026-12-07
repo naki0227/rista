@@ -134,8 +134,23 @@ func (c *checker) stmt(s ast.Stmt) error {
 		if t != want {
 			return errorf(s.Value.ExprPos(), "cannot assign a %s value to %s (%s)", t.String(), s.Name, want.String())
 		}
+	case *ast.SetIndex:
+		want, err := c.typedExpr(s.Target)
+		if err != nil {
+			return err
+		}
+		t, err := c.typedExpr(s.Value)
+		if err != nil {
+			return err
+		}
+		if t != want {
+			return errorf(s.Value.ExprPos(), "cannot assign a %s value to an element of type %s", t.String(), want.String())
+		}
 	case *ast.Print:
-		_, err := c.typedExpr(s.Value)
+		t, err := c.typedExpr(s.Value)
+		if err == nil && t.IsArray() && t.Elem().IsArray() {
+			return errorf(s.Value.ExprPos(), "cannot print %s; print each row", t.String())
+		}
 		return err
 	default:
 		return c.control(s)
@@ -218,6 +233,10 @@ func (c *checker) exprType(e ast.Expr) (ast.Type, error) {
 		return want, nil
 	case *ast.Binary:
 		return c.binary(e)
+	case *ast.Index:
+		return c.index(e)
+	case *ast.ArrayLit:
+		return c.arrayLit(e)
 	}
 	panic("check: unknown expression")
 }
@@ -253,6 +272,9 @@ func (c *checker) binary(e *ast.Binary) (ast.Type, error) {
 		}
 		return ast.Bool, nil
 	case "==", "!=":
+		if x.IsArray() || y.IsArray() {
+			return ast.Invalid, errorf(e.Pos, "operator %s cannot compare arrays; compare their elements", e.Op)
+		}
 		if x != y {
 			return ast.Invalid, errorf(e.Pos, "operator %s needs operands of the same type, got %s and %s", e.Op, x.String(), y.String())
 		}
