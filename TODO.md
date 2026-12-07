@@ -12,8 +12,8 @@
 | 一部完了 | 実装言語・ビルド方式の決定 | 試作は Go（ADR 0002）、WASM は TinyGo（ADR 0003）。全体の正式決定は未了 |
 | 完了 | CI整備 | GitHub Actions に `tools/check.sh`（gofmt/vet/test/build・TinyGo と標準 Go の WASM 一致）、race、生成 C++ のコンパイル実行を追加。Actions で初回から成功（naki0227/rista#5）。main の必須チェック設定は管理者の操作が必要で未設定（[CI 作業報告](docs/work-logs/2026-12-07-ci.md)） |
 | 未着手 | 文字・語彙・数詞の調査 | 原義、時代、出典、確定状態、衝突検査 |
-| 一部完了 | 空間文法とレイアウトの縦切り | 円1つの魔法陣データを共通 AST に下ろし、線形と同値・回転/拡大/平行移動で不変・曖昧な配置はエラー。ページで SVG 表示と実行が可能。ネスト・反復・保存形式は未着手（[作業報告](docs/work-logs/2026-12-07-spatial-circle.md)） |
-| 一部完了 | Lexer・Parser・型検査 | Phase 1 の線形の縦切り（Int/Bool、変数、+ -、比較、論理、print、位置つき診断、型検査）を実装。仕様は [phase1.md](specification/phase1.md)。関数・if/for は Phase 2 |
+| 一部完了 | 空間文法とレイアウトの縦切り | 円1つの魔法陣データを共通 AST に下ろし、線形と同値・回転/拡大/平行移動で不変・曖昧な配置はエラー。ページで SVG 表示と実行が可能（[作業報告](docs/work-logs/2026-12-07-spatial-circle.md)）。入れ子の円をブロックとして読む暫定規則を実装（[spatial-grammar.md](specification/spatial-grammar.md) の Phase 2 節、[作業報告](docs/work-logs/2026-12-07-spatial-nested.md)）。関数は中心に署名を書いた円。ページはコードから魔法陣を自動で描き、クリックで拡大できる（[作業報告](docs/work-logs/2026-12-07-circle-ui.md)）。反復の経路・三角形などの図形・保存形式は未着手 |
+| 一部完了 | Lexer・Parser・型検査 | Phase 1 の線形の縦切り（Int/Bool、変数、+ -、比較、論理、print、位置つき診断、型検査）を実装。仕様は [phase1.md](specification/phase1.md)。Phase 2a でブロック・IF/ELSE・FOR・BREAK/CONTINUE・スコープを追加（[phase2.md](specification/phase2.md)、[作業報告](docs/work-logs/2026-12-07-phase2-control-flow.md)）。`* / %`（ADR 0004 の推奨どおり）と例 `examples/factorial.rist`・`fizzbuzz.rist` を追加。関数（`FUNC`・`RETURN`・再帰、例 `examples/recursion.rist`）を追加。残りは入れ子の魔法陣・文字列（Hello world、型は未決定） |
 | 一部完了 | C++コード生成 | Phase 1 の範囲で検査付き生成、ゴールデン6件と乱択差分テストで Go インタプリタと一致。[作業報告](docs/work-logs/2026-12-07-phase1-linear.md) |
 | 未着手 | クラス・配列 | オブジェクトモデルと配列境界、固定レイアウト |
 | 未着手 | エディタ・formatter | 手書き補助、入力、Undo、意味保存テスト |

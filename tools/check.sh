@@ -18,6 +18,7 @@ sh -n scripts/check-cpp.sh
 node --check web/app.mjs
 node --check web/wasm.mjs
 node --check web/circle.mjs
+node --check web/layout.mjs
 node --check scripts/check-wasm.mjs
 
 sh scripts/build-wasm.sh
@@ -34,10 +35,12 @@ fi
 cmp "$shim" dist-go/wasm_exec.js
 
 grep -F '<title>Rista WASM 試作（TinyGo 版）</title>' dist/index.html
-grep -F '<h1>Rista WASM 試作（TinyGo 版）</h1>' dist/index.html
+grep -F '<h1>Rista <span class="edition">WASM 試作（TinyGo 版）</span></h1>' dist/index.html
 grep -F '<a href="https://rista-wasm-go.enludus.com/">標準 Go 版を試す</a>' dist/index.html
 grep -F '<title>Rista WASM 試作（標準 Go 版）</title>' dist-go/index.html
-grep -F '<h1>Rista WASM 試作（標準 Go 版）</h1>' dist-go/index.html
+grep -F '<h1>Rista <span class="edition">WASM 試作（標準 Go 版）</span></h1>' dist-go/index.html
 grep -F '<a href="https://rista-wasm.enludus.com/">TinyGo 版を試す</a>' dist-go/index.html
 grep -qF '<form id="circle-program">' dist/index.html
 grep -qF '<form id="circle-program">' dist-go/index.html
+grep -qF '<svg id="circle-preview"' dist/index.html
+test -f dist/style.css && test -f dist/layout.mjs

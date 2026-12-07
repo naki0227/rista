@@ -6,7 +6,7 @@ Rista derives its name from Old Norse *rísta* (to carve or incise). Source file
 
 Rista aims to make magic circles executable programs, combining historical writing systems with programming education. Elder Futhark is the primary script; Younger Futhark is planned as an alternative. The language targets static typing, object-oriented programming and C++ code generation.
 
-**Status: early design. A Go prototype implements the Phase 1 linear slice (Int/Bool, variables, + and -, comparisons, logic, print) with a type checker, an interpreter and checked C++ generation. See [specification/phase1.md](specification/phase1.md).**
+**Status: early design. A Go prototype implements the Phase 1 linear slice (Int/Bool, variables, + and -, comparisons, logic, print) and Phase 2a control flow (blocks, IF/ELSE, FOR, BREAK/CONTINUE, block scopes) with a type checker, an interpreter and checked C++ generation. See [specification/phase1.md](specification/phase1.md) and [specification/phase2.md](specification/phase2.md).**
 
 ## 開発方針
 - [開発エージェント共通規約](AGENTS.md)
@@ -19,11 +19,13 @@ Rista aims to make magic circles executable programs, combining historical writi
 - [字句規則草案](specification/lexical.regex)
 - [線形構文の検証用草案](specification/syntax.ebnf)
 - [Phase 1 実装済みの言語（試作）](specification/phase1.md)
+- [Phase 2a 実装済みの制御構文（試作）](specification/phase2.md)
 - [空間文法・レイアウト](specification/spatial-grammar.md)
 - [歴史語彙・数詞・記号](specification/language-packs.md)
 - [型・実行・デバッグ](specification/runtime.md)
 - [ADR候補](docs/adr/0001-frontend-semantics.md)
 - [整数の意味（提案）](docs/adr/0004-integer-semantics.md)
+- [実行の上限と生成 C++（提案）](docs/adr/0005-execution-limits.md)
 - [Todo](TODO.md)
 - [作業報告](docs/work-logs/2026-12-05-design-capture.md)
 

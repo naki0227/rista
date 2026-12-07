@@ -21,7 +21,7 @@ func (p Pos) String() string {
 	return p.Unit + ":" + lc
 }
 
-// Type is a Rista value type. Phase 1 has Int and Bool only.
+// Type is a Rista value type: Int and Bool so far.
 type Type int
 
 const (
@@ -41,7 +41,7 @@ func (t Type) String() string {
 	}
 }
 
-// Program is a sequence of statements in one scope.
+// Program is a sequence of statements in the top-level scope.
 type Program struct {
 	Stmts []Stmt
 }

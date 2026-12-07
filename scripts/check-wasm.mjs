@@ -23,7 +23,7 @@ if (variant === undefined) {
 
 async function checkVariant(directory) {
   const { loadRista } = await import(new URL("wasm.mjs", directory));
-  const { sampleCircle } = await import(new URL("circle.mjs", directory));
+  const { sampleCircle, sampleNested } = await import(new URL("circle.mjs", directory));
   const wasm = await readFile(new URL("rista.wasm", directory));
   const url = URL.createObjectURL(new Blob([wasm], { type: "application/wasm" }));
   try {
@@ -45,6 +45,29 @@ async function checkVariant(directory) {
         output: "9223372036854775807\n",
         error: "1:45: integer overflow: the result is outside the Int range",
       }],
+      [`i := 0${sep} FOR i < 5 { i = i + 1${sep} IF i == 2 { CONTINUE } ELSE IF i > 3 { BREAK }${sep} print(i) }`, { output: "1\n3\n" }],
+      [`i := 0${sep} FOR { i = i + 1 }`, { output: "", error: "1:9: iteration limit exceeded (more than 1000000 FOR iterations)" }],
+      [`{ x := 1 }${sep} print(x)`, { error: "1:19: undefined: x" }],
+      ["print(2 + 3 * 4 - -7 / 2 % 3)", { output: "14\n" }],
+      [`d := 2${sep} FOR { d = d - 1${sep} print(10 / d) }`, { output: "10\n", error: "1:35: integer division by zero" }],
+      ["print(7 % (1 - 1))", { error: "1:9: integer division by zero" }],
+      [`FUNC fact(n Int) Int { IF n <= 1 { RETURN 1 }${sep} RETURN n * fact(n - 1) }${sep} print(fact(20))`, { output: "2432902008176640000\n" }],
+      [`FUNC f(a Int\u16eb b Bool) { IF b { print(a) } }${sep} f(7\u16eb TRUE)${sep} f(8\u16eb FALSE)`, { output: "7\n" }],
+      [`FUNC f() {}${sep} print(f())`, { error: "1:20: f(...) has no value" }],
+      // Recursion of every shape must stop with a diagnostic, not overflow the TinyGo or V8 stack.
+      [`FUNC d(n Int) Int { RETURN e(e(e(e(e(e(e(e(d(n - 1))))))))) }${sep} FUNC e(x Int) Int { RETURN x }${sep} print(d(1))`, {
+        output: "",
+        error: "1:42: evaluation depth limit exceeded (more than 1500 nested blocks and expressions; recursion too deep)",
+      }],
+      [`FUNC d(n Int) Int { ${"{".repeat(190)} RETURN 1 + d(n - 1) ${"}".repeat(190)} }${sep} print(d(1))`, {
+        output: "",
+        error: "1:168: evaluation depth limit exceeded (more than 1500 nested blocks and expressions; recursion too deep)",
+      }],
+      // The TinyGo build must survive the nesting limit (scripts/build-wasm.sh -stack-size).
+      ["print(" + "(".repeat(200) + "-1" + ")".repeat(200) + ")", { error: "1:207: nesting is too deep (more than 200 levels of blocks, parentheses or operators)" }],
+      ["{".repeat(100) + "print(" + "(".repeat(99) + "1" + ")".repeat(99) + ")" + "}".repeat(100), { output: "1\n" }],
+      ["print(" + "(".repeat(200) + "1" + ")".repeat(200) + ")", { output: "1\n" }],
+      ["{".repeat(201) + "}".repeat(201), { error: "1:201: nesting is too deep (more than 200 levels of blocks, parentheses or operators)" }],
     ];
     let firstRunMs;
     const results = cases.map(([source, expected], index) => {
@@ -79,6 +102,17 @@ async function checkVariant(directory) {
       }],
       [{ ...sampleCircle, center: null }, { error: "circle: center must have x and y" }],
       [{ ...sampleCircle, segments: "s1" }, { error: "circle: segments must be an array" }],
+      [sampleNested, {
+        linear: `VAR i Int${sep}\nFOR i < 3 {\n    i = i + 1${sep}\n    IF i == 2 {\n        print(0)${sep}\n    } ELSE {\n        print(i)${sep}\n    }\n}\nprint(i)${sep}\n`,
+        output: "1\n0\n3\n3\n",
+      }],
+      [{ circles: sampleNested.circles.slice(0, 2) }, {
+        error: "segment loop-2: this header needs a child circle right after it, which holds its block",
+      }],
+      [{ circles: [...sampleNested.circles, { ...sampleNested.circles[3], id: "else2" }] }, {
+        error: "circle else: touches or crosses circle else2; draw it clearly inside or clearly apart",
+      }],
+      [{ circles: "main" }, { error: "circle: circles must be an array" }],
     ];
     const circleResults = circleCases.map(([circle, expected], index) => {
       const { runMs, ...result } = rista.runCircle(circle);
@@ -86,6 +120,25 @@ async function checkVariant(directory) {
       return result;
     });
     results.push(...circleResults);
+
+    // Code -> circle structure -> page layout -> lowering must give back the
+    // same program and the same run, so the drawing is the program.
+    const { layout } = await import(new URL("layout.mjs", directory));
+    const roundTrips = [
+      `x := 7 - 3${sep} VAR big Bool = x > 3${sep} print(x)${sep} print(big)`,
+      `VAR i Int${sep} FOR i < 5 { i = i + 1${sep} IF i == 3 { CONTINUE } ELSE IF i > 4 { BREAK } ELSE { {} } print(i * i) }`,
+      `FUNC fact(n Int) Int { IF n <= 1 { RETURN 1 } RETURN n * fact(n - 1) }${sep} FUNC p(a Int\u16eb b Bool) { IF b { print(a) } }${sep} p(fact(10)\u16eb TRUE)${sep} FOR { BREAK }`,
+    ];
+    for (const source of roundTrips) {
+      const { tree, error } = rista.tree(source);
+      assert.equal(error, undefined, source);
+      const direct = rista.run(source);
+      const drawn = rista.runCircle(layout(tree));
+      assert.equal(drawn.error, direct.error, source);
+      assert.equal(drawn.output, direct.output, source);
+      results.push({ tree, output: drawn.output });
+    }
+    assert.deepEqual(rista.tree("print(1"), { error: "1:8: unexpected end of input, expected \")\"" });
 
     const iterations = 1000;
     const start = performance.now();

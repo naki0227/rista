@@ -29,7 +29,12 @@ case "${1-tinygo}" in
         tinygoroot=$(tinygo env TINYGOROOT)
         shim="$tinygoroot/targets/wasm_exec.js"
         mkdir -p "$out"
-        tinygo build -target wasm -opt z -no-debug -o "$out/rista.wasm" ./cmd/rista-wasm
+        # Goroutine stacks do not grow in TinyGo (64 KB by default for wasm).
+        # 2 MB holds the parser at its nesting limit (internal/syntax
+        # maxDepth, needs 256-512 KB) and the interpreter at about twice its
+        # depth limit (internal/interp DefaultLimits). The file size is
+        # unchanged.
+        tinygo build -target wasm -opt z -no-debug -stack-size 2MB -o "$out/rista.wasm" ./cmd/rista-wasm
         ;;
     *)
         echo "Usage: sh scripts/build-wasm.sh [go|tinygo]" >&2
@@ -38,7 +43,7 @@ case "${1-tinygo}" in
 esac
 
 cp "$shim" "$out/wasm_exec.js"
-cp web/app.mjs web/wasm.mjs web/circle.mjs "$out/"
+cp web/app.mjs web/wasm.mjs web/circle.mjs web/layout.mjs web/style.css "$out/"
 sed -e "s/@EDITION@/$edition/g" \
     -e "s/@OTHER_EDITION@/$other_edition/g" \
     -e "s/@OTHER_HOST@/$other_host/g" web/index.html > "$out/index.html"

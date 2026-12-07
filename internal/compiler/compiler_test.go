@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/naki0227/rista/internal/ast"
 )
 
 var update = flag.Bool("update", false, "rewrite testdata/*.cpp.golden")
@@ -95,6 +97,72 @@ func TestCompileErrors(t *testing.T) {
 		{"print(1)\xff", "1:9: unexpected invalid UTF-8 byte 0xFF"},
 		{"x := print(1)", "1:6: print(...) cannot be used as a value"},
 		{"VAR x Float", `1:7: unexpected "Float", expected type Int or Bool`},
+		// Phase 2: functions.
+		{"FUNC f() Int { print(1) }", "1:1: missing RETURN at the end of f, which returns Int"},
+		{"FUNC f(x Int) Int { IF x > 0 { RETURN 1 } }", "1:1: missing RETURN at the end of f"},
+		{"FUNC f() Int { FOR { BREAK } }", "1:1: missing RETURN at the end of f"},
+		{"FUNC f() {}᛬FUNC f() {}", "1:18: function f is already declared"},
+		{"FUNC print() {}", "1:6: print is predeclared"},
+		{"FUNC f(a Int᛫ a Bool) {}", "1:15: duplicate parameter a"},
+		{"FUNC f(f Int) {}", "1:8: parameter f has the name of a function"},
+		{"x := 1᛬FUNC x() {}", "1:1: x is already declared as a function"},
+		{"x := 1᛬FUNC f() Int { RETURN x }", "1:30: undefined: x"},
+		{"FUNC f() {}᛬print(f)", "1:19: f is a function; call it as f(...)"},
+		{"FUNC f() {}᛬print(f())", "1:19: f(...) has no value"},
+		{"FUNC f() {}᛬x := f()", "1:18: f(...) has no value"},
+		{"FUNC f(a Int) {}᛬f()", "1:18: f takes 1 argument(s), got 0"},
+		{"FUNC f(a Int) {}᛬f(TRUE)", "1:20: argument 1 of f must be Int, got Bool"},
+		{"x := 1᛬x(2)", "1:8: x is a variable, not a function"},
+		{"g(1)", "1:1: undefined: g"},
+		{"FUNC f() Int { RETURN }", "1:16: RETURN needs a Int value in f"},
+		{"FUNC f() { RETURN 1 }", "1:19: f returns no value"},
+		{"FUNC f() Int { RETURN TRUE }", "1:23: cannot return a Bool value from f, which returns Int"},
+		{"RETURN", "1:1: RETURN is not inside a FUNC"},
+		{"IF TRUE { FUNC f() {} }", "1:11: FUNC is only allowed at the top level"},
+		{"FUNC f() { FOR { BREAK } ᛬ CONTINUE }", "1:28: CONTINUE is not inside a FOR loop"},
+		{"FUNC f() { BREAK }᛬FOR { f() }", "1:12: BREAK is not inside a FOR loop"},
+		{"FUNC f(a Int b Int) {}", `1:14: unexpected "b", expected ᛫ or ")"`},
+		{"FUNC f(a Int) {}᛬f(1 2)", `1:22: unexpected "2", expected ᛫ or ")"`},
+		{"FUNC f(a Int) {}᛬f(9223372036854775807 + 1)", "1:40: constant integer overflow"},
+		// Phase 2: * / % (ADR 0004).
+		{"print(TRUE * 2)", "1:12: operator * needs Int operands, got Bool and Int"},
+		{"print(3037000500 * 3037000500)", "1:18: constant integer overflow"},
+		{"print((0 - 9223372036854775807 - 1) / -1)", "1:37: constant integer overflow"},
+		{"print(1 / 0)", "1:9: integer division by zero"},
+		{"x := 5᛬print(x % (2 - 2))", "1:16: integer division by zero"},
+		{"x := 5᛬print(x / x * 0 % (3 - 3))", "1:24: integer division by zero"},
+		{"print(1 */ 2)", `1:10: unexpected "/", expected an expression`},
+		// Phase 2: blocks, IF, FOR and scopes.
+		{"IF 1 { print(1) }", "1:4: IF condition must be Bool, got Int"},
+		{"FOR 1 - 1 { BREAK }", "1:7: FOR condition must be Bool, got Int"},
+		{"BREAK", "1:1: BREAK is not inside a FOR loop"},
+		{"IF TRUE { CONTINUE }", "1:11: CONTINUE is not inside a FOR loop"},
+		{"FOR { IF TRUE {} } ᛬ BREAK", "1:22: BREAK is not inside a FOR loop"},
+		{"{ x := 1 }᛬print(x)", "1:18: undefined: x"},
+		{"IF TRUE { x := 1 } ELSE { x = 2 }", "1:27: undefined: x"},
+		{"x := 1᛬{ x := 2 }", "1:10: x is already declared in an enclosing block"},
+		{"FOR { VAR i Int᛬ VAR i Bool }", "1:22: i is already declared"},
+		{"IF TRUE print(1)", `1:9: unexpected "print", expected "{"`},
+		{"IF TRUE { print(1) print(2) }", `1:20: unexpected "print", expected ᛬ or "}"`},
+		{"FOR { print(1)", `1:15: unexpected end of input, expected ᛬ or "}"`},
+		{"FOR {", `1:6: unexpected end of input, expected "}"`},
+		{"IF TRUE {} ELSE print(1)", `1:17: unexpected "print", expected IF or "{"`},
+		{"}", `1:1: unexpected "}", expected a statement`},
+		{"ELSE {}", `1:1: unexpected "ELSE", expected a statement`},
+		{"IF := 1", `1:4: unexpected ":=", expected an expression`},
+		{"FOR {}᛬᛬", `1:8: unexpected "᛬", expected a statement`},
+		{strings.Repeat("{", 201) + strings.Repeat("}", 201), "1:201: nesting is too deep"},
+		{"print(" + strings.Repeat("(", 201) + "1" + strings.Repeat(")", 201) + ")", "1:207: nesting is too deep"},
+		{"print(" + strings.Repeat("-", 201) + "1)", "1:207: nesting is too deep"},
+		// The limit is on the height of the tree, so chains at different
+		// precedence levels and a deep parenthesised operand add up.
+		{"print(" + strings.Repeat("1+", 200) + "1<1)", "1:408: nesting is too deep"},
+		{"print(" + strings.Repeat("1+", 150) + strings.Repeat("1<", 60) + "1)", "1:408: nesting is too deep"},
+		{"print(" + strings.Repeat("1*", 150) + "1" + strings.Repeat("+1", 60) + ")", "1:408: nesting is too deep"},
+		{"FUNC f(x Int) Int { RETURN x }᛬print(f(" + strings.Repeat("(", 150) + "1" + strings.Repeat(")", 151) + strings.Repeat("+1", 60) + ")", "1:440: nesting is too deep"},
+		{"print(" + strings.Repeat("(", 150) + "1" + strings.Repeat(")", 150) + strings.Repeat("+1", 60) + ")", "1:408: nesting is too deep"},
+		{"print(-" + strings.Repeat("(", 100) + strings.Repeat("1+", 100) + "1" + strings.Repeat(")", 100) + ")", "1:307: nesting is too deep"},
+		{strings.Repeat("{", 100) + "print(" + strings.Repeat("1+", 101) + "1)" + strings.Repeat("}", 100), "1:308: nesting is too deep"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.src, func(t *testing.T) {
@@ -103,5 +171,72 @@ func TestCompileErrors(t *testing.T) {
 				t.Errorf("Compile(%q) error = %v, want prefix %q", tt.src, err, tt.want)
 			}
 		})
+	}
+}
+
+func TestNestingLimitAccepts200(t *testing.T) {
+	for _, src := range []string{
+		strings.Repeat("{", 200) + "print(1)" + strings.Repeat("}", 200),
+		"print(" + strings.Repeat("1+", 199) + "1<1)",
+		"print(" + strings.Repeat("(", 150) + "1" + strings.Repeat(")", 150) + strings.Repeat("+1", 50) + ")",
+		"print(" + strings.Repeat("(1+1)+", 190) + "(1+1))", // siblings do not add up
+		strings.Repeat("{", 100) + "print(" + strings.Repeat("1+", 100) + "1)" + strings.Repeat("}", 100),
+	} {
+		c, err := Compile(src)
+		if err != nil {
+			t.Fatalf("%.40q...: %v", src, err)
+		}
+		if _, err := c.Run(); err != nil {
+			t.Fatalf("%.40q...: %v", src, err)
+		}
+	}
+}
+
+func TestRunLimits(t *testing.T) {
+	c, err := Compile("i := 0᛬FOR { i = i + 1 }")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Run(); err == nil || err.Error() != "1:8: iteration limit exceeded (more than 1000000 FOR iterations)" {
+		t.Errorf("infinite loop: %v", err)
+	}
+	c, err = Compile("FOR { print(9223372036854775807) }")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := c.Run()
+	if err == nil || err.Error() != "1:7: output limit exceeded (more than 1048576 bytes)" {
+		t.Errorf("endless output: %v", err)
+	}
+	if len(out) > 1<<20 || len(out)%20 != 0 {
+		t.Errorf("output kept %d bytes, want whole lines within the limit", len(out))
+	}
+}
+
+// An inner BREAK does not end the outer loop, so f never falls off its end.
+func TestTerminatingLoop(t *testing.T) {
+	if _, err := Compile("FUNC f() Int { FOR { FOR { BREAK } } }᛬print(1)"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDepthLimit(t *testing.T) {
+	c, err := Compile("FUNC down(n Int) Int { IF n == 0 { RETURN 0 } RETURN down(n - 1) }᛬print(down(100))᛬print(down(1000))")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := c.Run()
+	if out != "0\n" || err == nil || !strings.Contains(err.Error(), "evaluation depth limit exceeded (more than 1500 nested blocks and expressions; recursion too deep)") {
+		t.Errorf("got %q, %v", out, err)
+	}
+}
+
+// Front ends other than the linear parser may build any AST; the checker
+// still rejects a function inside a block.
+func TestCheckRejectsNestedFunc(t *testing.T) {
+	fn := &ast.FuncDecl{Name: "f", Body: &ast.Block{}}
+	prog := &ast.Program{Stmts: []ast.Stmt{&ast.Block{Stmts: []ast.Stmt{fn}}}}
+	if _, err := CompileAST(prog); err == nil || !strings.Contains(err.Error(), "FUNC is only allowed at the top level") {
+		t.Errorf("error = %v", err)
 	}
 }

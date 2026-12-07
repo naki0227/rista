@@ -1,0 +1,6 @@
+FUNC fact(n Int) Int {
+    IF n <= 1 { RETURN 1 }
+    RETURN n * fact(n - 1)
+}
+print(fact(20))᛬
+print(fact(21))

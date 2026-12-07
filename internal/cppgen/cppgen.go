@@ -15,12 +15,12 @@ import (
 
 	"github.com/naki0227/rista/internal/ast"
 	"github.com/naki0227/rista/internal/check"
-	"github.com/naki0227/rista/internal/intops"
 )
 
 // Generate returns the C++ source for prog.
 func Generate(prog *ast.Program, info *check.Info) string {
 	g := &gen{info: info, helpers: map[string]bool{}}
+	funcs := g.funcs(prog)
 	body := &block{indent: 1}
 	for _, s := range prog.Stmts {
 		g.stmt(body, s)
@@ -36,7 +36,13 @@ func Generate(prog *ast.Program, info *check.Info) string {
 	b.WriteString("#ifdef __clang__\n#pragma clang diagnostic ignored \"-Wself-assign\"\n#endif\n\n")
 	if len(g.helpers) > 0 {
 		b.WriteString("namespace {\n\n")
-		b.WriteString(overflowHelper)
+		// rista_rem is the only helper that cannot overflow.
+		if len(g.helpers) > 1 || !g.helpers["rista_rem"] {
+			b.WriteString(overflowHelper)
+		}
+		if g.helpers["rista_div"] || g.helpers["rista_rem"] {
+			b.WriteString(divByZeroHelper)
+		}
 		names := make([]string, 0, len(g.helpers))
 		for name := range g.helpers {
 			names = append(names, name)
@@ -47,47 +53,11 @@ func Generate(prog *ast.Program, info *check.Info) string {
 		}
 		b.WriteString("}  // namespace\n\n")
 	}
+	b.WriteString(funcs)
 	b.WriteString("int main() {\n")
 	b.WriteString(body.String())
 	b.WriteString("    return 0;\n}\n")
 	return b.String()
-}
-
-const overflowHelper = `[[noreturn]] void rista_overflow(const char* pos) {
-    std::cout.flush();
-    std::cerr << pos << ": ` + intops.OverflowMessage + `\n";
-    std::exit(1);
-}
-
-`
-
-var helpers = map[string]string{
-	"rista_add": `std::int64_t rista_add(std::int64_t x, std::int64_t y, const char* pos) {
-    if ((y > 0 && x > std::numeric_limits<std::int64_t>::max() - y) ||
-        (y < 0 && x < std::numeric_limits<std::int64_t>::min() - y)) {
-        rista_overflow(pos);
-    }
-    return x + y;
-}
-
-`,
-	"rista_sub": `std::int64_t rista_sub(std::int64_t x, std::int64_t y, const char* pos) {
-    if ((y < 0 && x > std::numeric_limits<std::int64_t>::max() + y) ||
-        (y > 0 && x < std::numeric_limits<std::int64_t>::min() + y)) {
-        rista_overflow(pos);
-    }
-    return x - y;
-}
-
-`,
-	"rista_neg": `std::int64_t rista_neg(std::int64_t x, const char* pos) {
-    if (x == std::numeric_limits<std::int64_t>::min()) {
-        rista_overflow(pos);
-    }
-    return -x;
-}
-
-`,
 }
 
 type gen struct {
@@ -147,7 +117,7 @@ func (g *gen) stmt(b *block, s ast.Stmt) {
 		}
 		b.add("std::cout << %s << '\\n';", v)
 	default:
-		panic("cppgen: unknown statement")
+		g.control(b, s)
 	}
 }
 
@@ -188,6 +158,8 @@ func (g *gen) expr(b *block, e ast.Expr) string {
 		return x
 	case *ast.Binary:
 		return g.binary(b, e)
+	case *ast.Call:
+		return g.call(b, e)
 	}
 	panic("cppgen: unknown expression")
 }
@@ -219,6 +191,12 @@ func (g *gen) binary(b *block, e *ast.Binary) string {
 		return g.checked(b, "rista_add", e.Pos, x, y)
 	case "-":
 		return g.checked(b, "rista_sub", e.Pos, x, y)
+	case "*":
+		return g.checked(b, "rista_mul", e.Pos, x, y)
+	case "/":
+		return g.checked(b, "rista_div", e.Pos, x, y)
+	case "%":
+		return g.checked(b, "rista_rem", e.Pos, x, y)
 	}
 	return "(" + x + " " + e.Op + " " + y + ")"
 }

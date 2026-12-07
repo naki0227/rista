@@ -1,0 +1,15 @@
+VAR i Int᛬
+FOR i < 30 {
+    i = i + 1᛬
+    fizz := i % 3 == 0᛬
+    buzz := i % 5 == 0᛬
+    IF fizz && buzz {
+        print(-15)᛬
+    } ELSE IF fizz {
+        print(-3)᛬
+    } ELSE IF buzz {
+        print(-5)᛬
+    } ELSE {
+        print(i)᛬
+    }
+}

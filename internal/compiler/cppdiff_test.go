@@ -32,12 +32,14 @@ func TestCPPDifferential(t *testing.T) {
 	}
 	dir := t.TempDir()
 	skipped := 0
-	defer func() { t.Logf("%d programs, %d rejected at compile time (constant overflow)", n, skipped) }()
+	defer func() {
+		t.Logf("%d programs, %d rejected at compile time (constant overflow or division by zero)", n, skipped)
+	}()
 	for i := 0; i < n; i++ {
 		g := &progGen{rng: rand.New(rand.NewSource(seed + int64(i)))}
 		src := g.program()
 		c, err := Compile(src)
-		if err != nil && strings.Contains(err.Error(), "constant integer overflow") {
+		if err != nil && (strings.Contains(err.Error(), "constant integer overflow") || strings.Contains(err.Error(), "division by zero")) {
 			skipped++
 			continue
 		}
@@ -75,87 +77,5 @@ func TestCPPDifferential(t *testing.T) {
 			t.Fatalf("program %d (seed %d) differs\nsource:\n%s\nC++: exit %d stdout %q stderr %q\ninterp: exit %d stdout %q stderr %q",
 				i, seed+int64(i), src, status, stdout.String(), stderr.String(), wantStatus, wantOut, wantErr)
 		}
-	}
-}
-
-// progGen builds random well-typed linear programs. Literals cluster near
-// the Int limits so that overflow paths are exercised.
-type progGen struct {
-	rng   *rand.Rand
-	ints  []string
-	bools []string
-}
-
-var edgeInts = []string{"0", "1", "2", "9223372036854775807", "9223372036854775806", "4611686018427387904"}
-
-func (g *progGen) program() string {
-	var b strings.Builder
-	for i := 0; i < 2+g.rng.Intn(8); i++ {
-		b.WriteString(g.stmt(i))
-		b.WriteString("᛬\n")
-	}
-	return b.String()
-}
-
-func (g *progGen) stmt(i int) string {
-	switch k := g.rng.Intn(5); {
-	case k == 0 || len(g.ints)+len(g.bools) == 0:
-		name := fmt.Sprintf("v%d", i)
-		if g.rng.Intn(2) == 0 {
-			defer func() { g.ints = append(g.ints, name) }()
-			if g.rng.Intn(3) == 0 {
-				return "VAR " + name + " Int"
-			}
-			return name + " := " + g.intExpr(3)
-		}
-		defer func() { g.bools = append(g.bools, name) }()
-		return "VAR " + name + " Bool = " + g.boolExpr(3)
-	case k == 1 && len(g.ints) > 0:
-		return g.ints[g.rng.Intn(len(g.ints))] + " = " + g.intExpr(3)
-	case k == 2 && len(g.bools) > 0:
-		return g.bools[g.rng.Intn(len(g.bools))] + " = " + g.boolExpr(3)
-	case k == 3:
-		return "print(" + g.boolExpr(3) + ")"
-	default:
-		return "print(" + g.intExpr(3) + ")"
-	}
-}
-
-func (g *progGen) intExpr(depth int) string {
-	if depth == 0 || g.rng.Intn(3) == 0 {
-		if len(g.ints) > 0 && g.rng.Intn(2) == 0 {
-			return g.ints[g.rng.Intn(len(g.ints))]
-		}
-		return edgeInts[g.rng.Intn(len(edgeInts))]
-	}
-	switch g.rng.Intn(4) {
-	case 0:
-		return "-" + "(" + g.intExpr(depth-1) + ")"
-	case 1:
-		return "(" + g.intExpr(depth-1) + " - " + g.intExpr(depth-1) + ")"
-	default:
-		return "(" + g.intExpr(depth-1) + " + " + g.intExpr(depth-1) + ")"
-	}
-}
-
-func (g *progGen) boolExpr(depth int) string {
-	if depth == 0 || g.rng.Intn(4) == 0 {
-		if len(g.bools) > 0 && g.rng.Intn(2) == 0 {
-			return g.bools[g.rng.Intn(len(g.bools))]
-		}
-		return []string{"TRUE", "FALSE"}[g.rng.Intn(2)]
-	}
-	switch g.rng.Intn(5) {
-	case 0:
-		return "!(" + g.boolExpr(depth-1) + ")"
-	case 1:
-		ops := []string{"<", ">", "<=", ">=", "==", "!="}
-		return "(" + g.intExpr(depth-1) + " " + ops[g.rng.Intn(len(ops))] + " " + g.intExpr(depth-1) + ")"
-	case 2:
-		return "(" + g.boolExpr(depth-1) + " == " + g.boolExpr(depth-1) + ")"
-	case 3:
-		return "(" + g.boolExpr(depth-1) + " && " + g.boolExpr(depth-1) + ")"
-	default:
-		return "(" + g.boolExpr(depth-1) + " || " + g.boolExpr(depth-1) + ")"
 	}
 }

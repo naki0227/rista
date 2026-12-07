@@ -1,0 +1,98 @@
+package cppgen
+
+import "github.com/naki0227/rista/internal/ast"
+
+// nested emits a C++ block body one level deeper than b.
+func (g *gen) nested(b *block, fill func(inner *block)) {
+	inner := &block{indent: b.indent + 1}
+	fill(inner)
+	b.lines = append(b.lines, inner.lines...)
+}
+
+func (g *gen) stmts(b *block, stmts []ast.Stmt) {
+	for _, s := range stmts {
+		g.stmt(b, s)
+	}
+}
+
+// control emits blocks, IF, FOR, BREAK and CONTINUE. Rista blocks map to C++
+// blocks, so declarations keep their scope. A condition that needs checked
+// arithmetic is computed by statements before it is tested; for FOR this
+// happens at the top of every iteration, which is also where CONTINUE goes.
+func (g *gen) control(b *block, s ast.Stmt) {
+	switch s := s.(type) {
+	case *ast.Block:
+		b.add("{")
+		g.nested(b, func(inner *block) { g.stmts(inner, s.Stmts) })
+		b.add("}")
+	case *ast.If:
+		c := g.expr(b, s.Cond)
+		b.add("if (%s) {", bare(c))
+		g.nested(b, func(inner *block) { g.stmts(inner, s.Then.Stmts) })
+		if s.Else == nil {
+			b.add("}")
+			return
+		}
+		b.add("} else {")
+		g.nested(b, func(inner *block) {
+			if blk, ok := s.Else.(*ast.Block); ok {
+				g.stmts(inner, blk.Stmts)
+			} else {
+				g.stmt(inner, s.Else)
+			}
+		})
+		b.add("}")
+	case *ast.For:
+		b.add("for (;;) {")
+		g.nested(b, func(inner *block) {
+			if s.Cond != nil {
+				c := g.expr(inner, s.Cond)
+				inner.add("if (!(%s)) {", bare(c))
+				inner.add("    break;")
+				inner.add("}")
+			}
+			g.stmts(inner, s.Body.Stmts)
+		})
+		b.add("}")
+	case *ast.Branch:
+		if s.Continue {
+			b.add("continue;")
+		} else {
+			b.add("break;")
+		}
+	case *ast.FuncDecl:
+		// Emitted before main by funcs.
+	case *ast.Return:
+		if s.Value == nil {
+			b.add("return;")
+		} else {
+			b.add("return %s;", g.expr(b, s.Value))
+		}
+	case *ast.CallStmt:
+		b.add("%s;", g.args(b, s.Call))
+	default:
+		panic("cppgen: unknown statement")
+	}
+}
+
+// bare removes one pair of parentheses that encloses all of x, so that
+// `if ((a == b))` does not trip Clang's -Wparentheses-equality. Expressions
+// from expr contain no string or character literals.
+func bare(x string) string {
+	if len(x) < 2 || x[0] != '(' {
+		return x
+	}
+	depth := 0
+	for i := 0; i < len(x); i++ {
+		switch x[i] {
+		case '(':
+			depth++
+		case ')':
+			depth--
+			if depth == 0 && i != len(x)-1 {
+				return x
+			}
+		}
+	}
+	return x[1 : len(x)-1]
+}
