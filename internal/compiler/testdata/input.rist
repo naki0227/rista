@@ -1,0 +1,17 @@
+n := readInt()᛬
+VAR sum Int᛬
+VAR i Int᛬
+FOR i < n {
+    sum = sum + readInt()᛬
+    i = i + 1᛬
+}
+print(sum)᛬
+name := readString()᛬
+print(᚛Hello, ᚜ + name)᛬
+print(len(name))᛬
+line := readLine()᛬
+print(line)᛬
+print(len(line))᛬
+print(readLine())᛬
+print(readInt() - readInt())᛬
+print(readLine() == ᚛᚜)

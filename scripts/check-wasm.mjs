@@ -74,6 +74,23 @@ async function checkVariant(directory) {
       ["print(\u169ba\u202eb\u169c)", { error: "1:9: bidirectional control character U+202E in string literal" }],
       [`s := \u169bab\u169c${sep} FOR { s = s + s }`, { output: "", error: "1:24: string limit exceeded (strings made by + total more than 16777216 bytes in one run)" }],
     ];
+    // Standard input (ADR 0007): the second argument of run and runCircle.
+    const inputCases = [
+      [`print(readInt() + readInt())${sep} print(readString())${sep} print(readLine())`, "2 -5\nᚱᛁ  \nrunes  and spaces\r\n", { output: "-3\nᚱᛁ\nrunes  and spaces\n" }],
+      [`print(1)${sep} print(readInt())`, "", { output: "1\n", error: "1:17: readInt: no more input" }],
+      ["print(readInt())", "12x", { output: "", error: "1:7: readInt: the input is not an integer (an optional sign and decimal digits)" }],
+      ["print(readInt())", "9223372036854775808", { output: "", error: "1:7: readInt: the input integer is outside the Int range" }],
+    ];
+    for (const [source, input, expected] of inputCases) {
+      const { runMs, ...result } = rista.run(source, input);
+      assert.deepEqual(result, expected, JSON.stringify([source, input]));
+    }
+    const readCircle = { ...sampleCircle, segments: [{ ...sampleCircle.segments[0], text: "print(readInt() * 2)" }] };
+    {
+      const { runMs, ...result } = rista.runCircle(readCircle, "21");
+      assert.deepEqual(result, { linear: `print(readInt() * 2)${sep}\n`, output: "42\n" }, "circle with input");
+    }
+
     let firstRunMs;
     const results = cases.map(([source, expected], index) => {
       const { runMs, ...result } = rista.run(source);

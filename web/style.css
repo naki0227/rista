@@ -57,6 +57,8 @@ textarea {
   width: 100%; font-size: 0.95rem; line-height: 1.5; padding: 0.6rem;
   border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); resize: vertical;
 }
+.stdin { display: block; margin-top: 0.5rem; font-size: 0.85rem; }
+.stdin textarea { margin-top: 0.25rem; }
 .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem; }
 button {
   font: inherit; font-size: 0.9rem; padding: 0.4rem 0.9rem; border-radius: 6px;

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Compile every generated C++ golden with warnings as errors and sanitizers,
+# Compile every generated C++ golden (with .in as standard input if present) with warnings as errors and sanitizers,
 # run it, and check that it behaves like the Go interpreter: the same
 # standard output (.out), the same diagnostic on standard error (.err) and
 # exit status 1 when a runtime error is expected, otherwise empty standard
@@ -19,8 +19,12 @@ for golden in internal/compiler/testdata/*.cpp.golden; do
         -fsanitize=address,undefined -fno-sanitize-recover=all \
         -x c++ "$golden" -o "$work/$name"
 
+    input=/dev/null
+    if [ -f "$base.in" ]; then
+        input=$base.in
+    fi
     status=0
-    "$work/$name" > "$work/$name.stdout" 2> "$work/$name.stderr" || status=$?
+    "$work/$name" < "$input" > "$work/$name.stdout" 2> "$work/$name.stderr" || status=$?
     if [ -f "$base.err" ]; then
         want_status=1
         want_err=$base.err
