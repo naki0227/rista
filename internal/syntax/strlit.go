@@ -50,17 +50,24 @@ func (l *Lexer) stringLit(pos ast.Pos) Token {
 			l.advance()
 		case r == utf8.RuneError && size <= 1:
 			return Token{Kind: BadToken, Text: "invalid UTF-8 byte 0x" + hex(uint32(l.src[l.off]), 2) + " in string literal", Pos: at}
-		case r == '\n' || r == '\r':
+		case r == '\n' || r == '\r' || r == 0x2028 || r == 0x2029:
 			return Token{Kind: BadToken, Text: `line break in string literal: write \n`, Pos: at}
 		case r < 0x20 && r != '\t' || r == 0x7f || 0x80 <= r && r < 0xa0:
 			return Token{Kind: BadToken, Text: "control character U+" + hex(uint32(r), 4) + " in string literal", Pos: at}
-		case 0x202a <= r && r <= 0x202e || 0x2066 <= r && r <= 0x2069:
+		case isBidiControl(r):
 			return Token{Kind: BadToken, Text: "bidirectional control character U+" + hex(uint32(r), 4) + " in string literal", Pos: at}
 		default:
 			b.WriteString(l.src[l.off : l.off+size])
 			l.advance()
 		}
 	}
+}
+
+// isBidiControl reports the Unicode Bidi_Control characters: ALM, LRM, RLM,
+// the embeddings and overrides, and the isolates.
+func isBidiControl(r rune) bool {
+	return r == 0x061c || r == 0x200e || r == 0x200f ||
+		0x202a <= r && r <= 0x202e || 0x2066 <= r && r <= 0x2069
 }
 
 func hex(v uint32, width int) string {

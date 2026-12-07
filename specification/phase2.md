@@ -66,7 +66,8 @@ For       = "FOR" [ Expr ] Block ;
   - ほかの `\` の組み合わせ
   - リテラル内の改行
   - タブ以外の制御文字
-  - 双方向テキストの制御文字
+  - 行区切り U+2028・段落区切り U+2029
+  - 双方向テキストの制御文字（U+061C、U+200E、U+200F、U+202A–U+202E、U+2066–U+2069）
   - 不正な UTF-8
   - 閉じ忘れ
 - 型名は `String`、ゼロ値は空文字列 `᚛᚜`。変数・引数・戻り値に使える。
@@ -84,7 +85,7 @@ Go インタプリタ（WASM 版・CLI の `run`）は、ページや端末が�
 | `FOR` の反復回数（実行全体の合計） | 1,000,000 | `iteration limit exceeded (more than 1000000 FOR iterations)`（`FOR` の位置） |
 | 標準出力 | 1 MiB | `output limit exceeded (more than 1048576 bytes)`（`print` の位置） |
 | 評価中のブロック・式の入れ子（関数呼び出しをまたいで合計） | 1,500 | `evaluation depth limit exceeded (more than 1500 nested blocks and expressions; recursion too deep)` |
-| `+` が作る文字列（実行全体の合計、UTF-8 のバイト数） | 16 MiB | `string limit exceeded (more than 16777216 bytes made by + in one run)`（`+` の位置） |
+| `+` が作る文字列（実行全体の合計、UTF-8 のバイト数） | 16 MiB | `string limit exceeded (strings made by + total more than 16777216 bytes in one run)`（`+` の位置） |
 
 評価の深さの上限は再帰の深さの上限でもある。`fact(n)` のような単純な再帰でおよそ200段まで。TinyGo 版は goroutine のスタック（`-stack-size 2MB`）とブラウザ（V8）の WASM 用スタックの両方で約3000段で落ちることを実測し、その半分にした。
 

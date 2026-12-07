@@ -77,7 +77,7 @@ func (m *machine) enter(pos ast.Pos) error {
 func (m *machine) join(pos ast.Pos, x, y string) (value, error) {
 	m.strings += len(x) + len(y)
 	if m.strings > m.limits.Strings {
-		return value{}, &RuntimeError{Pos: pos, Msg: "string limit exceeded (more than " + strconv.Itoa(m.limits.Strings) + " bytes made by + in one run)"}
+		return value{}, &RuntimeError{Pos: pos, Msg: "string limit exceeded (strings made by + total more than " + strconv.Itoa(m.limits.Strings) + " bytes in one run)"}
 	}
 	return value{s: x + y}, nil
 }

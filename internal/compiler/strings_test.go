@@ -19,6 +19,11 @@ func TestStringErrors(t *testing.T) {
 		{"print(᚛a\u0085b᚜)", "1:9: control character U+0085 in string literal"},
 		{"print(᚛a‮b᚜)", "1:9: bidirectional control character U+202E in string literal"},
 		{"print(᚛a⁦b᚜)", "1:9: bidirectional control character U+2066 in string literal"},
+		{"print(᚛a\u200eb᚜)", "1:9: bidirectional control character U+200E in string literal"},
+		{"print(᚛a\u200fb᚜)", "1:9: bidirectional control character U+200F in string literal"},
+		{"print(᚛a\u061cb᚜)", "1:9: bidirectional control character U+061C in string literal"},
+		{"print(᚛a\u2028b᚜)", `1:9: line break in string literal: write \n`},
+		{"print(᚛a\u2029b᚜)", `1:9: line break in string literal: write \n`},
 		{"print(᚛a\xffb᚜)", "1:9: invalid UTF-8 byte 0xFF in string literal"},
 		{"print(᚜)", "1:7: unexpected character U+169C, expected an expression"},
 		{"print(᚛a᚜ ᚛b᚜)", `1:11: unexpected string literal, expected ")"`},
@@ -59,7 +64,7 @@ func TestStringLimit(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := c.Run(); err == nil || !strings.Contains(err.Error(), "string limit exceeded (more than 16777216 bytes made by + in one run)") {
+		if _, err := c.Run(); err == nil || !strings.Contains(err.Error(), "string limit exceeded (strings made by + total more than 16777216 bytes in one run)") {
 			t.Errorf("%s: %v", src, err)
 		}
 	}

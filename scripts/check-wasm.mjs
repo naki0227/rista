@@ -72,7 +72,7 @@ async function checkVariant(directory) {
       [`print(\u169bHello, world\u169c)${sep} s := \u169bᚱᛁᛊᛏᚨ\u169c + \u169b\\n!\u169c${sep} print(s)${sep} print(len(s))`, { output: "Hello, world\nᚱᛁᛊᛏᚨ\n!\n7\n" }],
       ["print(\u169babc)", { error: "1:7: unterminated string literal: expected \u169c" }],
       ["print(\u169ba\u202eb\u169c)", { error: "1:9: bidirectional control character U+202E in string literal" }],
-      [`s := \u169bab\u169c${sep} FOR { s = s + s }`, { output: "", error: "1:24: string limit exceeded (more than 16777216 bytes made by + in one run)" }],
+      [`s := \u169bab\u169c${sep} FOR { s = s + s }`, { output: "", error: "1:24: string limit exceeded (strings made by + total more than 16777216 bytes in one run)" }],
     ];
     let firstRunMs;
     const results = cases.map(([source, expected], index) => {
