@@ -183,9 +183,9 @@ template <class T>
     std::exit(1);
 }
 
-[[noreturn]] void rista_shift_error(const char* pos, const char* fn) {
+[[noreturn]] void rista_shift_error(const char* pos) {
     std::cout.flush();
-    std::cerr << pos << ": " << fn << ": the shift count is outside 0 to 63\n";
+    std::cerr << pos << ": shift count out of range: << and >> take a count from 0 to 63\n";
     std::exit(1);
 }
 
@@ -213,7 +213,7 @@ std::int64_t rista_neg(std::int64_t x, const char* pos) {
 
 std::int64_t rista_shl(std::int64_t x, std::int64_t n, const char* pos) {
     if (n < 0 || n > 63) {
-        rista_shift_error(pos, "shl");
+        rista_shift_error(pos);
     }
     const std::int64_t v = static_cast<std::int64_t>(static_cast<std::uint64_t>(x) << n);
     if ((v >> n) != x) {
@@ -224,7 +224,7 @@ std::int64_t rista_shl(std::int64_t x, std::int64_t n, const char* pos) {
 
 std::int64_t rista_shr(std::int64_t x, std::int64_t n, const char* pos) {
     if (n < 0 || n > 63) {
-        rista_shift_error(pos, "shr");
+        rista_shift_error(pos);
     }
     return x >> n;
 }
@@ -234,33 +234,32 @@ std::int64_t rista_shr(std::int64_t x, std::int64_t n, const char* pos) {
 std::int64_t f_lowbit(std::int64_t v_x);
 
 std::int64_t f_lowbit([[maybe_unused]] std::int64_t v_x) {
-    const std::int64_t t1 = rista_neg(v_x, "2:23");
-    const std::int64_t t2 = (v_x & t1);
-    return t2;
+    const std::int64_t t1 = rista_neg(v_x, "2:16");
+    return (v_x & t1);
 }
 
 int main() {
-    const std::int64_t t3 = rista_neg(2LL, "4:15");
-    const std::int64_t t4 = (3LL <= t3 ? 3LL : t3);
-    std::cout << t4 << '\n';
-    const double t5 = (0x1.8p+00 <= (-0x1p-01) ? (-0x1p-01) : 0x1.8p+00);
-    std::cout << rista_fmt(t5) << '\n';
-    const std::int64_t t6 = rista_neg(7LL, "6:11");
-    const std::int64_t t7 = rista_abs(t6, "6:7");
-    std::cout << t7 << '\n';
-    const double t8 = std::fabs((-0x1.4p+01));
-    std::cout << rista_fmt(t8) << '\n';
-    const std::int64_t t9 = rista_neg(1LL, "8:11");
-    const rista_array<std::int64_t> t10 = rista_make<std::int64_t>({5LL, t9, 3LL, 3LL, 9223372036854775807LL});
-    [[maybe_unused]] rista_array<std::int64_t> v_a = t10;
+    const std::int64_t t2 = rista_neg(2LL, "4:15");
+    const std::int64_t t3 = (3LL <= t2 ? 3LL : t2);
+    std::cout << t3 << '\n';
+    const double t4 = (0x1.8p+00 <= (-0x1p-01) ? (-0x1p-01) : 0x1.8p+00);
+    std::cout << rista_fmt(t4) << '\n';
+    const std::int64_t t5 = rista_neg(7LL, "6:11");
+    const std::int64_t t6 = rista_abs(t5, "6:7");
+    std::cout << t6 << '\n';
+    const double t7 = std::fabs((-0x1.4p+01));
+    std::cout << rista_fmt(t7) << '\n';
+    const std::int64_t t8 = rista_neg(1LL, "8:11");
+    const rista_array<std::int64_t> t9 = rista_make<std::int64_t>({5LL, t8, 3LL, 3LL, 9223372036854775807LL});
+    [[maybe_unused]] rista_array<std::int64_t> v_a = t9;
     std::sort(v_a->begin(), v_a->end());
     rista_print<std::int64_t>(v_a);
-    const rista_array<double> t11 = rista_make<double>({0x1.4p+01, (-0x1.dcd65p+29), 0x0p+00, (-0x1p-01)});
-    [[maybe_unused]] rista_array<double> v_f = t11;
+    const rista_array<double> t10 = rista_make<double>({0x1.4p+01, (-0x1.dcd65p+29), 0x0p+00, (-0x1p-01)});
+    [[maybe_unused]] rista_array<double> v_f = t10;
     std::sort(v_f->begin(), v_f->end());
     rista_print<double>(v_f);
-    const rista_array<std::string> t12 = rista_make<std::string>({std::string("b"), std::string("\341\232\240"), std::string("B"), std::string("a"), std::string("")});
-    [[maybe_unused]] rista_array<std::string> v_s = t12;
+    const rista_array<std::string> t11 = rista_make<std::string>({std::string("b"), std::string("\341\232\240"), std::string("B"), std::string("a"), std::string("")});
+    [[maybe_unused]] rista_array<std::string> v_s = t11;
     std::sort(v_s->begin(), v_s->end());
     rista_print<std::string>(v_s);
     std::cout << 1LL;
@@ -271,38 +270,53 @@ int main() {
     std::cout << std::string(" | ");
     rista_write<std::int64_t>(v_a);
     std::cout << std::string("\012");
-    const std::int64_t t13 = (12LL & 10LL);
+    [[maybe_unused]] std::int64_t v_x = 12LL;
+    [[maybe_unused]] std::int64_t v_y = 10LL;
+    std::cout << (v_x & v_y) << '\n';
+    std::cout << (v_x | v_y) << '\n';
+    std::cout << (v_x ^ v_y) << '\n';
+    std::cout << 8LL << '\n';
+    std::cout << (8LL ^ v_x) << '\n';
+    std::cout << (~v_x) << '\n';
+    const std::int64_t t12 = rista_neg(1LL, "33:8");
+    std::cout << (~t12) << '\n';
+    const std::int64_t t13 = f_lowbit(40LL);
     std::cout << t13 << '\n';
-    const std::int64_t t14 = (12LL | 10LL);
+    [[maybe_unused]] std::int64_t v_one = 1LL;
+    const std::int64_t t14 = rista_shl(v_one, 62LL, "36:11");
     std::cout << t14 << '\n';
-    const std::int64_t t15 = (12LL ^ 10LL);
-    std::cout << t15 << '\n';
-    const std::int64_t t16 = f_lowbit(40LL);
+    const std::int64_t t15 = rista_neg(v_one, "37:7");
+    const std::int64_t t16 = rista_shl(t15, 63LL, "37:12");
     std::cout << t16 << '\n';
-    const std::int64_t t17 = rista_shl(1LL, 62LL, "29:7");
-    std::cout << t17 << '\n';
-    const std::int64_t t18 = rista_neg(1LL, "30:11");
-    const std::int64_t t19 = rista_shl(t18, 63LL, "30:7");
+    const std::int64_t t17 = rista_neg(7LL, "38:7");
+    const std::int64_t t18 = rista_shr(t17, v_one, "38:10");
+    std::cout << t18 << '\n';
+    const std::int64_t t19 = rista_shr(5LL, 63LL, "39:9");
     std::cout << t19 << '\n';
-    const std::int64_t t20 = rista_neg(7LL, "31:11");
-    const std::int64_t t21 = rista_shr(t20, 1LL, "31:7");
+    const std::int64_t t20 = rista_add(3LL, 1LL, "40:14");
+    const std::int64_t t21 = rista_shl(1LL, t20, "40:9");
     std::cout << t21 << '\n';
-    const std::int64_t t22 = rista_shr(5LL, 63LL, "32:7");
-    std::cout << t22 << '\n';
+    std::cout << (((v_x & 3LL) == 0LL) ? "true" : "false") << '\n';
+    std::cout << (1LL | (2LL ^ (3LL & 4LL))) << '\n';
+    const std::int64_t t22 = rista_neg(1LL, "43:7");
+    const std::int64_t t23 = rista_shr(t22, 1LL, "43:10");
+    const std::int64_t t24 = rista_shl(t23, 2LL, "43:15");
+    std::cout << t24 << '\n';
+    const std::int64_t t25 = rista_shl(v_x, 1LL, "44:9");
+    std::cout << (((t25 > (v_y | 1LL)) == true) ? "true" : "false") << '\n';
     [[maybe_unused]] std::int64_t v_mask = 0;
     [[maybe_unused]] std::int64_t v_count = 0;
     for (;;) {
-        const std::int64_t t23 = rista_shl(1LL, 3LL, "35:12");
-        if (!(v_mask < t23)) {
+        const std::int64_t t26 = rista_shl(1LL, 3LL, "47:14");
+        if (!(v_mask < t26)) {
             break;
         }
-        const std::int64_t t24 = (v_mask & 5LL);
-        if (t24 == 5LL) {
-            const std::int64_t t25 = rista_add(v_count, 1LL, "37:23");
-            v_count = t25;
+        if ((v_mask & 5LL) == 5LL) {
+            const std::int64_t t27 = rista_add(v_count, 1LL, "49:23");
+            v_count = t27;
         }
-        const std::int64_t t26 = rista_add(v_mask, 1LL, "39:17");
-        v_mask = t26;
+        const std::int64_t t28 = rista_add(v_mask, 1LL, "51:17");
+        v_mask = t28;
     }
     std::cout << v_count << '\n';
     return 0;

@@ -12,12 +12,16 @@ const (
 	OK Fault = iota
 	Overflow
 	DivByZero
+	ShiftCount
 )
 
 // Message is the diagnostic text for f.
 func (f Fault) Message() string {
-	if f == DivByZero {
+	switch f {
+	case DivByZero:
 		return DivByZeroMessage
+	case ShiftCount:
+		return ShiftMessage
 	}
 	return OverflowMessage
 }
@@ -94,7 +98,7 @@ func Rem(x, y int64) (int64, Fault) {
 // IsArith reports whether op is a binary Int operator with an Int result.
 func IsArith(op string) bool {
 	switch op {
-	case "+", "-", "*", "/", "%":
+	case "+", "-", "*", "/", "%", "&", "|", "^", "<<", ">>":
 		return true
 	}
 	return false
@@ -115,6 +119,16 @@ func Arith(op string, x, y int64) (int64, Fault) {
 		return Div(x, y)
 	case "%":
 		return Rem(x, y)
+	case "&":
+		return x & y, OK
+	case "|":
+		return x | y, OK
+	case "^":
+		return x ^ y, OK
+	case "<<":
+		return Shl(x, y)
+	case ">>":
+		return Shr(x, y)
 	default:
 		panic("intops: unknown operator " + op)
 	}
@@ -125,7 +139,7 @@ func Arith(op string, x, y int64) (int64, Fault) {
 }
 
 // ShiftMessage is the diagnostic text for a shift count outside 0..63.
-const ShiftMessage = "the shift count is outside 0 to 63"
+const ShiftMessage = "shift count out of range: << and >> take a count from 0 to 63"
 
 // Abs returns |x| and whether the result is in the Int range.
 func Abs(x int64) (int64, bool) {
@@ -135,24 +149,24 @@ func Abs(x int64) (int64, bool) {
 	return x, true
 }
 
-// Shl returns x * 2^n (ADR 0010). n outside 0..63 is a fault with
-// ShiftMessage; a result outside the Int range is Overflow.
-func Shl(x, n int64) (int64, string) {
+// Shl returns x << n, which is x * 2^n (ADR 0010). n outside 0..63 is
+// ShiftCount; a result outside the Int range is Overflow, as for *.
+func Shl(x, n int64) (int64, Fault) {
 	if n < 0 || n > 63 {
-		return 0, ShiftMessage
+		return 0, ShiftCount
 	}
 	v := x << n
 	if v>>n != x {
-		return 0, OverflowMessage
+		return 0, Overflow
 	}
-	return v, ""
+	return v, OK
 }
 
-// Shr returns x / 2^n rounded down (an arithmetic shift); n outside 0..63
-// is a fault with ShiftMessage.
-func Shr(x, n int64) (int64, string) {
+// Shr returns x >> n, which is x / 2^n rounded down (an arithmetic
+// shift). n outside 0..63 is ShiftCount.
+func Shr(x, n int64) (int64, Fault) {
 	if n < 0 || n > 63 {
-		return 0, ShiftMessage
+		return 0, ShiftCount
 	}
-	return x >> n, ""
+	return x >> n, OK
 }

@@ -1,3 +1,3 @@
-print(shr(1᛫ 63))᛬
+print(1 >> 63)᛬
 n := 64᛬
-print(shr(1᛫ n))
+print(1 >> n)

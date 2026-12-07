@@ -11,15 +11,15 @@
 
 namespace {
 
-[[noreturn]] void rista_shift_error(const char* pos, const char* fn) {
+[[noreturn]] void rista_shift_error(const char* pos) {
     std::cout.flush();
-    std::cerr << pos << ": " << fn << ": the shift count is outside 0 to 63\n";
+    std::cerr << pos << ": shift count out of range: << and >> take a count from 0 to 63\n";
     std::exit(1);
 }
 
 std::int64_t rista_shr(std::int64_t x, std::int64_t n, const char* pos) {
     if (n < 0 || n > 63) {
-        rista_shift_error(pos, "shr");
+        rista_shift_error(pos);
     }
     return x >> n;
 }
@@ -27,10 +27,10 @@ std::int64_t rista_shr(std::int64_t x, std::int64_t n, const char* pos) {
 }  // namespace
 
 int main() {
-    const std::int64_t t1 = rista_shr(1LL, 63LL, "1:7");
+    const std::int64_t t1 = rista_shr(1LL, 63LL, "1:9");
     std::cout << t1 << '\n';
     [[maybe_unused]] std::int64_t v_n = 64LL;
-    const std::int64_t t2 = rista_shr(1LL, v_n, "3:7");
+    const std::int64_t t2 = rista_shr(1LL, v_n, "3:9");
     std::cout << t2 << '\n';
     return 0;
 }

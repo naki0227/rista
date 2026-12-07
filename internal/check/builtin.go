@@ -37,11 +37,6 @@ var builtins = map[string]builtin{
 	"abs":        {pure: true},
 	"sort":       {},
 	"write":      {},
-	"bitAnd":     {params: []ast.Type{ast.Int, ast.Int}, result: ast.Int, pure: true},
-	"bitOr":      {params: []ast.Type{ast.Int, ast.Int}, result: ast.Int, pure: true},
-	"bitXor":     {params: []ast.Type{ast.Int, ast.Int}, result: ast.Int, pure: true},
-	"shl":        {params: []ast.Type{ast.Int, ast.Int}, result: ast.Int, pure: true},
-	"shr":        {params: []ast.Type{ast.Int, ast.Int}, result: ast.Int, pure: true},
 }
 
 // IsBuiltin reports whether name is a predeclared function.

@@ -1,5 +1,5 @@
 FUNC lowbit(x Int) Int {
-    RETURN bitAnd(x ᛫ -x)
+    RETURN x & -x
 }᛬
 print(min(3 ᛫ -2))᛬
 print(max(1.5 ᛫ -0.5))᛬
@@ -22,18 +22,30 @@ write(0.25)᛬
 write(᚛ | ᚜)᛬
 write(a)᛬
 write(᚛\n᚜)᛬
-print(bitAnd(12 ᛫ 10))᛬
-print(bitOr(12 ᛫ 10))᛬
-print(bitXor(12 ᛫ 10))᛬
+x := 12᛬
+y := 10᛬
+print(x & y)᛬
+print(x | y)᛬
+print(x ^ y)᛬
+print(2 ^ 10)᛬
+print(10 ^ 2 ^ x)᛬
+print(~x)᛬
+print(~-1)᛬
 print(lowbit(40))᛬
-print(shl(1 ᛫ 62))᛬
-print(shl(-1 ᛫ 63))᛬
-print(shr(-7 ᛫ 1))᛬
-print(shr(5 ᛫ 63))᛬
+one := 1᛬
+print(one << 62)᛬
+print(-one << 63)᛬
+print(-7 >> one)᛬
+print(5 >> 63)᛬
+print(1 << 3 + 1)᛬
+print(x & 3 == 0)᛬
+print(1 | 2 ^ 3 & 4)᛬
+print(-1 >> 1 << 2)᛬
+print(x << 1 > y | 1 == TRUE)᛬
 VAR mask Int᛬
 VAR count Int᛬
-FOR mask < shl(1 ᛫ 3) {
-    IF bitAnd(mask ᛫ 5) == 5 {
+FOR mask < 1 << 3 {
+    IF mask & 5 == 5 {
         count = count + 1
     }᛬
     mask = mask + 1

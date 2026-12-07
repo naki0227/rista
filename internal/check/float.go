@@ -37,10 +37,28 @@ func nonzeroDigits(s string) bool {
 // ordering operators take.
 func numeric(t ast.Type) bool { return t == ast.Int || t == ast.Float }
 
-// arith checks - * / % and the ordering operators: two Ints, or two Floats
-// except for %. Nothing is converted; toFloat(n) and toInt(x) convert.
+// unary checks ! (Bool), ~ (Int) and the signs - and + (Int or Float).
+func unary(e *ast.Unary, x ast.Type) (ast.Type, error) {
+	switch {
+	case e.Op == "!" && x != ast.Bool:
+		return ast.Invalid, errorf(e.Pos, "operator ! needs a Bool operand, got %s", x.String())
+	case e.Op == "~" && x != ast.Int:
+		return ast.Invalid, errorf(e.Pos, "operator ~ needs an Int operand, got %s", x.String())
+	case e.Op != "!" && !numeric(x):
+		return ast.Invalid, errorf(e.Pos, "operator %s needs an Int or Float operand, got %s", e.Op, x.String())
+	}
+	return x, nil
+}
+
+// arith checks - * / and the ordering operators (two Ints or two Floats)
+// and %, the bit operators and the shifts (two Ints, ADR 0010). Nothing is
+// converted; toFloat(n) and toInt(x) convert.
 func arith(e *ast.Binary, x, y ast.Type) (ast.Type, error) {
-	if e.Op == "%" {
+	switch e.Op {
+	case "%", "&", "|", "^", "<<", ">>":
+		if x == ast.Bool && y == ast.Bool && (e.Op == "&" || e.Op == "|") {
+			return ast.Invalid, errorf(e.Pos, "operator %s needs Int operands, got Bool and Bool; use %s for Bool", e.Op, e.Op+e.Op)
+		}
 		if x != ast.Int || y != ast.Int {
 			return ast.Invalid, errorf(e.Pos, "operator %s needs Int operands, got %s and %s", e.Op, x.String(), y.String())
 		}

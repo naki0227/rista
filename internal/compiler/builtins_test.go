@@ -5,7 +5,8 @@ import (
 	"testing"
 )
 
-// TestBuiltinErrors covers type errors of the functions of ADR 0010.
+// TestBuiltinErrors covers type errors of the functions and bit operators
+// of ADR 0010.
 func TestBuiltinErrors(t *testing.T) {
 	tests := []struct{ src, want string }{
 		{"print(min(1))", "1:7: min takes 2 argument(s), got 1"},
@@ -20,9 +21,19 @@ func TestBuiltinErrors(t *testing.T) {
 		{"x := write(1)", "1:6: write(...) has no value"},
 		{"write()", "1:1: write takes 1 argument(s), got 0"},
 		{"VAR a [][]Int᛬ write(a)", "1:22: cannot write [][]Int; write each row"},
-		{"print(bitAnd(1᛫ 2.0))", "1:17: argument 2 of bitAnd must be Int, got Float"},
-		{"print(shl(1))", "1:7: shl takes 2 argument(s), got 1"},
-		{"bitXor(1᛫ 2)", "1:1: the value of bitXor(...) is not used"},
+		{"print(1 & 2.0)", "1:9: operator & needs Int operands, got Int and Float"},
+		{"print(1.5 << 1)", "1:11: operator << needs Int operands, got Float and Int"},
+		{"print(1 >> TRUE)", "1:9: operator >> needs Int operands, got Int and Bool"},
+		{"print(᚛a᚜ ^ ᚛b᚜)", "1:11: operator ^ needs Int operands, got String and String"},
+		{"print(TRUE | FALSE)", "1:12: operator | needs Int operands, got Bool and Bool; use || for Bool"},
+		{"print(TRUE & FALSE)", "1:12: operator & needs Int operands, got Bool and Bool; use && for Bool"},
+		{"print(~1.5)", "1:7: operator ~ needs an Int operand, got Float"},
+		{"print(~TRUE)", "1:7: operator ~ needs an Int operand, got Bool"},
+		{"x := 1᛬ print(x << 64)", "1:17: shift count out of range: << and >> take a count from 0 to 63"},
+		{"x := 1᛬ print(x >> 0 - 1)", "1:17: shift count out of range: << and >> take a count from 0 to 63"},
+		{"print(1 << 63)", "1:9: constant integer overflow: the result is outside the Int range"},
+		{"print(1 << 62 << 1)", "1:15: constant integer overflow: the result is outside the Int range"},
+		{"print(bitAnd(1᛫ 2))", "1:7: undefined: bitAnd"},
 		{"VAR min Int", "1:5: min is predeclared and cannot be declared"},
 		{"FUNC sort(a []Int) { }", "1:6: sort is predeclared and cannot be declared"},
 	}

@@ -33,13 +33,14 @@ func TestCPPDifferential(t *testing.T) {
 	dir := t.TempDir()
 	skipped := 0
 	defer func() {
-		t.Logf("%d programs, %d rejected at compile time (constant overflow or division by zero)", n, skipped)
+		t.Logf("%d programs, %d rejected at compile time (constant overflow, division by zero or shift count)", n, skipped)
 	}()
 	for i := 0; i < n; i++ {
 		g := &progGen{rng: rand.New(rand.NewSource(seed + int64(i)))}
 		src := g.program()
 		c, err := Compile(src)
-		if err != nil && (strings.Contains(err.Error(), "constant integer overflow") || strings.Contains(err.Error(), "division by zero")) {
+		if err != nil && (strings.Contains(err.Error(), "constant integer overflow") || strings.Contains(err.Error(), "division by zero") ||
+			strings.Contains(err.Error(), "shift count out of range")) {
 			skipped++
 			continue
 		}

@@ -245,6 +245,8 @@ func (m *machine) eval(e ast.Expr) (value, error) {
 				return value{}, overflow(e.Pos)
 			}
 			return value{i: v}, nil
+		case "~":
+			return value{i: ^x.i}, nil
 		}
 		return x, nil
 	case *ast.Binary:

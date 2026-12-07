@@ -110,14 +110,11 @@ func writeStmt(b *strings.Builder, s ast.Stmt, indent int) {
 func precedence(e ast.Expr) int {
 	switch e := e.(type) {
 	case *ast.Binary:
-		for level, ops := range binaryLevels {
-			for _, op := range ops {
-				if op == e.Op {
-					return level
-				}
-			}
+		level, ok := binaryLevel(e.Op)
+		if !ok {
+			panic("syntax: unknown binary operator " + e.Op)
 		}
-		panic("syntax: unknown binary operator " + e.Op)
+		return level
 	case *ast.Unary:
 		return len(binaryLevels)
 	default:

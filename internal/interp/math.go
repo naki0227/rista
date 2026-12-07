@@ -8,8 +8,8 @@ import (
 	"github.com/naki0227/rista/internal/intops"
 )
 
-// mathCall runs min, max, abs, sort, write and the bit functions
-// (ADR 0010); the arguments are evaluated left to right first.
+// mathCall runs min, max, abs, sort and write (ADR 0010); the arguments
+// are evaluated left to right first.
 //
 //go:noinline
 func (m *machine) mathCall(e *ast.Call) (value, error) {
@@ -46,25 +46,6 @@ func (m *machine) mathCall(e *ast.Call) (value, error) {
 			slices.Sort(x.a.ints) // Int, and Float in its ordered form
 		}
 		return value{}, nil
-	case "write":
-		return value{}, m.output(e.Pos, m.info.Types[e.Args[0]], x, false)
-	case "bitAnd":
-		return value{i: x.i & y.i}, nil
-	case "bitOr":
-		return value{i: x.i | y.i}, nil
-	case "bitXor":
-		return value{i: x.i ^ y.i}, nil
 	}
-	shift := intops.Shl
-	if e.Name == "shr" {
-		shift = intops.Shr
-	}
-	v, msg := shift(x.i, y.i)
-	if msg == intops.ShiftMessage {
-		msg = e.Name + ": " + msg
-	}
-	if msg != "" {
-		return fail(msg)
-	}
-	return value{i: v}, nil
+	return value{}, m.output(e.Pos, m.info.Types[e.Args[0]], x, false) // write
 }

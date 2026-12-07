@@ -225,6 +225,8 @@ func (g *gen) expr(b *block, e ast.Expr) string {
 				return "(-" + x + ")"
 			}
 			return g.checked(b, "rista_neg", e.Pos, x)
+		case "~":
+			return "(~" + x + ")"
 		}
 		return x
 	case *ast.Binary:
@@ -280,6 +282,12 @@ func (g *gen) binary(b *block, e *ast.Binary) string {
 		return g.checked(b, "rista_div", e.Pos, x, y)
 	case "%":
 		return g.checked(b, "rista_rem", e.Pos, x, y)
+	case "<<":
+		return g.checked(b, "rista_shl", e.Pos, x, y)
+	case ">>":
+		return g.checked(b, "rista_shr", e.Pos, x, y)
+	case "^":
+		return g.xor(e, x, y)
 	}
 	return "(" + x + " " + e.Op + " " + y + ")"
 }

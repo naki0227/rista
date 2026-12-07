@@ -15,10 +15,14 @@ Expression = LogicalOr ;
 LogicalOr = LogicalAnd { "||" LogicalAnd } ;
 LogicalAnd = Equality { "&&" Equality } ;
 Equality = Comparison { ( "==" | "!=" ) Comparison } ;
-Comparison = Additive { ( "<" | ">" | "<=" | ">=" ) Additive } ;
+Comparison = BitOr { ( "<" | ">" | "<=" | ">=" ) BitOr } ;
+BitOr = BitXor { "|" BitXor } ;
+BitXor = BitAnd { "^" BitAnd } ;
+BitAnd = Shift { "&" Shift } ;
+Shift = Additive { ( "<<" | ">>" ) Additive } ;
 Additive = Multiplicative { ( "+" | "-" ) Multiplicative } ;
 Multiplicative = Unary { ( "*" | "/" | "%" ) Unary } ;
-Unary = ( "!" | "-" | "+" ) Unary | Primary ;
+Unary = ( "!" | "-" | "+" | "~" ) Unary | Primary ;
 Primary = Call | Identifier | Integer | Float | String | "TRUE" | "FALSE" | "(" Expression ")" ;
 Call = Identifier "(" [ Expression { "᛫" Expression } ] ")" ;
-(* Identifier, Integer, Float, String は字句トークン（Float は ADR 0009）。クラス・配列・for三節形式は後続草案。 *)
+(* Identifier, Integer, Float, String は字句トークン（Float は ADR 0009）。ビット演算子の段は ADR 0010（優先順位は提案）。クラス・配列・for三節形式は後続草案。 *)

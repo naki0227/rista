@@ -116,9 +116,19 @@ For       = "FOR" [ Expr ] Block ;
 
 - `min(x᛫ y)`・`max(x᛫ y)`・`abs(x)`: Int どうし、または Float どうし。`abs` で Int の最小値は `integer overflow`。
 - `sort(a)`: `[]Int`・`[]Float`・`[]String` をその場で昇順に並べる（String は UTF-8 のバイト順）。
-- `bitAnd`・`bitOr`・`bitXor`（Int の2の補数のビット演算）、`shl(x᛫ n)`（`x * 2^n`、範囲外は `integer overflow`）、`shr(x᛫ n)`（算術シフト）。シフト量は 0〜63、それ以外は実行時エラー。
 - `write(v)`: `print` と同じ形で、改行しない。
 - `sort`・`write` は値を持たない。ほかの関数は値を使わない文にできない。
+
+## ビット演算子
+
+[ADR 0010](../docs/adr/0010-builtin-functions.md)。演算子にすることはオーナーが決めた。優先順位と細部は提案。
+
+- `x & y`・`x | y`・`x ^ y`・`~x`: Int の2の補数のビット演算。Bool には使えない（`&&`・`||` を使う）。
+- `x << n`: `x * 2^n`。結果が Int の範囲外なら `integer overflow`。`x >> n`: 算術シフト（負の無限大の方向へ丸める）。
+- シフト量は 0〜63。それ以外は `shift count out of range: << and >> take a count from 0 to 63`。シフト量が定数で範囲外ならコンパイルエラー、そうでなければ実行時エラー。
+- 優先順位は弱い順に `||`、`&&`、`== !=`、`< > <= >=`、`|`、`^`、`&`、`<< >>`、`+ -`、`* / %`、単項 `! - + ~`。すべて左結合。
+  - `x & 1 == 1` は `(x & 1) == 1`。
+  - `1 << n - 1` は `1 << (n - 1)`。
 
 ## 実行環境の上限（言語の意味ではない）
 

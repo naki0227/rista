@@ -62,8 +62,9 @@ func TestCPPFloatDifferential(t *testing.T) {
 	}
 }
 
-// TestCPPBuiltinDifferential compares min, max, abs, the bit functions,
-// shl, shr and sort (ADR 0010) on random Ints near the edges of the range.
+// TestCPPBuiltinDifferential compares min, max, abs, the bit operators,
+// the shifts and sort (ADR 0010) on random Ints near the edges of the
+// range.
 func TestCPPBuiltinDifferential(t *testing.T) {
 	n, _ := strconv.Atoi(os.Getenv("RISTA_CPP_DIFF"))
 	if n <= 0 {
@@ -76,15 +77,16 @@ FOR {
     y := readInt()᛬
     push(a ᛫ x)᛬
     push(f ᛫ toFloat(y) / 7.0)᛬
-    write([min(x ᛫ y) ᛫ max(x ᛫ y) ᛫ bitAnd(x ᛫ y) ᛫ bitOr(x ᛫ y) ᛫ bitXor(x ᛫ y)])᛬
+    write([min(x ᛫ y) ᛫ max(x ᛫ y) ᛫ x & y ᛫ x | y ᛫ x ^ y ᛫ ~x ᛫ x ^ ~y & x | y])᛬
     write(᚛ ᚜)᛬
     sort(a)᛬
     sort(f)᛬
     print(a)᛬
     print(f)᛬
     print(abs(x))᛬
-    print(shr(x ᛫ y))᛬
-    print(shl(x ᛫ y))
+    print(x >> y)᛬
+    print(x >> (y & 63) << (x & 7))᛬
+    print(x << y)
 }`
 	c, binPath := buildCPP(t, src)
 	rng := rand.New(rand.NewSource(2))

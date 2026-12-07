@@ -23,7 +23,7 @@ func (m *machine) binary(e *ast.Binary) (value, error) {
 	switch e.Op {
 	case "&&", "||":
 		return y, nil
-	case "+", "-", "*", "/", "%":
+	case "+", "-", "*", "/", "%", "&", "|", "^", "<<", ">>":
 		if t := m.info.Types[e]; t != ast.Int {
 			if t == ast.String {
 				return m.join(e.Pos, x.s, y.s)
