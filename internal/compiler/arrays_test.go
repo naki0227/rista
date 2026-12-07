@@ -72,6 +72,9 @@ func TestArrayLimit(t *testing.T) {
 		{"a := fill(20000000᛫ 0)", "1:6: array limit exceeded (more than 16777216 elements made in one run)"},
 		{"a := fill(9223372036854775807᛫ TRUE)", "1:6: array limit exceeded"},
 		{"a := fill(5000᛫ fill(5000᛫ 0))", "1:6: array limit exceeded"},
+		// An empty array counts too (8 elements), so many small arrays stop.
+		{"VAR e []Int᛬ a := fill(2000000᛫ e)", "1:19: array limit exceeded"},
+		{"a := fill(8000000᛫ [1])", "1:6: array limit exceeded"},
 		{"VAR a []Int᛬ FOR { push(a᛫ 1)᛬ x := pop(a)᛬ push(a᛫ x) }", "1:14: iteration limit exceeded"},
 		{"a := fill(1000000᛫ 0)᛬ VAR i Int᛬ FOR i < 20 { a = copy(a)᛬ i = i + 1 }", "1:52: array limit exceeded"},
 	} {

@@ -126,7 +126,7 @@ func (m *machine) arrayCall(e *ast.Call) (value, error) {
 	}
 	switch e.Name {
 	case "push":
-		if err := m.alloc(e.Pos, 1); err != nil {
+		if err := m.grow(e.Pos); err != nil {
 			return value{}, err
 		}
 		args[0].a.push(args[1])

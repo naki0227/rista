@@ -140,12 +140,15 @@ func (m *machine) lookup(name string) *value {
 func (m *machine) stmt(s ast.Stmt) (flow, error) {
 	switch s := s.(type) {
 	case *ast.VarDecl:
-		v := zero(s.Type)
+		var v value
+		var err error
 		if s.Init != nil {
-			var err error
-			if v, err = m.expr(s.Init); err != nil {
-				return normal, err
-			}
+			v, err = m.expr(s.Init)
+		} else if s.Type.IsArray() {
+			v, err = m.emptyArray(s.Pos, s.Type.Elem())
+		}
+		if err != nil {
+			return normal, err
 		}
 		m.vars = append(m.vars, binding{s.Name, v})
 	case *ast.Assign:
