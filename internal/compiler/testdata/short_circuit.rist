@@ -1,0 +1,5 @@
+VAR m Int = 9223372036854775807᛬
+VAR f Bool = FALSE᛬
+print(f && m + 1 > 0)᛬
+print(TRUE || m + 1 > 0)᛬
+print(-m - 1)᛬

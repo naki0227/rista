@@ -12,11 +12,14 @@
     <p><a href="https://@OTHER_HOST@/">@OTHER_EDITION@を試す</a></p>
     <form id="program">
       <label for="source">ソース</label><br>
-      <textarea id="source" rows="3" cols="32" spellcheck="false">print(7 - 3)</textarea><br>
+      <textarea id="source" rows="6" cols="40" spellcheck="false">x := 7 - 3᛬
+VAR big Bool = x > 3᛬
+print(x)᛬
+print(big)</textarea><br>
       <button type="submit" disabled>実行</button>
     </form>
     <p id="status" role="status">WASM を読み込み中</p>
-    <p><output id="result" for="source"></output></p>
+    <pre><output id="result" for="source"></output></pre>
     <p id="execution"></p>
   </main>
 </body>

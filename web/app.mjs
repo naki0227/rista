@@ -13,7 +13,10 @@ try {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const run = rista.run(source.value);
-    result.textContent = run.error ? `診断 — ${run.error}` : run.output;
+    const lines = [];
+    if (run.output) lines.push(run.output.replace(/\n$/, ""));
+    if (run.error) lines.push(`診断 — ${run.error}`);
+    result.textContent = lines.join("\n");
     execution.textContent = `実行 ${run.runMs.toFixed(3)} ms`;
   });
   button.disabled = false;
