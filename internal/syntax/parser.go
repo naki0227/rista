@@ -250,6 +250,12 @@ func (p *parser) primary() (ast.Expr, error) {
 		}
 		p.next()
 		return &ast.IntLit{Pos: t.Pos, Digits: t.Text}, nil
+	case t.Kind == Float:
+		if len(t.Text) > 1 && t.Text[0] == '0' && isDigit(t.Text[1]) {
+			return nil, &Error{Pos: t.Pos, Msg: "float literal " + t.Text + " has a leading zero"}
+		}
+		p.next()
+		return &ast.FloatLit{Pos: t.Pos, Text: t.Text}, nil
 	case t.Kind == String:
 		p.next()
 		return &ast.StringLit{Pos: t.Pos, Value: t.Text}, nil

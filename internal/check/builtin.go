@@ -14,7 +14,7 @@ type builtin struct {
 	reads  bool // reads standard input
 }
 
-// builtins are the predeclared functions (ADR 0006, ADR 0007). Their
+// builtins are the predeclared functions (ADR 0006 to ADR 0009). Their
 // names cannot be declared, so the interpreter and the C++ generator can
 // recognise a call by its name alone.
 // The array functions and len take several types; arrayCall checks them.
@@ -27,6 +27,10 @@ var builtins = map[string]builtin{
 	"readInt":    {result: ast.Int, reads: true},
 	"readString": {result: ast.String, reads: true},
 	"readLine":   {result: ast.String, reads: true},
+	"readFloat":  {result: ast.Float, reads: true},
+	"toFloat":    {params: []ast.Type{ast.Int}, result: ast.Float, pure: true},
+	"toInt":      {params: []ast.Type{ast.Float}, result: ast.Int, pure: true},
+	"sqrt":       {params: []ast.Type{ast.Float}, result: ast.Float, pure: true},
 }
 
 // IsBuiltin reports whether name is a predeclared function.

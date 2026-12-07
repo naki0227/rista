@@ -31,15 +31,22 @@ func Generate(prog *ast.Program, info *check.Info) string {
 	b.WriteString("#include <cstdint>\n#include <cstdlib>\n#include <iostream>\n#include <limits>\n")
 	// Only programs with String values need <string> (ADR 0006); every use
 	// is spelled std::string.
-	reads := g.helpers["rista_read_int"] || g.helpers["rista_read_string"] || g.helpers["rista_read_line"]
+	reads := g.helpers["rista_read_int"] || g.helpers["rista_read_string"] || g.helpers["rista_read_line"] || g.helpers["rista_read_float"]
+	floats := g.usesFloat()
+	if floats {
+		b.WriteString("#include <charconv>\n#include <cmath>\n")
+	}
 	if g.arrays {
 		b.WriteString("#include <initializer_list>\n#include <memory>\n")
 	}
-	if g.arrays || reads || strings.Contains(funcs, "std::string") || strings.Contains(body.String(), "std::string") {
+	if g.arrays || reads || floats || strings.Contains(funcs, "std::string") || strings.Contains(body.String(), "std::string") {
 		b.WriteString("#include <string>\n")
 	}
 	if g.arrays {
 		b.WriteString("#include <vector>\n")
+	}
+	if floats {
+		b.WriteString("#include <system_error>\n")
 	}
 	if reads {
 		b.WriteString("#include <iterator>\n")
@@ -50,8 +57,11 @@ func Generate(prog *ast.Program, info *check.Info) string {
 	// -Wall -Werror with GCC and Clang.
 	b.WriteString("#pragma GCC diagnostic ignored \"-Wtautological-compare\"\n")
 	b.WriteString("#ifdef __clang__\n#pragma clang diagnostic ignored \"-Wself-assign\"\n#endif\n\n")
-	if len(g.helpers) > 0 || g.arrays {
+	if len(g.helpers) > 0 || g.arrays || floats {
 		b.WriteString("namespace {\n\n")
+		if floats {
+			b.WriteString(floatHelper)
+		}
 		if g.arrays {
 			b.WriteString(arrayHelper)
 		}
@@ -121,6 +131,8 @@ func cppType(t ast.Type) string {
 		return "bool"
 	case ast.String:
 		return "std::string"
+	case ast.Float:
+		return "double"
 	}
 	return "std::int64_t"
 }
@@ -152,8 +164,11 @@ func (g *gen) stmt(b *block, s ast.Stmt) {
 			b.add("rista_print<%s>(%s);", cppType(t.Elem()), v)
 			return
 		}
-		if g.info.Types[s.Value] == ast.Bool {
+		switch g.info.Types[s.Value] {
+		case ast.Bool:
 			v = "(" + v + " ? \"true\" : \"false\")"
+		case ast.Float:
+			v = "rista_fmt(" + v + ")"
 		}
 		b.add("std::cout << %s << '\\n';", v)
 	default:
@@ -180,6 +195,8 @@ func (g *gen) expr(b *block, e ast.Expr) string {
 	switch e := e.(type) {
 	case *ast.IntLit:
 		return fmt.Sprintf("%dLL", g.info.Ints[e])
+	case *ast.FloatLit:
+		return g.floatLit(e)
 	case *ast.BoolLit:
 		if e.Value {
 			return "true"
@@ -196,6 +213,9 @@ func (g *gen) expr(b *block, e ast.Expr) string {
 		case "!":
 			return "(!" + x + ")"
 		case "-":
+			if g.info.Types[e] == ast.Float {
+				return "(-" + x + ")"
+			}
 			return g.checked(b, "rista_neg", e.Pos, x)
 		}
 		return x
@@ -233,6 +253,9 @@ func (g *gen) binary(b *block, e *ast.Binary) string {
 		return t
 	}
 	y := g.expr(b, e.Y)
+	if g.info.Types[e.X] == ast.Float {
+		return g.floatBinary(b, e, x, y)
+	}
 	if e.Op == "+" && g.info.Types[e] == ast.String {
 		// Operands have no side effects, so joining them in place keeps
 		// the left-to-right order.

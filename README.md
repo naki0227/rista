@@ -29,6 +29,7 @@ Rista aims to make magic circles executable programs, combining historical writi
 - [文字列型（一部提案）](docs/adr/0006-strings.md)
 - [標準入力（一部提案）](docs/adr/0007-standard-input.md)
 - [配列（一部提案）](docs/adr/0008-arrays.md)
+- [Float（一部提案）](docs/adr/0009-float.md)
 - [Todo](TODO.md)
 - [作業報告](docs/work-logs/2026-12-05-design-capture.md)
 
@@ -56,7 +57,7 @@ TinyGo 0.45、対応する Go（検証環境は 1.27）、Node.js 24 を用意�
 ```sh
 sh tools/check.sh  # 両版をビルドし、別々の Node.js プロセスで出力と診断の一致を確認
 sh scripts/check-cpp.sh  # 生成 C++ のゴールデンを C++20・警告エラー・サニタイザ付きでコンパイルし、Go インタプリタと同じ出力・診断か確認
-RISTA_CPP_DIFF=200 go test -run TestCPPDifferential ./internal/compiler  # ランダムなプログラムで同じ比較
+RISTA_CPP_DIFF=200 go test -run 'TestCPP(Input|Float)?Differential' ./internal/compiler  # ランダムなプログラム・入力・小数で同じ比較
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 

@@ -16,7 +16,7 @@ func (p *parser) typeName() (ast.Type, error) {
 		}
 	}
 	if p.tok.Kind != TypeName {
-		return ast.Invalid, p.unexpected("type Int, Bool, String or []T")
+		return ast.Invalid, p.unexpected("type Int, Float, Bool, String or []T")
 	}
 	t := ast.Int
 	switch p.tok.Text {
@@ -24,6 +24,8 @@ func (p *parser) typeName() (ast.Type, error) {
 		t = ast.Bool
 	case "String":
 		t = ast.String
+	case "Float":
+		t = ast.Float
 	}
 	p.next()
 	for ; dims > 0; dims-- {

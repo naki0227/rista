@@ -217,6 +217,8 @@ func (m *machine) eval(e ast.Expr) (value, error) {
 	switch e := e.(type) {
 	case *ast.IntLit:
 		return value{i: m.info.Ints[e]}, nil
+	case *ast.FloatLit:
+		return m.floatLit(e), nil
 	case *ast.BoolLit:
 		return boolean(e.Value), nil
 	case *ast.StringLit:
@@ -232,6 +234,9 @@ func (m *machine) eval(e ast.Expr) (value, error) {
 		case "!":
 			return boolean(!x.truth()), nil
 		case "-":
+			if m.info.Types[e] == ast.Float {
+				return value{i: negFloat(x.i)}, nil
+			}
 			v, ok := intops.Neg(x.i)
 			if !ok {
 				return value{}, overflow(e.Pos)
@@ -267,14 +272,18 @@ func (m *machine) binary(e *ast.Binary) (value, error) {
 	case "&&", "||":
 		return y, nil
 	case "+", "-", "*", "/", "%":
-		if e.Op == "+" && m.info.Types[e] == ast.String {
-			return m.join(e.Pos, x.s, y.s)
+		if t := m.info.Types[e]; t != ast.Int {
+			if t == ast.String {
+				return m.join(e.Pos, x.s, y.s)
+			}
+			return floatArith(e, x.i, y.i)
 		}
 		v, fault := intops.Arith(e.Op, x.i, y.i)
 		if fault != intops.OK {
 			return value{}, &RuntimeError{Pos: e.Pos, Msg: fault.Message()}
 		}
 		return value{i: v}, nil
+	// A Float is stored so that comparing the int64 orders it (float.go).
 	case "==":
 		return boolean(x == y), nil
 	case "!=":

@@ -70,6 +70,8 @@ func (g *gen) args(b *block, e *ast.Call) string {
 		return "rista_len(" + args[0] + ")"
 	case "push", "pop", "copy", "fill":
 		return g.arrayCall(e, args)
+	case "toFloat", "toInt", "sqrt":
+		return floatCall(e, args)
 	}
 	if helper, ok := readers[e.Name]; ok {
 		g.helpers[helper] = true

@@ -13,11 +13,12 @@ const examples = {
   fizzbuzz: `VAR i Int${sep}\nFOR i < 15 {\n    i = i + 1${sep}\n    IF i % 15 == 0 {\n        print(${open}FizzBuzz${close})\n    } ELSE IF i % 3 == 0 {\n        print(${open}Fizz${close})\n    } ELSE IF i % 5 == 0 {\n        print(${open}Buzz${close})\n    } ELSE {\n        print(i)\n    }\n}`,
   input: `n := readInt()${sep}\nVAR sum Int${sep}\nVAR i Int${sep}\nFOR i < n {\n    sum = sum + readInt()${sep}\n    i = i + 1\n}\nprint(sum)${sep}\nprint(${open}Hello, ${close} + readString())${sep}\nprint(readLine())`,
   arrays: `n := readInt()${sep}\nVAR a []Int${sep}\nVAR i Int${sep}\nFOR i < n {\n    push(a${item} readInt())${sep}\n    i = i + 1\n}\nb := a${sep}\nb[0] = 100${sep}\nprint(a)${sep}\ngrid := fill(2${item} fill(3${item} 0))${sep}\ngrid[1][2] = len(a)${sep}\nprint(grid[0])${sep}\nprint(grid[1])`,
+  float: `n := readInt()${sep}\nVAR sum Float${sep}\nVAR i Int${sep}\nFOR i < n {\n    sum = sum + readFloat()${sep}\n    i = i + 1\n}\nprint(sum / toFloat(n))${sep}\nprint(sqrt(2.0))${sep}\nprint(toInt(-7.9))${sep}\nprint(0.1 + 0.2)`,
   functions: `FUNC fact(n Int) Int {\n    IF n <= 1 {\n        RETURN 1\n    }\n    RETURN n * fact(n - 1)\n}\nFUNC gcd(a Int${item} b Int) Int {\n    FOR b != 0 {\n        t := a % b${sep}\n        a = b${sep}\n        b = t\n    }\n    RETURN a\n}\nprint(fact(10))${sep}\nprint(gcd(1071${item} 462))`,
 };
 
 // inputs is the standard input each example starts with.
-const inputs = { input: "3\n10 20 30\nᚱᛁᛊᛏᚨ\nrunes and spaces\n", arrays: "4\n3 1 4 1\n" };
+const inputs = { input: "3\n10 20 30\nᚱᛁᛊᛏᚨ\nrunes and spaces\n", arrays: "4\n3 1 4 1\n", float: "3\n1.5 2.25 -0.5\n" };
 
 const $ = (selector) => document.querySelector(selector);
 const form = $("#program");

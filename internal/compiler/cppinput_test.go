@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -20,25 +21,8 @@ func TestCPPInputDifferential(t *testing.T) {
 	if n <= 0 {
 		t.Skip("set RISTA_CPP_DIFF=<count> to run")
 	}
-	cxx := os.Getenv("CXX")
-	if cxx == "" {
-		cxx = "c++"
-	}
 	src := "print(readInt())᛬ print(readLine())᛬ s := readString()᛬ print(s)᛬ print(len(s))᛬ print(readLine())᛬ print(readInt())"
-	c, err := Compile(src)
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := t.TempDir()
-	cppPath, binPath := filepath.Join(dir, "in.cpp"), filepath.Join(dir, "in")
-	if err := os.WriteFile(cppPath, []byte(c.CPP()), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	build := exec.Command(cxx, "-std=c++20", "-Wall", "-Wextra", "-Wpedantic", "-Werror",
-		"-fsanitize=address,undefined", "-fno-sanitize-recover=all", cppPath, "-o", binPath)
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("C++ build failed: %v\n%s", err, out)
-	}
+	c, binPath := buildCPP(t, src)
 	rng := rand.New(rand.NewSource(1))
 	// Pieces that hit the edges: signs, digits near the Int range, spaces
 	// and line ends, and bytes around every UTF-8 boundary.
@@ -52,26 +36,57 @@ func TestCPPInputDifferential(t *testing.T) {
 		for k := rng.Intn(12); k >= 0; k-- {
 			in.WriteString(pieces[rng.Intn(len(pieces))])
 		}
-		wantOut, runErr := c.RunInput(in.String())
-		wantErr, wantStatus := "", 0
-		if runErr != nil {
-			wantErr, wantStatus = runErr.Error()+"\n", 1
+		sameAsInterp(t, c, binPath, in.String())
+	}
+}
+
+// buildCPP compiles src and builds its C++ with the C++ compiler in CXX.
+func buildCPP(t *testing.T, src string) (*Compiled, string) {
+	t.Helper()
+	cxx := os.Getenv("CXX")
+	if cxx == "" {
+		cxx = "c++"
+	}
+	c, err := Compile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	cppPath, binPath := filepath.Join(dir, "p.cpp"), filepath.Join(dir, "p")
+	if err := os.WriteFile(cppPath, []byte(c.CPP()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	build := exec.Command(cxx, "-std=c++20", "-Wall", "-Wextra", "-Wpedantic", "-Werror",
+		"-fsanitize=address,undefined", "-fno-sanitize-recover=all", cppPath, "-o", binPath)
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("C++ build failed: %v\n%s", err, out)
+	}
+	return c, binPath
+}
+
+// sameAsInterp runs the built program on input and fails unless it prints,
+// reports and exits like the interpreter.
+func sameAsInterp(t *testing.T, c *Compiled, binPath, input string) {
+	t.Helper()
+	wantOut, runErr := c.RunInput(input)
+	wantErr, wantStatus := "", 0
+	if runErr != nil {
+		wantErr, wantStatus = runErr.Error()+"\n", 1
+	}
+	var stdout, stderr bytes.Buffer
+	run := exec.Command(binPath)
+	run.Stdin = strings.NewReader(input)
+	run.Stdout, run.Stderr = &stdout, &stderr
+	status := 0
+	if err := run.Run(); err != nil {
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) {
+			t.Fatal(err)
 		}
-		var stdout, stderr bytes.Buffer
-		run := exec.Command(binPath)
-		run.Stdin = bytes.NewReader(in.Bytes())
-		run.Stdout, run.Stderr = &stdout, &stderr
-		status := 0
-		if err := run.Run(); err != nil {
-			var exit *exec.ExitError
-			if !errors.As(err, &exit) {
-				t.Fatal(err)
-			}
-			status = exit.ExitCode()
-		}
-		if stdout.String() != wantOut || stderr.String() != wantErr || status != wantStatus {
-			t.Fatalf("input %q differs\nC++: exit %d stdout %q stderr %q\ninterp: exit %d stdout %q stderr %q",
-				in.String(), status, stdout.String(), stderr.String(), wantStatus, wantOut, wantErr)
-		}
+		status = exit.ExitCode()
+	}
+	if stdout.String() != wantOut || stderr.String() != wantErr || status != wantStatus {
+		t.Fatalf("input %q differs\nC++: exit %d stdout %q stderr %q\ninterp: exit %d stdout %q stderr %q",
+			input, status, stdout.String(), stderr.String(), wantStatus, wantOut, wantErr)
 	}
 }

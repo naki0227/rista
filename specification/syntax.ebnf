@@ -2,7 +2,7 @@
 Program = { Function } ;
 Function = "FUNC" Identifier "(" [ Parameter { "᛫" Parameter } ] ")" [ Type ] Block ;
 Parameter = Identifier Type ;
-Type = "Int" | "Bool" | "String" ;
+Type = "Int" | "Float" | "Bool" | "String" ;
 Block = "{" { Statement } "}" ;
 Statement = Simple "᛬" | If | For | Block ;
 Simple = "VAR" Identifier Type [ "=" Expression ]
@@ -19,6 +19,6 @@ Comparison = Additive { ( "<" | ">" | "<=" | ">=" ) Additive } ;
 Additive = Multiplicative { ( "+" | "-" ) Multiplicative } ;
 Multiplicative = Unary { ( "*" | "/" | "%" ) Unary } ;
 Unary = ( "!" | "-" | "+" ) Unary | Primary ;
-Primary = Call | Identifier | Integer | String | "TRUE" | "FALSE" | "(" Expression ")" ;
+Primary = Call | Identifier | Integer | Float | String | "TRUE" | "FALSE" | "(" Expression ")" ;
 Call = Identifier "(" [ Expression { "᛫" Expression } ] ")" ;
-(* Identifier, Integer, String は字句トークン。クラス・配列・for三節形式は後続草案。 *)
+(* Identifier, Integer, Float, String は字句トークン（Float は ADR 0009）。クラス・配列・for三節形式は後続草案。 *)

@@ -31,6 +31,7 @@ const (
 	Int
 	Bool
 	String // ADR 0006
+	Float  // ADR 0009
 )
 
 // arrayStep is the difference between a type and an array of it.
@@ -59,6 +60,8 @@ func (t Type) String() string {
 		return "Bool"
 	case String:
 		return "String"
+	case Float:
+		return "Float"
 	default:
 		return "invalid"
 	}
@@ -126,6 +129,16 @@ type IntLit struct {
 	Pos    Pos
 	Digits string
 }
+
+// FloatLit is a decimal literal with a fraction, such as 2.5 or 1.0e-9
+// (ADR 0009). Text keeps the source text.
+type FloatLit struct {
+	Pos  Pos
+	Text string
+}
+
+func (e *FloatLit) ExprPos() Pos { return e.Pos }
+func (*FloatLit) expr()          {}
 
 // BoolLit is TRUE or FALSE.
 type BoolLit struct {
