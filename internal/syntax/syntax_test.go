@@ -47,6 +47,8 @@ func TestFormat(t *testing.T) {
 		{"print(-(x + 1))", "print(-(x + 1))᛬\n"},
 		{"print(!(a && b) || c == (d != e))", "print(!(a && b) || c == (d != e))᛬\n"},
 		{"VAR x Int᛬VAR b Bool = TRUE᛬y := x᛬x = 1", "VAR x Int᛬\nVAR b Bool = TRUE᛬\ny := x᛬\nx = 1᛬\n"},
+		{"IF a{print(1)}ELSE IF b{}ELSE{x=1᛬{}}᛬print(2)", "IF a {\n    print(1)᛬\n} ELSE IF b {} ELSE {\n    x = 1᛬\n    {}\n}\nprint(2)᛬\n"},
+		{"FOR{FOR i<3{BREAK᛬CONTINUE}}", "FOR {\n    FOR i < 3 {\n        BREAK᛬\n        CONTINUE᛬\n    }\n}\n"},
 	}
 	for _, tt := range tests {
 		prog, err := Parse(tt.src)
@@ -64,7 +66,10 @@ func TestParseStmt(t *testing.T) {
 	if err != nil || FormatStmt(s) != "x := 1 + 2" || s.StmtPos().String() != "seg-1:1:1" {
 		t.Fatalf("ParseStmt = %v, %v", s, err)
 	}
-	for _, src := range []string{"", "x := 1᛬y := 2", "x := 1᛬᛬"} {
+	if s, err := ParseStmt("seg-2", "IF x { print(1) }"); err != nil || FormatStmt(s) != "IF x {\n    print(1)᛬\n}" {
+		t.Fatalf("ParseStmt(IF) = %v, %v", s, err)
+	}
+	for _, src := range []string{"", "x := 1᛬y := 2", "x := 1᛬᛬", "IF x {} print(1)"} {
 		if _, err := ParseStmt("s", src); err == nil {
 			t.Errorf("ParseStmt(%q) succeeded", src)
 		}
@@ -74,7 +79,8 @@ func TestParseStmt(t *testing.T) {
 // FuzzParseFormat checks that formatting is a fixed point:
 // Format(Parse(Format(Parse(x)))) == Format(Parse(x)).
 func FuzzParseFormat(f *testing.F) {
-	for _, s := range []string{"print(7 - 3)", "x := -(1 - -2) <= 3 && !TRUE᛬print(x)", "VAR b Bool᛬b = (b == b) != b"} {
+	for _, s := range []string{"print(7 - 3)", "x := -(1 - -2) <= 3 && !TRUE᛬print(x)", "VAR b Bool᛬b = (b == b) != b",
+		"IF a {print(1)} ELSE IF b {} ELSE {FOR x < 2 {BREAK}}", "{{x := 1}᛬FOR {CONTINUE᛬}}"} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, src string) {

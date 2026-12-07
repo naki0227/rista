@@ -84,23 +84,77 @@ type progGen struct {
 	rng   *rand.Rand
 	ints  []string
 	bools []string
+	names int // counter for unique variable names (shadowing is an error)
+	loops int // enclosing FOR loops
 }
 
 var edgeInts = []string{"0", "1", "2", "9223372036854775807", "9223372036854775806", "4611686018427387904"}
 
 func (g *progGen) program() string {
 	var b strings.Builder
-	for i := 0; i < 2+g.rng.Intn(8); i++ {
-		b.WriteString(g.stmt(i))
-		b.WriteString("᛬\n")
-	}
+	g.list(&b, 0, 2+g.rng.Intn(8))
 	return b.String()
 }
 
-func (g *progGen) stmt(i int) string {
+// list writes n statements at the given block depth.
+func (g *progGen) list(b *strings.Builder, depth, n int) {
+	for i := 0; i < n; i++ {
+		b.WriteString(strings.Repeat("    ", depth))
+		b.WriteString(g.stmt(depth))
+		b.WriteString("᛬\n")
+	}
+}
+
+// block writes { ... } with its own scope: names declared inside are
+// forgotten afterwards.
+func (g *progGen) block(depth int, prefix string) string {
+	ints, bools := len(g.ints), len(g.bools)
+	defer func() { g.ints, g.bools = g.ints[:ints], g.bools[:bools] }()
+	var b strings.Builder
+	b.WriteString("{\n")
+	if prefix != "" {
+		b.WriteString(strings.Repeat("    ", depth+1) + prefix + "᛬\n")
+	}
+	g.list(&b, depth+1, g.rng.Intn(4))
+	b.WriteString(strings.Repeat("    ", depth) + "}")
+	return b.String()
+}
+
+func (g *progGen) name(prefix string) string {
+	g.names++
+	return fmt.Sprintf("%s%d", prefix, g.names)
+}
+
+func (g *progGen) stmt(depth int) string {
+	if depth < 2 {
+		switch g.rng.Intn(8) {
+		case 0:
+			s := "IF " + g.boolExpr(2) + " " + g.block(depth, "")
+			if g.rng.Intn(2) == 0 {
+				s += " ELSE " + g.block(depth, "")
+			}
+			return s
+		case 1:
+			// Every loop counts with a variable that the random statements
+			// never assign, and counts first, so CONTINUE cannot loop forever.
+			k := g.name("k")
+			pad := strings.Repeat("    ", depth)
+			bound := g.rng.Intn(5)
+			g.loops++
+			defer func() { g.loops-- }()
+			if g.rng.Intn(2) == 0 {
+				return fmt.Sprintf("%s := 0᛬\n%sFOR %s < %d %s", k, pad, k, bound, g.block(depth, k+" = "+k+" + 1"))
+			}
+			return fmt.Sprintf("%s := 0᛬\n%sFOR %s", k, pad, g.block(depth, fmt.Sprintf("%s = %s + 1᛬ IF %s > %d { BREAK }", k, k, k, bound)))
+		case 2:
+			if g.loops > 0 {
+				return "IF " + g.boolExpr(2) + " { " + []string{"BREAK", "CONTINUE"}[g.rng.Intn(2)] + " }"
+			}
+		}
+	}
 	switch k := g.rng.Intn(5); {
 	case k == 0 || len(g.ints)+len(g.bools) == 0:
-		name := fmt.Sprintf("v%d", i)
+		name := g.name("v")
 		if g.rng.Intn(2) == 0 {
 			defer func() { g.ints = append(g.ints, name) }()
 			if g.rng.Intn(3) == 0 {

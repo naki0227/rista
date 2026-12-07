@@ -28,26 +28,46 @@ type Info struct {
 // Predeclared names that a program may not declare.
 var predeclared = map[string]bool{"print": true}
 
-// Check type-checks prog in a single scope. It fills in the type of `:=`
+// Check type-checks prog. Each block opens a scope. It fills in the type of `:=`
 // declarations. Integer semantics follow ADR 0004 (proposed, option A):
 // Int is a signed 64-bit integer, literals range over 0..2^63-1, and a
 // constant expression that leaves the Int range is a compile-time error.
 func Check(prog *ast.Program) (*Info, error) {
 	c := &checker{
-		info:  &Info{Types: map[ast.Expr]ast.Type{}, Ints: map[*ast.IntLit]int64{}},
-		scope: map[string]ast.Type{},
+		info: &Info{Types: map[ast.Expr]ast.Type{}, Ints: map[*ast.IntLit]int64{}},
 	}
-	for _, s := range prog.Stmts {
-		if err := c.stmt(s); err != nil {
-			return nil, err
-		}
+	if err := c.stmts(prog.Stmts); err != nil {
+		return nil, err
 	}
 	return c.info, nil
 }
 
 type checker struct {
-	info  *Info
-	scope map[string]ast.Type
+	info   *Info
+	scopes []map[string]ast.Type // innermost last
+	loops  int                   // number of enclosing FOR loops
+}
+
+// stmts checks a statement list in a new scope.
+func (c *checker) stmts(list []ast.Stmt) error {
+	c.scopes = append(c.scopes, map[string]ast.Type{})
+	for _, s := range list {
+		if err := c.stmt(s); err != nil {
+			return err // checking stops at the first error
+		}
+	}
+	c.scopes = c.scopes[:len(c.scopes)-1]
+	return nil
+}
+
+// lookup finds name in the innermost scope that declares it.
+func (c *checker) lookup(name string) (ast.Type, bool) {
+	for i := len(c.scopes) - 1; i >= 0; i-- {
+		if t, ok := c.scopes[i][name]; ok {
+			return t, true
+		}
+	}
+	return ast.Invalid, false
 }
 
 // errorf substitutes args for successive %s verbs. It avoids package fmt,
@@ -72,8 +92,14 @@ func (c *checker) stmt(s ast.Stmt) error {
 		if predeclared[s.Name] {
 			return errorf(s.NamePos, "%s is predeclared and cannot be declared", s.Name)
 		}
-		if _, ok := c.scope[s.Name]; ok {
+		inner := c.scopes[len(c.scopes)-1]
+		if _, ok := inner[s.Name]; ok {
 			return errorf(s.NamePos, "%s is already declared", s.Name)
+		}
+		// Shadowing is rejected for now (specification/phase2.md): a name
+		// means one variable wherever it is visible.
+		if _, ok := c.lookup(s.Name); ok {
+			return errorf(s.NamePos, "%s is already declared in an enclosing block", s.Name)
 		}
 		if s.Init != nil {
 			t, err := c.typedExpr(s.Init)
@@ -86,9 +112,9 @@ func (c *checker) stmt(s ast.Stmt) error {
 				return errorf(s.Init.ExprPos(), "cannot initialize %s (%s) with a %s value", s.Name, s.Type.String(), t.String())
 			}
 		}
-		c.scope[s.Name] = s.Type
+		inner[s.Name] = s.Type
 	case *ast.Assign:
-		want, ok := c.scope[s.Name]
+		want, ok := c.lookup(s.Name)
 		if !ok {
 			return errorf(s.Pos, "undefined: %s", s.Name)
 		}
@@ -103,7 +129,53 @@ func (c *checker) stmt(s ast.Stmt) error {
 		_, err := c.typedExpr(s.Value)
 		return err
 	default:
+		return c.control(s)
+	}
+	return nil
+}
+
+// control checks blocks, IF, FOR, BREAK and CONTINUE.
+func (c *checker) control(s ast.Stmt) error {
+	switch s := s.(type) {
+	case *ast.Block:
+		return c.stmts(s.Stmts)
+	case *ast.If:
+		if err := c.cond("IF", s.Cond); err != nil {
+			return err
+		}
+		if err := c.stmts(s.Then.Stmts); err != nil {
+			return err
+		}
+		if s.Else != nil {
+			return c.stmt(s.Else)
+		}
+	case *ast.For:
+		if s.Cond != nil {
+			if err := c.cond("FOR", s.Cond); err != nil {
+				return err
+			}
+		}
+		c.loops++
+		err := c.stmts(s.Body.Stmts)
+		c.loops--
+		return err
+	case *ast.Branch:
+		if c.loops == 0 {
+			return errorf(s.Pos, "%s is not inside a FOR loop", s.Keyword())
+		}
+	default:
 		panic("check: unknown statement")
+	}
+	return nil
+}
+
+func (c *checker) cond(keyword string, e ast.Expr) error {
+	t, err := c.typedExpr(e)
+	if err != nil {
+		return err
+	}
+	if t != ast.Bool {
+		return errorf(e.ExprPos(), "%s condition must be Bool, got %s", keyword, t.String())
 	}
 	return nil
 }
@@ -141,7 +213,7 @@ func (c *checker) exprType(e ast.Expr) (ast.Type, error) {
 	case *ast.BoolLit:
 		return ast.Bool, nil
 	case *ast.Ident:
-		t, ok := c.scope[e.Name]
+		t, ok := c.lookup(e.Name)
 		if !ok {
 			return ast.Invalid, errorf(e.Pos, "undefined: %s", e.Name)
 		}

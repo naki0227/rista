@@ -16,55 +16,26 @@ type Error struct {
 
 func (e *Error) Error() string { return e.Pos.String() + ": " + e.Msg }
 
-// Parse reads a whole linear program: statements separated by ᛬, with an
-// optional ᛬ after the last one.
-func Parse(src string) (*ast.Program, error) {
-	p := newParser("", src)
-	if p.tok.Kind == EOF {
-		return nil, &Error{Pos: p.tok.Pos, Msg: "empty input: expected a statement such as print(7 - 3)"}
-	}
-	prog := &ast.Program{}
-	for {
-		s, err := p.stmt()
-		if err != nil {
-			return nil, err
-		}
-		prog.Stmts = append(prog.Stmts, s)
-		if p.tok.Kind == StmtEnd {
-			p.next()
-		} else if p.tok.Kind != EOF {
-			return nil, p.unexpected("᛬ or end of input")
-		}
-		if p.tok.Kind == EOF {
-			return prog, nil
-		}
-	}
-}
-
-// ParseStmt reads exactly one statement (an optional trailing ᛬ is allowed).
-// unit names the fragment in positions, e.g. a magic-circle segment ID.
-func ParseStmt(unit, src string) (ast.Stmt, error) {
-	p := newParser(unit, src)
-	if p.tok.Kind == EOF {
-		return nil, &Error{Pos: p.tok.Pos, Msg: "empty segment: expected a statement"}
-	}
-	s, err := p.stmt()
-	if err != nil {
-		return nil, err
-	}
-	if p.tok.Kind == StmtEnd {
-		p.next()
-	}
-	if p.tok.Kind != EOF {
-		return nil, p.unexpected("end of segment")
-	}
-	return s, nil
-}
-
 type parser struct {
-	lex *Lexer
-	tok Token
+	lex   *Lexer
+	tok   Token
+	depth int
 }
+
+// maxDepth bounds the nesting of blocks, parentheses and operators so
+// that the recursive parser, checker, interpreter and C++ generator cannot
+// exhaust the stack (the TinyGo WASM build has a small fixed stack).
+const maxDepth = 200
+
+func (p *parser) enter() error {
+	p.depth++
+	if p.depth > maxDepth {
+		return &Error{Pos: p.tok.Pos, Msg: "nesting is too deep (more than 200 levels of blocks, parentheses or operators)"}
+	}
+	return nil
+}
+
+func (p *parser) leave() { p.depth-- }
 
 func newParser(unit, src string) *parser {
 	p := &parser{lex: NewLexer(unit, src)}
@@ -111,67 +82,6 @@ func (p *parser) expectOp(text string) error {
 	return nil
 }
 
-func (p *parser) stmt() (ast.Stmt, error) {
-	start := p.tok
-	switch {
-	case start.Kind == KwVar:
-		p.next()
-		if p.tok.Kind != Ident {
-			return nil, p.unexpected("identifier")
-		}
-		name := p.tok
-		p.next()
-		if p.tok.Kind != TypeName {
-			return nil, p.unexpected("type Int or Bool")
-		}
-		typ := ast.Int
-		if p.tok.Text == "Bool" {
-			typ = ast.Bool
-		}
-		p.next()
-		decl := &ast.VarDecl{Pos: start.Pos, Name: name.Text, NamePos: name.Pos, Type: typ}
-		if p.isOp("=") {
-			p.next()
-			init, err := p.expr()
-			if err != nil {
-				return nil, err
-			}
-			decl.Init = init
-		}
-		return decl, nil
-	case start.Kind == Ident:
-		p.next()
-		switch {
-		case start.Text == "print" && p.isOp("("):
-			p.next()
-			value, err := p.expr()
-			if err != nil {
-				return nil, err
-			}
-			if err := p.expectOp(")"); err != nil {
-				return nil, err
-			}
-			return &ast.Print{Pos: start.Pos, Value: value}, nil
-		case p.isOp(":="):
-			p.next()
-			init, err := p.expr()
-			if err != nil {
-				return nil, err
-			}
-			return &ast.VarDecl{Pos: start.Pos, Name: start.Text, NamePos: start.Pos, Init: init, Inferred: true}, nil
-		case p.isOp("="):
-			p.next()
-			value, err := p.expr()
-			if err != nil {
-				return nil, err
-			}
-			return &ast.Assign{Pos: start.Pos, Name: start.Text, Value: value}, nil
-		}
-		return nil, p.unexpected(`":=", "=" or "("`)
-	}
-	return nil, p.unexpected("a statement (VAR, assignment or print)")
-}
-
 // binaryLevels lists binary operators from lowest to highest precedence
 // (specification/syntax.ebnf). All are left-associative.
 var binaryLevels = [][]string{
@@ -192,11 +102,19 @@ func (p *parser) binary(level int) (ast.Expr, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A chain such as 1 + 1 + 1 builds a left-deep tree, so each operator
+	// counts as one level of nesting.
+	chain := 0
 	for {
 		op, ok := p.matchOp(binaryLevels[level])
 		if !ok {
+			p.depth -= chain
 			return x, nil
 		}
+		if err := p.enter(); err != nil {
+			return nil, err
+		}
+		chain++
 		p.next()
 		y, err := p.binary(level + 1)
 		if err != nil {
@@ -217,8 +135,12 @@ func (p *parser) matchOp(ops []string) (Token, bool) {
 
 func (p *parser) unary() (ast.Expr, error) {
 	if op, ok := p.matchOp([]string{"-", "+", "!"}); ok {
+		if err := p.enter(); err != nil {
+			return nil, err
+		}
 		p.next()
 		x, err := p.unary()
+		p.leave()
 		if err != nil {
 			return nil, err
 		}
@@ -246,6 +168,9 @@ func (p *parser) primary() (ast.Expr, error) {
 		}
 		return &ast.Ident{Pos: t.Pos, Name: t.Text}, nil
 	case p.isOp("("):
+		if err := p.enter(); err != nil {
+			return nil, err
+		}
 		p.next()
 		x, err := p.expr()
 		if err != nil {
@@ -254,6 +179,7 @@ func (p *parser) primary() (ast.Expr, error) {
 		if err := p.expectOp(")"); err != nil {
 			return nil, err
 		}
+		p.leave()
 		return x, nil
 	}
 	return nil, p.unexpected("an expression")

@@ -13,7 +13,7 @@
 | 完了 | CI整備 | GitHub Actions に `tools/check.sh`（gofmt/vet/test/build・TinyGo と標準 Go の WASM 一致）、race、生成 C++ のコンパイル実行を追加。Actions で初回から成功（naki0227/rista#5）。main の必須チェック設定は管理者の操作が必要で未設定（[CI 作業報告](docs/work-logs/2026-12-07-ci.md)） |
 | 未着手 | 文字・語彙・数詞の調査 | 原義、時代、出典、確定状態、衝突検査 |
 | 一部完了 | 空間文法とレイアウトの縦切り | 円1つの魔法陣データを共通 AST に下ろし、線形と同値・回転/拡大/平行移動で不変・曖昧な配置はエラー。ページで SVG 表示と実行が可能。ネスト・反復・保存形式は未着手（[作業報告](docs/work-logs/2026-12-07-spatial-circle.md)） |
-| 一部完了 | Lexer・Parser・型検査 | Phase 1 の線形の縦切り（Int/Bool、変数、+ -、比較、論理、print、位置つき診断、型検査）を実装。仕様は [phase1.md](specification/phase1.md)。関数・if/for は Phase 2 |
+| 一部完了 | Lexer・Parser・型検査 | Phase 1 の線形の縦切り（Int/Bool、変数、+ -、比較、論理、print、位置つき診断、型検査）を実装。仕様は [phase1.md](specification/phase1.md)。Phase 2a でブロック・IF/ELSE・FOR・BREAK/CONTINUE・スコープを追加（[phase2.md](specification/phase2.md)、[作業報告](docs/work-logs/2026-12-07-phase2-control-flow.md)）。残りは `* / %`・関数・入れ子の魔法陣 |
 | 一部完了 | C++コード生成 | Phase 1 の範囲で検査付き生成、ゴールデン6件と乱択差分テストで Go インタプリタと一致。[作業報告](docs/work-logs/2026-12-07-phase1-linear.md) |
 | 未着手 | クラス・配列 | オブジェクトモデルと配列境界、固定レイアウト |
 | 未着手 | エディタ・formatter | 手書き補助、入力、Undo、意味保存テスト |

@@ -7,37 +7,81 @@ import (
 )
 
 // Format returns the canonical linear text of prog: one statement per line,
-// each ended by ᛬, single spaces around binary operators and only the
-// parentheses that precedence requires. Parse(Format(p)) yields the same
-// program as p apart from positions.
+// simple statements ended by ᛬, block contents indented by four spaces,
+// single spaces around binary operators and only the parentheses that
+// precedence requires. Parse(Format(p)) yields the same program as p apart
+// from positions.
 func Format(prog *ast.Program) string {
 	var b strings.Builder
-	for _, s := range prog.Stmts {
-		b.WriteString(FormatStmt(s))
-		b.WriteRune(StmtSep)
-		b.WriteByte('\n')
-	}
+	writeStmts(&b, prog.Stmts, 0)
 	return b.String()
 }
 
-// FormatStmt returns the canonical text of one statement without ᛬.
+func writeStmts(b *strings.Builder, stmts []ast.Stmt, indent int) {
+	for _, s := range stmts {
+		b.WriteString(strings.Repeat("    ", indent))
+		writeStmt(b, s, indent)
+		if !endsWithBlock(s) {
+			b.WriteRune(StmtSep)
+		}
+		b.WriteByte('\n')
+	}
+}
+
+// FormatStmt returns the canonical text of one statement without a final ᛬.
+// A statement with blocks spans several lines.
 func FormatStmt(s ast.Stmt) string {
+	var b strings.Builder
+	writeStmt(&b, s, 0)
+	return b.String()
+}
+
+func writeBlock(b *strings.Builder, blk *ast.Block, indent int) {
+	if len(blk.Stmts) == 0 {
+		b.WriteString("{}")
+		return
+	}
+	b.WriteString("{\n")
+	writeStmts(b, blk.Stmts, indent+1)
+	b.WriteString(strings.Repeat("    ", indent))
+	b.WriteByte('}')
+}
+
+func writeStmt(b *strings.Builder, s ast.Stmt, indent int) {
 	switch s := s.(type) {
 	case *ast.VarDecl:
 		if s.Inferred {
-			return s.Name + " := " + FormatExpr(s.Init)
+			b.WriteString(s.Name + " := " + FormatExpr(s.Init))
+			return
 		}
-		text := "VAR " + s.Name + " " + s.Type.String()
+		b.WriteString("VAR " + s.Name + " " + s.Type.String())
 		if s.Init != nil {
-			text += " = " + FormatExpr(s.Init)
+			b.WriteString(" = " + FormatExpr(s.Init))
 		}
-		return text
 	case *ast.Assign:
-		return s.Name + " = " + FormatExpr(s.Value)
+		b.WriteString(s.Name + " = " + FormatExpr(s.Value))
 	case *ast.Print:
-		return "print(" + FormatExpr(s.Value) + ")"
+		b.WriteString("print(" + FormatExpr(s.Value) + ")")
+	case *ast.Block:
+		writeBlock(b, s, indent)
+	case *ast.If:
+		b.WriteString("IF " + FormatExpr(s.Cond) + " ")
+		writeBlock(b, s.Then, indent)
+		if s.Else != nil {
+			b.WriteString(" ELSE ")
+			writeStmt(b, s.Else, indent)
+		}
+	case *ast.For:
+		b.WriteString("FOR ")
+		if s.Cond != nil {
+			b.WriteString(FormatExpr(s.Cond) + " ")
+		}
+		writeBlock(b, s.Body, indent)
+	case *ast.Branch:
+		b.WriteString(s.Keyword())
+	default:
+		panic("syntax: unknown statement")
 	}
-	panic("syntax: unknown statement")
 }
 
 // precedence of an expression's outermost operator; operands bind tighter.

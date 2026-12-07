@@ -95,6 +95,28 @@ func TestCompileErrors(t *testing.T) {
 		{"print(1)\xff", "1:9: unexpected invalid UTF-8 byte 0xFF"},
 		{"x := print(1)", "1:6: print(...) cannot be used as a value"},
 		{"VAR x Float", `1:7: unexpected "Float", expected type Int or Bool`},
+		// Phase 2: blocks, IF, FOR and scopes.
+		{"IF 1 { print(1) }", "1:4: IF condition must be Bool, got Int"},
+		{"FOR 1 - 1 { BREAK }", "1:7: FOR condition must be Bool, got Int"},
+		{"BREAK", "1:1: BREAK is not inside a FOR loop"},
+		{"IF TRUE { CONTINUE }", "1:11: CONTINUE is not inside a FOR loop"},
+		{"FOR { IF TRUE {} } ᛬ BREAK", "1:22: BREAK is not inside a FOR loop"},
+		{"{ x := 1 }᛬print(x)", "1:18: undefined: x"},
+		{"IF TRUE { x := 1 } ELSE { x = 2 }", "1:27: undefined: x"},
+		{"x := 1᛬{ x := 2 }", "1:10: x is already declared in an enclosing block"},
+		{"FOR { VAR i Int᛬ VAR i Bool }", "1:22: i is already declared"},
+		{"IF TRUE print(1)", `1:9: unexpected "print", expected "{"`},
+		{"IF TRUE { print(1) print(2) }", `1:20: unexpected "print", expected ᛬ or "}"`},
+		{"FOR { print(1)", `1:15: unexpected end of input, expected ᛬ or "}"`},
+		{"FOR {", `1:6: unexpected end of input, expected "}"`},
+		{"IF TRUE {} ELSE print(1)", `1:17: unexpected "print", expected IF or "{"`},
+		{"}", `1:1: unexpected "}", expected a statement`},
+		{"ELSE {}", `1:1: unexpected "ELSE", expected a statement`},
+		{"IF := 1", `1:4: unexpected ":=", expected an expression`},
+		{"FOR {}᛬᛬", `1:8: unexpected "᛬", expected a statement`},
+		{strings.Repeat("{", 201) + strings.Repeat("}", 201), "1:201: nesting is too deep"},
+		{"print(" + strings.Repeat("(", 201) + "1" + strings.Repeat(")", 201) + ")", "1:207: nesting is too deep"},
+		{"print(" + strings.Repeat("-", 201) + "1)", "1:207: nesting is too deep"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.src, func(t *testing.T) {
@@ -103,5 +125,33 @@ func TestCompileErrors(t *testing.T) {
 				t.Errorf("Compile(%q) error = %v, want prefix %q", tt.src, err, tt.want)
 			}
 		})
+	}
+}
+
+func TestNestingLimitAccepts200(t *testing.T) {
+	src := strings.Repeat("{", 200) + "print(1)" + strings.Repeat("}", 200)
+	if _, err := Compile(src); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRunLimits(t *testing.T) {
+	c, err := Compile("i := 0᛬FOR { i = i + 1 }")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Run(); err == nil || err.Error() != "1:8: iteration limit exceeded (more than 1000000 FOR iterations)" {
+		t.Errorf("infinite loop: %v", err)
+	}
+	c, err = Compile("FOR { print(9223372036854775807) }")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := c.Run()
+	if err == nil || err.Error() != "1:7: output limit exceeded (more than 1048576 bytes)" {
+		t.Errorf("endless output: %v", err)
+	}
+	if len(out) > 1<<20 || len(out)%20 != 0 {
+		t.Errorf("output kept %d bytes, want whole lines within the limit", len(out))
 	}
 }

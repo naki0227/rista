@@ -1,0 +1,17 @@
+x := 7᛬
+IF x < 5 {
+    print(1)
+} ELSE IF x < 10 {
+    print(2)
+} ELSE {
+    print(3)
+}
+IF x == 7 && !(x > 7) {
+    VAR y Int = x - 10᛬
+    print(y)
+}
+IF FALSE {}
+{
+    y := TRUE᛬
+    print(y)
+}

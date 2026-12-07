@@ -1,4 +1,4 @@
-(* 試作向け線形構文、未実装。大文字の予約語は内部トークン。 *)
+(* 試作向け線形構文の草案。大文字の予約語は内部トークン。実装済みの範囲は phase1.md・phase2.md を参照。 *)
 Program = { Function } ;
 Function = "FUNC" Identifier "(" [ Parameter { "᛫" Parameter } ] ")" [ Type ] Block ;
 Parameter = Identifier Type ;

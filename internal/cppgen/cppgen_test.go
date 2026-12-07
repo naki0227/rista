@@ -32,3 +32,18 @@ func TestCString(t *testing.T) {
 		}
 	}
 }
+
+func TestBare(t *testing.T) {
+	for in, want := range map[string]string{
+		"v_x":                 "v_x",
+		"(v_x == 1LL)":        "v_x == 1LL",
+		"(!v_b)":              "!v_b",
+		"(v_a) && (v_b)":      "(v_a) && (v_b)",
+		"((v_a < 1LL) || t1)": "(v_a < 1LL) || t1",
+		"(":                   "(",
+	} {
+		if got := bare(in); got != want {
+			t.Errorf("bare(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
