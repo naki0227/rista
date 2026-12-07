@@ -117,6 +117,13 @@ func TestCompileErrors(t *testing.T) {
 		{strings.Repeat("{", 201) + strings.Repeat("}", 201), "1:201: nesting is too deep"},
 		{"print(" + strings.Repeat("(", 201) + "1" + strings.Repeat(")", 201) + ")", "1:207: nesting is too deep"},
 		{"print(" + strings.Repeat("-", 201) + "1)", "1:207: nesting is too deep"},
+		// The limit is on the height of the tree, so chains at different
+		// precedence levels and a deep parenthesised operand add up.
+		{"print(" + strings.Repeat("1+", 200) + "1<1)", "1:408: nesting is too deep"},
+		{"print(" + strings.Repeat("1+", 150) + strings.Repeat("1<", 60) + "1)", "1:408: nesting is too deep"},
+		{"print(" + strings.Repeat("(", 150) + "1" + strings.Repeat(")", 150) + strings.Repeat("+1", 60) + ")", "1:408: nesting is too deep"},
+		{"print(-" + strings.Repeat("(", 100) + strings.Repeat("1+", 100) + "1" + strings.Repeat(")", 100) + ")", "1:307: nesting is too deep"},
+		{strings.Repeat("{", 100) + "print(" + strings.Repeat("1+", 101) + "1)" + strings.Repeat("}", 100), "1:308: nesting is too deep"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.src, func(t *testing.T) {
@@ -129,9 +136,20 @@ func TestCompileErrors(t *testing.T) {
 }
 
 func TestNestingLimitAccepts200(t *testing.T) {
-	src := strings.Repeat("{", 200) + "print(1)" + strings.Repeat("}", 200)
-	if _, err := Compile(src); err != nil {
-		t.Fatal(err)
+	for _, src := range []string{
+		strings.Repeat("{", 200) + "print(1)" + strings.Repeat("}", 200),
+		"print(" + strings.Repeat("1+", 199) + "1<1)",
+		"print(" + strings.Repeat("(", 150) + "1" + strings.Repeat(")", 150) + strings.Repeat("+1", 50) + ")",
+		"print(" + strings.Repeat("(1+1)+", 190) + "(1+1))", // siblings do not add up
+		strings.Repeat("{", 100) + "print(" + strings.Repeat("1+", 100) + "1)" + strings.Repeat("}", 100),
+	} {
+		c, err := Compile(src)
+		if err != nil {
+			t.Fatalf("%.40q...: %v", src, err)
+		}
+		if _, err := c.Run(); err != nil {
+			t.Fatalf("%.40q...: %v", src, err)
+		}
 	}
 }
 
