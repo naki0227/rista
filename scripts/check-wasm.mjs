@@ -23,6 +23,7 @@ if (variant === undefined) {
 
 async function checkVariant(directory) {
   const { loadRista } = await import(new URL("wasm.mjs", directory));
+  const { sampleCircle } = await import(new URL("circle.mjs", directory));
   const wasm = await readFile(new URL("rista.wasm", directory));
   const url = URL.createObjectURL(new Blob([wasm], { type: "application/wasm" }));
   try {
@@ -52,6 +53,39 @@ async function checkVariant(directory) {
       assert.deepEqual(result, expected, JSON.stringify(source));
       return result;
     });
+
+    const rotate = (circle, angle) => {
+      const { x: cx, y: cy } = circle.center;
+      const turn = ({ x, y }) => ({
+        x: cx + (x - cx) * Math.cos(angle) - (y - cy) * Math.sin(angle),
+        y: cy + (x - cx) * Math.sin(angle) + (y - cy) * Math.cos(angle),
+      });
+      return {
+        ...circle,
+        start: turn(circle.start),
+        segments: circle.segments.map((segment) => ({ ...segment, ...turn(segment) })),
+      };
+    };
+    const withSegments = (update) => ({ ...sampleCircle, segments: sampleCircle.segments.map(update) });
+    const sampleLinear = `x := 7 - 3${sep}\nVAR big Bool = x > 3${sep}\nprint(x)${sep}\nprint(big)${sep}\n`;
+    const circleCases = [
+      [sampleCircle, { linear: sampleLinear, output: "4\ntrue\n" }],
+      [rotate(sampleCircle, 2.2), { linear: sampleLinear, output: "4\ntrue\n" }],
+      [withSegments((s) => (s.id === "s4" ? { ...s, x: 75, y: 197.94 } : s)), {
+        error: "segment s4: anchor is within 3.0° of segment s3, so their order is ambiguous",
+      }],
+      [withSegments((s) => (s.id === "s2" ? { ...s, text: "VAR big Bool = x >" } : s)), {
+        error: "s2:1:19: unexpected end of input, expected an expression",
+      }],
+      [{ ...sampleCircle, center: null }, { error: "circle: center must have x and y" }],
+      [{ ...sampleCircle, segments: "s1" }, { error: "circle: segments must be an array" }],
+    ];
+    const circleResults = circleCases.map(([circle, expected], index) => {
+      const { runMs, ...result } = rista.runCircle(circle);
+      assert.deepEqual(result, expected, `circle case ${index}`);
+      return result;
+    });
+    results.push(...circleResults);
 
     const iterations = 1000;
     const start = performance.now();

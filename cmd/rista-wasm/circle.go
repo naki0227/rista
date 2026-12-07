@@ -1,0 +1,73 @@
+//go:build js && wasm
+
+package main
+
+import (
+	"errors"
+	"syscall/js"
+
+	"github.com/naki0227/rista/internal/spatial"
+)
+
+// circleFromJS reads {center: {x, y}, radius, start: {x, y},
+// segments: [{id, x, y, text}]} without encoding/json, which keeps the
+// TinyGo build small (ADR 0003). JavaScript parses any JSON text.
+func circleFromJS(v js.Value) (spatial.Circle, error) {
+	var c spatial.Circle
+	if v.Type() != js.TypeObject {
+		return c, errors.New("circle: expected an object")
+	}
+	var err error
+	if c.Center, err = pointFromJS(v.Get("center"), "center"); err != nil {
+		return c, err
+	}
+	if c.Start, err = pointFromJS(v.Get("start"), "start"); err != nil {
+		return c, err
+	}
+	if c.Radius, err = number(v.Get("radius"), "radius"); err != nil {
+		return c, err
+	}
+	segs := v.Get("segments")
+	if !js.Global().Get("Array").Call("isArray", segs).Bool() {
+		return c, errors.New("circle: segments must be an array")
+	}
+	const maxSegments = 1000
+	if segs.Length() > maxSegments {
+		return c, errors.New("circle: too many segments")
+	}
+	for i := 0; i < segs.Length(); i++ {
+		s := segs.Index(i)
+		if s.Type() != js.TypeObject {
+			return c, errors.New("circle: each segment must be an object")
+		}
+		id, text := s.Get("id"), s.Get("text")
+		if id.Type() != js.TypeString || text.Type() != js.TypeString {
+			return c, errors.New("circle: segment id and text must be strings")
+		}
+		at, err := pointFromJS(s, "segment "+id.String())
+		if err != nil {
+			return c, err
+		}
+		c.Segments = append(c.Segments, spatial.Segment{ID: id.String(), At: at, Text: text.String()})
+	}
+	return c, nil
+}
+
+func pointFromJS(v js.Value, what string) (spatial.Point, error) {
+	if v.Type() != js.TypeObject {
+		return spatial.Point{}, errors.New("circle: " + what + " must have x and y")
+	}
+	x, err := number(v.Get("x"), what+".x")
+	if err != nil {
+		return spatial.Point{}, err
+	}
+	y, err := number(v.Get("y"), what+".y")
+	return spatial.Point{X: x, Y: y}, err
+}
+
+func number(v js.Value, what string) (float64, error) {
+	if v.Type() != js.TypeNumber {
+		return 0, errors.New("circle: " + what + " must be a number")
+	}
+	return v.Float(), nil
+}

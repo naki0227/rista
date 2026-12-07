@@ -18,8 +18,19 @@ print(x)᛬
 print(big)</textarea><br>
       <button type="submit" disabled>実行</button>
     </form>
-    <p id="status" role="status">WASM を読み込み中</p>
     <pre><output id="result" for="source"></output></pre>
+    <h2>魔法陣（1つの円）</h2>
+    <p>᛭ から時計回りに文を読みます。データを編集すると図が更新されます。</p>
+    <form id="circle-program">
+      <label for="circle-source">魔法陣データ（JSON）</label><br>
+      <textarea id="circle-source" rows="14" cols="48" spellcheck="false"></textarea><br>
+      <button type="submit" disabled>魔法陣を実行</button>
+    </form>
+    <svg id="circle-preview" width="320" height="320" role="img" aria-label="魔法陣のプレビュー"></svg>
+    <p>同じ意味の線形表記</p>
+    <pre id="circle-linear"></pre>
+    <pre><output id="circle-result" for="circle-source"></output></pre>
+    <p id="status" role="status">WASM を読み込み中</p>
     <p id="execution"></p>
   </main>
 </body>
