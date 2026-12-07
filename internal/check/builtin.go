@@ -14,10 +14,11 @@ type builtin struct {
 	reads  bool // reads standard input
 }
 
-// builtins are the predeclared functions (ADR 0006 to ADR 0009). Their
+// builtins are the predeclared functions (ADR 0006 to ADR 0010). Their
 // names cannot be declared, so the interpreter and the C++ generator can
 // recognise a call by its name alone.
-// The array functions and len take several types; arrayCall checks them.
+// The array functions, len, min, max, abs, sort and write take several
+// types; arrayCall and mathCall check them.
 var builtins = map[string]builtin{
 	"len":        {result: ast.Int, pure: true},
 	"push":       {},
@@ -31,6 +32,16 @@ var builtins = map[string]builtin{
 	"toFloat":    {params: []ast.Type{ast.Int}, result: ast.Float, pure: true},
 	"toInt":      {params: []ast.Type{ast.Float}, result: ast.Int, pure: true},
 	"sqrt":       {params: []ast.Type{ast.Float}, result: ast.Float, pure: true},
+	"min":        {pure: true},
+	"max":        {pure: true},
+	"abs":        {pure: true},
+	"sort":       {},
+	"write":      {},
+	"bitAnd":     {params: []ast.Type{ast.Int, ast.Int}, result: ast.Int, pure: true},
+	"bitOr":      {params: []ast.Type{ast.Int, ast.Int}, result: ast.Int, pure: true},
+	"bitXor":     {params: []ast.Type{ast.Int, ast.Int}, result: ast.Int, pure: true},
+	"shl":        {params: []ast.Type{ast.Int, ast.Int}, result: ast.Int, pure: true},
+	"shr":        {params: []ast.Type{ast.Int, ast.Int}, result: ast.Int, pure: true},
 }
 
 // IsBuiltin reports whether name is a predeclared function.
@@ -48,6 +59,8 @@ func (c *checker) builtinCall(e *ast.Call, b builtin) (ast.Type, error) {
 	switch e.Name {
 	case "len", "push", "pop", "copy", "fill":
 		return c.arrayCall(e)
+	case "min", "max", "abs", "sort", "write":
+		return c.mathCall(e)
 	}
 	if len(e.Args) != len(b.params) {
 		return ast.Invalid, errorf(e.Pos, "%s takes %s argument(s), got %s", e.Name, strconv.Itoa(len(b.params)), strconv.Itoa(len(e.Args)))

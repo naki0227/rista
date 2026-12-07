@@ -91,7 +91,7 @@ func (m *machine) builtin(e *ast.Call) (value, error) {
 	case "toFloat", "toInt", "sqrt", "readFloat":
 		return m.floatCall(e)
 	}
-	panic("interp: unknown function " + e.Name)
+	return m.mathCall(e)
 }
 
 // enter counts one level of the interpreter's recursion (a block or an

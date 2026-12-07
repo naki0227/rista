@@ -72,6 +72,8 @@ func (g *gen) args(b *block, e *ast.Call) string {
 		return g.arrayCall(e, args)
 	case "toFloat", "toInt", "sqrt":
 		return floatCall(e, args)
+	case "min", "max", "abs", "sort", "write", "bitAnd", "bitOr", "bitXor", "shl", "shr":
+		return g.mathCall(e, args)
 	}
 	if helper, ok := readers[e.Name]; ok {
 		g.helpers[helper] = true

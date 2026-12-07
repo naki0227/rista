@@ -101,6 +101,16 @@ async function checkVariant(directory) {
       assert.deepEqual(result, expected, JSON.stringify([source, input]));
     }
 
+    // min, max, abs, sort, write and the bit functions (ADR 0010).
+    const builtinCases = [
+      [`a := [3\u16eb -1\u16eb 2]${sep} sort(a)${sep} write(a)${sep} write(\u169b|\u169c)${sep} print(min(4\u16eb max(1\u16eb abs(-9))))${sep} print(bitXor(shl(1\u16eb 4)\u16eb shr(-8\u16eb 2)))`, { output: "-1 2 3|4\n-18\n" }],
+      ["print(shl(1\u16eb 64))", { output: "", error: "1:7: shl: the shift count is outside 0 to 63" }],
+    ];
+    for (const [source, expected] of builtinCases) {
+      const { runMs, ...result } = rista.run(source);
+      assert.deepEqual(result, expected, JSON.stringify(source));
+    }
+
     // Standard input (ADR 0007): the second argument of run and runCircle.
     const inputCases = [
       [`print(readInt() + readInt())${sep} print(readString())${sep} print(readLine())`, "2 -5\nᚱᛁ  \nrunes  and spaces\r\n", { output: "-3\nᚱᛁ\nrunes  and spaces\n" }],

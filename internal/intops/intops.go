@@ -123,3 +123,36 @@ func Arith(op string, x, y int64) (int64, Fault) {
 	}
 	return v, OK
 }
+
+// ShiftMessage is the diagnostic text for a shift count outside 0..63.
+const ShiftMessage = "the shift count is outside 0 to 63"
+
+// Abs returns |x| and whether the result is in the Int range.
+func Abs(x int64) (int64, bool) {
+	if x < 0 {
+		return Neg(x)
+	}
+	return x, true
+}
+
+// Shl returns x * 2^n (ADR 0010). n outside 0..63 is a fault with
+// ShiftMessage; a result outside the Int range is Overflow.
+func Shl(x, n int64) (int64, string) {
+	if n < 0 || n > 63 {
+		return 0, ShiftMessage
+	}
+	v := x << n
+	if v>>n != x {
+		return 0, OverflowMessage
+	}
+	return v, ""
+}
+
+// Shr returns x / 2^n rounded down (an arithmetic shift); n outside 0..63
+// is a fault with ShiftMessage.
+func Shr(x, n int64) (int64, string) {
+	if n < 0 || n > 63 {
+		return 0, ShiftMessage
+	}
+	return x >> n, ""
+}
