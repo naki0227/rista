@@ -1,6 +1,6 @@
 # ADR 0005 — 実行の上限は実行環境のもので、生成 C++ は同じ診断を保証しない
 
-- 状態: 提案（2026-12-07）。オーナーの判断で確定する。
+- 状態: 採用（2026-12-07、オーナーが決定）
 - 関連: [specification/phase2.md](../../specification/phase2.md) の「実行環境の上限」、[specification/runtime.md](../../specification/runtime.md)
 
 ## 背景
