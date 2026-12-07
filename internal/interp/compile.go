@@ -1,0 +1,223 @@
+package interp
+
+import (
+	"github.com/naki0227/rista/internal/ast"
+	"github.com/naki0227/rista/internal/check"
+)
+
+// compiler turns a checked program into code. A variable becomes a
+// numbered slot in the frame of its function: the checker allows no
+// shadowing, a function sees only its own variables, and a block's
+// variables end with the block, so the variables in scope are numbered in
+// the order they are declared and blocks that follow each other share
+// slots. Evaluation order and the position of every diagnostic are those
+// of the tree: operands and arguments left to right, then the operation.
+type compiler struct {
+	info  *check.Info
+	prog  *program
+	index map[string]int32 // declared functions, by name
+
+	// The function being compiled.
+	fn     int32            // its index in prog.funcs; unused at the top level
+	slots  map[string]int32 // variables in scope
+	scope  []string         // their names in slot order
+	locals int32            // most variables in scope at once
+	depth  int32            // intermediate values on the stack at this point
+	peak   int32            // and the most at any point
+	loops  []*loop          // enclosing FORs, innermost last
+}
+
+// loop is a FOR being compiled.
+type loop struct {
+	start  int32 // where CONTINUE goes: the condition
+	breaks []int // the jumps of its BREAKs, which go to its end
+}
+
+// compile returns the code of prog: the top level first, then every
+// function.
+func compile(prog *ast.Program, info *check.Info) *program {
+	c := &compiler{info: info, prog: &program{}, index: map[string]int32{}}
+	var decls []*ast.FuncDecl
+	for _, s := range prog.Stmts {
+		if d, ok := s.(*ast.FuncDecl); ok {
+			c.index[d.Name] = int32(len(decls))
+			decls = append(decls, d)
+		}
+	}
+	c.prog.funcs = make([]function, len(decls))
+
+	c.begin(0)
+	c.block(prog.Stmts)
+	c.emit(opHalt, 0, ast.Pos{})
+	c.prog.main = function{locals: c.locals, frame: c.locals + c.peak}
+
+	for i, d := range decls {
+		c.begin(int32(i))
+		entry := c.here()
+		for _, p := range d.Params {
+			c.declare(p.Name)
+		}
+		c.block(d.Body.Stmts)
+		if d.Result == ast.Invalid {
+			c.emit(opReturn, c.fn, d.Pos)
+		} else {
+			c.emit(opNoReturn, 0, d.Pos)
+		}
+		c.prog.funcs[i] = function{entry: entry, params: int32(len(d.Params)), locals: c.locals, frame: c.locals + c.peak}
+	}
+	return c.prog
+}
+
+// begin starts a function (or the top level) with no variables.
+func (c *compiler) begin(fn int32) {
+	c.fn, c.slots, c.scope, c.locals, c.depth, c.peak = fn, map[string]int32{}, c.scope[:0], 0, 0, 0
+}
+
+// here is the index of the next instruction.
+func (c *compiler) here() int32 { return int32(len(c.prog.code)) }
+
+// emit adds an instruction, reported at pos if it fails, and returns its
+// index.
+func (c *compiler) emit(op opcode, a int32, pos ast.Pos) int {
+	if op != opCall {
+		c.adjust(effect(op))
+	}
+	c.prog.code = append(c.prog.code, instr{op: op, a: a})
+	c.prog.pos = append(c.prog.pos, pos)
+	return len(c.prog.code) - 1
+}
+
+// adjust records that the next instruction leaves n more values on the
+// stack.
+func (c *compiler) adjust(n int32) {
+	c.depth += n
+	if c.depth < 0 {
+		panic("interp: the compiler pops an empty stack")
+	}
+	c.peak = max(c.peak, c.depth)
+}
+
+// patch makes the jump at index at continue at the next instruction.
+func (c *compiler) patch(at int) { c.prog.code[at].a = c.here() }
+
+// declare gives the next slot to a new variable.
+func (c *compiler) declare(name string) int32 {
+	slot := int32(len(c.scope))
+	c.slots[name] = slot
+	c.scope = append(c.scope, name)
+	c.locals = max(c.locals, slot+1)
+	return slot
+}
+
+// slot is the slot of a variable in scope; the checker guarantees one.
+func (c *compiler) slot(name string) int32 {
+	slot, ok := c.slots[name]
+	if !ok {
+		panic("interp: undefined variable " + name)
+	}
+	return slot
+}
+
+// block compiles stmts in a new scope.
+func (c *compiler) block(stmts []ast.Stmt) {
+	mark := len(c.scope)
+	for _, s := range stmts {
+		c.stmt(s)
+		if c.depth != 0 {
+			panic("interp: a statement leaves values on the stack")
+		}
+	}
+	for _, name := range c.scope[mark:] {
+		delete(c.slots, name)
+	}
+	c.scope = c.scope[:mark]
+}
+
+func (c *compiler) stmt(s ast.Stmt) {
+	switch s := s.(type) {
+	case *ast.VarDecl:
+		switch {
+		case s.Init != nil:
+			c.expr(s.Init)
+		case s.Type.IsArray(): // the zero value is a new array each time
+			c.emit(opEmptyArray, int32(s.Type.Elem()), s.Pos)
+		default: // 0, FALSE and the empty String are the same value
+			c.emit(opInt, 0, s.Pos)
+		}
+		// Declared after its initial value, which cannot use it.
+		c.emit(opStore, c.declare(s.Name), s.Pos)
+	case *ast.Assign:
+		c.expr(s.Value)
+		c.emit(opStore, c.slot(s.Name), s.Pos)
+	case *ast.SetIndex:
+		// The array and the index are evaluated, then the value; the
+		// index is checked when the element is stored.
+		c.expr(s.Target.X)
+		c.expr(s.Target.Index)
+		c.expr(s.Value)
+		c.emit(opSetIndex, 0, s.Target.Pos)
+	case *ast.Print:
+		c.expr(s.Value)
+		c.emit(opPrint, int32(c.info.Types[s.Value]), s.Pos)
+	case *ast.Block:
+		c.block(s.Stmts)
+	case *ast.If:
+		c.expr(s.Cond)
+		skip := c.emit(opJumpFalse, 0, s.Pos)
+		c.block(s.Then.Stmts)
+		if s.Else == nil {
+			c.patch(skip)
+			break
+		}
+		end := c.emit(opJump, 0, s.Pos)
+		c.patch(skip)
+		c.stmt(s.Else)
+		c.patch(end)
+	case *ast.For:
+		c.loop(s)
+	case *ast.Branch:
+		l := c.loops[len(c.loops)-1]
+		if s.Continue {
+			c.emit(opJump, l.start, s.Pos)
+		} else {
+			l.breaks = append(l.breaks, c.emit(opJump, 0, s.Pos))
+		}
+	case *ast.FuncDecl:
+		// Declarations have no effect when reached; compile emits them.
+	case *ast.Return:
+		if s.Value == nil {
+			c.emit(opReturn, c.fn, s.Pos)
+			break
+		}
+		c.expr(s.Value)
+		c.emit(opReturnValue, c.fn, s.Pos)
+	case *ast.CallStmt:
+		if c.call(s.Call) {
+			c.emit(opPop, 0, s.Call.Pos)
+		}
+	default:
+		panic("interp: unknown statement")
+	}
+}
+
+// loop compiles a FOR: the condition, the count of the iteration (the
+// iteration limit is reported at the FOR), the body and the jump back.
+func (c *compiler) loop(s *ast.For) {
+	l := &loop{start: c.here()}
+	exit := -1
+	if s.Cond != nil {
+		c.expr(s.Cond)
+		exit = c.emit(opJumpFalse, 0, s.Pos)
+	}
+	c.emit(opIter, 0, s.Pos)
+	c.loops = append(c.loops, l)
+	c.block(s.Body.Stmts)
+	c.loops = c.loops[:len(c.loops)-1]
+	c.emit(opJump, l.start, s.Pos)
+	if exit >= 0 {
+		c.patch(exit)
+	}
+	for _, at := range l.breaks {
+		c.patch(at)
+	}
+}

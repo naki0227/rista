@@ -24,8 +24,8 @@ type parser struct {
 }
 
 // maxDepth bounds the nesting of blocks, parentheses and operators so
-// that the recursive parser, checker, interpreter and C++ generator cannot
-// exhaust the stack (the TinyGo WASM build has a small fixed stack).
+// that the recursive parser, checker and compilers cannot exhaust the stack
+// (the TinyGo WASM build has a small fixed stack).
 //
 // The parser's own recursion is bounded by depth (enter). A chain of binary
 // operators is parsed by a loop but builds a deep tree, so the tree itself

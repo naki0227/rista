@@ -12,9 +12,16 @@ if (extraArgs.length || (variant !== undefined && !["go", "tinygo"].includes(var
 
 if (variant === undefined) {
   const script = fileURLToPath(import.meta.url);
-  const tinygo = JSON.parse(execFileSync(process.execPath, [script, "tinygo"], { encoding: "utf8" }));
-  const go = JSON.parse(execFileSync(process.execPath, [script, "go"], { encoding: "utf8" }));
+  const check = (name, ...flags) => JSON.parse(execFileSync(process.execPath, [...flags, script, name], { encoding: "utf8" }));
+  const tinygo = check("tinygo");
+  const go = check("go");
   assert.deepEqual(tinygo.results, go.results, "WASM output and diagnostics differ");
+  // V8 first runs WASM with a baseline compiler and later with an optimising one, whose
+  // stack frames are larger: code that recurses can pass when fresh and overflow the
+  // stack once it is optimised. Run the TinyGo build in each tier alone as well.
+  for (const flag of ["--liftoff-only", "--no-liftoff"]) {
+    assert.deepEqual(check("tinygo", flag).results, go.results, `WASM output and diagnostics differ with ${flag}`);
+  }
   console.log(JSON.stringify({ tinygo: tinygo.metrics, go: go.metrics }));
 } else {
   const directory = new URL(variant === "go" ? "../dist-go/" : "../dist/", import.meta.url);
@@ -59,20 +66,28 @@ async function checkVariant(directory) {
         output: "256\n",
         error: "1:52: call limit exceeded (more than 1000000 function calls; a sort counts as several calls)",
       }],
-      // Recursion of every shape must stop with a diagnostic, not overflow the TinyGo or V8 stack.
+      // The interpreter keeps the calls in progress on a stack of its own (ADR 0011): a recursion of
+      // any shape is as deep as the stack limit allows and never overflows the TinyGo or V8 stack.
+      [`FUNC d(n Int) Int { IF n == 0 { RETURN 0 }${sep} RETURN e(e(e(e(e(e(e(e(1 + d(n - 1))))))))) }${sep} FUNC e(x Int) Int { RETURN x }${sep} print(d(50000))`, { output: "50000\n" }],
+      [`FUNC d(n Int) Int { IF n == 0 { RETURN 0 }${sep} ${"{".repeat(190)} RETURN abs(min(0 - 1\u16eb 0 - 1 - d(n - 1))) ${"}".repeat(190)} }${sep} print(d(100000))`, { output: "100000\n" }],
       [`FUNC d(n Int) Int { RETURN e(e(e(e(e(e(e(e(d(n - 1))))))))) }${sep} FUNC e(x Int) Int { RETURN x }${sep} print(d(1))`, {
         output: "",
-        error: "1:42: evaluation depth limit exceeded (more than 1200 nested blocks and expressions; recursion too deep)",
+        error: "1:44: stack limit exceeded (the calls in progress hold more than 1000000 values; recursion too deep)",
       }],
-      [`FUNC d(n Int) Int { ${"{".repeat(190)} RETURN 1 + d(n - 1) ${"}".repeat(190)} }${sep} print(d(1))`, {
-        output: "",
-        error: "1:61: evaluation depth limit exceeded (more than 1200 nested blocks and expressions; recursion too deep)",
-      }],
-      // The TinyGo build must survive the nesting limit (scripts/build-wasm.sh -stack-size).
+      // The parser, the checker and the compilers recurse over the tree, on V8's stack in the TinyGo
+      // build: it must survive every shape at the nesting limit (scripts/build-wasm.sh -stack-size).
       ["print(" + "(".repeat(200) + "-1" + ")".repeat(200) + ")", { error: "1:207: nesting is too deep (more than 200 levels of blocks, parentheses or operators)" }],
       ["{".repeat(100) + "print(" + "(".repeat(99) + "1" + ")".repeat(99) + ")" + "}".repeat(100), { output: "1\n" }],
       ["print(" + "(".repeat(200) + "1" + ")".repeat(200) + ")", { output: "1\n" }],
       ["{".repeat(201) + "}".repeat(201), { error: "1:201: nesting is too deep (more than 200 levels of blocks, parentheses or operators)" }],
+      ["print(1" + " + 1".repeat(200) + ")", { output: "201\n" }],
+      [`x := 1${sep} print(${"-".repeat(200)}x)`, { output: "1\n" }],
+      [`FUNC e(x Int) Int { RETURN x }${sep} print(${"e(".repeat(200)}1${")".repeat(200)})`, { output: "1\n" }],
+      [`print(${"abs(".repeat(200)}1${")".repeat(200)})`, { output: "1\n" }],
+      [`a := [0]${sep} print(${"a[".repeat(200)}0${"]".repeat(200)})`, { output: "0\n" }],
+      ["IF TRUE { ".repeat(200) + "print(1)" + " }".repeat(200), { output: "1\n" }],
+      ["FOR { ".repeat(200) + "print(1)" + sep + " BREAK }".repeat(200), { output: "1\n" }],
+      [`x := 7${sep} IF x == 0 { print(0) }` + " ELSE IF x == 7 { print(7) }".repeat(199), { output: "7\n" }],
       // Strings (ADR 0006): ᚛…᚜ literals, + joins, len counts code points.
       [`print(\u169bHello, world\u169c)${sep} s := \u169bᚱᛁᛊᛏᚨ\u169c + \u169b\\n!\u169c${sep} print(s)${sep} print(len(s))`, { output: "Hello, world\nᚱᛁᛊᛏᚨ\n!\n7\n" }],
       ["print(\u169babc)", { error: "1:7: unterminated string literal: expected \u169c" }],

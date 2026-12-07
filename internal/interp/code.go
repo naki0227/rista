@@ -1,0 +1,139 @@
+package interp
+
+import "github.com/naki0227/rista/internal/ast"
+
+// A program runs in two steps (ADR 0011): compile turns the checked tree
+// into the instructions of a stack machine, and run executes them. The
+// machine keeps the variables and intermediate values of every call in
+// progress on a stack of its own, so a recursion in the program is as deep
+// as Limits.Stack allows and never uses the native stack.
+
+type opcode uint8
+
+const (
+	// Control.
+	opHalt        opcode = iota // end of the program
+	opJump                      // continue at instruction a
+	opJumpFalse                 // pop a Bool; continue at a if it is false
+	opAnd                       // &&: if the top is false continue at a, else drop it
+	opOr                        // ||: if the top is true continue at a, else drop it
+	opIter                      // count one FOR iteration
+	opCount                     // count one call of a declared function and push the value it keeps of its caller
+	opCall                      // call function a; its arguments are on the stack
+	opReturn                    // leave function a
+	opReturnValue               // leave function a with the top as its value
+	opNoReturn                  // the end of a function with a value; the checker makes it unreachable
+
+	// Values and variables.
+	opInt   // push the Int a, or the Bool a (1 or 0)
+	opConst // push constant a
+	opLoad  // push variable a
+	opStore // pop into variable a
+	opPop   // drop the top
+
+	// Operators. A binary one pops y and replaces x by the result.
+	opNot
+	opNeg
+	opNegFloat
+	opBitNot
+	opAdd
+	opSub
+	opMul
+	opDiv
+	opRem
+	opBitAnd
+	opBitOr
+	opBitXor
+	opShl
+	opShr
+	opFloatAdd
+	opFloatSub
+	opFloatMul
+	opFloatDiv
+	opConcat
+	opEq // Int, Bool and Float compare as stored (float.go)
+	opNe
+	opLt
+	opGt
+	opLe
+	opGe
+	opEqString
+	opNeString
+	opIndex    // pop i; replace the array x by x[i]
+	opSetIndex // pop v, i and the array x; x[i] = v
+
+	// The rest runs in builtin.
+	opArray      // push a new array of element type a; opAlloc counts it
+	opAppend     // pop a value onto the end of the array below it
+	opAlloc      // count a new array of a elements
+	opEmptyArray // push a new array of element type a and count it
+	opPrint      // pop a value of type a and print it as a line
+	opWrite      // the same without the line feed
+	opLen
+	opLenString
+	opPush
+	opPopArray
+	opCopy
+	opFill // a is the element type
+	opReadInt
+	opReadString
+	opReadLine
+	opReadFloat
+	opToFloat
+	opToInt
+	opSqrt
+	opMin
+	opMax
+	opAbs
+	opAbsFloat
+	opSort
+)
+
+// effect is the number of values that op adds to the stack (negative when
+// it removes some). The compiler adds them up to know how much room a
+// function needs. opAnd and opOr are counted as they fall through, and
+// opReturn as the code after it finds the stack; opCall depends on the
+// function and is counted by the compiler.
+func effect(op opcode) int32 {
+	switch op {
+	case opCount, opInt, opConst, opLoad, opArray, opEmptyArray, opReadInt, opReadString, opReadLine, opReadFloat:
+		return 1
+	case opHalt, opJump, opIter, opReturn, opNoReturn, opNot, opNeg, opNegFloat, opBitNot, opAlloc,
+		opLen, opLenString, opPopArray, opCopy, opToFloat, opToInt, opSqrt, opAbs, opAbsFloat:
+		return 0
+	case opJumpFalse, opAnd, opOr, opReturnValue, opStore, opPop,
+		opAdd, opSub, opMul, opDiv, opRem, opBitAnd, opBitOr, opBitXor, opShl, opShr,
+		opFloatAdd, opFloatSub, opFloatMul, opFloatDiv, opConcat,
+		opEq, opNe, opLt, opGt, opLe, opGe, opEqString, opNeString, opIndex,
+		opAppend, opPrint, opWrite, opFill, opMin, opMax, opSort:
+		return -1
+	case opPush:
+		return -2
+	case opSetIndex:
+		return -3
+	}
+	panic("interp: no stack effect for the instruction")
+}
+
+// instr is one instruction; what a means depends on op.
+type instr struct {
+	op opcode
+	a  int32
+}
+
+// function is a declared function, or the top level, in the code.
+type function struct {
+	entry  int32 // its first instruction
+	params int32 // parameters; they are its first variables
+	locals int32 // variables in scope at once, parameters included
+	frame  int32 // values it needs room for: locals and the most intermediate values at once
+}
+
+// program is the code of a whole program.
+type program struct {
+	code   []instr
+	pos    []ast.Pos // pos[i] is where a failure of code[i] is reported
+	consts []value
+	funcs  []function
+	main   function // the top level; it starts at instruction 0
+}
