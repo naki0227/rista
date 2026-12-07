@@ -1,0 +1,12 @@
+s := ᚛(x)᚜᛬
+b := FALSE᛬
+IF b == (s == ᚛)᚜) {
+    print(1)᛬
+}
+IF (s == ᚛(x)᚜) == TRUE {
+    print(᚛)(᚜)᛬
+}
+FOR s != ᚛)᚜ {
+    s = ᚛)᚜᛬
+}
+print(s)

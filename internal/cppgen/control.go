@@ -1,6 +1,10 @@
 package cppgen
 
-import "github.com/naki0227/rista/internal/ast"
+import (
+	"strings"
+
+	"github.com/naki0227/rista/internal/ast"
+)
 
 // nested emits a C++ block body one level deeper than b.
 func (g *gen) nested(b *block, fill func(inner *block)) {
@@ -76,8 +80,9 @@ func (g *gen) control(b *block, s ast.Stmt) {
 }
 
 // bare removes one pair of parentheses that encloses all of x, so that
-// `if ((a == b))` does not trip Clang's -Wparentheses-equality. Expressions
-// from expr contain no string or character literals.
+// `if ((a == b))` does not trip Clang's -Wparentheses-equality. String
+// literals from cString are skipped: they may hold parentheses, and they
+// hold no '"' of their own (cString escapes it in octal).
 func bare(x string) string {
 	if len(x) < 2 || x[0] != '(' {
 		return x
@@ -85,6 +90,8 @@ func bare(x string) string {
 	depth := 0
 	for i := 0; i < len(x); i++ {
 		switch x[i] {
+		case '"':
+			i += strings.IndexByte(x[i+1:], '"') + 1
 		case '(':
 			depth++
 		case ')':
