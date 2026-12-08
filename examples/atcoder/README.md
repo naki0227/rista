@@ -8,7 +8,15 @@ AtCoder Beginner Contest（ABC）によく出る型の問題を、Rista（`latin
 go run ./cmd/rista run examples/atcoder/grid_bfs.rist < examples/atcoder/grid_bfs.in
 ```
 
-入力は小さい。上限いっぱいの入力（N = 2×10^5 など）は、インタプリタでは実行の上限（反復 1,000,000 回・出力 1 MiB・配列 16,777,216 要素）に届くものが多いので、ここには置かない。計測と、届く理由は [docs/atcoder-gaps.md](../../docs/atcoder-gaps.md) と [作業報告](../../docs/work-logs/2026-12-08-atcoder-audit.md)。
+入力は小さい。上限いっぱいの入力（N = 2×10^5 など）は、インタプリタでは実行の上限（反復 1,000,000 回・出力 1 MiB・配列 16,777,216 要素）に届くものが多いので、ファイルとしては置かない。代わりに `cmd/rista/atcoder_max_test.go` の `TestAtCoderMax` が、上限いっぱいの入力を固定の種で作り、16 本それぞれが最後まで動くか、どの上限で止まるかを確かめる（結果の表は atcoder-gaps.md の G-1）。数 MB の入力を作って数秒かかるので、環境変数をつけたときだけ動く（CI では飛ばす）:
+
+```sh
+RISTA_ATCODER_MAX=1 go test -count=1 ./cmd/rista -run TestAtCoderMax -v         # 既定の上限で、G-1 の表どおりか（約 4 秒）
+RISTA_ATCODER_MAX=next go test -count=1 ./cmd/rista -run TestAtCoderMax -v      # 止まった上限だけを外して、次に止まる上限が表どおりか（約 7 秒）
+RISTA_ATCODER_MAX=nolimits go test -count=1 ./cmd/rista -run TestAtCoderMax -v  # 上限を外して、16 本とも正しい出力か（約 9 秒）
+```
+
+例を足したり、例の書き方を変えたりしたら、このテストの表（`maxCases`）と生成器も直す。計測と、届く理由は [docs/atcoder-gaps.md](../../docs/atcoder-gaps.md) と [作業報告](../../docs/work-logs/2026-12-08-atcoder-audit.md)。
 
 | 例 | 型 | 問題（入力 → 出力） | 見せること・回避策 |
 |---|---|---|---|
