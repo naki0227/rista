@@ -9,6 +9,7 @@ import (
 
 	"github.com/naki0227/rista/internal/ast"
 	"github.com/naki0227/rista/internal/check"
+	"github.com/naki0227/rista/internal/pace"
 )
 
 // RuntimeError stops a program. Output printed before it is kept.
@@ -48,6 +49,7 @@ func Run(prog *ast.Program, info *check.Info, input string) (string, error) {
 // one line). On a runtime error it returns the output so far and the error.
 func RunLimited(prog *ast.Program, info *check.Info, input string, limits Limits) (string, error) {
 	m := &machine{prog: compile(prog, info), limits: limits, in: reader{src: input}}
+	m.pacer.Start()
 	err := m.run()
 	return m.out.String(), err
 }
@@ -77,4 +79,6 @@ type machine struct {
 	calls      int // calls counted against limits.Calls
 	strings    int // bytes made by string +, against limits.Strings
 	elements   int // array elements made, against limits.Elements
+
+	pacer pace.Pacer // keeps the collector of the TinyGo build from running too often
 }

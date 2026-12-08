@@ -65,11 +65,13 @@ func (m *machine) builtin(in instr) string {
 		m.sp = sp + 1
 		return msg
 	case opReadString:
+		m.pacer.Step()
 		w, msg := m.in.word("readString")
 		s[sp] = value{s: boxCopy(w)}
 		m.sp = sp + 1
 		return msg
 	case opReadLine:
+		m.pacer.Step()
 		l, msg := m.in.readLine()
 		s[sp] = value{s: boxCopy(l)}
 		m.sp = sp + 1

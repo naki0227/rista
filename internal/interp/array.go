@@ -96,6 +96,7 @@ const arrayCost = 8
 // alloc counts a new array of n elements against the run's budget and
 // returns the diagnostic when the budget is spent, or "".
 func (m *machine) alloc(n int) string {
+	m.pacer.Step()
 	m.elements += n + arrayCost
 	if m.elements > m.limits.Elements {
 		return "array limit exceeded (more than " + strconv.Itoa(m.limits.Elements) + " elements made in one run)"

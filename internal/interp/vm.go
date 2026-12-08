@@ -211,6 +211,7 @@ func (m *machine) run() error {
 		case opConcat:
 			sp--
 			x, y := stack[sp-1].s, stack[sp].s
+			m.pacer.Step()
 			if m.strings += len(x.get()) + len(y.get()); m.strings > m.limits.Strings {
 				return m.fail(pc, "string limit exceeded (strings made by + total more than "+strconv.Itoa(m.limits.Strings)+" bytes in one run)")
 			}

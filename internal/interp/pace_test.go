@@ -1,0 +1,32 @@
+//go:build !tinygo
+
+package interp
+
+import "testing"
+
+// TestAllocationsCallThePacer checks that every way in which a program makes
+// a String or an array calls the pacer first (internal/pace): the collector
+// of the TinyGo build is only kept from running at every allocation where
+// the run does that. Each program is run without the operation and with it.
+func TestAllocationsCallThePacer(t *testing.T) {
+	steps := func(src, input string) int {
+		t.Helper()
+		return ran(t, src, input).pacer.Steps()
+	}
+	for _, tt := range []struct{ name, without, with, input string }{
+		{"an array literal", "print(1)", "a := [1᛫ 2]᛬ print(1)", ""},
+		{"an empty array", "print(1)", "VAR a []Int᛬ print(1)", ""},
+		{"push", "VAR a []Int᛬ print(1)", "VAR a []Int᛬ push(a᛫ 1)᛬ print(1)", ""},
+		{"copy", "a := [1]᛬ print(1)", "a := [1]᛬ b := copy(a)᛬ print(1)", ""},
+		{"copy of the arrays inside", "a := [[1]]᛬ b := copy(a[0])᛬ print(1)", "a := [[1]]᛬ b := copy(a)᛬ print(1)", ""},
+		{"fill", "print(1)", "a := fill(3᛫ 0)᛬ print(1)", ""},
+		{"fill with one array for each element", "a := fill(1᛫ [0])᛬ print(1)", "a := fill(2᛫ [0])᛬ print(1)", ""},
+		{"+ of Strings", "s := ᚛a᚜᛬ print(1)", "s := ᚛a᚜᛬ t := s + s᛬ print(1)", ""},
+		{"readString", "print(1)", "readString()᛬ print(1)", "word"},
+		{"readLine", "print(1)", "readLine()᛬ print(1)", "a line"},
+	} {
+		if without, with := steps(tt.without, tt.input), steps(tt.with, tt.input); with != without+1 {
+			t.Errorf("%s: %d calls of the pacer with it, %d without, want one more", tt.name, with, without)
+		}
+	}
+}

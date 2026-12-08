@@ -274,6 +274,22 @@ async function checkVariant(directory) {
       collectorMs.inputWords = Math.round(runMs);
       assert.ok(runMs < 4000, `400,000 words of the input kept in an array took ${collectorMs.inputWords} ms`);
     }
+    // Free memory in small pieces (ADR 0014). 200,000 Strings stay alive, each between seven that are
+    // dropped, so most of the heap is free and no free piece is as long as an array of 100 elements.
+    // Then 20,000 such arrays are made and dropped. TinyGo's collector found room for one or two of
+    // them after every collection and so never made the heap larger: it ran 20,000 times, each time
+    // over all the Strings, and the run took six minutes and more. The pacer (internal/pace) sees
+    // collections that come too often and makes the heap larger: a third of a second. The test of
+    // internal/pace builds such a heap itself and checks that the collector alone still does that.
+    {
+      const kept = 200000;
+      const { runMs, ...result } = (await loadRista(url)).run(
+        `tmp := [fill(100\u16eb 0)\u16eb fill(100\u16eb 0)\u16eb fill(100\u16eb 0)]${sep} a := fill(${kept}\u16eb \u169b\u169c)${sep} s := \u169bx\u169c${sep} VAR i Int${sep} FOR i < ${kept} { u := s + s${sep} u = s + s${sep} u = s + s${sep} u = s + s${sep} u = s + s${sep} u = s + s${sep} u = s + s${sep} a[i] = s + s${sep} i = i + 1 }${sep} pop(tmp)${sep} pop(tmp)${sep} pop(tmp)${sep} VAR k Int${sep} FOR k < 20000 { b := fill(100\u16eb 0)${sep} k = k + 1 }${sep} print(len(a))${sep} print(a[0] == a[${kept} - 1] && a[0] == \u169bxx\u169c)`,
+      );
+      assert.deepEqual(result, { output: `${kept}\ntrue\n` }, "arrays made between small Strings");
+      collectorMs.smallPieces = Math.round(runMs);
+      assert.ok(runMs < 20000, `20,000 arrays made between small Strings took ${collectorMs.smallPieces} ms`);
+    }
     return {
       results,
       metrics: { wasmBytes: rista.wasmBytes, readyMs: rista.readyMs, firstRunMs, meanRunMs, iterations, collectorMs },
