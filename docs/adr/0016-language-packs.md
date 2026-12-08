@@ -1,6 +1,6 @@
 # ADR 0016 — 言語パック（予約語の綴りを差し替える層）
 
-- 状態: 提案（2026-12-08。日時は作業環境から取得したもので、計測した時刻ではない）。段階 1 を実装した（下の「段階 1 で実装したこと」）。**オーナーの確認待ち**。下の「段階」の順に、1段ずつ別の PR にする。
+- 状態: 提案（2026-12-08。日時は作業環境から取得したもので、計測した時刻ではない）。段階 1・2 を実装した（下の「段階 1 で実装したこと」「段階 2 で実装したこと」）。**オーナーの確認待ち**。下の「段階」の順に、1段ずつ別の PR にする。
   - オーナーが決めていること: 言語パックは alphabet・vocabulary・etymology・orthography を持ち、意味トークン、現代アイスランド語、歴史語彙、原義、時代、音価、ルーン綴り、史料状態（attested/reconstructed/coined）、出典、採用状態を記録する。予約語と識別子の衝突、複数トークンの同形、禁止文字、逆変換の曖昧性を CI で検査する（[language-packs.md](../../specification/language-packs.md)）。`breyta` は VAR の候補、`binda` は束縛の候補。**正式な綴りは決まっていない。**
   - この ADR が提案すること: パックの仕組み（データの形、型と関数、字句解析と整形の変え方）、パック間の変換、衝突の検査、試験、実装の段階、語彙の候補とその出典の状態。
   - この ADR は決めないこと: 予約語の最終的な綴り。下の語彙はすべて**候補**として扱う。
@@ -115,7 +115,7 @@ func Translit(s string) string                     // ルーン → ラテン文
 
 ### 8. CLI・WASM・ページ（段階 2・3）
 
-- CLI（標準の `flag`）: `rista run|check|fmt|cpp [-pack auto|latin|…] FILE`、`rista fmt -pack X -to Y FILE`（変換）、`rista packs`。旗なしの動きは変えない。旗の誤りは終了コード 2 で、`main_test.go` に試験を足す。
+- CLI（標準の `flag`）: `rista run|check|fmt|cpp [-pack ID] FILE`、`rista fmt [-pack ID] -to ID FILE`（変換）、`rista packs`。旗なしの動きは変えない。旗の誤りは終了コード 2。試験は `cmd/rista/packs_test.go`。`auto` は決定 6 の承認のあとに足す（それまでは知らないパックとして断る）。
 - WASM: 後で選択肢が増えても形が変わらないよう、位置の引数ではなく選択肢のオブジェクトにする。`ristaEvaluate(src, input, {pack})`・`ristaEvaluateCircle(circle, input, {pack})`（円の JSON に `pack` を持たせてもよい）・`ristaCircleTree(src, {pack})`、新しく `ristaConvert(src, from, to)`（`{text}` か `{error}`）と `ristaPacks()`。今の呼び方はそのまま動く。
 - ページ: エディタの横にパックの選択（試案には「試案」の印）。切り替えると、レイアウトが整え直されると知らせてから `ristaConvert` で変換する。円のラベルも選んだパックに従う。「辞書」の欄は `web/packs/<id>.json` から、綴り・意味・現代アイスランド語・歴史形（再建形は `*`）・原義・時代・史料状態・出典のリンクを出す。attested・reconstructed・coined は色と文字の両方で見分ける。
 - 後で: エディタと円の上のツールチップ（JS で辞書の JSON と突き合わせ、WASM は増えない）、現代語から祖語へさかのぼる学習の表示、数字のパック。
@@ -126,6 +126,9 @@ func Translit(s string) string                     // ルーン → ラテン文
 - コード（`lexicon` の関数、パックを見る字句解析と整形、`Detect`・`Convert`、JS への2関数）を合わせ、+4〜10 KB（411,157 バイトに対して 1〜2.5%）と見積もった。新しい import と map はない。付帯情報は WASM に入れない。
 - +15 KB を超えたら見直す目安にする。
 - 段階 1 の測定（TinyGo 0.45.0）: 411,157 → 419,268 バイト（+8,111）。最初の版は +10,269 で、整形と円のラベルの関数の中のクロージャ（約 2.2 KB）を直接の呼び出しにした。ルーンの語を読む字句解析の道が約 3.6 KB。標準 Go 版は 3,031,938 → 3,048,885 バイト（+16,947、`tools/check.sh` の測定）。
+- **段階 1 の +8,111 は小さく見えていた。** JS からルーンのパックを選ぶ道がなかったので、TinyGo がルーンのパックの道（ルーンの語の字句解析、整形の綴りの引き当て）を使われないコードとして消していた。段階 2 でその道が届くようになり、本当の大きさが出た。
+- 段階 2 の測定（TinyGo 0.45.0）: 419,268 → 432,851 バイト（+13,583）。411,157 からの合計は **+21,764 で、+15 KB の目安を超えた**。実装の担当の内訳の見積もり: 段階 1 のルーンの道が届くようになった分 約 5.5 KB、`ristaPacks` 約 1〜1.7 KB、`ristaConvert` 約 6〜8 KB（そのうち衝突の検査 `clash`・`ValidIdent` 約 3 KB、`Translit` 約 2.2 KB）。標準 Go 版は 3,070,828 バイト。
+- 超過をどうするかはオーナーの判断（下の 11）。案: (a) 認めて目安を上げる、(b) `ristaConvert` を WASM から外し、ページの変換は別の方法にする、(c) 変換時の衝突の検査を軽くする。決まるまで、この段階は超過を明記したまま出す。
 
 ## 語彙の候補（すべて提案。採用ではない）
 
@@ -296,6 +299,13 @@ Rista の中の衝突（CI で検査する）と、古ノルド語の別の語�
   - 試案の行の `attestation=attested` は語形について。予約語の意味（VAR の「変数」、RETURN の単独の「返す」）が現代語であることは `note` に書いた。`period=ON` は、表の ON-att から導いた。
 - まだのもの: 誤りの文はラテン文字のまま（`expected IF or {` など）。同じプログラムでも予約語の長さが違うので、誤りの列はパックで違う。ルーンの識別子を持つ生成 C++ は g++・clang で手で確かめただけで、ゴールデンはない。
 
+## 段階 2 で実装したこと（2026-12-08）
+
+- CLI: `cmd/rista/args.go`（`parseArgs`、使い方、`rista packs`）。`run`・`check`・`cpp` は `CompileIn`、`fmt` は `syntax.Convert` を通す（`-to` がないときは同じパックへの変換で、整え直すだけ）。旗は命令と FILE の間に置く。`-` で始まる最初の引数は旗として読み、`rista run -- -x.rist` でそのファイルを開く。旗の誤り・知らないパック・`-to` を `fmt` 以外に付けたときは終了コード 2。
+- WASM: `ristaEvaluate(src, input?, {pack})`・`ristaEvaluateCircle(circle, input?, {pack})`・`ristaCircleTree(src, {pack})`・`ristaConvert(src, from, to)`・`ristaPacks()`。選択肢がない・`undefined`・`null`・`pack` がない・`pack: null` は `latin`。入力の位置にオブジェクトを渡すと `{error: "input must be a string; options go third"}`（黙って `latin` で動かさない）。`web/wasm.mjs` の `run`・`tree`・`runCircle`・`convert`・`packs`。
+- 試験: `cmd/rista/packs_test.go`、`scripts/check-wasm-packs.mjs`（各パックで変換・実行・逆変換、円の木→レイアウト→下ろしの往復、選択肢の誤り、TinyGo 版と標準 Go 版の一致）。レビューで、旗なしの CLI が前と1バイトも違わないこと（791 通り）を確かめた。
+- まだのもの: `auto`（決定 6）、ページ（段階 3）。選択肢の `pack` を読むときに JS の getter が投げた例外は、`{error}` でなく例外として呼び出し側に出る（`diagramFromJS` と同じ、前からの形）。
+
 ## 欠点
 
 - 変換でレイアウトが整え直される（今の `fmt` と同じ）。
@@ -335,4 +345,4 @@ Rista の中の衝突（CI で検査する）と、古ノルド語の別の語�
    - Bool・Int・Float・String の型名（*heiltala*・*fleytitala* は未確認、Bool は候補なし）。
 9. 古ノルド語で確かめた語を優先するか、現代アイスランド語の計算機の用語を優先するか（*fall* と *verk* のような場合の方針）。
 10. 古フサルクのパックを入れるか。入れるなら、再建形の翻字であることをどう示すか。
-11. WASM の大きさの目安（+15 KB）。
+11. WASM の大きさの目安（+15 KB）。段階 2 で合計 +21,764 バイトになり超えた。認めるか、`ristaConvert` を WASM から外すか、衝突の検査を軽くするか。

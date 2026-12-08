@@ -45,6 +45,8 @@ go run ./cmd/rista run examples/answer.rist    # インタプリタで実行
 go run ./cmd/rista check examples/answer.rist  # 構文と型の検査のみ
 go run ./cmd/rista fmt examples/answer.rist    # 正規の整形を出力
 go run ./cmd/rista cpp examples/answer.rist > answer.cpp && c++ -std=c++20 answer.cpp -o answer && ./answer
+go run ./cmd/rista packs                       # 言語パックの一覧（ADR 0016、提案）
+go run ./cmd/rista fmt -to younger-draft examples/answer.rist  # 新フサルクの試案の綴りに変換
 ```
 
 ファイル名に `-` を渡すと標準入力を読む。終了コードはコンパイル・実行時エラーで 1、使い方の誤りで 2。
