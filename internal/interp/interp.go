@@ -34,9 +34,9 @@ type Limits struct {
 
 // DefaultLimits are used by Run. Stack bounds recursion (ADR 0011): every
 // call in progress holds the variables of its function, its intermediate
-// values and one value for the call itself. A value takes 24 bytes in the
-// WASM build, so the stack stays within 24 MB; a recursion with a few
-// variables can be some hundred thousand calls deep.
+// values and one value for the call itself. A value takes 16 bytes in the
+// TinyGo WASM build (size_tinygo.go), so the stack stays within 16 MB; a
+// recursion with a few variables can be some hundred thousand calls deep.
 var DefaultLimits = Limits{Iterations: 1_000_000, Calls: 1_000_000, Output: 1 << 20, Stack: 1_000_000, Strings: 16 << 20, Elements: 1 << 24}
 
 // Run executes prog with DefaultLimits and the given standard input.
@@ -53,11 +53,11 @@ func RunLimited(prog *ast.Program, info *check.Info, input string, limits Limits
 }
 
 // value holds an Int, a Bool (in i: 1 or 0), a Float (float.go), a String
-// or an array; the checker guarantees which. The other fields are zero, so
-// that a value keeps nothing else alive.
+// (str.go) or an array; the checker guarantees which. The other fields are
+// zero, so that a value keeps nothing else alive.
 type value struct {
 	i int64
-	s string
+	s *str
 	a *array
 }
 

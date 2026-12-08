@@ -19,10 +19,11 @@ func (m *machine) sort(a *array) string {
 		slices.Sort(a.ints) // Int, and Float in its ordered form
 	} else {
 		pending := 0
-		slices.SortFunc(a.strs, func(x, y string) int {
+		slices.SortFunc(a.strs, func(p, q *str) int {
 			if m.calls > m.limits.Calls {
 				return 0 // over the limit: finish without reading the strings
 			}
+			x, y := p.get(), q.get()
 			pending += min(len(x), len(y))
 			m.calls += pending >> 11
 			pending &= 2047

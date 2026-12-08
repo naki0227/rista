@@ -211,10 +211,10 @@ func (m *machine) run() error {
 		case opConcat:
 			sp--
 			x, y := stack[sp-1].s, stack[sp].s
-			if m.strings += len(x) + len(y); m.strings > m.limits.Strings {
+			if m.strings += len(x.get()) + len(y.get()); m.strings > m.limits.Strings {
 				return m.fail(pc, "string limit exceeded (strings made by + total more than "+strconv.Itoa(m.limits.Strings)+" bytes in one run)")
 			}
-			stack[sp-1].s = x + y
+			stack[sp-1].s = concat(x, y)
 		case opEq:
 			sp--
 			stack[sp-1].i = bit(stack[sp-1].i == stack[sp].i)
@@ -235,10 +235,10 @@ func (m *machine) run() error {
 			stack[sp-1].i = bit(stack[sp-1].i >= stack[sp].i)
 		case opEqString:
 			sp--
-			stack[sp-1] = boolean(stack[sp-1].s == stack[sp].s)
+			stack[sp-1] = boolean(stack[sp-1].s.get() == stack[sp].s.get())
 		case opNeString:
 			sp--
-			stack[sp-1] = boolean(stack[sp-1].s != stack[sp].s)
+			stack[sp-1] = boolean(stack[sp-1].s.get() != stack[sp].s.get())
 		case opIndex:
 			sp--
 			a, i := stack[sp-1].a, stack[sp].i

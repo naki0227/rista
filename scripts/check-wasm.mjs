@@ -228,9 +228,55 @@ async function checkVariant(directory) {
       assert.equal(rista.run("print(7 - 3)").output, "4\n");
     }
     const meanRunMs = (performance.now() - start) / iterations;
+
+    // The garbage collector (ADR 0013). How often the collector runs during a program depends on
+    // the size of the heap that the program finds. The instance above has run all the cases and its
+    // heap has grown, so each program below starts in a new instance, whose heap is 16 MB.
+    const collectorMs = {}; // how long each program that has a bound took, for the log of the run
+    // What is alive stays intact while the collector runs. Each of these two programs drops more
+    // than fits in the heap that it finds, so the collector runs while the data that is checked at
+    // the end is alive.
+    {
+      const small = await loadRista(url);
+      // 2,000 Strings are kept; 2,000 other Strings (4 MB) and 2,000 arrays (16 MB) are dropped.
+      // Then every kept String is compared with one that is built again.
+      const strings = `VAR a []String${sep} VAR s String${sep} VAR i Int${sep} FOR i < 2000 { s = s + \u169bab\u169c${sep} push(a\u16eb s)${sep} t := s + \u169bx\u169c${sep} b := fill(1000\u16eb 0)${sep} i = i + 1 }${sep} VAR n Int${sep} VAR r String${sep} VAR same Int${sep} i = 0${sep} FOR i < 2000 { n = n + len(a[i])${sep} r = r + \u169bab\u169c${sep} IF a[i] == r { same = same + 1 }${sep} i = i + 1 }${sep} print(n)${sep} print(same)`;
+      assert.equal(small.run(strings).output, "4002000\n2000\n", "Strings kept while others are collected");
+      // 100,000 arrays are kept and grow; 300,000 other arrays and the storage that the kept ones
+      // outgrow are dropped: 60 MB in all.
+      const arrays = `VAR g [][]Int${sep} VAR i Int${sep} FOR i < 100000 { push(g\u16eb [i])${sep} i = i + 1 }${sep} i = 0${sep} FOR i < 300000 { x := [i]${sep} push(g[i % 100000]\u16eb i)${sep} i = i + 1 }${sep} VAR t Int${sep} i = 0${sep} FOR i < 100000 { t = t + g[i][0] + g[i][len(g[i]) - 1]${sep} i = i + 1 }${sep} print(t)`;
+      assert.equal(small.run(arrays).output, "29999900000\n", "arrays kept while others are collected");
+    }
+    // A million references to one String of a megabyte, then 16,000 short-lived arrays. TinyGo's
+    // collector takes time in proportion to the size of an object for every reference to its
+    // start: while a value held the bytes of a String directly, this run took 100 seconds in a new
+    // instance (27 in the instance above, where the collector ran less often). With a small object
+    // in between (internal/interp/str.go) it takes a fifth of a second, a third in the Go build.
+    {
+      const source = `s := \u169b0\u169c${sep} VAR i Int${sep} FOR i < 20 { s = s + s${sep} i = i + 1 }${sep} a := fill(1000000\u16eb s)${sep} FOR { b := fill(1000\u16eb 0) }`;
+      const { runMs, ...result } = (await loadRista(url)).run(source);
+      assert.deepEqual(result, { output: "", error: "1:93: array limit exceeded (more than 16777216 elements made in one run)" }, "references to a long string");
+      collectorMs.longString = Math.round(runMs);
+      assert.ok(runMs < 20000, `a million references to a long String took ${collectorMs.longString} ms`);
+    }
+    // 400,000 words of the standard input kept in an array, read in turn by readString and by
+    // readLine, then 15,000 short-lived arrays. A String that pointed into the input cost the
+    // collector the distance from the word to the end of the input, at every collection. A String
+    // now has its own copy of the word (boxCopy in internal/interp/str.go): the run takes 0.4
+    // seconds, one second in the Go build, and 20 seconds as soon as one of the two functions
+    // does not copy (30 seconds when neither does).
+    {
+      const words = 400000;
+      const input = `${words}\n` + "abcdefghi\n".repeat(words);
+      const source = `n := readInt()${sep} VAR a []String${sep} VAR i Int${sep} FOR i < n { push(a\u16eb readString())${sep} push(a\u16eb readLine())${sep} i = i + 2 }${sep} VAR k Int${sep} FOR k < 15000 { b := fill(1000\u16eb 0)${sep} k = k + 1 }${sep} VAR same Int${sep} i = 0${sep} FOR i < n { IF a[i] == \u169babcdefghi\u169c { same = same + 1 }${sep} i = i + 1 }${sep} print(len(a))${sep} print(same)`;
+      const { runMs, ...result } = (await loadRista(url)).run(source, input);
+      assert.deepEqual(result, { output: `${words}\n${words}\n` }, "words of the input kept while arrays are collected");
+      collectorMs.inputWords = Math.round(runMs);
+      assert.ok(runMs < 4000, `400,000 words of the input kept in an array took ${collectorMs.inputWords} ms`);
+    }
     return {
       results,
-      metrics: { wasmBytes: rista.wasmBytes, readyMs: rista.readyMs, firstRunMs, meanRunMs, iterations },
+      metrics: { wasmBytes: rista.wasmBytes, readyMs: rista.readyMs, firstRunMs, meanRunMs, iterations, collectorMs },
     };
   } finally {
     URL.revokeObjectURL(url);

@@ -16,7 +16,7 @@ func (c *compiler) expr(e ast.Expr) {
 	case *ast.BoolLit:
 		c.emit(opInt, int32(boolean(e.Value).i), e.Pos)
 	case *ast.StringLit:
-		c.constant(value{s: e.Value}, e.Pos)
+		c.constant(value{s: box(e.Value)}, e.Pos)
 	case *ast.Ident:
 		c.emit(opLoad, c.slot(e.Name), e.Pos)
 	case *ast.Unary:

@@ -2,13 +2,13 @@ package interp
 
 import "math"
 
-// A Float is kept in value.i (ADR 0009), so a value stays 32 bytes and an
-// []Float shares the storage of []Int. The IEEE 754 bits of a negative
-// number have every bit but the sign flipped, so that comparing the int64
-// values orders the numbers, and -0 is stored as 0. The comparisons
-// therefore treat Floats like Ints, and == holds for equal numbers.
-// Nothing can tell -0 from 0: both print as 0, compare equal and are no
-// divisor.
+// A Float is kept in value.i (ADR 0009), so a value needs no field of its
+// own for a Float and an []Float shares the storage of []Int. The IEEE 754
+// bits of a negative number have every bit but the sign flipped, so that
+// comparing the int64 values orders the numbers, and -0 is stored as 0.
+// The comparisons therefore treat Floats like Ints, and == holds for equal
+// numbers. Nothing can tell -0 from 0: both print as 0, compare equal and
+// are no divisor.
 
 const flip = math.MaxInt64
 

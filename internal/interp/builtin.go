@@ -35,7 +35,7 @@ func (m *machine) builtin(in instr) string {
 	case opLen:
 		s[sp-1] = value{i: int64(s[sp-1].a.len())}
 	case opLenString:
-		s[sp-1] = value{i: int64(utf8.RuneCountInString(s[sp-1].s))}
+		s[sp-1] = value{i: int64(utf8.RuneCountInString(s[sp-1].s.get()))}
 	case opPush:
 		m.sp = sp - 2
 		if msg := m.alloc(1 - arrayCost); msg != "" { // one more element, no new array
@@ -66,12 +66,12 @@ func (m *machine) builtin(in instr) string {
 		return msg
 	case opReadString:
 		w, msg := m.in.word("readString")
-		s[sp] = value{s: w}
+		s[sp] = value{s: boxCopy(w)}
 		m.sp = sp + 1
 		return msg
 	case opReadLine:
 		l, msg := m.in.readLine()
-		s[sp] = value{s: l}
+		s[sp] = value{s: boxCopy(l)}
 		m.sp = sp + 1
 		return msg
 	case opReadFloat:
