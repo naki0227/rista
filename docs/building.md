@@ -74,14 +74,14 @@ WASM の標準は TinyGo（[ADR 0003](adr/0003-tinygo-wasm-distribution.md)）�
 
 | | コマンド | 出力 | 実際のビルド | 大きさ（2026-12-08） |
 |---|---|---|---|---|
-| TinyGo 版（配信の本命） | `sh scripts/build-wasm.sh` | `dist/` | `tinygo build -target wasm -opt z -no-debug -stack-size 2MB -o dist/rista.wasm ./cmd/rista-wasm` | 432,821 バイト |
-| 標準 Go 版（比較用） | `sh scripts/build-wasm.sh go` | `dist-go/` | `GOOS=js GOARCH=wasm go build -o dist-go/rista.wasm ./cmd/rista-wasm` | 3,070,733 バイト（この作業ツリーで） |
-| 標準 Go 版、刻印なし | `GOOS=js GOARCH=wasm go build -trimpath -buildvcs=false -o "${TMPDIR:-/tmp}/rista-go.wasm" ./cmd/rista-wasm` | `${TMPDIR:-/tmp}/` | — | 3,057,459 バイト |
+| TinyGo 版（配信の本命） | `sh scripts/build-wasm.sh` | `dist/` | `tinygo build -target wasm -opt z -no-debug -stack-size 2MB -o dist/rista.wasm ./cmd/rista-wasm` | 432,809 バイト |
+| 標準 Go 版（比較用） | `sh scripts/build-wasm.sh go` | `dist-go/` | `GOOS=js GOARCH=wasm go build -o dist-go/rista.wasm ./cmd/rista-wasm` | 3,071,159 バイト（この作業ツリーで、2026-12-08 17:56 UTC） |
+| 標準 Go 版、刻印なし | `GOOS=js GOARCH=wasm go build -trimpath -buildvcs=false -o "${TMPDIR:-/tmp}/rista-go.wasm" ./cmd/rista-wasm` | `${TMPDIR:-/tmp}/` | — | 3,057,709 バイト |
 
 - どちらも、ビルドしたツールチェーンの `wasm_exec.js`、`web/` のスクリプトとスタイル、`tools/packgen` が `packs/*.tsv` から作る辞書 `packs/<id>.json`、版の名前を埋めた `index.html` を同じディレクトリに置く。
-- **標準 Go 版の大きさは、置き場所と VCS の刻印で変わる。** 既定の `go build` は、ビルドしたディレクトリのパスと git のリビジョン・変更の有無を埋める。版どうしを比べるときは `-trimpath -buildvcs=false`（または `GOFLAGS="-buildvcs=false -trimpath"`）で作る。実測: 同じソースを git の外の別のパスに写してビルドすると、既定の標準 Go 版は 3,070,707 バイト（作業ツリーでは 3,070,733）、`-trimpath -buildvcs=false` では両方 3,057,459 バイトで `cmp` も一致した。TinyGo 版は別のパスでも 432,821 バイトで `cmp` が一致した（他の版の TinyGo・Go では確かめていない）。
+- **標準 Go 版の大きさは、置き場所と VCS の刻印で変わる。** 既定の `go build` は、ビルドしたディレクトリのパスと git のリビジョン・変更の有無を埋める。版どうしを比べるときは `-trimpath -buildvcs=false`（または `GOFLAGS="-buildvcs=false -trimpath"`）で作る。実測（2026-12-08 17:56 UTC）: 同じソースを git の外の別のパスに写してビルドすると、既定の標準 Go 版は 3,071,434 バイト（作業ツリーでは 3,071,159）、`-trimpath -buildvcs=false` では両方 3,057,709 バイトで `cmp` も一致した。TinyGo 版は別のパスでも 432,809 バイトで `cmp` が一致した（他の版の TinyGo・Go では確かめていない）。
 - `tools/check.sh` は TinyGo 版の大きさを表示するだけで、上限で落とさない（予算はオーナーが決めていない）。大きさの変化は作業報告に記録する。
-- TinyGo の goroutine のスタックは伸びない（wasm の既定 64 KB）。パーサ・型検査・コンパイラは構文木を再帰するので、`-stack-size 2MB` で入れ子の上限（`internal/syntax` の `maxDepth` 200）の約8倍を持たせる。実行中のプログラムは再帰しない（[ADR 0011](adr/0011-stack-machine.md)）。
+- TinyGo の goroutine のスタックは伸びない（wasm の既定 64 KB）。パーサ・型検査・コンパイラは構文木を再帰する。入れ子の上限（`internal/syntax` の `maxDepth` 200）ちょうどのプログラムで最大約 616 KB（615,792 バイト、魔法陣 1 つの中の 200 段の呼び出し）を使うので、`-stack-size 2MB`（`scripts/build-wasm.sh` の `stack_size`）はその 3.41 倍。あふれはその場で捕まらないため、`tools/check.sh` がタグ `ristastack` のビルド（`sh scripts/build-wasm.sh stack`、`dist-stack/`）で使う量を測り、2 倍を切ると失敗する（`scripts/check-wasm-stack.mjs`）。実行中のプログラムは再帰しない（[ADR 0011](adr/0011-stack-machine.md) の「スタックの大きさの見直し」）。
 
 ## ページをローカルで開く
 
