@@ -1,13 +1,97 @@
 # Contributing to Rista
 
-Rista is in the design stage. Contributions should help test the language's semantics, historical evidence, spatial notation, or tooling without treating draft specifications as final.
+Rista is an early prototype of a spatial programming language. Contributions should help test its semantics, historical evidence, spatial notation or tooling without treating draft specifications as final. The repository is the single source of the specification; private maintainer notes exist but are optional, and contributors never need access to them.
 
-## Workflow
-- Read [development rules](AGENTS.md), [roadmap](docs/roadmap.md), [Todo](TODO.md), and the relevant specifications.
-- Discuss substantial language, compatibility, dependency, or architecture changes before implementation; record decisions in an ADR.
-- Start from the current main branch. Use a focused branch and pull request. Include motivation, alternatives, scope, tests, risks and rollback.
-- Keep changes small and testable; add regression tests for bugs and examples for language changes.
-- Cite historical and technical sources, and identify attested, reconstructed and invented forms.
-- Do not copy upstream code or assets until licensing and notices have been reviewed. The project's own license is not yet finalized.
-- Compiler and editor commands are not implemented yet. CI runs `sh tools/check.sh`, the race test and `sh scripts/check-cpp.sh` on every pull request; run them locally before opening one.
-- Private maintainer notes are optional and not needed to participate; all normative specifications must be public here.
+Before you start, read the [development rules](AGENTS.md), the [roadmap](docs/roadmap.md), the [Todo](TODO.md), the relevant specification in [specification/](specification/) and ADR in [docs/adr/](docs/adr/), and the latest [work log](docs/work-logs/). The Japanese [build guide](docs/building.md) has the same commands with measured results. Security issues: see [SECURITY.md](SECURITY.md).
+
+## Toolchain
+
+The versions are pinned in [.github/workflows/ci.yml](.github/workflows/ci.yml). CI runs on GitHub's `ubuntu-24.04` runners (Linux x86-64); no other platform is tested.
+
+| Tool | CI | Notes |
+|---|---|---|
+| Go | `1.27.x` (latest patch) | `go.mod` says `go 1.23.0`, but only 1.27 is tested. |
+| TinyGo | `0.45.0` | The official `tinygo_0.45.0_amd64.deb`, checked against SHA-256 `f34269122b1dc0982f80d6a95483cffeecdb661f49e81b4307729dd7a33e96ce`. |
+| Node.js | `24` | Runs the WASM and page checks. No npm packages are needed. |
+| C++ compiler | `c++` of the runner (GCC 13), then `clang++` with `libclang-rt-dev` | Only for `scripts/check-cpp.sh` and the differential tests. |
+| Playwright + Chromium | not installed in CI | Optional browser check; skipped when absent. |
+
+Set-up on Ubuntu 24.04 x86-64 (the same steps as CI):
+
+```sh
+# Go 1.27.x from https://go.dev/dl/ and Node.js 24 from https://nodejs.org/ (or your package manager)
+deb=tinygo_0.45.0_amd64.deb
+dir=$(mktemp -d)
+curl -fsSL -o "$dir/$deb" "https://github.com/tinygo-org/tinygo/releases/download/v0.45.0/$deb"
+echo "f34269122b1dc0982f80d6a95483cffeecdb661f49e81b4307729dd7a33e96ce  $dir/$deb" | sha256sum -c -
+sudo dpkg -i "$dir/$deb"
+sudo apt-get install -y g++ clang libclang-rt-dev   # for the C++ checks
+go version && tinygo version && node --version
+```
+
+## Checks
+
+CI has three jobs, run on every pull request and on pushes to `main`. Run them locally before opening a pull request.
+
+### 1. `sh tools/check.sh` (job `check`)
+
+In order, it runs:
+
+- `gofmt -l cmd internal` (must print nothing), `go vet ./...`, `go test ./...`, `go build ./...`;
+- the step debugger core behind the build tag `ristadebug` (ADR 0018): `go vet -tags ristadebug ./...`, `go test -timeout 5m -tags ristadebug ./internal/...` and `CGO_ENABLED=1 go test -timeout 5m -race -tags ristadebug ./internal/interp/...`;
+- `GOOS=js GOARCH=wasm go vet ./...`, with and without `-tags ristadebug`;
+- TinyGo tests in the runtime they are for: `tinygo test -target wasm -opt z -stack-size 2MB ./internal/pace` and a list of debugger tests in `./internal/interp` with `-tags ristadebug`;
+- `sh -n` on the shell scripts and `node --check` on the page and check scripts, then `node scripts/check-page.mjs`;
+- both WASM builds (`sh scripts/build-wasm.sh` into `dist/`, `sh scripts/build-wasm.sh go` into `dist-go/`), then `node scripts/check-wasm.mjs`, which runs the same programs on both builds in separate Node.js processes and compares output and diagnostics;
+- prints the size of `dist/rista.wasm` (reported, not checked: there is no size budget yet);
+- `node scripts/check-dictionary.mjs dist dist-go` and `node scripts/check-circle-invariance.mjs dist dist-go` (every page example and `examples/*.rist`, drawn as a circle, moved, scaled and turned, must run the same);
+- the browser check `node scripts/check-page-browser.mjs` for both builds, **only if** `node -e "require('playwright')"` succeeds; otherwise it prints `browser check: skipped (no playwright)`. A skipped check is not a passed check: say so in your pull request;
+- that `dist/rista.wasm` contains no C++ helper text, that each `wasm_exec.js` is the one of the toolchain that built it, and the page titles and links.
+
+`tools/check.sh` exits non-zero on the first failure.
+
+### 2. Race test (job `race`)
+
+```sh
+CGO_ENABLED=1 go test -race ./...
+```
+
+### 3. Generated C++ (job `cpp`)
+
+`scripts/check-cpp.sh` compiles every `internal/compiler/testdata/*.cpp.golden` with `-std=c++20 -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-sanitize-recover=all`, runs it with `<name>.in` as standard input when present, and compares standard output with `<name>.out`, standard error with `<name>.err` and the exit status (1 when `.err` exists, otherwise 0) with the Go interpreter's. `CXX` selects the compiler (default `c++`). CI then runs random differential tests (interpreter versus generated C++); `RISTA_CPP_DIFF` is the number of random programs (the tests are skipped when it is unset) and `RISTA_CPP_DIFF_SEED` the first seed. Exactly as CI:
+
+```sh
+sh scripts/check-cpp.sh
+RISTA_CPP_DIFF=200 go test -run 'TestCPP(Input|Float|Builtin|Text|Heap|Set|Map|MapRef)?Differential' -v ./internal/compiler
+CXX=clang++ sh scripts/check-cpp.sh
+CXX=clang++ RISTA_CPP_DIFF=200 RISTA_CPP_DIFF_SEED=100000 go test -run 'TestCPP(Float|Builtin|Text|Heap|Set|Map|MapRef)?Differential' -v ./internal/compiler
+```
+
+With `-tags ristadebug`, two more counts can be raised: `RISTA_DEBUG_GEN` / `RISTA_DEBUG_GEN_SEED` (random programs stepped by the debugger in `internal/compiler`, default 1000) and `RISTA_DEBUG_SCOPES` / `RISTA_DEBUG_SCOPES_SEED` (`internal/interp`, default 100). `tools/check.sh` runs them with the defaults.
+
+## Tests and goldens
+
+- Fix bugs test-first where possible: add a regression test that fails before the fix. Add or update an example in `examples/` for every language change. Cover the normal case, errors, empty input, boundaries and invalid input.
+- **Compiler goldens** live in `internal/compiler/testdata/`: `<name>.rist`, the expected interpreter output `<name>.out`, the runtime error `<name>.err` (if any), standard input `<name>.in` (if any) and the generated C++ `<name>.cpp.golden`. Write `.out` and `.err` by hand and check them by reasoning; regenerate only the C++ with `go test ./internal/compiler -run TestGolden -update`, and review the diff.
+- **Language pack goldens** live in `internal/syntax/testdata/packs/<pack>/<example>.rist`: every example converted to every pack. Regenerate with `go test ./internal/syntax -run TestPackGolden -update` after adding or changing an example, and review the diff.
+- **Examples** live in `examples/` (index: [examples/README.md](examples/README.md)). `TestExamples` in `cmd/rista` requires each `<name>.rist` to be canonically formatted (`go run ./cmd/rista fmt`), to exit 0 with nothing on standard error, and to print exactly `<name>.out` with `<name>.in` (if any) as standard input. Other tests read every example too: pack round trips (`cmd/rista`, `internal/syntax`, `internal/compiler`), circle equivalence and the step debugger (`internal/interp`, partly with `-tags ristadebug`) and `scripts/check-circle-invariance.mjs`.
+- `-update` is defined only in those two packages; do not pass it to `go test ./...`.
+
+## Design rules
+
+- **WASM uses TinyGo.** New features must build and run under TinyGo. If TinyGo lacks something, compare changing the implementation or TinyGo itself against switching to standard Go (size, speed, effort) and ask the owner before switching.
+- **ADRs** record important choices (types and semantics, file formats, compatibility, external dependencies, toolchains) in `docs/adr/NNNN-title.md` with background, options, decision, drawbacks and conditions for review. An ADR starts as a **proposal** (`状態: 提案`); only the owner accepts it (`採用` / `一部採用`). Questions that only the owner can answer go in a section `オーナーに決めてほしいこと`. Do not settle an undecided specification in code; implement behind the proposal, say so, and keep it reversible.
+- **Files** stay around 300 lines; if one must be longer, write down why.
+- Keep the responsibilities apart: screen, recognition, layout, parser, type checker, code generation and execution. Keep vocabulary and scripts separate from the common AST.
+- **New dependencies** need a reason and a comparison with the standard library and alternatives (maintenance, performance, type safety, learning and operating cost). Check their licenses and known vulnerabilities.
+- **Historical sources**: cite them, and mark every form as *attested* (found in sources), *reconstructed* (a scholarly reconstruction, written with `*`) or *invented/coined* (a modern Rista choice). See [specification/language-packs.md](specification/language-packs.md) and ADR 0016.
+- Do not copy upstream code or assets until their licenses and notices are reviewed. **The project's own license is not decided yet** and there is no LICENSE file; until the owner decides, do not add one.
+- Never put secrets or personal information in code, tests, logs or images.
+
+## Commits and pull requests
+
+- Discuss substantial language, compatibility, dependency or architecture changes in an issue before implementing them.
+- Start from the current `main`, work on a branch and open a pull request; never push to `main` directly. One purpose per pull request: do not mix CI, features, dependency updates and large refactors.
+- Breaking changes, publishing, deleting and anything that costs money need the owner's agreement.
+- A pull request description has these sections: **Why**, **What**, **Why not** (alternatives you rejected), **Specification** (what it follows or changes), **Impact** (who and what it affects), **Verification** (each command and its result; a skipped or failed check is reported as such, never as a pass, and an old failure unrelated to your change is named as one), **Risk**, **Rollback**, **Remaining** (what is left or unverified).
+- Code says how, tests say what. Update [TODO.md](TODO.md) and add a work log in `docs/work-logs/YYYY-MM-DD-topic.md` (Japanese, with the time from `date -u` or a note that it could not be taken, purpose, changes, the reason for each change, impact, CI and other verification, what is unverified and the first command for next time). Update the specification, ADRs and README when the change affects them.
