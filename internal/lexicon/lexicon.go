@@ -78,6 +78,19 @@ const (
 	ScriptYounger               // the Younger Futhark, long-branch runes
 )
 
+// String returns the name of s in packs/packs.tsv: latin, elder or younger.
+func (s Script) String() string {
+	switch s {
+	case ScriptLatin:
+		return "latin"
+	case ScriptElder:
+		return "elder"
+	case ScriptYounger:
+		return "younger"
+	}
+	return "unknown"
+}
+
 // Pack is one spelling of the reserved words.
 type Pack struct {
 	ID     string

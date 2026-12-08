@@ -1,13 +1,19 @@
 // Command rista runs, checks, formats and compiles linear Rista programs.
 //
-//	rista run   FILE   run with the interpreter; standard input is the
-//	                   program's input (ADR 0007) unless FILE is "-"
-//	rista check FILE   parse and type-check only
-//	rista fmt   FILE   print the canonical formatting
-//	rista cpp   FILE   print the generated C++20 program
+//	rista run   [-pack ID] FILE  run with the interpreter; standard input is
+//	                             the program's input (ADR 0007) unless FILE
+//	                             is "-"
+//	rista check [-pack ID] FILE  parse and type-check only
+//	rista fmt   [-pack ID] FILE  print the canonical formatting
+//	rista fmt   [-pack ID] -to ID FILE
+//	                             print the program in another language pack
+//	rista cpp   [-pack ID] FILE  print the generated C++20 program
+//	rista packs                  list the language packs (ADR 0016)
 //
-// FILE may be "-" for standard input. Diagnostics go to standard error; the
-// exit status is 1 for compile or runtime errors and 2 for usage errors.
+// -pack names the language pack FILE is written in; the default is latin,
+// the English reserved words. FILE may be "-" for standard input.
+// Diagnostics go to standard error; the exit status is 1 for compile or
+// runtime errors and 2 for usage errors, an unknown pack among them.
 package main
 
 import (
@@ -18,8 +24,6 @@ import (
 	"github.com/naki0227/rista/internal/compiler"
 	"github.com/naki0227/rista/internal/syntax"
 )
-
-const usage = "usage: rista run|check|fmt|cpp FILE (FILE may be - for standard input)"
 
 // maxSource bounds the source read into memory.
 const maxSource = 1 << 20
@@ -33,17 +37,15 @@ func main() {
 }
 
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	if len(args) != 2 {
-		fmt.Fprintln(stderr, usage)
+	c, ok := parseArgs(args, stderr)
+	if !ok {
 		return 2
 	}
-	cmd, path := args[0], args[1]
-	switch cmd {
-	case "run", "check", "fmt", "cpp":
-	default:
-		fmt.Fprintln(stderr, usage)
-		return 2
+	if c.name == "packs" {
+		listPacks(stdout)
+		return 0
 	}
+	path := c.path
 
 	src, err := readSource(path, stdin)
 	if err != nil {
@@ -55,21 +57,25 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		name = "<stdin>"
 	}
 
-	if cmd == "fmt" {
-		prog, err := syntax.Parse(src)
+	if c.name == "fmt" {
+		to := c.to
+		if to == nil {
+			to = c.pack
+		}
+		text, err := syntax.Convert(src, c.pack, to)
 		if err != nil {
 			fmt.Fprintf(stderr, "%s:%v\n", name, err)
 			return 1
 		}
-		fmt.Fprint(stdout, syntax.Format(prog))
+		fmt.Fprint(stdout, text)
 		return 0
 	}
-	program, err := compiler.Compile(src)
+	program, err := compiler.CompileIn(src, c.pack)
 	if err != nil {
 		fmt.Fprintf(stderr, "%s:%v\n", name, err)
 		return 1
 	}
-	switch cmd {
+	switch c.name {
 	case "cpp":
 		fmt.Fprint(stdout, program.CPP())
 	case "run":
