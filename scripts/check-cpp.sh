@@ -4,20 +4,30 @@
 # standard output (.out), the same diagnostic on standard error (.err) and
 # exit status 1 when a runtime error is expected, otherwise empty standard
 # error and exit status 0.
+# Then do the same for the C++ that `rista cpp` generates from every examples/*.rist: its standard
+# output must be examples/<name>.out (the interpreter's, checked by TestExamples), with empty
+# standard error and exit status 0. Needs go to build cmd/rista.
 set -eu
 
 cd "$(dirname "$0")/.."
 cxx=${CXX:-c++}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+cxxflags='-std=c++20 -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-sanitize-recover=all'
 
 count=0
 for golden in internal/compiler/testdata/*.cpp.golden; do
+    # Without a match the pattern stays as it is.
+    if [ ! -e "$golden" ]; then
+        break
+    fi
     base=${golden%.cpp.golden}
     name=$(basename "$base")
-    "$cxx" -std=c++20 -Wall -Wextra -Wpedantic -Werror \
-        -fsanitize=address,undefined -fno-sanitize-recover=all \
-        -x c++ "$golden" -o "$work/$name"
+    # shellcheck disable=SC2086 # the flags are words
+    "$cxx" $cxxflags -x c++ "$golden" -o "$work/$name" || {
+        echo "$golden: does not compile" >&2
+        exit 1
+    }
 
     input=/dev/null
     if [ -f "$base.in" ]; then
@@ -47,3 +57,40 @@ if [ "$count" -eq 0 ]; then
     exit 1
 fi
 echo "C++ goldens: $count ok ($("$cxx" --version | head -n 1))"
+
+go build -o "$work/rista" ./cmd/rista
+examples=0
+for source in examples/*.rist; do
+    if [ ! -e "$source" ]; then
+        break
+    fi
+    base=${source%.rist}
+    name=example-$(basename "$base")
+    "$work/rista" cpp "$source" > "$work/$name.cpp" || {
+        echo "$source: rista cpp failed" >&2
+        exit 1
+    }
+    # shellcheck disable=SC2086
+    "$cxx" $cxxflags -x c++ "$work/$name.cpp" -o "$work/$name" || {
+        echo "$source: generated C++ does not compile" >&2
+        exit 1
+    }
+    input=/dev/null
+    if [ -f "$base.in" ]; then
+        input=$base.in
+    fi
+    status=0
+    "$work/$name" < "$input" > "$work/$name.stdout" 2> "$work/$name.stderr" || status=$?
+    if [ "$status" -ne 0 ] || ! cmp -s "$base.out" "$work/$name.stdout" || [ -s "$work/$name.stderr" ]; then
+        echo "$source: generated C++ exit $status (want 0 and the output of $base.out)" >&2
+        echo "--- stdout" >&2; cat "$work/$name.stdout" >&2
+        echo "--- stderr" >&2; cat "$work/$name.stderr" >&2
+        exit 1
+    fi
+    examples=$((examples + 1))
+done
+if [ "$examples" -eq 0 ]; then
+    echo "no examples found" >&2
+    exit 1
+fi
+echo "C++ of the examples: $examples ok"

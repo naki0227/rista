@@ -118,4 +118,7 @@ assert.equal(link("Zoëga", "https://example.com/"), null, "source_url must be t
 assert.equal(sourceLink({ source: "https://example.com/" }), null, "no source_url, no link");
 assert.equal(sourceLink({ source: 1, source_url: 1 }), null);
 
+// Replacing the WASM instance after a heavy run (web/recycle.mjs, ADR 0021).
+await import("./check-page-recycle.mjs");
+
 console.log("page logic: ok");

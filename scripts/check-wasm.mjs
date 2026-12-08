@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { checkCollector } from "./check-wasm-collector.mjs";
 import { checkPacks } from "./check-wasm-packs.mjs";
+import { checkRecycle } from "./check-wasm-recycle.mjs";
 
 const [variant, ...extraArgs] = process.argv.slice(2);
 if (extraArgs.length || (variant !== undefined && !["go", "tinygo"].includes(variant))) {
@@ -15,7 +16,8 @@ if (extraArgs.length || (variant !== undefined && !["go", "tinygo"].includes(var
 
 if (variant === undefined) {
   const script = fileURLToPath(import.meta.url);
-  const check = (name, ...flags) => JSON.parse(execFileSync(process.execPath, [...flags, script, name], { encoding: "utf8" }));
+  // --expose-gc lets check-wasm-recycle.mjs see that the memory of a replaced instance is freed.
+  const check = (name, ...flags) => JSON.parse(execFileSync(process.execPath, ["--expose-gc", ...flags, script, name], { encoding: "utf8" }));
   const tinygo = check("tinygo");
   const go = check("go");
   assert.deepEqual(tinygo.results, go.results, "WASM output and diagnostics differ");
@@ -32,7 +34,8 @@ if (variant === undefined) {
 }
 
 async function checkVariant(directory) {
-  const { loadRista } = await import(new URL("wasm.mjs", directory));
+  const wasmModule = await import(new URL("wasm.mjs", directory));
+  const { loadRista } = wasmModule;
   const { sampleCircle, sampleNested } = await import(new URL("circle.mjs", directory));
   const wasm = await readFile(new URL("rista.wasm", directory));
   const url = URL.createObjectURL(new Blob([wasm], { type: "application/wasm" }));
@@ -282,9 +285,10 @@ async function checkVariant(directory) {
     const meanRunMs = (performance.now() - start) / iterations;
 
     const collectorMs = await checkCollector(loadRista, url, sep);
+    const recycle = await checkRecycle(wasmModule, wasm, url, sep);
     return {
       results,
-      metrics: { wasmBytes: rista.wasmBytes, readyMs: rista.readyMs, firstRunMs, meanRunMs, iterations, collectorMs },
+      metrics: { wasmBytes: rista.wasmBytes, readyMs: rista.readyMs, firstRunMs, meanRunMs, iterations, collectorMs, recycle },
     };
   } finally {
     URL.revokeObjectURL(url);
