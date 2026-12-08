@@ -127,6 +127,13 @@ func (m *machine) builtin(in instr) string {
 	case opNewSet, opSetAdd, opSetDelete, opSetHas, opSetKeys, opSetFirst, opSetLast, opSetBound, opMapIndex, opMapStore, opMapGet:
 		return m.setOp(in)
 	default:
+		if debugBuild && in.op == opStmt { // in code for the step debugger only (debug_tables.go)
+			if m.steps--; m.steps < 0 {
+				m.steps = 0
+				return pauseMsg
+			}
+			return ""
+		}
 		panic("interp: unknown instruction")
 	}
 	return ""

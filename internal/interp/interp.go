@@ -81,5 +81,10 @@ type machine struct {
 	elements   int   // array elements made, against limits.Elements
 	pages      pages // the one-character Strings of this run
 
+	// Where a paused run of the step debugger continues, and how many
+	// statements it may start before it pauses (debug.go).
+	pc, base, steps int
+	paused          bool
+
 	pacer pace.Pacer // keeps the collector of the TinyGo build from running too often
 }

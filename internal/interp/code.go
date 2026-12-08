@@ -98,6 +98,7 @@ const (
 	opMapIndex // map.go; pop k and replace the map m by m[k]
 	opMapStore // pop v, k and the map m; m[k] = v
 	opMapGet   // pop d and k and replace the map m by get(m᛫ k᛫ d)
+	opStmt     // a statement starts; only in code for the step debugger, where builtin may pause the run (debug_tables.go)
 
 	// Strings (ADR 0006, ADR 0012); they run in textOp.
 	opConcat
@@ -131,7 +132,7 @@ func effect(op opcode) int32 {
 	switch op {
 	case opCount, opInt, opConst, opLoad, opArray, opEmptyArray, opNewSet, opReadInt, opReadString, opReadLine, opReadFloat:
 		return 1
-	case opHalt, opJump, opIter, opReturn, opNoReturn, opNot, opNeg, opNegFloat, opBitNot, opAlloc,
+	case opHalt, opStmt, opJump, opIter, opReturn, opNoReturn, opNot, opNeg, opNegFloat, opBitNot, opAlloc,
 		opLen, opPopArray, opCopy, opHeapPop, opHeapTop, opSetKeys, opSetFirst, opSetLast, opToFloat, opToInt, opSqrt, opAbs, opAbsFloat,
 		opLenString, opChars, opOrd, opChr, opToString, opParseInt, opParseFloat:
 		return 0

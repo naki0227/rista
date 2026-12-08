@@ -1,6 +1,7 @@
 package interp
 
 import (
+	"math"
 	"strconv"
 	"testing"
 
@@ -50,39 +51,53 @@ var balancePrograms = []struct{ src, input, want string }{
 // programs without calls run with a stack of exactly the size the compiler
 // computed, so an instruction that needs more than its effect says would
 // write outside it.
+//
+// opStmt is only in code for the step debugger (ADR 0018). In the build with
+// the tag ristadebug every program runs in that code as well, without
+// pausing.
 func TestStackBalance(t *testing.T) {
 	used := map[opcode]bool{}
 	for _, tt := range balancePrograms {
 		prog, info := load(t, tt.src)
-		p := compile(prog, info)
-		for _, in := range p.code {
-			used[in.op] = true
+		codes := []*program{compile(prog, info)}
+		if debugBuild {
+			codes = append(codes, compileDebug(prog, info, &debugInfo{}))
 		}
-		limits := DefaultLimits
-		if len(p.funcs) == 0 {
-			limits.Stack = int(p.main.frame)
-		}
-		m := &machine{prog: p, limits: limits, in: reader{src: tt.input}}
-		if err := m.run(); err != nil || m.out.String() != tt.want {
-			t.Errorf("%s: got %q, %v; want %q", tt.src, m.out.String(), err, tt.want)
-			continue
-		}
-		if m.sp != int(p.main.locals) {
-			t.Errorf("%s: the run ends with %d values on the stack, want %d", tt.src, m.sp, p.main.locals)
-		}
-		if len(p.funcs) == 0 && len(m.stack) != int(p.main.frame) {
-			t.Errorf("%s: stack of %d values, want %d", tt.src, len(m.stack), p.main.frame)
-		}
-		for i := int(p.main.frame); i < len(m.stack); i++ {
-			if m.stack[i] != (value{}) {
-				t.Errorf("%s: value %d of the stack is left behind by a call", tt.src, i)
-				break
+		for _, p := range codes {
+			for _, in := range p.code {
+				used[in.op] = true
 			}
+			checkBalance(t, p, tt.src, tt.input, tt.want)
 		}
 	}
 	for op := opHalt; op <= lastOp; op++ {
-		if !used[op] {
+		if !used[op] && (op != opStmt || debugBuild) {
 			t.Errorf("no program uses instruction %d", op)
+		}
+	}
+}
+
+func checkBalance(t *testing.T, p *program, src, input, want string) {
+	t.Helper()
+	limits := DefaultLimits
+	if len(p.funcs) == 0 {
+		limits.Stack = int(p.main.frame)
+	}
+	m := &machine{prog: p, limits: limits, in: reader{src: input}, steps: math.MaxInt}
+	if err := m.run(); err != nil || m.out.String() != want {
+		t.Errorf("%s: got %q, %v; want %q", src, m.out.String(), err, want)
+		return
+	}
+	if m.sp != int(p.main.locals) {
+		t.Errorf("%s: the run ends with %d values on the stack, want %d", src, m.sp, p.main.locals)
+	}
+	if len(p.funcs) == 0 && len(m.stack) != int(p.main.frame) {
+		t.Errorf("%s: stack of %d values, want %d", src, len(m.stack), p.main.frame)
+	}
+	for i := int(p.main.frame); i < len(m.stack); i++ {
+		if m.stack[i] != (value{}) {
+			t.Errorf("%s: value %d of the stack is left behind by a call", src, i)
+			break
 		}
 	}
 }

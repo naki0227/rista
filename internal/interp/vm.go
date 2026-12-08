@@ -38,6 +38,9 @@ func (m *machine) fail(pc int, msg string) error {
 // room returns a stack with the values below sp and room for size values,
 // which the caller has checked against the limit.
 func (m *machine) room(sp, size int) []value {
+	if debugBuild && m.paused { // the stack of a paused run of the step debugger
+		return m.stack
+	}
 	n := 2 * len(m.stack)
 	if n >= 2*maxDoubled {
 		n *= 2
@@ -64,6 +67,14 @@ func (m *machine) run() error {
 	}
 	code, stack := p.code, m.room(0, int(p.main.frame))
 	pc, base, sp := 0, 0, int(p.main.locals)
+	if debugBuild && m.paused {
+		// A paused run of the step debugger continues where it was (debug.go);
+		// room kept its stack, and the check above passed when it started.
+		// The lines above stay as they are without the debugger: every other
+		// shape that was tried made the benchmarks 3-10% slower (ADR 0018).
+		m.paused = false
+		pc, base, sp = m.pc, m.base, m.sp
+	}
 	for {
 		in := code[pc]
 		pc++
@@ -250,6 +261,10 @@ func (m *machine) run() error {
 				msg = m.builtin(in)
 			}
 			if msg != "" {
+				if debugBuild && msg == pauseMsg { // before the statement of the opStmt at pc-1
+					m.pc, m.base, m.paused = pc-1, base, true
+					return errPause
+				}
 				return m.fail(pc, msg)
 			}
 			sp = m.sp

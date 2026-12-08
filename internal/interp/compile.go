@@ -25,6 +25,8 @@ type compiler struct {
 	depth  int32            // intermediate values on the stack at this point
 	peak   int32            // and the most at any point
 	loops  []*loop          // enclosing FORs, innermost last
+
+	dbg *debugInfo // the tables of the step debugger, or nil (debug_tables.go)
 }
 
 // loop is a FOR being compiled.
@@ -35,13 +37,23 @@ type loop struct {
 
 // compile returns the code of prog: the top level first, then every
 // function.
-func compile(prog *ast.Program, info *check.Info) *program {
+func compile(prog *ast.Program, info *check.Info) *program { return compileWith(prog, info, nil) }
+
+// compileWith is compile, for the step debugger as well when dbg is not nil
+// (compileDebug).
+func compileWith(prog *ast.Program, info *check.Info, dbg *debugInfo) *program {
 	c := &compiler{info: info, prog: &program{}, index: map[string]int32{}}
+	if debugBuild {
+		c.dbg = dbg
+	}
 	var decls []*ast.FuncDecl
 	for _, s := range prog.Stmts {
 		if d, ok := s.(*ast.FuncDecl); ok {
 			c.index[d.Name] = int32(len(decls))
 			decls = append(decls, d)
+			if debugBuild && c.dbg != nil {
+				c.dbg.funcs = append(c.dbg.funcs, d.Name)
+			}
 		}
 	}
 	c.prog.funcs = make([]function, len(decls))
@@ -54,14 +66,23 @@ func compile(prog *ast.Program, info *check.Info) *program {
 	for i, d := range decls {
 		c.begin(int32(i))
 		entry := c.here()
+		if debugBuild && c.dbg != nil {
+			c.dbg.fn = int32(i) + 1
+		}
 		for _, p := range d.Params {
-			c.declare(p.Name)
+			slot := c.declare(p.Name)
+			if debugBuild && c.dbg != nil { // in scope from the entry on
+				c.dbg.declare(slot, entry, p.Name, p.Type)
+			}
 		}
 		c.block(d.Body.Stmts)
 		if d.Result == ast.Invalid {
 			c.emit(opReturn, c.fn, d.Pos)
 		} else {
 			c.emit(opNoReturn, 0, d.Pos)
+		}
+		if debugBuild && c.dbg != nil {
+			c.dbg.end(0, c.here())
 		}
 		c.prog.funcs[i] = function{entry: entry, params: int32(len(d.Params)), locals: c.locals, frame: c.locals + c.peak}
 	}
@@ -131,9 +152,20 @@ func (c *compiler) block(stmts []ast.Stmt) {
 		delete(c.slots, name)
 	}
 	c.scope = c.scope[:mark]
+	if debugBuild && c.dbg != nil {
+		c.dbg.end(int32(mark), c.here())
+	}
 }
 
 func (c *compiler) stmt(s ast.Stmt) {
+	at := -1
+	if debugBuild && c.dbg != nil {
+		switch s.(type) {
+		case *ast.Block, *ast.FuncDecl, *ast.For: // a FOR stops at its condition (loop)
+		default:
+			at = c.stop(s.StmtPos())
+		}
+	}
 	switch s := s.(type) {
 	case *ast.VarDecl:
 		switch {
@@ -149,7 +181,11 @@ func (c *compiler) stmt(s ast.Stmt) {
 			c.emit(opInt, 0, s.Pos)
 		}
 		// Declared after its initial value, which cannot use it.
-		c.emit(opStore, c.declare(s.Name), s.Pos)
+		slot := c.declare(s.Name)
+		if debugBuild && c.dbg != nil { // in scope after the store
+			c.dbg.declare(slot, c.here()+1, s.Name, s.Type)
+		}
+		c.emit(opStore, slot, s.Pos)
 	case *ast.Assign:
 		c.expr(s.Value)
 		c.emit(opStore, c.slot(s.Name), s.Pos)
@@ -207,18 +243,28 @@ func (c *compiler) stmt(s ast.Stmt) {
 	default:
 		panic("interp: unknown statement")
 	}
+	if debugBuild && at >= 0 {
+		c.startAt(at)
+	}
 }
 
 // loop compiles a FOR: the condition, the count of the iteration (the
 // iteration limit is reported at the FOR), the body and the jump back.
 func (c *compiler) loop(s *ast.For) {
 	l := &loop{start: c.here()}
+	at := -1
+	if debugBuild && c.dbg != nil { // every iteration and CONTINUE stop here
+		at = c.stop(s.Pos)
+	}
 	exit := -1
 	if s.Cond != nil {
 		c.expr(s.Cond)
 		exit = c.emit(opJumpFalse, 0, s.Pos)
 	}
 	c.emit(opIter, 0, s.Pos)
+	if debugBuild && at >= 0 {
+		c.startAt(at)
+	}
 	c.loops = append(c.loops, l)
 	c.block(s.Body.Stmts)
 	c.loops = c.loops[:len(c.loops)-1]
