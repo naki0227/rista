@@ -82,6 +82,13 @@ func (g *gen) hasCall(es ...ast.Expr) bool {
 			if g.hasCall(e.Elems...) {
 				return true
 			}
+		case *ast.IntLit, *ast.FloatLit, *ast.BoolLit, *ast.StringLit, *ast.Ident:
+			// Leaves: nothing to evaluate that could change an array.
+		default:
+			// An expression kind added later counts as a call until it
+			// is listed above: the element is then copied, which is only
+			// slower.
+			return true
 		}
 	}
 	return false
@@ -113,7 +120,12 @@ func (g *gen) operand(b *block, e ast.Expr, later ...ast.Expr) string {
 // argRef reports whether the String arguments of a call of a user
 // function may refer to elements in place: the function cannot reach an
 // array through any other argument, so nothing changes the element
-// while it runs.
+// while it runs. Arguments are the only way in: a function body sees
+// only its parameters, its own declarations and functions, never the
+// variables of its callers or of the top level (specification/phase2.md),
+// so there is no global array a callee could change. If the language
+// ever lets functions see top-level variables (docs/atcoder-gaps.md
+// G-11), this must return false for those calls.
 func (g *gen) argRef(e *ast.Call) bool {
 	for _, a := range e.Args {
 		if g.info.Types[a].IsRef() {
