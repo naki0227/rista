@@ -1,0 +1,61 @@
+# The source URL rule of the dictionary (ADR 0016, 段階 3), shared by
+# packdata.SourceURL (dict_test.go) and web/packs.mjs sourceLink
+# (scripts/check-page.mjs): both must give the same answer for every line.
+# link: the source is linked as it is; text: it stays text.
+# A line is the answer, a tab and the source.
+link	https://norse.ulver.com/dct/zoega/b.html
+link	https://en.wiktionary.org/wiki/ef#Old_Norse
+link	https://en.wiktionary.org/wiki/sl%C3%ADta
+link	https://example.com/%3Cscript%3E
+link	https://example.com/
+link	https://example.com/a(b)!$&*+,;=:@~-._/c
+link	https://example.com/search?q=ef&lang=non
+link	https://example.com/a/.well-known
+link	https://xn--zoga-bpa.example/a
+link	https://a-b.example.co/x%2fy
+text	https://norse.ulver.com
+text	https://en.wiktionary.org/wiki/slíta
+text	https://Example.com/
+text	https://example.com:443/
+text	https://example.com:8443/
+text	https://example.com:/
+text	https://example.com/a|b
+text	https://example.com/%zz
+text	https://example.com/%4
+text	https://example.com/?q=%zz
+text	https://example.com/#
+text	https://example.com/?
+text	https://example.com/a/../b
+text	https://example.com/a/./b
+text	https://example.com/a/%2e%2E/b
+text	https://example.com/a/.%2e
+text	https://example.com/a/b/..
+text	https://1.2.3.4/
+text	https://1.2.3/
+text	https://[::1]/
+text	https://example.com./
+text	https://-a.example/
+text	https://a..b/
+text	https://zoëga.example/
+text	https://example.com/a{b}
+text	https://example.com/a^b
+text	https://example.com/a[b]
+text	https://example.com/a'b
+text	https://example.com/a\b
+text	https://example.com/a`b
+text	http://example.com/
+text	HTTPS://example.com/
+text	https:///path
+text	https:example.com/
+text	https://user@example.com/
+text	https://user:pw@example.com/
+text	https://example.com/ and more
+text	see https://example.com/
+text	https://example.com/"><b>
+text	https://example.com/a<script>
+text	//example.com/
+text	javascript:alert(1)
+text	data:text/html,<p>x</p>
+text	Zoëga ✔ b.html
+text	-
+text	

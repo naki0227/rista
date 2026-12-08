@@ -36,6 +36,16 @@
           </select>
         </label>
       </div>
+      <div class="pack-bar">
+        <label class="examples">言語パック
+          <select id="pack" disabled aria-describedby="pack-note pack-status">
+            <option value="latin">latin</option>
+          </select>
+        </label>
+        <span id="pack-draft" class="draft-badge" hidden title="綴りは候補で、採用されていません（ADR 0016）">試案</span>
+        <p id="pack-note" class="note pack-note">切り替えると、コードをそのパックの綴りに変換します。変換ではレイアウトが整え直されます（<code>rista fmt</code> と同じ形）。</p>
+        <p id="pack-status" class="note pack-status" role="status"></p>
+      </div>
       <form id="program">
         <textarea id="source" rows="14" spellcheck="false" aria-label="Rista のソース">print(᚛Hello, world᚜)᛬
 FUNC greet(name String) String {
@@ -83,10 +93,24 @@ print(len(᚛ᚱᛁᛊᛏᚨ᚜))</textarea>
     </section>
   </main>
 
+  <details class="advanced dictionary" id="dictionary">
+    <summary>辞書 — 選んだパックの予約語の綴りと由来</summary>
+    <p class="note">史料の状態は色と文字の両方で示します: <span class="badge attested">✓ 史料あり</span>（attested）・<span class="badge reconstructed">* 再建形</span>（reconstructed。歴史形に * を付けます）・<span class="badge coined">+ 新造</span>（coined）。「—」は当てはまらない欄、「未記入」はまだ調べていない欄です。</p>
+    <div class="table-wrap">
+      <table id="dictionary-table">
+        <caption id="dictionary-caption">読み込み中</caption>
+        <thead>
+          <tr><th scope="col">綴り</th><th scope="col">意味</th><th scope="col">現代アイスランド語</th><th scope="col">歴史形</th><th scope="col">原義</th><th scope="col">時代</th><th scope="col">史料の状態</th><th scope="col">出典</th><th scope="col">採用</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </details>
+
   <details class="advanced">
     <summary>魔法陣データ（JSON）を直接編集する</summary>
     <form id="circle-program">
-      <p>円の中心・半径・᛭ の位置・円周上の文の位置を座標で書きます（y は下向き）。関数の円は <code>label</code> に署名を書きます。</p>
+      <p>円の中心・半径・᛭ の位置・円周上の文の位置を座標で書きます（y は下向き）。関数の円は <code>label</code> に署名を書きます。ここではパックの選択によらず、ラテン文字のパック（<code>latin</code>）で読みます。</p>
       <textarea id="circle-source" rows="14" spellcheck="false" aria-label="魔法陣データ"></textarea>
       <div class="actions">
         <button type="submit" disabled>魔法陣データを実行</button>

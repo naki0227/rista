@@ -62,6 +62,9 @@ func checkRows(p Pack) error {
 		if a := r.Get("attestation"); a != "coined" && !filled(r.Get("source")) {
 			return fmt.Errorf("%s: a row marked %s needs a source", at, a)
 		}
+		if src := r.Get("source"); looksLikeURL(src) && SourceURL(src) == "" {
+			return fmt.Errorf("%s: source %q: a source URL must be https, percent-encoded ASCII, with a lower-case host, no port and a path (at least /)", at, src)
+		}
 		if r.Get("attestation") == "reconstructed" && !strings.Contains(r.Get("historical"), "*") {
 			return fmt.Errorf("%s: a reconstructed row needs the starred form (*...) in historical", at)
 		}

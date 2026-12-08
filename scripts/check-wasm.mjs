@@ -271,7 +271,8 @@ async function checkVariant(directory) {
       results.push({ tree, output: drawn.output });
     }
     assert.deepEqual(rista.tree("print(1"), { error: "1:8: unexpected end of input, expected \")\"" });
-    results.push(...checkPacks(rista, { sampleCircle, layout, sep }));
+    const page = await import(new URL("packs.mjs", directory));
+    results.push(...checkPacks(rista, { sampleCircle, layout, sep, examples, inputs, page }));
 
     const iterations = 1000;
     const start = performance.now();

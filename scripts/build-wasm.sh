@@ -44,7 +44,11 @@ case "${1-tinygo}" in
 esac
 
 cp "$shim" "$out/wasm_exec.js"
-cp web/app.mjs web/examples.mjs web/wasm.mjs web/circle.mjs web/layout.mjs web/style.css "$out/"
+cp web/app.mjs web/examples.mjs web/wasm.mjs web/circle.mjs web/layout.mjs web/packs.mjs web/dictionary.mjs web/style.css "$out/"
+# The 辞書 panel reads dist/packs/<id>.json, made from packs/*.tsv on the host (ADR 0016, 決定 8).
+# The dictionaries stay out of the WASM.
+rm -rf "$out/packs"
+go run ./tools/packgen -data packs -dict "$out/packs"
 sed -e "s/@EDITION@/$edition/g" \
     -e "s/@OTHER_EDITION@/$other_edition/g" \
     -e "s/@OTHER_HOST@/$other_host/g" web/index.html > "$out/index.html"

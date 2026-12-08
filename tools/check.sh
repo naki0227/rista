@@ -21,13 +21,28 @@ node --check web/app.mjs && node --check web/examples.mjs
 node --check web/wasm.mjs
 node --check web/circle.mjs
 node --check web/layout.mjs
+node --check web/packs.mjs
+node --check web/dictionary.mjs
+node --check scripts/check-page.mjs
+node scripts/check-page.mjs
 node --check scripts/check-wasm.mjs
 node --check scripts/check-wasm-collector.mjs
 node --check scripts/check-wasm-packs.mjs
+node --check scripts/check-dictionary.mjs
+node --check scripts/check-page-browser.mjs
 
 sh scripts/build-wasm.sh
 sh scripts/build-wasm.sh go
 node scripts/check-wasm.mjs
+node scripts/check-dictionary.mjs dist dist-go
+# The page in a browser needs Playwright and Chromium, which the repository does not install; without
+# them the check says it was skipped and never that it ran.
+if node -e "require('playwright')" >/dev/null 2>&1; then
+    node scripts/check-page-browser.mjs dist
+    node scripts/check-page-browser.mjs dist-go
+else
+    echo 'browser check: skipped (no playwright)'
+fi
 # The page never generates C++. TinyGo drops the generator and its helper texts from the WASM as long as
 # the tables of internal/cppgen are filled from constants; with one call in an initializer they stayed in.
 if grep -q -e 'rista_overflow' -e 'rista_set_atLeast' -e 'rista_map_at' dist/rista.wasm; then
@@ -54,3 +69,4 @@ grep -qF '<form id="circle-program">' dist/index.html
 grep -qF '<form id="circle-program">' dist-go/index.html
 grep -qF '<svg id="circle-preview"' dist/index.html
 test -f dist/style.css && test -f dist/layout.mjs
+test -f dist/packs.mjs && test -f dist/dictionary.mjs && test -f dist-go/packs.mjs && test -f dist-go/dictionary.mjs

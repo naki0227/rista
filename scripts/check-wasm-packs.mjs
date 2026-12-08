@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 //
 // Every program here is run in each pack. The results go into the list that check-wasm.mjs
 // compares between the TinyGo and the Go builds.
-export function checkPacks(rista, { sampleCircle, layout, sep }) {
+export function checkPacks(rista, { sampleCircle, layout, sep, examples, inputs, page }) {
   const results = [];
   const unknown = 'unknown pack "elder"; the packs are latin, younger-draft';
 
@@ -124,5 +124,26 @@ export function checkPacks(rista, { sampleCircle, layout, sep }) {
     assert.equal(drawn.linear, text, text);
     results.push({ tree, output: drawn.output });
   }
+
+  // The page (段階 3): every example, written in latin, loads in each pack and runs the same; switching
+  // back gives the formatted latin text. A refused switch keeps the text and the pack.
+  for (const [name, latin] of Object.entries(examples)) {
+    const want = rista.run(latin, inputs[name] ?? "");
+    const canonical = rista.convert(latin, "latin", "latin").text;
+    for (const { id } of list) {
+      const loaded = page.exampleIn(rista.convert, latin, id);
+      assert.equal(loaded.error, undefined, `example ${name} in ${id}`);
+      const { runMs, ...got } = rista.run(loaded.text, inputs[name] ?? "", { pack: id });
+      assert.deepEqual(got, { output: want.output }, `example ${name} in ${id}`);
+      const back = page.switchPack(rista.convert, loaded.text, id, "latin");
+      assert.equal(back.pack, "latin", `example ${name} back from ${id}`);
+      assert.equal(back.text, id === "latin" ? loaded.text : canonical, `example ${name} back from ${id}`);
+      results.push({ example: name, pack: id, text: loaded.text });
+    }
+  }
+  const refused = page.switchPack(rista.convert, `if := 1${sep} print(if)`, "latin", "younger-draft");
+  assert.deepEqual([refused.pack, refused.text], ["latin", `if := 1${sep} print(if)`]);
+  assert.match(refused.error, /the identifier "if" transliterates like the reserved word/);
+  results.push({ refused: refused.error });
   return results;
 }

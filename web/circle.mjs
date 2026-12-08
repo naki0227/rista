@@ -77,8 +77,9 @@ function parentOf(circle, circles) {
 // renderCircle draws one circle or {circles: [...]} into svg. A header
 // statement (IF, ELSE, FOR) is linked to the child circle that holds its
 // block; a function circle shows its signature at the centre. Text is set
-// with textContent, so it is never interpreted as markup.
-export function renderCircle(svg, data) {
+// with textContent, so it is never interpreted as markup. header matches
+// those statements in the language pack of the text (packs.mjs headerPattern).
+export function renderCircle(svg, data, header = HEADER) {
   svg.replaceChildren();
   const circles = (Array.isArray(data?.circles) ? data.circles : [data]).filter(validCircle);
   if (circles.length === 0) return;
@@ -112,8 +113,8 @@ export function renderCircle(svg, data) {
     items.forEach((item, i) => {
       if (!item.s) return;
       const { s } = item;
-      const header = HEADER.test(String(s.text));
-      g.append(element("circle", { class: header ? "anchor header" : "anchor", cx: s.x, cy: s.y, r: size * 0.28 }));
+      const isHeader = header.test(String(s.text));
+      g.append(element("circle", { class: isHeader ? "anchor header" : "anchor", cx: s.x, cy: s.y, r: size * 0.28 }));
       // Text sits just outside the anchor, on the side away from the centre.
       const dx = s.x - circle.center.x;
       const dy = s.y - circle.center.y;
@@ -121,9 +122,9 @@ export function renderCircle(svg, data) {
       const tx = s.x + (dx / len) * size * 0.9;
       const ty = s.y + (dy / len) * size * 0.9;
       const anchor = Math.abs(dx / len) < 0.3 ? "middle" : dx > 0 ? "start" : "end";
-      g.append(element("text", { class: header ? "text header" : "text", x: tx, y: ty, "font-size": size, "text-anchor": anchor }, String(s.text)));
+      g.append(element("text", { class: isHeader ? "text header" : "text", x: tx, y: ty, "font-size": size, "text-anchor": anchor }, String(s.text)));
       const next = items[i + 1];
-      if (header && next?.c) {
+      if (isHeader && next?.c) {
         // Stop the line at the child's ring.
         const cx = next.c.center.x - s.x;
         const cy = next.c.center.y - s.y;
