@@ -87,7 +87,7 @@ const (
 	opHeapPush // heap.go
 	opHeapPop
 	opHeapTop
-	opNewSet // set.go; a is the key type
+	opNewSet // set.go; a is the type, a set or a map type
 	opSetAdd
 	opSetDelete
 	opSetHas
@@ -95,6 +95,9 @@ const (
 	opSetFirst
 	opSetLast
 	opSetBound // a is the bound (tree.go)
+	opMapIndex // map.go; pop k and replace the map m by m[k]
+	opMapStore // pop v, k and the map m; m[k] = v
+	opMapGet   // pop d and k and replace the map m by get(m᛫ k᛫ d)
 
 	// Strings (ADR 0006, ADR 0012); they run in textOp.
 	opConcat
@@ -135,14 +138,14 @@ func effect(op opcode) int32 {
 	case opJumpFalse, opAnd, opOr, opReturnValue, opStore, opPop,
 		opAdd, opSub, opMul, opDiv, opRem, opBitAnd, opBitOr, opBitXor, opShl, opShr,
 		opFloatAdd, opFloatSub, opFloatMul, opFloatDiv,
-		opEq, opNe, opLt, opGt, opLe, opGe, opIndex,
+		opEq, opNe, opLt, opGt, opLe, opGe, opIndex, opMapIndex,
 		opAppend, opPrint, opWrite, opFill, opMin, opMax, opSort, opReverse, opSetHas,
 		opConcat, opEqString, opNeString, opLtString, opGtString, opLeString, opGeString,
 		opIndexString, opJoin, opToFixed:
 		return -1
-	case opPush, opHeapPush, opSetAdd, opSetDelete, opSetBound, opSlice:
+	case opPush, opHeapPush, opSetAdd, opSetDelete, opSetBound, opMapGet, opSlice:
 		return -2
-	case opSetIndex:
+	case opSetIndex, opMapStore:
 		return -3
 	}
 	panic("interp: no stack effect for the instruction")

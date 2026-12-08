@@ -1,0 +1,16 @@
+VAR m Map[Float]Float᛬
+m[0.5] = 1.0᛬
+m[-0.0] = 2.5᛬
+m[0.0] = m[0.0] + 1.0᛬
+m[-1.5e300] = 0.25᛬
+m[1.0e-300] = -3.0᛬
+print(keys(m))᛬
+print([m[-0.0]᛫ m[0.5]᛫ get(m᛫ 2.0᛫ -1.0)])᛬
+print([first(m)᛫ last(m)᛫ atLeast(m᛫ 0.1᛫ 9.0)᛫ below(m᛫ 0.0᛫ 9.0)])᛬
+print(len(m))᛬
+delete(m᛫ 0.0)᛬
+print(has(m᛫ -0.0))᛬
+VAR s Map[Float]String᛬
+s[2.5] = ᚛x᚜᛬
+print(s[2.5])᛬
+print(s[0.0001])

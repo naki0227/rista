@@ -18,8 +18,8 @@ type builtin struct {
 // ADR 0015). Their names cannot be declared, so the interpreter and the C++
 // generator can recognise a call by its name alone.
 // The entries without params take several types; arrayCall, mathCall and
-// convCall check them. The functions of sets name their types through the
-// set they take (set.go).
+// convCall check them. The functions of sets and maps name their types
+// through the set or map they take (set.go, map.go).
 var builtins = map[string]builtin{
 	"len":        {result: ast.Int, pure: true},
 	"push":       {},
@@ -28,15 +28,16 @@ var builtins = map[string]builtin{
 	"fill":       {pure: true},
 	"top":        {pure: true},
 	"add":        {params: setKey},
-	"has":        {params: setKey, result: ast.Bool, pure: true},
-	"delete":     {params: setKey},
-	"keys":       {params: setOnly, result: setKeys, pure: true},
-	"first":      {params: setOnly, result: setKeyType, pure: true},
-	"last":       {params: setOnly, result: setKeyType, pure: true},
-	"atLeast":    {params: setBound, result: setKeyType, pure: true},
-	"above":      {params: setBound, result: setKeyType, pure: true},
-	"atMost":     {params: setBound, result: setKeyType, pure: true},
-	"below":      {params: setBound, result: setKeyType, pure: true},
+	"has":        {params: orderedKey, result: ast.Bool, pure: true},
+	"delete":     {params: orderedKey},
+	"keys":       {params: orderedOnly, result: setKeys, pure: true},
+	"first":      {params: orderedOnly, result: setKeyType, pure: true},
+	"last":       {params: orderedOnly, result: setKeyType, pure: true},
+	"atLeast":    {params: orderedBound, result: setKeyType, pure: true},
+	"above":      {params: orderedBound, result: setKeyType, pure: true},
+	"atMost":     {params: orderedBound, result: setKeyType, pure: true},
+	"below":      {params: orderedBound, result: setKeyType, pure: true},
+	"get":        {params: mapGet, result: mapValType, pure: true},
 	"readInt":    {result: ast.Int, reads: true},
 	"readString": {result: ast.String, reads: true},
 	"readLine":   {result: ast.String, reads: true},
@@ -82,7 +83,9 @@ func (c *checker) builtinCall(e *ast.Call, b builtin) (ast.Type, error) {
 	if len(e.Args) != len(b.params) {
 		return ast.Invalid, errorf(e.Pos, "%s takes %s argument(s), got %s", e.Name, strconv.Itoa(len(b.params)), strconv.Itoa(len(e.Args)))
 	}
-	key := ast.Invalid // of the set that the function takes, if it takes one
+	// The key and value types of the set or map that the function takes,
+	// if it takes one.
+	key, val := ast.Invalid, ast.Invalid
 	for i, a := range e.Args {
 		t, err := c.expr(a)
 		if err != nil {
@@ -90,19 +93,24 @@ func (c *checker) builtinCall(e *ast.Call, b builtin) (ast.Type, error) {
 		}
 		want := b.params[i]
 		switch want {
-		case anySet:
-			if !t.IsSet() {
-				return ast.Invalid, errorf(a.ExprPos(), "argument 1 of %s must be a set, got %s", e.Name, t.String())
+		case anySet, anyOrdered, anyMap:
+			if msg := collection(want, t); msg != "" {
+				return ast.Invalid, errorf(a.ExprPos(), "argument 1 of %s must be %s, got %s%s", e.Name, msg, t.String(), orderedHint(e.Name, t))
 			}
-			want, key = t, t.SetElem()
+			want, key, val = t, t.SetElem(), ast.Invalid
+			if t.IsMap() {
+				key, val = t.MapKey(), t.MapVal()
+			}
 		case setKeyType:
 			want = key
+		case mapValType:
+			want = val
 		}
 		if t != want {
 			return ast.Invalid, errorf(a.ExprPos(), "argument %s of %s must be %s, got %s", strconv.Itoa(i+1), e.Name, want.String(), t.String())
 		}
 	}
-	return setResult(b.result, key), nil
+	return setResult(b.result, key, val), nil
 }
 
 // arrayCall checks the functions whose types depend on their arguments
@@ -113,7 +121,7 @@ func (c *checker) builtinCall(e *ast.Call, b builtin) (ast.Type, error) {
 //	copy(a []T) []T       fill(n Int ᛫ v T) []T
 //
 // len, push, pop and copy take a heap too, and top takes only a heap
-// (heap.go); len and copy take a set (set.go).
+// (heap.go); len and copy take a set (set.go) and a map (map.go).
 func (c *checker) arrayCall(e *ast.Call) (ast.Type, error) {
 	want := 1
 	if e.Name == "push" || e.Name == "fill" {
@@ -134,7 +142,7 @@ func (c *checker) arrayCall(e *ast.Call) (ast.Type, error) {
 	switch e.Name {
 	case "len":
 		if types[0] != ast.String && !types[0].IsRef() {
-			return ast.Invalid, errorf(first, "argument 1 of len must be String, an array, a heap or a set, got %s", types[0].String())
+			return ast.Invalid, errorf(first, "argument 1 of len must be String, an array, a heap, a set or a map, got %s", types[0].String())
 		}
 		return ast.Int, nil
 	case "fill":
@@ -147,14 +155,14 @@ func (c *checker) arrayCall(e *ast.Call) (ast.Type, error) {
 		return ast.ArrayOf(types[1]), nil
 	}
 	if e.Name == "top" && !types[0].IsHeap() {
-		return ast.Invalid, errorf(first, "argument 1 of top must be a heap, got %s%s", types[0].String(), setHint("top", types[0]))
+		return ast.Invalid, errorf(first, "argument 1 of top must be a heap, got %s%s", types[0].String(), orderedHint("top", types[0]))
 	}
-	if !types[0].IsRef() || types[0].IsSet() && e.Name != "copy" {
+	if !types[0].IsRef() || (types[0].IsSet() || types[0].IsMap()) && e.Name != "copy" {
 		what := "an array or a heap"
 		if e.Name == "copy" {
-			what = "an array, a heap or a set"
+			what = "an array, a heap, a set or a map"
 		}
-		return ast.Invalid, errorf(first, "argument 1 of %s must be %s, got %s%s", e.Name, what, types[0].String(), setHint(e.Name, types[0]))
+		return ast.Invalid, errorf(first, "argument 1 of %s must be %s, got %s%s", e.Name, what, types[0].String(), orderedHint(e.Name, types[0]))
 	}
 	elem := types[0].Elem()
 	if types[0].IsHeap() {

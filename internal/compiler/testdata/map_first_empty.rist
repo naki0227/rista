@@ -1,0 +1,6 @@
+VAR m Map[String]Int᛬
+m[᚛a᚜] = 1᛬
+print(first(m))᛬
+delete(m᛫ ᚛a᚜)᛬
+print(len(m))᛬
+x := last(m)

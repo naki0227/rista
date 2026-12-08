@@ -100,8 +100,8 @@ func FuzzTree(f *testing.F) {
 			}
 		}
 		gotInts, gotStrs := newArray(ast.Int), newArray(ast.String)
-		ints.walk(ints.tree.root, gotInts)
-		strs.walk(strs.tree.root, gotStrs)
+		ints.walk(ints.tree.root, gotInts, nil)
+		strs.walk(strs.tree.root, gotStrs, nil)
 		if !slices.Equal(gotInts.ints, wantInts) {
 			t.Fatalf("walk: %v, want %v", gotInts.ints, wantInts)
 		}
@@ -115,7 +115,7 @@ func FuzzTree(f *testing.F) {
 		// A copy is built in order: balanced, with no free slot.
 		for _, src := range []*array{ints, strs} {
 			c := newArray(src.elem)
-			src.walk(src.tree.root, c)
+			src.walk(src.tree.root, c, nil)
 			build(c)
 			checkTree(t, c, src.tree.count)
 			if c.tree.free != nilSlot || len(c.tree.height) != src.tree.count {

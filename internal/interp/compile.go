@@ -143,8 +143,8 @@ func (c *compiler) stmt(s ast.Stmt) {
 			c.emit(opEmptyArray, int32(s.Type.Elem()), s.Pos)
 		case s.Type.IsHeap(): // and a new heap, which is an array (heap.go)
 			c.emit(opEmptyArray, int32(s.Type.HeapElem()), s.Pos)
-		case s.Type.IsSet():
-			c.emit(opNewSet, int32(s.Type.SetElem()), s.Pos)
+		case s.Type.IsSet() || s.Type.IsMap():
+			c.emit(opNewSet, int32(s.Type), s.Pos)
 		default: // 0, FALSE and the empty String are the same value
 			c.emit(opInt, 0, s.Pos)
 		}
@@ -155,11 +155,16 @@ func (c *compiler) stmt(s ast.Stmt) {
 		c.emit(opStore, c.slot(s.Name), s.Pos)
 	case *ast.SetIndex:
 		// The array and the index are evaluated, then the value; the
-		// index is checked when the element is stored.
+		// index is checked when the element is stored. A map takes the
+		// key and the value in the same order (map.go).
 		c.expr(s.Target.X)
 		c.expr(s.Target.Index)
 		c.expr(s.Value)
-		c.emit(opSetIndex, 0, s.Target.Pos)
+		op := opSetIndex
+		if c.info.Types[s.Target.X].IsMap() {
+			op = opMapStore
+		}
+		c.emit(op, 0, s.Target.Pos)
 	case *ast.Print:
 		c.expr(s.Value)
 		c.emit(opPrint, int32(c.info.Types[s.Value]), s.Pos)

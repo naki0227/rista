@@ -156,6 +156,9 @@ func (g *gen) arrayCall(e *ast.Call, args []string) string {
 func (g *gen) index(b *block, e *ast.Index) string {
 	x := g.expr(b, e.X)
 	i := g.expr(b, e.Index)
+	if g.info.Types[e.X].IsMap() {
+		return g.mapIndex(b, e, x, i)
+	}
 	elem := g.info.Types[e]
 	t := g.temp()
 	if g.info.Types[e.X] == ast.String {
@@ -188,6 +191,11 @@ func (g *gen) setIndex(b *block, s *ast.SetIndex) {
 	x := g.expr(b, s.Target.X)
 	i := g.expr(b, s.Target.Index)
 	v := g.expr(b, s.Value)
+	if m := g.info.Types[s.Target.X]; m.IsMap() {
+		g.maps = true
+		b.add("rista_map_put%s(%s, %s, %s);", mapArgs(m), x, i, v)
+		return
+	}
 	elem := cppType(g.info.Types[s.Target])
 	b.add("rista_set<%s>(%s, %s, %s, %s);", elem, x, i, v, cString(s.Target.Pos.String()))
 }

@@ -28,8 +28,8 @@ func (m *machine) setOp(in instr) string {
 	s, sp := m.stack, m.sp
 	read := 0
 	switch in.op {
-	case opNewSet:
-		s[sp] = value{a: newSet(ast.Type(in.a))}
+	case opNewSet: // or a new map
+		s[sp] = value{a: newCollection(ast.Type(in.a))}
 		m.sp = sp + 1
 		return m.alloc(0)
 	case opSetAdd:
@@ -52,15 +52,22 @@ func (m *machine) setOp(in instr) string {
 			return msg
 		}
 		k := newArray(a.elem)
-		a.walk(a.tree.root, k)
+		a.walk(a.tree.root, k, nil)
 		s[sp-1] = value{a: k}
 	case opSetFirst, opSetLast:
 		a := s[sp-1].a
 		n := a.tree.end(in.op == opSetLast)
 		if n < 0 {
+			if a.tree.vals != nil {
+				return arrays.MapEmptyMessage
+			}
 			return arrays.SetEmptyMessage
 		}
 		s[sp-1] = a.get(int(n))
+	case opMapIndex, opMapStore, opMapGet: // map.go
+		if msg := m.mapOp(in.op, &read); msg != "" {
+			return msg
+		}
 	default: // opSetBound; the third argument is the value for no key
 		m.sp = sp - 2
 		a := s[sp-3].a
@@ -73,12 +80,19 @@ func (m *machine) setOp(in instr) string {
 	return m.work(read / workUnit)
 }
 
-// copySet copies a set, counting it as a new set with its keys. The copy
-// is built from the keys in order, so it is balanced and has no free slot
-// however many keys the original lost: it takes only what it counts.
+// copySet copies a set or a map, counting it as a new one with its keys.
+// The copy is built from the keys in order, so it is balanced and has no
+// free slot however many keys the original lost: it takes only what it
+// counts. The values of a map are copied as copy copies the elements of an
+// array, and what their copies make counts too.
 func (m *machine) copySet(a *array) (*array, string) {
 	n := a.tree.count
-	if msg := m.alloc(setKeyCost * n); msg != "" {
+	cost := setKeyCost
+	var vals *array
+	if v := a.tree.vals; v != nil {
+		cost, vals = mapKeyCost, newArray(v.elem)
+	}
+	if msg := m.alloc(cost * n); msg != "" {
 		return nil, msg
 	}
 	c := &array{elem: a.elem}
@@ -87,7 +101,20 @@ func (m *machine) copySet(a *array) (*array, string) {
 	} else {
 		c.ints = make([]int64, 0, n)
 	}
-	a.walk(a.tree.root, c)
+	a.walk(a.tree.root, c, vals)
 	build(c)
+	if vals == nil {
+		return c, ""
+	}
+	c.tree.vals = vals
+	if vals.elem.IsRef() {
+		for i, x := range vals.arrs {
+			y, msg := m.deepCopy(x)
+			if msg != "" {
+				return nil, msg
+			}
+			vals.arrs[i] = y
+		}
+	}
 	return c, ""
 }

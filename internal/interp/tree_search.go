@@ -3,17 +3,20 @@ package interp
 // The searches of a set (tree.go), which change nothing.
 
 // has reports whether k is in the tree.
-func (a *array) has(k value, read *int) bool {
+func (a *array) has(k value, read *int) bool { return a.find(k, read) >= 0 }
+
+// find returns the slot of k, or nilSlot if k is not in the tree.
+func (a *array) find(k value, read *int) int32 {
 	t := a.tree
 	n := t.root
 	for n >= 0 {
 		c := a.cmp(k, n, read)
 		if c == 0 {
-			return true
+			return n
 		}
 		n = t.links[2*n+side(c)]
 	}
-	return false
+	return nilSlot
 }
 
 // Bounds of bound: the nearest key at least, above, at most or below k.
@@ -70,12 +73,16 @@ func (t *tree) end(last bool) int32 {
 	return n
 }
 
-// walk appends the keys of the subtree of n to dst, smallest first.
-func (a *array) walk(n int32, dst *array) {
+// walk appends the keys of the subtree of n to dst, smallest first, and
+// their values to vals unless it is nil.
+func (a *array) walk(n int32, dst, vals *array) {
 	t := a.tree
 	for n >= 0 {
-		a.walk(t.links[2*n], dst)
+		a.walk(t.links[2*n], dst, vals)
 		dst.push(a.get(int(n)))
+		if vals != nil {
+			vals.push(t.vals.get(int(n)))
+		}
 		n = t.links[2*n+1]
 	}
 }

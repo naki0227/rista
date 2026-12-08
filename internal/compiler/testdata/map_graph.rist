@@ -1,0 +1,45 @@
+n := readInt()᛬
+m := readInt()᛬
+VAR g Map[Int][]Int᛬
+VAR i Int᛬
+FOR i < m {
+    u := readInt()᛬
+    v := readInt()᛬
+    IF !has(g᛫ u) {
+        VAR e []Int᛬
+        g[u] = e
+    }᛬
+    IF !has(g᛫ v) {
+        VAR e []Int᛬
+        g[v] = e
+    }᛬
+    push(g[u]᛫ v)᛬
+    push(g[v]᛫ u)᛬
+    i = i + 1
+}᛬
+start := readInt()᛬
+VAR dist Map[Int]Int᛬
+dist[start] = 0᛬
+queue := [start]᛬
+VAR head Int᛬
+FOR head < len(queue) {
+    u := queue[head]᛬
+    head = head + 1᛬
+    next := get(g᛫ u᛫ [u])᛬
+    VAR j Int᛬
+    FOR j < len(next) {
+        w := next[j]᛬
+        IF !has(dist᛫ w) {
+            dist[w] = dist[u] + 1᛬
+            push(queue᛫ w)
+        }᛬
+        j = j + 1
+    }
+}᛬
+q := readInt()᛬
+i = 0᛬
+FOR i < q {
+    print(get(dist᛫ readInt()᛫ -1))᛬
+    i = i + 1
+}᛬
+print([len(dist)᛫ n - len(dist)])

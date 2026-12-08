@@ -12,14 +12,18 @@ import "github.com/naki0227/rista/internal/ast"
 // compared; its values come out through top and pop.
 
 // noOutput reports a value that print and write cannot show: an array of
-// arrays, and a heap or a set or an array of them, whose order is not that
-// of their values or that have no printed form yet.
+// arrays, and a heap, a set or a map or an array of them, whose order is
+// not that of their values or that have no printed form yet.
 func noOutput(name string, pos ast.Pos, t ast.Type) error {
 	hint := "take its values out with pop"
 	if t.IsSet() {
 		hint = name + " keys(s)"
 	} else if t.Base().IsSet() {
 		hint = name + " the keys of each set"
+	} else if t.IsMap() {
+		hint = name + " keys(m)"
+	} else if t.Base().IsMap() {
+		hint = name + " the keys of each map"
 	} else if !t.Base().IsHeap() {
 		if !t.IsArray() || !t.Elem().IsArray() {
 			return nil
@@ -29,8 +33,8 @@ func noOutput(name string, pos ast.Pos, t ast.Type) error {
 	return errorf(pos, "cannot %s %s; %s", name, t.String(), hint)
 }
 
-// compareRefs rejects == and != on arrays, heaps and sets, whose equality
-// is not decided (ADR 0008, ADR 0015).
+// compareRefs rejects == and != on arrays, heaps, sets and maps, whose
+// equality is not decided (ADR 0008, ADR 0015).
 func compareRefs(e *ast.Binary, x, y ast.Type) error {
 	switch {
 	case x.IsArray() || y.IsArray():
@@ -39,6 +43,8 @@ func compareRefs(e *ast.Binary, x, y ast.Type) error {
 		return errorf(e.Pos, "operator %s cannot compare heaps", e.Op)
 	case x.IsSet() || y.IsSet():
 		return errorf(e.Pos, "operator %s cannot compare sets", e.Op)
+	case x.IsMap() || y.IsMap():
+		return errorf(e.Pos, "operator %s cannot compare maps", e.Op)
 	}
 	return nil
 }

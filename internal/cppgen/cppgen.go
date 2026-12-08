@@ -42,6 +42,9 @@ func Generate(prog *ast.Program, info *check.Info) string {
 	if g.heaps {
 		b.WriteString("#include <functional>\n") // std::greater
 	}
+	if g.maps {
+		b.WriteString("#include <map>\n")
+	}
 	if g.sets {
 		b.WriteString("#include <set>\n")
 	}
@@ -87,11 +90,20 @@ func Generate(prog *ast.Program, info *check.Info) string {
 		if g.sets {
 			b.WriteString(setHead)
 		}
+		if g.maps {
+			b.WriteString(mapHead)
+		}
 		if g.arrays {
 			b.WriteString(arrayHelper)
 		}
 		if g.sets {
 			b.WriteString(setHelper)
+		}
+		if g.maps {
+			if floats {
+				b.WriteString(mapFloatMissing)
+			}
+			b.WriteString(mapHelper)
 		}
 		if g.heaps {
 			b.WriteString(heapHelper)
@@ -133,6 +145,7 @@ type gen struct {
 	algorithm bool // the program calls sort (ADR 0010)
 	heaps     bool // the program pushes, pops or reads the top of a heap (ADR 0015)
 	sets      bool // the program has a set (ADR 0015, set.go)
+	maps      bool // the program has a map (ADR 0015, map.go)
 }
 
 // block collects statements at one indentation level.
@@ -160,6 +173,9 @@ func Name(name string) string {
 }
 
 func cppType(t ast.Type) string {
+	if t.IsMap() {
+		return "rista_map_ptr" + mapArgs(t)
+	}
 	if t.IsSet() {
 		return "rista_set_ptr<" + cppType(t.SetElem()) + ">"
 	}
@@ -183,6 +199,8 @@ func (g *gen) stmt(b *block, s ast.Stmt) {
 		init := "0"
 		g.uses(s.Type)
 		switch {
+		case s.Type.IsMap():
+			init = "rista_map_new" + mapArgs(s.Type) + "()"
 		case s.Type.IsSet():
 			init = "rista_set_new<" + cppType(s.Type.SetElem()) + ">()"
 		case s.Type.IsRef():

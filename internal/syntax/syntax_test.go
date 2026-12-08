@@ -137,7 +137,9 @@ func FuzzParseFormat(f *testing.F) {
 		"VAR q Heap[Int]᛬push(q᛫ 2)᛬print(top(q))", "FUNC h(a []Heap[String]᛫ b Heap[Float]) [][]Heap[Int] { RETURN [[pop(a[0])]] }",
 		"VAR q Heap[Bool]", "VAR q Heap[Heap[Int]]",
 		"VAR s Set[Int]᛬add(s᛫ 2)᛬print(atLeast(s᛫ 1᛫ -1) + len(keys(s)))", "FUNC h(a []Set[String]᛫ b Set[Float]) [][]Set[Int] { delete(a[0]᛫ ᚛x᚜)᛬ RETURN [[copy(c)]] }",
-		"VAR s Set[Bool]", "VAR s Set[Set[Int]]", "VAR s Set[Heap[Int]]", "VAR s Set"} {
+		"VAR s Set[Bool]", "VAR s Set[Set[Int]]", "VAR s Set[Heap[Int]]", "VAR s Set",
+		"VAR m Map[Int][]Int᛬m[1] = [2]᛬m[1][0] = get(m᛫ 1᛫ [0])[0]᛬print(has(m᛫ 1))", "FUNC h(a []Map[String]Float᛫ b Map[Float]Set[Int]) [][]Map[Int]Bool { RETURN [[copy(c)]] }",
+		"VAR m Map[Bool]Int", "VAR m Map[Int]Map[Int]Int", "VAR m Map[Int][]Map[Int]Int", "VAR m Map[Int]", "VAR m Map[]Int", "VAR m Map"} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, src string) {

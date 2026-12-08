@@ -11,45 +11,73 @@ import "github.com/naki0227/rista/internal/ast"
 //	atLeast(s Set[K] ᛫ k K ᛫ none K) K, and above, atMost and below alike
 //
 // A set is not a sequence: it has no index and is not printed or compared;
-// keys(s) gives its keys in order.
+// keys(s) gives its keys in order. The functions of sets but add take maps
+// too (map.go).
 
-// The parameters and results of the functions of sets are written with
-// three types of their own, which stand for the set that the call takes and
-// its key type K. They are negative, so no real type is one of them.
+// The parameters and results of the functions of sets and maps are written
+// with types of their own, which stand for the set or map that the call
+// takes, its key type K and the value type V of a map. They are negative,
+// so no real type is one of them.
 const (
 	anySet     ast.Type = -1 - iota // any set; it decides K
 	setKeyType                      // K
 	setKeys                         // []K
+	anyOrdered                      // any set or map; it decides K (and V)
+	anyMap                          // any map; it decides K and V (map.go)
+	mapValType                      // V
 )
 
 var (
-	setOnly  = []ast.Type{anySet}
-	setKey   = []ast.Type{anySet, setKeyType}
-	setBound = []ast.Type{anySet, setKeyType, setKeyType}
+	setKey       = []ast.Type{anySet, setKeyType}
+	orderedOnly  = []ast.Type{anyOrdered}
+	orderedKey   = []ast.Type{anyOrdered, setKeyType}
+	orderedBound = []ast.Type{anyOrdered, setKeyType, setKeyType}
 )
 
 // setResult returns the result type of a predeclared function whose
-// result is r, for a call on a set of keys of type key.
-func setResult(r, key ast.Type) ast.Type {
+// result is r, for a call on a set or map of keys of type key and values
+// of type val.
+func setResult(r, key, val ast.Type) ast.Type {
 	switch r {
 	case setKeyType:
 		return key
 	case setKeys:
 		return ast.ArrayOf(key)
+	case mapValType:
+		return val
 	}
 	return r
 }
 
-// setHint points a call of a function of arrays or heaps on a set to the
-// function of sets that does the same.
-func setHint(name string, t ast.Type) string {
-	if !t.IsSet() {
+// collection returns what an argument of type t that stands for want
+// should have been, or "" if it is one.
+func collection(want, t ast.Type) string {
+	switch {
+	case want == anySet && !t.IsSet():
+		return "a set"
+	case want == anyMap && !t.IsMap():
+		return "a map"
+	case want == anyOrdered && !t.IsSet() && !t.IsMap():
+		return "a set or a map"
+	}
+	return ""
+}
+
+// orderedHint points a call of a function of arrays or heaps on a set or a
+// map, or of add on a map, to the function that does the same.
+func orderedHint(name string, t ast.Type) string {
+	m := t.IsMap()
+	if !t.IsSet() && !m {
 		return ""
 	}
-	switch name {
-	case "push":
+	switch {
+	case name == "push" && m, name == "add" && m:
+		return "; set a value with m[k] = v"
+	case name == "push":
 		return "; add a key with add(s᛫ k)"
-	case "pop", "top":
+	case (name == "pop" || name == "top") && m:
+		return "; read a key with first(m) or last(m)"
+	case name == "pop" || name == "top":
 		return "; read a key with first(s) or last(s)"
 	}
 	return ""

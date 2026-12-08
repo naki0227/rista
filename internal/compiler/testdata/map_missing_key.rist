@@ -1,0 +1,8 @@
+VAR m Map[Int][]Int᛬
+VAR e []Int᛬
+m[-4] = e᛬
+push(m[-4]᛫ 1)᛬
+print(m[-4])᛬
+print(get(m᛫ 5᛫ [0]))᛬
+print(len(m))᛬
+x := m[5]
