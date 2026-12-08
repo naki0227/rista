@@ -29,7 +29,7 @@ func TestStringErrors(t *testing.T) {
 		{"print(᚛a᚜ ᚛b᚜)", `1:11: unexpected string literal, expected ")"`},
 		{"print(᚛a᚜ + 1)", "1:11: operator + needs two Int, two Float or two String operands, got String and Int"},
 		{"print(1 + ᚛a᚜)", "1:9: operator + needs two Int, two Float or two String operands, got Int and String"},
-		{"print(᚛a᚜ < ᚛b᚜)", "1:11: operator < needs two Int or two Float operands, got String and String"},
+		{"print(᚛a᚜ < 1)", "1:11: operator < needs two Int, two Float or two String operands, got String and Int"},
 		{"print(᚛a᚜ * 2)", "1:11: operator * needs two Int or two Float operands, got String and Int"},
 		{"print(-᚛a᚜)", "1:7: operator - needs an Int or Float operand, got String"},
 		{"print(!᚛a᚜)", "1:7: operator ! needs a Bool operand, got String"},
@@ -53,8 +53,9 @@ func TestStringErrors(t *testing.T) {
 	}
 }
 
-// TestStringLimit: + may make at most limits.Strings bytes in one run, so
-// doubling a string or building one at every level of a recursion stops.
+// TestStringLimit: a run may make at most limits.Strings characters of
+// Strings, so doubling a string or building one at every level of a
+// recursion stops.
 func TestStringLimit(t *testing.T) {
 	for _, src := range []string{
 		"s := ᚛ab᚜᛬ FOR { s = s + s }",
@@ -64,7 +65,7 @@ func TestStringLimit(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := c.Run(); err == nil || !strings.Contains(err.Error(), "string limit exceeded (strings made by + total more than 16777216 bytes in one run)") {
+		if _, err := c.Run(); err == nil || !strings.Contains(err.Error(), "string limit exceeded (more than 16777216 characters of strings made in one run)") {
 			t.Errorf("%s: %v", src, err)
 		}
 	}

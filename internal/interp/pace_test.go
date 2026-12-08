@@ -22,6 +22,11 @@ func TestAllocationsCallThePacer(t *testing.T) {
 		{"fill", "print(1)", "a := fill(3᛫ 0)᛬ print(1)", ""},
 		{"fill with one array for each element", "a := fill(1᛫ [0])᛬ print(1)", "a := fill(2᛫ [0])᛬ print(1)", ""},
 		{"+ of Strings", "s := ᚛a᚜᛬ print(1)", "s := ᚛a᚜᛬ t := s + s᛬ print(1)", ""},
+		{"a part of a String", "s := ᚛abc᚜᛬ print(1)", "s := ᚛abc᚜᛬ t := slice(s᛫ 0᛫ 2)᛬ print(1)", ""},
+		{"join", "a := [᚛a᚜᛫ ᚛b᚜]᛬ print(1)", "a := [᚛a᚜᛫ ᚛b᚜]᛬ t := join(a᛫ ᚛᚜)᛬ print(1)", ""},
+		{"chars", "s := ᚛ab᚜᛬ print(1)", "s := ᚛ab᚜᛬ a := chars(s)᛬ print(1)", ""},
+		{"toString", "print(1)", "t := toString(12)᛬ print(1)", ""},
+		{"toFixed", "print(1)", "t := toFixed(1.5᛫ 2)᛬ print(1)", ""},
 		{"readString", "print(1)", "readString()᛬ print(1)", "word"},
 		{"readLine", "print(1)", "readLine()᛬ print(1)", "a line"},
 	} {

@@ -1,0 +1,3 @@
+x := 2.0᛬
+print(toFixed(x ᛫ 100))᛬
+print(toFixed(x ᛫ 101))

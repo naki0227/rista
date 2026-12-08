@@ -28,6 +28,7 @@
             <option value="arrays">配列</option>
             <option value="float">小数（Float）</option>
             <option value="builtins">並べ替え・ビット演算</option>
+            <option value="strings">文字列の添字と関数</option>
             <option value="functions">関数と再帰</option>
           </select>
         </label>
@@ -50,7 +51,7 @@ print(len(᚛ᚱᛁᛊᛏᚨ᚜))</textarea>
         </div>
       </form>
       <div class="help">
-        <p>文は <code>᛬</code> で区切ります。<code>IF</code>・<code>FOR</code>・<code>FUNC</code> のブロックは <code>{ }</code> で囲みます。引数は <code>᛫</code> で区切ります。文字列は <code>᚛</code> と <code>᚜</code> で囲みます（<code>\n</code> で改行）。配列は <code>[1᛫ 2]</code>・<code>VAR a []Int</code>・<code>fill(n᛫ 0)</code> で作り、<code>a[i]</code> で読み書きします（代入すると同じ配列を共有、<code>copy(a)</code> で複製）。小数は <code>2.5</code>・<code>1e-9</code> と書き、Int との変換は <code>toFloat(n)</code>・<code>toInt(x)</code> で明示します。<code>min</code>・<code>max</code>・<code>abs</code>・<code>sort(a)</code> と、改行しない <code>write(v)</code> も使えます。ビット演算は <code>&amp;</code>・<code>|</code>・<code>^</code>・<code>~</code>・<code>&lt;&lt;</code>・<code>&gt;&gt;</code> です（比較より先に計算するので、<code>x &amp; 1 == 1</code> と書けます）。</p>
+        <p>文は <code>᛬</code> で区切ります。<code>IF</code>・<code>FOR</code>・<code>FUNC</code> のブロックは <code>{ }</code> で囲みます。引数は <code>᛫</code> で区切ります。文字列は <code>᚛</code> と <code>᚜</code> で囲みます（<code>\n</code> で改行）。配列は <code>[1᛫ 2]</code>・<code>VAR a []Int</code>・<code>fill(n᛫ 0)</code> で作り、<code>a[i]</code> で読み書きします（代入すると同じ配列を共有、<code>copy(a)</code> で複製）。小数は <code>2.5</code>・<code>1e-9</code> と書き、Int との変換は <code>toFloat(n)</code>・<code>toInt(x)</code> で明示します。<code>min</code>・<code>max</code>・<code>abs</code>・<code>sort(a)</code>・<code>reverse(a)</code> と、改行しない <code>write(v)</code> も使えます。文字列は <code>s[i]</code> で1文字（長さ1の文字列）を読み、<code>&lt;</code> などで比べられます（書き換えはできません）。<code>slice(s᛫ 1᛫ 3)</code>・<code>chars(s)</code>・<code>join(a᛫ sep)</code>・<code>ord(c)</code>・<code>chr(n)</code>・<code>toString(x)</code>・<code>toFixed(x᛫ 2)</code>・<code>toInt(s)</code>・<code>toFloat(s)</code> も使えます。ビット演算は <code>&amp;</code>・<code>|</code>・<code>^</code>・<code>~</code>・<code>&lt;&lt;</code>・<code>&gt;&gt;</code> です（比較より先に計算するので、<code>x &amp; 1 == 1</code> と書けます）。</p>
       </div>
     </section>
 

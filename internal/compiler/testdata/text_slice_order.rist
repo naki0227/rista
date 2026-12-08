@@ -1,0 +1,3 @@
+s := ᚛hello᚜᛬
+from := 3᛬
+print(slice(s ᛫ from ᛫ from - 1))

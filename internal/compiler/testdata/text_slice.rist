@@ -1,0 +1,4 @@
+s := ᚛hello᚜᛬
+print(slice(s ᛫ 1 ᛫ 5))᛬
+print(slice(s ᛫ 5 ᛫ 5) + ᚛|᚜)᛬
+print(slice(s ᛫ 2 ᛫ 6))

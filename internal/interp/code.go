@@ -50,15 +50,12 @@ const (
 	opFloatSub
 	opFloatMul
 	opFloatDiv
-	opConcat
 	opEq // Int, Bool and Float compare as stored (float.go)
 	opNe
 	opLt
 	opGt
 	opLe
 	opGe
-	opEqString
-	opNeString
 	opIndex    // pop i; replace the array x by x[i]
 	opSetIndex // pop v, i and the array x; x[i] = v
 
@@ -70,7 +67,6 @@ const (
 	opPrint      // pop a value of type a and print it as a line
 	opWrite      // the same without the line feed
 	opLen
-	opLenString
 	opPush
 	opPopArray
 	opCopy
@@ -87,6 +83,29 @@ const (
 	opAbs
 	opAbsFloat
 	opSort
+	opReverse
+
+	// Strings (ADR 0006, ADR 0012); they run in textOp.
+	opConcat
+	opEqString // the comparisons, in the order of opEq to opGe
+	opNeString
+	opLtString
+	opGtString
+	opLeString
+	opGeString
+	opIndexString // pop i; replace the String s by its character i
+	opLenString
+	opSlice
+	opChars
+	opJoin
+	opOrd
+	opChr
+	opToString // of a value of type a
+	opToFixed
+	opParseInt   // toInt of a String
+	opParseFloat // toFloat of a String
+
+	lastOp = opParseFloat
 )
 
 // effect is the number of values that op adds to the stack (negative when
@@ -99,15 +118,18 @@ func effect(op opcode) int32 {
 	case opCount, opInt, opConst, opLoad, opArray, opEmptyArray, opReadInt, opReadString, opReadLine, opReadFloat:
 		return 1
 	case opHalt, opJump, opIter, opReturn, opNoReturn, opNot, opNeg, opNegFloat, opBitNot, opAlloc,
-		opLen, opLenString, opPopArray, opCopy, opToFloat, opToInt, opSqrt, opAbs, opAbsFloat:
+		opLen, opPopArray, opCopy, opToFloat, opToInt, opSqrt, opAbs, opAbsFloat,
+		opLenString, opChars, opOrd, opChr, opToString, opParseInt, opParseFloat:
 		return 0
 	case opJumpFalse, opAnd, opOr, opReturnValue, opStore, opPop,
 		opAdd, opSub, opMul, opDiv, opRem, opBitAnd, opBitOr, opBitXor, opShl, opShr,
-		opFloatAdd, opFloatSub, opFloatMul, opFloatDiv, opConcat,
-		opEq, opNe, opLt, opGt, opLe, opGe, opEqString, opNeString, opIndex,
-		opAppend, opPrint, opWrite, opFill, opMin, opMax, opSort:
+		opFloatAdd, opFloatSub, opFloatMul, opFloatDiv,
+		opEq, opNe, opLt, opGt, opLe, opGe, opIndex,
+		opAppend, opPrint, opWrite, opFill, opMin, opMax, opSort, opReverse,
+		opConcat, opEqString, opNeString, opLtString, opGtString, opLeString, opGeString,
+		opIndexString, opJoin, opToFixed:
 		return -1
-	case opPush:
+	case opPush, opSlice:
 		return -2
 	case opSetIndex:
 		return -3

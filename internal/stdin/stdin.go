@@ -15,17 +15,39 @@ const NotIntMessage = "readInt: the input is not an integer (an optional sign an
 // RangeMessage is the diagnostic for an integer outside the Int range.
 const RangeMessage = "readInt: the input integer is outside the Int range"
 
-// ParseInt parses a word read by readInt: an optional + or - and one or
-// more decimal digits, within the signed 64-bit range. It returns the
-// diagnostic when the word is not such an integer.
+// Fault says why a word is not an Int.
+type Fault int
+
+const (
+	OK         Fault = iota
+	NotInt           // not an optional sign and decimal digits
+	OutOfRange       // outside the signed 64-bit range
+)
+
+// ParseInt parses a word read by readInt and returns the diagnostic when
+// the word is not an integer in the Int range.
 func ParseInt(w string) (int64, string) {
+	n, fault := Scan(w)
+	switch fault {
+	case NotInt:
+		return 0, NotIntMessage
+	case OutOfRange:
+		return 0, RangeMessage
+	}
+	return n, ""
+}
+
+// Scan parses an integer: an optional + or - and one or more decimal
+// digits, within the signed 64-bit range. readInt and toInt of a String
+// share it.
+func Scan(w string) (int64, Fault) {
 	i, neg := 0, false
 	if len(w) > 0 && (w[0] == '+' || w[0] == '-') {
 		neg = w[0] == '-'
 		i = 1
 	}
 	if i == len(w) {
-		return 0, NotIntMessage
+		return 0, NotInt
 	}
 	// Accumulate as a negative number, whose range is one larger.
 	var n int64
@@ -33,19 +55,19 @@ func ParseInt(w string) (int64, string) {
 	for ; i < len(w); i++ {
 		c := w[i]
 		if c < '0' || c > '9' {
-			return 0, NotIntMessage
+			return 0, NotInt
 		}
 		d := int64(c - '0')
 		if n < (min+d)/10 {
-			return 0, RangeMessage
+			return 0, OutOfRange
 		}
 		n = n*10 - d
 	}
 	if !neg {
 		if n == min {
-			return 0, RangeMessage
+			return 0, OutOfRange
 		}
 		n = -n
 	}
-	return n, ""
+	return n, OK
 }

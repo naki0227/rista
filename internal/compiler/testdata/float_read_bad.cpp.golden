@@ -150,8 +150,7 @@ std::string rista_read_word(const char* pos, const char* fn) {
     return in.src.substr(start, in.off - start);
 }
 
-double rista_read_float(const char* pos) {
-    const std::string w = rista_read_word(pos, "readFloat");
+int rista_scan_float(const std::string& w, double& out) {
     std::size_t i = 0;
     const auto digits = [&]() {
         const std::size_t start = i;
@@ -176,13 +175,19 @@ double rista_read_float(const char* pos) {
         ok = digits();
     }
     if (!ok || i != w.size()) {
-        rista_input_error(pos, "readFloat: the input is not a number (an optional sign, digits, an optional fraction and exponent)");
+        return 1;
     }
     const std::size_t from = w[0] == '+' ? 1 : 0;
+    const std::from_chars_result r = std::from_chars(w.data() + from, w.data() + w.size(), out, std::chars_format::general);
+    return r.ec != std::errc() || r.ptr != w.data() + w.size() ? 2 : 0;
+}
+
+double rista_read_float(const char* pos) {
+    const std::string w = rista_read_word(pos, "readFloat");
     double v = 0;
-    const std::from_chars_result r = std::from_chars(w.data() + from, w.data() + w.size(), v, std::chars_format::general);
-    if (r.ec != std::errc() || r.ptr != w.data() + w.size()) {
-        rista_input_error(pos, "readFloat: the input number is outside the Float range");
+    const int fault = rista_scan_float(w, v);
+    if (fault != 0) {
+        rista_input_error(pos, fault == 1 ? "readFloat: the input is not a number (an optional sign, digits, an optional fraction and exponent)" : "readFloat: the input number is outside the Float range");
     }
     return v;
 }

@@ -2,12 +2,12 @@ package interp
 
 import (
 	"math"
-	"unicode/utf8"
 
 	"github.com/naki0227/rista/internal/arrays"
 	"github.com/naki0227/rista/internal/ast"
 	"github.com/naki0227/rista/internal/floats"
 	"github.com/naki0227/rista/internal/intops"
+	"github.com/naki0227/rista/internal/text"
 )
 
 // builtin runs the instructions that run leaves out: making arrays,
@@ -34,8 +34,6 @@ func (m *machine) builtin(in instr) string {
 		return m.output(ast.Type(in.a), s[sp-1], in.op == opPrint)
 	case opLen:
 		s[sp-1] = value{i: int64(s[sp-1].a.len())}
-	case opLenString:
-		s[sp-1] = value{i: int64(utf8.RuneCountInString(s[sp-1].s.get()))}
 	case opPush:
 		m.sp = sp - 2
 		if msg := m.alloc(1 - arrayCost); msg != "" { // one more element, no new array
@@ -67,13 +65,13 @@ func (m *machine) builtin(in instr) string {
 	case opReadString:
 		m.pacer.Step()
 		w, msg := m.in.word("readString")
-		s[sp] = value{s: boxCopy(w)}
+		s[sp] = value{s: box(text.Encode(w))}
 		m.sp = sp + 1
 		return msg
 	case opReadLine:
 		m.pacer.Step()
 		l, msg := m.in.readLine()
-		s[sp] = value{s: boxCopy(l)}
+		s[sp] = value{s: box(text.Encode(l))}
 		m.sp = sp + 1
 		return msg
 	case opReadFloat:
@@ -116,6 +114,9 @@ func (m *machine) builtin(in instr) string {
 	case opSort:
 		m.sp = sp - 1
 		return m.sort(s[sp-1].a)
+	case opReverse:
+		m.sp = sp - 1
+		return m.reverse(s[sp-1].a)
 	default:
 		panic("interp: unknown instruction")
 	}

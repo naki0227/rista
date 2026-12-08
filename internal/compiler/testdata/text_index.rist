@@ -1,0 +1,5 @@
+s := ᚛ᚠᚢᚦ᚜᛬
+print(s[2])᛬
+i := 3᛬
+print(s[i])᛬
+print(᚛not reached᚜)

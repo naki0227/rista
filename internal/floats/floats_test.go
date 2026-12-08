@@ -2,6 +2,7 @@ package floats
 
 import (
 	"math"
+	"strconv"
 	"testing"
 )
 
@@ -82,5 +83,17 @@ func TestParse(t *testing.T) {
 		if v != tt.v || msg != tt.msg {
 			t.Errorf("Parse(%q) = %v, %q; want %v, %q", tt.in, v, msg, tt.v, tt.msg)
 		}
+	}
+}
+
+// TestFixedDigitsText: the generated C++ and the diagnostic spell the
+// largest number of digits of toFixed out; it must be the number that the
+// interpreter checks.
+func TestFixedDigitsText(t *testing.T) {
+	if n := strconv.Itoa(MaxFixedDigits); MaxFixedDigitsText != n {
+		t.Errorf("MaxFixedDigitsText = %q, want %q", MaxFixedDigitsText, n)
+	}
+	if want := "toFixed: the number of digits 101 is outside 0 to 100"; FixedMessage(101) != want {
+		t.Errorf("FixedMessage(101) = %q, want %q", FixedMessage(101), want)
 	}
 }

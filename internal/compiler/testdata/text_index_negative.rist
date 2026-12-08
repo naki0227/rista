@@ -1,0 +1,3 @@
+s := readLine()᛬
+print(len(s))᛬
+print(s[len(s) - 6])
