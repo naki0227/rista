@@ -120,6 +120,18 @@ For       = "FOR" [ Expr ] Block ;
 - `Heap` は型の名前、`top` は組み込みの名前になり、変数や関数の名前に使えない。
 - C++ では配列と同じ `rista_array<T>` に、`std::push_heap`・`std::pop_heap`（`std::greater<>`）で並べて持つ。同じ値どうしの並びはインタプリタと違いうるが、値が同じなので出力は変わらない。
 
+## 順序つきの集合（`Set`）
+
+[ADR 0015](../docs/adr/0015-collections.md)（提案。オーナーの確認待ち）。
+
+- 型 `Set[K]`（K は Int・Float・String だけ）。鍵は小さい順に並ぶ（Float は数の順、String はコードポイントの順）。`[]Set[Int]` のような配列は書ける。
+- `VAR s Set[Int]` は空の集合。配列と同じく参照: 代入・引数・戻り値は同じ集合を指し、`copy(s)`・`fill(n᛫ s)` は写す。
+- `add(s᛫ k)`（あれば何もしない）、`delete(s᛫ k)`（なければ何もしない）、`has(s᛫ k)`、`len(s)`、`keys(s)`（鍵を小さい順に並べた新しい配列）、`first(s)`・`last(s)`（最小・最大。空なら実行時エラー `the set is empty`）。
+- 境界: `atLeast(s᛫ k᛫ none)`・`above(s᛫ k᛫ none)`・`atMost(s᛫ k᛫ none)`・`below(s᛫ k᛫ none)` は、k 以上・k より大きい・k 以下・k より小さい鍵のうち k に最も近いもの。なければ `none`。C++ の `lower_bound`・`upper_bound` に当たる。
+- 書けないもの（型エラー）: `s[i]`、`==`・`!=`、`print`・`write`（`keys(s)` を案内する）、`sort`・`push`・`pop`・`top`。`Set[Bool]` などは構文エラー。
+- `Set` は型の名前、`add`・`has`・`delete`・`keys`・`first`・`last`・`atLeast`・`above`・`atMost`・`below` は組み込みの名前になり、変数や関数の名前に使えない。
+- C++ では `std::shared_ptr<std::set<K>>`（`rista_set_ptr<K>`）。
+
 ## 小数（`Float`）
 
 [ADR 0009](../docs/adr/0009-float.md)。64ビット（C++ の `double`）にすることはオーナーが決めた。細部は提案のまま。
@@ -161,10 +173,10 @@ Go インタプリタ（WASM 版・CLI の `run`）は、ページや端末が�
 | 上限 | 値 | 診断 |
 |---|---|---|
 | `FOR` の反復回数（実行全体の合計） | 1,000,000 | `iteration limit exceeded (more than 1000000 FOR iterations)`（`FOR` の位置） |
-| 関数の呼び出し回数（実行全体の合計。自分で定義した関数の呼び出しのほか、何も作らずに時間だけかかる操作も数える。`sort`・`reverse` は要素16個ごとに1回。String の比較（`sort` の中の比較も）は、読みうる 2,048 バイト（約 683 文字）ごとに1回。String のヒープの `push`・`pop` は、その中の比較が読みうるバイトを合わせて 2,048 バイトごとに1回。String の `toInt`・`toFloat` は 128 バイト（約 43 文字）ごとに1回。それより短い String は数えない） | 1,000,000 | `call limit exceeded (more than 1000000 function calls; sorting or reversing a long array and comparing long strings count as calls)`（呼び出し・演算子の位置） |
+| 関数の呼び出し回数（実行全体の合計。自分で定義した関数の呼び出しのほか、何も作らずに時間だけかかる操作も数える。`sort`・`reverse` は要素16個ごとに1回。String の比較（`sort` の中の比較も）は、読みうる 2,048 バイト（約 683 文字）ごとに1回。String のヒープの `push`・`pop` と、String の集合の操作は、その中の比較が読みうるバイトを合わせて 2,048 バイトごとに1回。String の `toInt`・`toFloat` は 128 バイト（約 43 文字）ごとに1回。それより短い String は数えない） | 1,000,000 | `call limit exceeded (more than 1000000 function calls; sorting or reversing a long array and comparing long strings count as calls)`（呼び出し・演算子の位置） |
 | 標準出力 | 1 MiB | `output limit exceeded (more than 1048576 bytes)`（`print` の位置） |
 | スタックの上の値（実行中の呼び出しが持つ引数・変数・計算途中の値と、呼び出し1つにつき1個の合計） | 1,000,000 | `stack limit exceeded (the calls in progress hold more than 1000000 values; recursion too deep)`（入りきらなかった呼び出しの位置） |
-| 作る配列の要素（実行全体の合計。`fill`・`push`・`copy`・リテラル・`VAR`。配列を1つ作るごとに、要素とは別に8と数える。ヒープも同じ: `VAR` で8、`push` で1、`copy` で要素数＋8） | 16,777,216 | `array limit exceeded (more than 16777216 elements made in one run)` |
+| 作る配列の要素（実行全体の合計。`fill`・`push`・`copy`・リテラル・`VAR`。配列を1つ作るごとに、要素とは別に8と数える。ヒープも同じ: `VAR` で8、`push` で1、`copy` で要素数＋8。集合は `VAR` で8、新しく入った鍵1つで2、`keys` で要素数＋8、`copy` で8＋鍵の数×2） | 16,777,216 | `array limit exceeded (more than 16777216 elements made in one run)` |
 | 作る String の文字数（実行全体の合計。`+`・`join`・`toString`・`toFixed`・`slice`。String を1つ作るごとに、文字数とは別に4と数える。`join` は要素1つにつき1も数える。`s[i]`・`chr`、`slice` のうち何も作らない3つ（String 全体・空の部分・1文字）、標準入力から読んだ String は数えない） | 16,777,216 | `string limit exceeded (more than 16777216 characters of strings made in one run)`（作った演算子・呼び出しの位置） |
 
 スタックの上限は再帰の深さの上限でもある。深さは、呼び出し1つがスタックに置く値の数で決まる。実測では、引数1個の関数が自分を呼ぶだけ（`RETURN f(n - 1)`）なら 499,997 段、`RETURN n + f(n - 1)` の形で 333,331 段、引数4個・変数3個の深さ優先探索で 111,110 段まで動く。終わらない再帰は、呼び出し回数の上限より先に必ずこの上限で止まる。インタプリタは、実行中の呼び出しを自前のスタックに置き、TinyGo やブラウザのスタックを使わない。そのため、再帰の形（引数の中の呼び出し、ブロックや `FOR` の中の呼び出し）によって深さが変わることはない。値は使うメモリで決めた（上限まで使うと 16 MB。値1個は 16 バイトで、[ADR 0013](../docs/adr/0013-string-values.md) までは 24 バイトだった）。経緯と実測は [ADR 0011](../docs/adr/0011-stack-machine.md) にある。2026-12-07 より前は「評価中のブロック・式の入れ子 1,200」が上限で、単純な再帰で約 400 段までだった。
