@@ -1,0 +1,37 @@
+FUNC prefixSums(xs []Int) []Int {
+    sums := fill(len(xs) + 1᛫ 0)᛬
+    VAR i Int᛬
+    FOR i < len(xs) {
+        sums[i + 1] = sums[i] + xs[i]᛬
+        i = i + 1᛬
+    }
+    RETURN sums᛬
+}
+scores := [70᛫ 85᛫ 62᛫ 91᛫ 78]᛬
+sums := prefixSums(scores)᛬
+print(sums)᛬
+print(sums[4] - sums[1])᛬
+sorted := copy(scores)᛬
+sort(sorted)᛬
+print(sorted)᛬
+print(scores)᛬
+print(max(sorted[0]᛫ 65))᛬
+VAR best []Int᛬
+push(best᛫ pop(sorted))᛬
+push(best᛫ pop(sorted))᛬
+print(best)᛬
+print(len(sorted))᛬
+grid := fill(3᛫ fill(4᛫ 0))᛬
+VAR r Int᛬
+FOR r < 3 {
+    VAR c Int᛬
+    FOR c < 4 {
+        grid[r][c] = r * 4 + c᛬
+        c = c + 1᛬
+    }
+    r = r + 1᛬
+}
+print(grid[2])᛬
+alias := grid[1]᛬
+alias[0] = -1᛬
+print(grid[1])᛬

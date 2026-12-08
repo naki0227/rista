@@ -15,7 +15,11 @@ import (
 
 // circleLayout places the items of tree evenly on circles, as the page
 // does, so that LowerDiagram reads them back in order. A child circle's
-// radius is a tenth of its parent's.
+// radius is at most a tenth of its parent's, and smaller when the circle
+// has many items: two children next to each other, 0.55r from the centre
+// and 360/(k+1) degrees apart, are 1.1r·sin(π/(k+1)) apart, which must stay
+// above (r1+r2)(1+RadiusTolerance). With 0.4r·sin(π/(k+1)) that holds for
+// any k (at k = 14 a tenth no longer did).
 func circleLayout(tree *spatial.Tree) spatial.Diagram {
 	var d spatial.Diagram
 	n := 0
@@ -25,12 +29,13 @@ func circleLayout(tree *spatial.Tree) spatial.Diagram {
 		id := "c" + string(rune('a'+n/26)) + string(rune('a'+n%26))
 		c := spatial.Circle{ID: id, Label: t.Label, Center: spatial.Point{X: cx, Y: cy}, Radius: r, Start: spatial.Point{X: cx, Y: cy - r}}
 		k := len(t.Items)
+		child := r * math.Min(0.1, 0.4*math.Sin(math.Pi/float64(k+1)))
 		var later []func()
 		for i, it := range t.Items {
 			a := (float64(i+1)*360/float64(k+1) - 90) * math.Pi / 180
 			if it.Child != nil {
 				ch, x, y := it.Child, cx+0.55*r*math.Cos(a), cy+0.55*r*math.Sin(a)
-				later = append(later, func() { place(ch, x, y, r*0.1) })
+				later = append(later, func() { place(ch, x, y, child) })
 				continue
 			}
 			c.Segments = append(c.Segments, spatial.Segment{ID: id + "-" + string(rune('a'+i)), At: spatial.Point{X: cx + r*math.Cos(a), Y: cy + r*math.Sin(a)}, Text: it.Text})

@@ -1,0 +1,48 @@
+n := readInt()᛬
+m := readInt()᛬
+VAR none []Int᛬
+to := fill(n᛫ none)᛬
+cost := fill(n᛫ none)᛬
+VAR i Int᛬
+FOR i < m {
+    a := readInt()᛬
+    b := readInt()᛬
+    c := readInt()᛬
+    push(to[a]᛫ b)᛬
+    push(cost[a]᛫ c)᛬
+    push(to[b]᛫ a)᛬
+    push(cost[b]᛫ c)᛬
+    i = i + 1᛬
+}
+inf := 9223372036854775807᛬
+dist := fill(n᛫ inf)᛬
+dist[0] = 0᛬
+VAR q Heap[Int]᛬
+push(q᛫ 0)᛬
+FOR len(q) > 0 {
+    x := pop(q)᛬
+    d := x / n᛬
+    v := x % n᛬
+    IF d > dist[v] {
+        CONTINUE᛬
+    }
+    VAR e Int᛬
+    FOR e < len(to[v]) {
+        w := to[v][e]᛬
+        nd := d + cost[v][e]᛬
+        IF nd < dist[w] {
+            dist[w] = nd᛬
+            push(q᛫ nd * n + w)᛬
+        }
+        e = e + 1᛬
+    }
+}
+i = 0᛬
+FOR i < n {
+    IF dist[i] == inf {
+        print(toString(i) + ᚛: unreachable᚜)᛬
+    } ELSE {
+        print(toString(i) + ᚛: ᚜ + toString(dist[i]))᛬
+    }
+    i = i + 1᛬
+}

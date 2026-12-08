@@ -86,7 +86,10 @@ func TestSourceLimit(t *testing.T) {
 	}
 }
 
-// TestExamples keeps examples/*.rist canonically formatted and runnable.
+// TestExamples keeps examples/*.rist canonically formatted and runnable:
+// each prints examples/<name>.out when examples/<name>.in, if there is one,
+// is its standard input, and writes nothing to standard error. Every .out
+// and .in belongs to an example.
 func TestExamples(t *testing.T) {
 	paths, err := filepath.Glob("../../examples/*.rist")
 	if err != nil || len(paths) == 0 {
@@ -100,9 +103,30 @@ func TestExamples(t *testing.T) {
 		if code, out, errOut := call(t, "", "fmt", path); code != 0 || out != string(src) {
 			t.Errorf("%s is not canonically formatted (%d %q)", path, code, errOut)
 		}
-		input, _ := os.ReadFile(strings.TrimSuffix(path, ".rist") + ".in")
-		if code, _, errOut := call(t, string(input), "run", path); code != 0 {
-			t.Errorf("%s: %d %q", path, code, errOut)
+		base := strings.TrimSuffix(path, ".rist")
+		input, _ := os.ReadFile(base + ".in")
+		want, err := os.ReadFile(base + ".out")
+		if err != nil {
+			t.Errorf("%s: every example needs its expected output: %v", path, err)
+			continue
+		}
+		code, out, errOut := call(t, string(input), "run", path)
+		if code != 0 || errOut != "" {
+			t.Errorf("%s: exit %d, stderr %q, want exit 0 and no stderr", path, code, errOut)
+		}
+		if out != string(want) {
+			t.Errorf("%s: stdout differs from %s.out:\n%s", path, base, out)
+		}
+	}
+	for _, ext := range []string{"*.out", "*.in"} {
+		extra, err := filepath.Glob("../../examples/" + ext)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, path := range extra {
+			if _, err := os.Stat(strings.TrimSuffix(path, filepath.Ext(path)) + ".rist"); err != nil {
+				t.Errorf("%s has no matching .rist: %v", path, err)
+			}
 		}
 	}
 }

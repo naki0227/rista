@@ -13,9 +13,10 @@ import (
 const usage = `usage: rista run|check|fmt|cpp [-pack ID] FILE
        rista fmt [-pack ID] -to ID FILE
        rista packs
+       rista version
 FILE may be - for standard input. -pack names the language pack FILE is
 written in (default latin); fmt -to rewrites it in another pack. rista packs
-lists the packs.`
+lists the packs; rista version prints the version of this build.`
 
 // command is one parsed command line.
 type command struct {
@@ -39,9 +40,9 @@ func parseArgs(args []string, stderr io.Writer) (c command, ok bool) {
 	}
 	c.name = args[0]
 	switch c.name {
-	case "packs":
+	case "packs", "version":
 		if len(args) != 1 {
-			return fail("packs takes no arguments")
+			return fail("%s takes no arguments", c.name)
 		}
 		return c, true
 	case "run", "check", "fmt", "cpp":
