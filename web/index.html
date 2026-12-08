@@ -30,6 +30,9 @@
             <option value="builtins">並べ替え・ビット演算</option>
             <option value="strings">文字列の添字と関数</option>
             <option value="functions">関数と再帰</option>
+            <option value="heap">優先度つきキュー（ダイクストラ）</option>
+            <option value="set">順序つきの集合（Set）</option>
+            <option value="map">対応表で数える（Map）</option>
           </select>
         </label>
       </div>
@@ -51,7 +54,7 @@ print(len(᚛ᚱᛁᛊᛏᚨ᚜))</textarea>
         </div>
       </form>
       <div class="help">
-        <p>文は <code>᛬</code> で区切ります。<code>IF</code>・<code>FOR</code>・<code>FUNC</code> のブロックは <code>{ }</code> で囲みます。引数は <code>᛫</code> で区切ります。文字列は <code>᚛</code> と <code>᚜</code> で囲みます（<code>\n</code> で改行）。配列は <code>[1᛫ 2]</code>・<code>VAR a []Int</code>・<code>fill(n᛫ 0)</code> で作り、<code>a[i]</code> で読み書きします（代入すると同じ配列を共有、<code>copy(a)</code> で複製）。小数は <code>2.5</code>・<code>1e-9</code> と書き、Int との変換は <code>toFloat(n)</code>・<code>toInt(x)</code> で明示します。<code>min</code>・<code>max</code>・<code>abs</code>・<code>sort(a)</code>・<code>reverse(a)</code> と、改行しない <code>write(v)</code> も使えます。文字列は <code>s[i]</code> で1文字（長さ1の文字列）を読み、<code>&lt;</code> などで比べられます（書き換えはできません）。<code>slice(s᛫ 1᛫ 3)</code>・<code>chars(s)</code>・<code>join(a᛫ sep)</code>・<code>ord(c)</code>・<code>chr(n)</code>・<code>toString(x)</code>・<code>toFixed(x᛫ 2)</code>・<code>toInt(s)</code>・<code>toFloat(s)</code> も使えます。ビット演算は <code>&amp;</code>・<code>|</code>・<code>^</code>・<code>~</code>・<code>&lt;&lt;</code>・<code>&gt;&gt;</code> です（比較より先に計算するので、<code>x &amp; 1 == 1</code> と書けます）。</p>
+        <p>文は <code>᛬</code> で区切ります。<code>IF</code>・<code>FOR</code>・<code>FUNC</code> のブロックは <code>{ }</code> で囲みます。引数は <code>᛫</code> で区切ります。文字列は <code>᚛</code> と <code>᚜</code> で囲みます（<code>\n</code> で改行）。配列は <code>[1᛫ 2]</code>・<code>VAR a []Int</code>・<code>fill(n᛫ 0)</code> で作り、<code>a[i]</code> で読み書きします（代入すると同じ配列を共有、<code>copy(a)</code> で複製）。小数は <code>2.5</code>・<code>1e-9</code> と書き、Int との変換は <code>toFloat(n)</code>・<code>toInt(x)</code> で明示します。<code>min</code>・<code>max</code>・<code>abs</code>・<code>sort(a)</code>・<code>reverse(a)</code> と、改行しない <code>write(v)</code> も使えます。文字列は <code>s[i]</code> で1文字（長さ1の文字列）を読み、<code>&lt;</code> などで比べられます（書き換えはできません）。<code>slice(s᛫ 1᛫ 3)</code>・<code>chars(s)</code>・<code>join(a᛫ sep)</code>・<code>ord(c)</code>・<code>chr(n)</code>・<code>toString(x)</code>・<code>toFixed(x᛫ 2)</code>・<code>toInt(s)</code>・<code>toFloat(s)</code> も使えます。ビット演算は <code>&amp;</code>・<code>|</code>・<code>^</code>・<code>~</code>・<code>&lt;&lt;</code>・<code>&gt;&gt;</code> です（比較より先に計算するので、<code>x &amp; 1 == 1</code> と書けます）。<code>VAR q Heap[Int]</code> は小さい順に取り出すキューで、<code>push(q᛫ x)</code>・<code>pop(q)</code>・<code>top(q)</code> を使います。<code>VAR s Set[Int]</code> は重複のない小さい順の集合で、<code>add</code>・<code>has</code>・<code>delete</code>・<code>keys(s)</code>・<code>first(s)</code>・<code>last(s)</code> と、x 以上で最小の鍵を返す <code>atLeast(s᛫ x᛫ none)</code>（なければ none。<code>above</code>・<code>atMost</code>・<code>below</code> も）を使います。<code>VAR m Map[String]Int</code> は鍵の小さい順の対応表で、<code>m[k] = v</code> で入れ、<code>m[k]</code> で読みます（ない鍵はエラー。<code>get(m᛫ k᛫ 0)</code> はなければ 0）。どれも配列と同じく、代入すると同じものを共有します。</p>
       </div>
     </section>
 
