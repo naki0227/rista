@@ -47,7 +47,7 @@ go version && tinygo version && node --version
 sh tools/check.sh
 ```
 
-中身は [CONTRIBUTING.md の Checks](../CONTRIBUTING.md#checks) に一覧がある。要点: `gofmt`・`go vet`・`go test ./...`・`go build ./...`、ビルドタグ `ristadebug` のテストと race、`GOOS=js GOARCH=wasm go vet`、TinyGo の WASM 上のテスト（`./internal/pace` とデバッガの一部）、ページのスクリプトの検査、2つの WASM のビルドと同じ入力での一致、辞書、魔法陣の変換の不変性、Playwright があればブラウザでの確認。最初の失敗で 0 以外で終わる。
+中身は [CONTRIBUTING.md の Checks](../CONTRIBUTING.md#checks) に一覧がある。要点: `gofmt`・`go vet`・`go test ./...`・`go build ./...`、ビルドタグ `ristadebug` のテストと race、`GOOS=js GOARCH=wasm go vet`、TinyGo の WASM 上のテスト（`./internal/pace` とデバッガの一部）、ページのスクリプトの検査、2つの WASM のビルドと同じ入力での一致（重い実行の後に WASM を作り直すこと、[ADR 0021](adr/0021-page-wasm-reinstantiation.md)、を含む）、辞書、魔法陣の変換の不変性、Playwright があればブラウザでの確認。最初の失敗で 0 以外で終わる。
 
 実測: 2026-12-08 13:54:13 UTC から終了コード 0 で 140 秒、14:10:07 UTC から最終の状態で 117 秒。Playwright があったのでブラウザの確認も実行された（`{"browser":".../dist","chromium":"158.0.8127.88",...}` の行）。無い環境では `browser check: skipped (no playwright)` と出る。これは成功ではなく「実行していない」。
 
@@ -66,7 +66,7 @@ CXX=clang++ sh scripts/check-cpp.sh
 CXX=clang++ RISTA_CPP_DIFF=200 RISTA_CPP_DIFF_SEED=100000 go test -run 'TestCPP(Float|Builtin|Text|Heap|Set|Map|MapRef)?Differential' -v ./internal/compiler
 ```
 
-`check-cpp.sh` は `internal/compiler/testdata/*.cpp.golden` を `-std=c++20 -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-sanitize-recover=all` でコンパイルし、`.in` を標準入力にして実行し、`.out`・`.err`・終了コードが Go のインタプリタと同じか確かめる。`RISTA_CPP_DIFF` は乱数で作るプログラムの数（未設定なら差分テストは skip）、`RISTA_CPP_DIFF_SEED` は最初の種。`CXX` はコンパイラ（既定は `c++`）。
+`check-cpp.sh` は `internal/compiler/testdata/*.cpp.golden` を `-std=c++20 -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-sanitize-recover=all` でコンパイルし、`.in` を標準入力にして実行し、`.out`・`.err`・終了コードが Go のインタプリタと同じか確かめる。続けて `cmd/rista` を `go build` し、`examples/*.rist` の生成 C++（`rista cpp`）を同じフラグでコンパイルし、`<name>.in` を標準入力にして実行し、標準出力が `examples/<name>.out` と同じで、標準エラーが空、終了コードが 0 か確かめる（`go` が要る。例 10 個の分で g++ 約 +9 秒、clang++ 約 +6 秒）。`RISTA_CPP_DIFF` は乱数で作るプログラムの数（未設定なら差分テストは skip）、`RISTA_CPP_DIFF_SEED` は最初の種。`CXX` はコンパイラ（既定は `c++`）。
 
 ## 2つの WASM
 
