@@ -41,6 +41,9 @@ func debugPrograms(t *testing.T) []struct{ name, src, input string } {
 	for i, b := range balancePrograms {
 		ps = append(ps, struct{ name, src, input string }{fmt.Sprint("balance ", i), b.src, b.input})
 	}
+	for _, p := range appendPrograms {
+		ps = append(ps, struct{ name, src, input string }{"append: " + p.name, p.src, p.input})
+	}
 	for _, p := range [][2]string{
 		{"index error in a loop", "a := [1᛫ 2᛫ 3]᛬ i := 0᛬ FOR { print(a[i])᛬ i = i + 1 }"},
 		{"readInt without input", "print(1)᛬ print(readInt())"},
@@ -152,6 +155,7 @@ func TestDebugLimitsMidStep(t *testing.T) {
 		{"stack", "FUNC f(n Int) Int { IF n == 0 { RETURN 0 } RETURN 1 + f(n - 1) }᛬ print(f(30))", "stack limit"},
 		{"output", "i := 0᛬ FOR i < 20 { print(i)᛬ i = i + 1 }", "output limit"},
 		{"strings", "s := ᚛ab᚜᛬ FOR { s = s + s᛬ print(len(s)) }", "string limit"},
+		{"appends", "VAR s String᛬ FOR { s = s + ᚛ab᚜ + ᚛c᚜᛬ print(len(s)) }", "string limit"},
 		{"elements", "VAR a []Int᛬ i := 0᛬ FOR i < 30 { push(a᛫ i)᛬ i = i + 1᛬ b := copy(a)᛬ print(len(b)) }", "array limit"},
 		{"top level frame", "x := 1᛬ y := x + 2 * 3᛬ print(y)", ""},
 	} {
@@ -201,6 +205,7 @@ func TestDebugRestartDeterminism(t *testing.T) {
 		balancePrograms[9].src, balancePrograms[10].src,
 		"FUNC fib(n Int) Int { IF n < 2 { RETURN n } RETURN fib(n - 1) + fib(n - 2) }᛬ VAR m Map[Int]Int᛬ i := 0᛬ FOR i < 6 { m[i] = fib(i)᛬ i = i + 1 }᛬ print(len(m))",
 		"a := [1᛫ 2᛫ 3]᛬ i := 0᛬ FOR { print(a[i])᛬ i = i + 1 }",
+		appendPrograms[4].src, appendPrograms[6].src,
 	} {
 		prog, info := load(t, src)
 		s, _ := Debug(prog, info, "", DefaultLimits)

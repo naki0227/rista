@@ -26,11 +26,12 @@ CGO_ENABLED=1 go test -timeout 5m -race -tags ristadebug ./internal/interp/...
 GOOS=js GOARCH=wasm go vet ./...
 GOOS=js GOARCH=wasm go vet -tags ristadebug ./...
 # The pacer of the TinyGo build (ADR 0014) is tested in the runtime that it is for; so are the
-# sessions of the step debugger, which restart its count at every Step (ADR 0018). The tests that
-# read the examples cannot run there: the WASM has no files.
+# sessions of the step debugger, which restart its count at every Step (ADR 0018), and the in-place
+# append to a String, which writes through unsafe (ADR 0022). The tests that read the examples
+# cannot run there: the WASM has no files.
 tinygo test -target wasm -opt z -stack-size 2MB ./internal/pace
 tinygo test -target wasm -opt z -stack-size 2MB -tags ristadebug \
-    -run 'TestDebugPausesDoNotPace|TestDebugStepAfterDone|TestDebugFramesDepth|TestDebugScopes|TestDebugStackInvariant|TestDebugLimitsMidStep|TestDebugRestartDeterminism|TestDebugTraceGolden|TestShow' \
+    -run 'TestDebugPausesDoNotPace|TestDebugStepAfterDone|TestDebugFramesDepth|TestDebugScopes|TestDebugStackInvariant|TestDebugLimitsMidStep|TestDebugRestartDeterminism|TestDebugTraceGolden|TestShow|TestAppend|TestDebugAppend' \
     ./internal/interp
 
 sh -n scripts/build-wasm.sh

@@ -154,6 +154,15 @@ func (m *machine) run() error {
 			stack[base+int(in.a)] = stack[sp]
 		case opPop:
 			sp--
+		case opLoadShare:
+			stack[sp] = share(&stack[base+int(in.a)])
+			sp++
+		case opAppendLoad:
+			stack[sp] = appendLoad(stack[base+int(in.a)])
+			sp++
+		case opAppendStore:
+			sp--
+			stack[base+int(in.a)] = appendStore(stack[sp])
 
 		case opNot:
 			stack[sp-1].i ^= 1

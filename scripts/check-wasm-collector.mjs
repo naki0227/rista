@@ -78,5 +78,17 @@ export async function checkCollector(loadRista, url, sep) {
     collectorMs.longChars = Math.round(runMs);
     assert.ok(runMs < 20000, `the characters of a long String took ${collectorMs.longChars} ms`);
   }
+  // Appending to a String in place (ADR 0022, internal/interp/append.go): a million appends of one
+  // character, then 15,000 short-lived arrays while the String of 3 MB is alive. Each append wrote
+  // the whole String again until the string limit stopped the run at 5,788 characters; it now
+  // writes after the end of the String and copies only when its buffer doubles. The run takes
+  // about a tenth of a second.
+  {
+    const source = `VAR i Int${sep} VAR s String${sep} FOR i < 500000 { s = s + \u169bx\u169c${sep} s = s + \u169by\u169c${sep} i = i + 1 }${sep} VAR k Int${sep} FOR k < 15000 { b := fill(1000\u16eb 0)${sep} k = k + 1 }${sep} print(len(s))${sep} print(s[0] + s[999999])`;
+    const { runMs, ...result } = (await loadRista(url)).run(source);
+    assert.deepEqual(result, { output: "1000000\nxy\n" }, "a million characters appended one at a time");
+    collectorMs.append = Math.round(runMs);
+    assert.ok(runMs < 4000, `a million appends took ${collectorMs.append} ms`);
+  }
   return collectorMs;
 }

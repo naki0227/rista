@@ -25,6 +25,7 @@ type compiler struct {
 	depth  int32            // intermediate values on the stack at this point
 	peak   int32            // and the most at any point
 	loops  []*loop          // enclosing FORs, innermost last
+	owners map[string]bool  // its String variables that it appends to (compile_append.go)
 
 	dbg *debugInfo // the tables of the step debugger, or nil (debug_tables.go)
 }
@@ -59,6 +60,7 @@ func compileWith(prog *ast.Program, info *check.Info, dbg *debugInfo) *program {
 	c.prog.funcs = make([]function, len(decls))
 
 	c.begin(0)
+	c.findOwners(prog.Stmts)
 	c.block(prog.Stmts)
 	c.emit(opHalt, 0, ast.Pos{})
 	c.prog.main = function{locals: c.locals, frame: c.locals + c.peak}
@@ -75,6 +77,7 @@ func compileWith(prog *ast.Program, info *check.Info, dbg *debugInfo) *program {
 				c.dbg.declare(slot, entry, p.Name, p.Type)
 			}
 		}
+		c.findOwners(d.Body.Stmts)
 		c.block(d.Body.Stmts)
 		if d.Result == ast.Invalid {
 			c.emit(opReturn, c.fn, d.Pos)
@@ -187,6 +190,10 @@ func (c *compiler) stmt(s ast.Stmt) {
 		}
 		c.emit(opStore, slot, s.Pos)
 	case *ast.Assign:
+		if sums := c.appends(s); sums != nil {
+			c.appendTo(s, sums)
+			break
+		}
 		c.expr(s.Value)
 		c.emit(opStore, c.slot(s.Name), s.Pos)
 	case *ast.SetIndex:
@@ -202,7 +209,7 @@ func (c *compiler) stmt(s ast.Stmt) {
 		}
 		c.emit(op, 0, s.Target.Pos)
 	case *ast.Print:
-		c.expr(s.Value)
+		c.read(s.Value)
 		c.emit(opPrint, int32(c.info.Types[s.Value]), s.Pos)
 	case *ast.Block:
 		c.block(s.Stmts)

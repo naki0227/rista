@@ -1,0 +1,10 @@
+VAR s String᛬
+VAR i Int᛬
+FOR i < 3 {
+    s = s + toString(i)᛬
+    i = i + 1
+}
+print(s)᛬
+z := 0᛬
+s = s + ᚛x᚜ + toString(7 / z)᛬
+print(s)
