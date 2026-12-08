@@ -15,6 +15,7 @@ Rista aims to make magic circles executable programs, combining historical writi
 - [セキュリティ（脆弱性の報告）](SECURITY.md)
 - [版・互換性・リリース（提案）](docs/adr/0019-release-and-compatibility.md)
 - [開発ロードマップ](docs/roadmap.md)
+- [オーナーの判断待ちの問い（一覧）](docs/owner-decisions.md)
 
 ## 設計資料
 - [背景・先行研究・命名](docs/research-and-background.md)

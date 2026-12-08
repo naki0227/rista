@@ -1,5 +1,7 @@
 # Todo
 
+オーナーの判断待ちの問いの一覧: [docs/owner-decisions.md](docs/owner-decisions.md)
+
 | 状態 | 作業 | 完了条件 |
 |---|---|---|
 | 完了 | 構想・議論の要約 | 確定/候補/未決定を分離 |
