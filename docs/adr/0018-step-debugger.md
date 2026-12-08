@@ -1,0 +1,269 @@
+# ADR 0018 — ステップ実行のデバッガ（Phase 6）
+
+- 状態: 提案（2026-12-08。日時は作業環境の `date -u` から取得したもので、計測した時刻ではない）。**オーナーの確認待ち**。段階 0・1 を実装した（2026-12-08、ビルドタグ `ristadebug` の内側。主の TinyGo の WASM は 432,851 → 432,821 バイト。下の「段階 1 で実装したこと」）。段階 2 以降は未着手。下の「段階」の順に、1段ずつ別の PR にする。
+  - オーナーが決めていること: Phase 6 は「認識・デバッグ」。範囲は紙の写真・手書き認識、曖昧さの修正、ソース ID、ステップ実行、値の可視化。終了条件は「認識データセットと誤認識評価、誤った入力を黙って実行しない」（[roadmap.md](../roadmap.md)）。
+  - この ADR が提案すること: ステップ実行の単位、VM を止めて再開する方法、セッションの形、値の表示、WASM の分け方、試験、実装の段階。
+  - この ADR は決めないこと: WASM の大きさの予算、実行の再現性を言語の約束にするか、最初に対象にする表示（図か線形のコードか）、テキスト欄での強調、コレクションの表示順。下に「オーナーに決めてほしいこと」として挙げる。認識（写真・手書き）はこの ADR の範囲外。
+- 関連: [ADR 0003](0003-tinygo-wasm-distribution.md)（TinyGo の WASM）、[ADR 0005](0005-execution-limits.md)（実行の上限）、[ADR 0011](0011-stack-machine.md)（スタックマシン）、[ADR 0014](0014-collector-pacing.md)（回収のペース）、[ADR 0016](0016-language-packs.md)（言語パック。Q11 WASM の大きさ）、[ADR 0017](0017-spatial-editor.md)（空間エディタ）
+
+## 背景
+
+Phase 1〜3 で、線形のコードと魔法陣の両方を同じスタックマシンのコードに下ろして実行できる。実行は最後まで走るか誤りで止まるだけで、途中の位置や変数の値を見る手段はない。
+
+この ADR の前に、3つの試作を作って比べた（どれも取り込んでいない）。
+
+- **minimal**: 再開できる機械。`builtin` を通して止まる。
+- **trace-first**: 実行を記録し、記録を再生する。
+- **spatial**: 図を先にした ID と画面。
+
+### 今のコードの形（読み取った事実、HEAD 52259bc）
+
+- `block` は、どの文のあとでも `depth != 0` なら panic する（`internal/interp/compile.go:126`）。
+- `FuncDecl` はコードを出さない（`compile.go:195`）。
+- CONTINUE は `l.start` へ跳ぶ（`compile.go:190`）。
+- main の `function{}` は `entry` を持たない（`compile.go:52`）。暗黙の 0 なので、`fnAt(pc)` は最初の関数の `entry` より前の pc を main と見なす必要がある。`main.entry` を読んではいけない。
+- `run` の `default` は、`op >= opConcat` を `textOp` へ、それ以外を `builtin` へ送る（`vm.go:244-254`）。
+- `run` は毎回 `m.room(0, main.frame)` を呼び、最初にスタックの上限を確かめる（`vm.go:61-65`）。
+- 配列の注釈は「64 バイトのうち 60」（`array.go:20`）。
+- `Pacer.Start()` は回収の基準を戻すだけ（`pace_blocks.go:29`。`pace_other.go:6` では何もしない）。再開のたびに呼んでも安く、正しい。
+- `TestStackBalance` は `op <= lastOp` を回し（`vm_test.go:83`）、すべての命令が使われていることを求める。命令を足した試作は 2つともこれに落ちる。
+- `internal/interp` で `math/rand` を使うのは `heap_test.go` だけ。試験以外に時刻・乱数はない。
+- `web/app.mjs` はちょうど 220 行。
+- `data-id` を持つのは円の `<g>` だけ（`web/circle.mjs:85`）。区切りにはない。
+
+### 計測（試作から）
+
+- 実行ループの中に止まるための `case` を置くと、TinyGo/V8 で 15〜25% 遅い（minimal の計測）。trace-first の試作（`case opStep`）でも loop1M が 65 → 75 ms になった。
+- `builtin` を通して止まる形（minimal）は、ループの速さが変わらない（計測で同等）。
+- minimal を主の WASM に入れると TinyGo で +15,006 バイト、標準 Go で +43,944 バイト。
+- trace-first はビルドタグの外では主の WASM が +43 バイト、別の debug 用 WASM は TinyGo で約 +22,104 バイト。
+- spatial の段階 S1 は 0 バイト。
+- テキスト欄で強調するための木の位置は、TinyGo で +1.6 KB、標準 Go で +7 KB。
+- 再確認した試験: dbg-spatial の `TestExpCircleCodeEqualsLinear` と、dbg-minimal の `go test ./internal/interp -run Debug` は通る。
+
+### 前提の取り違え（試作の説明にあったもの）
+
+- ADR 0016・0017 はどちらも「提案、オーナーの確認待ち」。試作は「ADR 0017 の +0 の決まり」「ADR 0017 決定 1（幾何が正本）」を決まったこととして扱っていた。+15 KB は ADR 0016 の提案するレビューの目安（0016:127）で、認められた予算ではない。この ADR もそれらを決まりとしては扱わない。
+- trace-first は集まりの ID にポインタのアドレスを使うので、記録は再現しない。「2つのビルドで記録がバイト単位で一致する」は通し番号にするまで成り立たない。
+- 再開した `run` は `room` とスタックの上限の検査を飛ばし、`m.stack` を使い直す必要がある。そうしないとフレームが作り直される（minimal の試作は対処済み、説明は不足）。
+- IF・FOR の結果を「再開の位置が pc+1 なら TRUE」と読む案（spatial）は、文ごとに止まると成り立たない。次に止まる pc が then の範囲に入るかで判断する。then が空のときを試験する。
+
+## 決定（提案）
+
+### 1. ステップの単位は文
+
+- 文の先頭ごとに 1 回止まる。Block・FuncDecl・For そのものは止まる位置にしない。
+- FOR は毎回の繰り返しで `l.start` に止まる（CONTINUE もここへ来る）。
+- ステップオーバー・アウトは段階 4 で、フレームの深さから作る（Q2）。
+
+### 2. 止めるのは `builtin` を通して。実行ループは変えない
+
+- 新しい命令 `opStmt` を `opConcat` より下に置き、`builtin` へ送る。`run` の switch に case を足さない。
+- `opStmt` は残りの歩数を減らし、負になったら `m.pc` を保存して止めの印（内部の誤り）を返す。印は外に漏らさない。
+- 再開は `m.pc`・`m.base`・`m.sp` から。`base` は深さ 0 から計算し直す。再開では `room` とスタックの上限の検査を飛ばす。
+- 再開のたびに `pacer.Start()` を呼ぶ。
+- `opStmt` を出すのはデバッグでコンパイルしたときだけ。ふつうの実行のコードは変わらない。
+
+### 3. セッションは1つ。ハンドルを持たない
+
+- ページが持つセッションは同時に1つ。`setBreakpoints(handle, …)` のようなハンドルは使わない。
+- 止まり点はページの状態だけに、要素 ID を鍵にして持つ（Q7）。
+
+### 4. 戻るステップは「最初から k−1 歩」
+
+- 記録の形式を作らない。戻るときは、作り直したセッションで `Steps()−1` 歩進める。
+- これは実行の再現性に頼る。時刻・乱数・アドレスで変わる出力を言語に入れないことが前提になる（Q3）。
+- 遅すぎるときだけ、記録による巻き戻しを段階 5 で考える。集まりの ID は通し番号にする（アドレスは使わない）。
+
+### 5. ビルドタグと別の WASM
+
+- コアは `ristadebug` タグの内側に置く。タグの外では `const debugBuild = false` で、コンパイラが枝を消す。
+- ページは `dist/rista-debug.wasm` を必要になったときに読み込む。主の WASM の増分は +64 バイト以下を作業報告で確かめる（CI は大きさを出すだけ。予算は Q1・Q8 でオーナーが決める）。デバッグの WASM のメモリは、ページが捨てられる。
+- 主の WASM に入れるか、標準 Go の版にも同じ動きで入れるかはオーナーが決める（Q1）。
+
+### 6. 値は静的型で表示し、長さを抑える
+
+- `show(v, t, width)`: Int・Bool・Float・String は今の `scalar` を通す（String は `text.Decode`。`s.get()` は使わない）。
+- 配列は再帰し、幅を越えたら「…」で切る。
+- String の中の改行・`\`・`᚜` はリテラルと同じく `\n`・`\\`・`\᚜` と書く。リテラルに書けない制御文字（C0・DEL・C1）、行と段落の区切り（U+2028・2029）、双方向の制御文字は、`chr` で実行時には作れる。そのままでは画面の文が並べ替わったり折れたりし、`᚜` も区切りと見分けられないので、`\u{202E}` の形で見せる（Rista のエスケープではない）。エスケープは切るときも分けない（段階 1 のレビュー、2026-12-08）。
+- Heap・Set・Map は段階 1 では「(size n)」だけ。順に並べるのは段階 4（Q6）。
+- 変数は宣言の次の命令から、ブロックの終わりまで見せる。同じスロットを使う兄弟のブロックで古い名前を出さない。
+
+### 7. 図を先に
+
+- 止まる位置は `ast.Pos` で、魔法陣の実行では `Unit` が区切りの ID になる。線形のコードと図は同じコードに下りるので、魔法陣の版は追加の作業なしに動く。
+- 図での強調には区切りにも `data-id` を足す。どちらを最初の対象にするかは ADR 0017 決定 1 の扱いに従う（Q4）。
+
+## 段階（1段ずつ別の PR）
+
+### 段階 0 — 文書と試験のみ（WASM 0 バイト）
+
+- この ADR（提案）。
+- spatial のコード一致の試験を `zz_` から `internal/interp/circle_equiv_test.go` に移す（ホストのみ）。
+
+### 段階 1 — Go のコア（タグの内側。主の WASM は +64 バイト以下）
+
+新しいファイル:
+
+- `internal/interp/debug_on.go`（`//go:build ristadebug`、`const debugBuild = true`）と `debug_off.go`（`//go:build !ristadebug`、`false`）。
+- `internal/interp/debug_tables.go`（約 120 行）:
+  - `type debugInfo struct{ stmts []stmtStart; vars []debugVar; open []int }`。
+  - `stmtStart{pc int32; pos ast.Pos}`、`debugVar{fn, slot, from, to int32; name string; typ ast.Type}`。
+  - `open` は開いている添字のスタック。試作の O(n²) の `end` を置き換える。
+  - `fnAt(pc)`: `funcs[i].entry` の二分探索。最初の entry より前は main。
+- `internal/interp/debug.go`（約 150 行）: 下の `Session`。
+- `internal/interp/debug_show.go`（約 100 行）: 決定 6。
+- `internal/interp/debug_test.go`（`//go:build ristadebug`）。
+
+今のファイルの変更:
+
+- `code.go`: `opStmt` を `opConcat` より下に足し、スタックの増減の表には増減なしで載せる。
+- `compile.go`: `dbg *debugInfo` を足す。`stmt`（Block・FuncDecl・For を除く）と `loop`（`l.start`）で `if debugBuild && c.dbg != nil` のときだけ `opStmt a=here` を出す。`declare` に型を渡し、`from` = 格納 +1（引数は関数の入口）を記録する。`block` と関数の後始末で共有する `endScope(mark)` が `to` を決める。
+- `vm.go`: `run` は `m.pc`・`m.base`・`m.sp` から始める。再開（`m.stack != nil`）では `room` と上限の検査を飛ばす。`opHalt` が `m.done` を立てる。switch に case は足さない。
+- `interp.go`: 機械に `pc`・`base`・`steps`・`done`。
+- `builtin.go`: `case opStmt: if m.steps--; m.steps < 0 { m.steps, m.pc = 0, int(in.a); return pauseMsg }`。
+- `vm_test.go`: `TestStackBalance` で、`!debugBuild` のとき `opStmt` を除外する。タグの内側ではデバッグでコンパイルした釣り合いのプログラムを1つ通す。
+- `tools/check.sh`: `go vet -tags ristadebug ./...`、`go test -tags ristadebug ./internal/interp/...` と `-race`、TinyGo の主の WASM の大きさ（計画では基準から +64 バイト以下の検査。レビューで報告だけにした。下の「段階 1 で実装したこと」）。
+- 作業報告 `docs/work-logs/<日付>-debug-core.md`（両方のビルドの大きさ、node の時間 `dbg-time.mjs` の 7 回の最良）と `TODO.md`。
+
+API:
+
+```go
+func Debug(prog *ast.Program, info *check.Info, input string, l Limits) (*Session, error) // 最初の文の前で止まる。上限の誤りは Run と同じ
+func (s *Session) Step(n int)                 // pacer.Start() を呼び、文の先頭を n 個、または停止・誤りまで進める
+func (s *Session) Done() bool
+func (s *Session) Err() error                 // Run と同じ *RuntimeError。止めの印は漏れない
+func (s *Session) Output() string             // ここまでの出力すべて
+func (s *Session) Steps() int                 // 進めた文の数。最初からやり直す戻りに使う
+func (s *Session) Pos() ast.Pos               // 今の文の先頭。魔法陣では Unit = 区切りの ID
+func (s *Session) Frames(width, most int) []Frame // 内側の most 個と最上位。深い再帰でも重くしない
+func (s *Session) Depth() int                 // 進行中の呼び出しの数
+type Frame struct{ Func string; Pos ast.Pos; Vars []Var } // 呼び出し元の Pos は pos[callerPC-1]
+type Var struct{ Name, Type, Value string }
+```
+
+`internal/compiler` には薄い `(c *Compiled) Debug(input string)` を足す。
+
+試験（タグ `ristadebug`）:
+
+- `TestDebugMatchesRun`: `examples/*.rist` と VM の試験のプログラムすべてで、1 歩・7 歩・10,000 歩ずつ進めて、出力と誤りの文が `Run` と同じ。ループの途中の添字の誤り、入力なしの readInt を含む。
+- `TestDebugTraceGolden`: (pos, 関数, 変数) の並び。CONTINUE・BREAK のある FOR、IF / ELSE IF / ELSE、スロットを使い回す兄弟のブロック（古い名前が出ない）、自分の VAR の歩ではまだ見えない変数、関数の入口での引数、再帰（fib のすべてのフレームの `n`）。
+- `TestDebugLimitsMidStep`: 繰り返し・呼び出し・スタック・出力・要素の上限が、どの歩数でも同じ位置・同じ文で起きる。
+- `TestDebugStackInvariant`: どの停止でも `sp - locals(fnAt(pc)) == base`。フレームをたどると main に届く。
+- `TestDebugRestartDeterminism`: `Step(k)` を一度に呼ぶのと 1 歩を k 回、新しいセッションで k 歩が同じ。戻るステップの土台。
+- `TestDebugCircleEqualsLinear`: 線形のコードと `FromProgram` → 配置 → 下ろし で、pc の並びと値が同じ。違うのは `Unit` だけで、どの `Unit` も図にある。
+- `TestShow`: すべての型、-0、幅で切る長い String、空と入れ子の配列、Heap・Set・Map の大きさ。
+- 退行なし: タグなしの `go test ./...`、cppgen、主の TinyGo の WASM が +64 バイト以下（作業報告で比べる。CI では報告だけ）、ふつうの実行の node の時間が同等（作業報告に記録）。
+
+### 段階 1 で実装したこと（2026-12-08）
+
+作業報告は [2026-12-08-debug-core.md](../work-logs/2026-12-08-debug-core.md)。上の計画との違いと、その理由:
+
+- **再開の形**: 計画は「再開では `room` と上限の検査を飛ばす」だった。`run` の最初の数行の形を変えると、タグなしのビルドのベンチマークが 3〜10% 遅くなった（Go 1.27.4、5 つの形を試した。最良の値で Loop 456 → 490〜524 µs など）。そこで `run` の最初は元のまま残し、`m.paused` のときだけ `room` が今のスタックを返し、その後で `pc`・`base`・`sp` を戻す。上限の検査は再開のたびにもう一度通る（最初に通ったので必ず通る）。
+- **`base` は保存する**: 深さ 0 から計算し直さず、止まった命令の `base` をそのまま `m.base` に入れる。`TestDebugStackInvariant` で `sp − locals(fnAt(pc)) == base` を確かめる。
+- **`opStmt` の `a`** は止まる位置の表 `stmts` の添字（計画は pc）。`Pos()` が表を引くだけになる。`opStmt` 自身の `pos` は、次の命令の位置に書き換える。そうしないと、最上位の枠がスタックの上限を超えたときの誤り（`pos[0]` で報告する）が `Run` と違う位置になる（`TestDebugLimitsMidStep` の「top level frame」）。
+- **`opStmt` は `builtin` の `default` で扱う**（`case` を足さない）。`debugBuild` が false のビルドでは枝ごと消える。機械に `done` の欄は作らなかった（`run` の戻り値で分かる。`Session` には `done` がある）。
+- **`Debug` の戻り値**: セッションは必ず返す。誤りは、最初の文の前で実行が終わったとき（最上位の枠が上限を超えたとき）だけで、`Err()` と同じ。
+- **足した試験**: 計画の 7 つに加えて、`TestDebugPaces`（ペーサーを呼ぶ回数が `Run` と同じ）、`TestCircleCodeEqualsLinear`（段階 0、タグなし）、`internal/compiler` の `TestDebugMatchesRunGenerated`（乱数のプログラム 1,000 本のうち型の通る 491 本、1・3・10,000 歩ずつ）。
+- **大きさは報告だけ**: `tools/check.sh` は `dist/rista.wasm` の大きさを TinyGo・Go の版と一緒に出すだけで、落とさない。最初は 432,851 + 64 バイト以下を検査にしたが、レビューで外した: 予算はこの ADR が決めないこと（Q1・Q8）で、CI の検査が事実上それを決めてしまう。CI の Go は `1.27.x` でパッチ版が動き、その差や先にマージされたほかの PR で、コードを変えない PR まで落ちる。オーナーが予算を決めたら、マージ基点のビルドとの差を同じ仕事で比べる形を考える。
+- **段階 1 のレビューで足したこと**（2026-12-08）: `Step` は終わった後と 0 以下では何もしない（`TestDebugStepAfterDone`）。`Frames(width, most)` は内側の most 個と最上位だけを作り、`Depth()` が全体の数を返す（再帰の深さ 200,000 で 200,001 枠を作っていた。`TestDebugFramesDepth`）。String の表示のエスケープ（決定 6、`TestShow`）。レビューの乱数の試験を `TestDebugScopes` として取り込んだ（どの停止でも、呼び出し元も含めて、各枠の変数の名前がその行で見える名前とちょうど同じ。既定 100 本、`RISTA_DEBUG_SCOPES`）。TinyGo の WASM でペーサーを確かめる `TestDebugPausesDoNotPace`（止めている間に `runtime.GC()` を 2 回ずつ呼んでもヒープが増えない。`Step` から `pacer.Start()` を除くと 16 MB から 264 MB に増えて落ちる）を、ファイルを読まない試験と一緒に `tools/check.sh` で `tinygo test -tags ristadebug` で動かす。`GOOS=js` の `go vet -tags ristadebug` と、タグありの試験の `-timeout 5m`（止まらなくなる変異が 10 分待たずに落ちる）も足した。
+- **`Frames` の `v.fn == fn`** は、関数のコードの範囲が重ならないので無くても同じ動き（レビューの変異が生き残る）。範囲が重ならないことを前提にしないための守りとして残した。
+
+計測（2026-12-08、TinyGo 0.45.0、Go 1.27.4、Node 24.23.0）:
+
+| | 前（HEAD 52259bc） | 後 |
+|---|---|---|
+| `dist/rista.wasm`（TinyGo、タグなし） | 432,851 | 432,821（−30） |
+| 標準 Go の WASM（`-trimpath -buildvcs=false`、タグなし） | 3,057,334 | 3,057,459（+125） |
+| TinyGo、タグ `ristadebug`（入口はまだ無いので `Session` は入らない） | — | 437,245 |
+| `go test -bench`（7 回の最良、µs/op）Loop・Calls・Fib | 456・636・356 | 449・657・349 |
+| node `dbg-time.mjs`（7 回の最良を 3 回、その最良、ms）loop・calls・fib・arr | 66・94・40・132 | 65・92・40・130 |
+
+タグなしのビルドの出力は、例・乱数のプログラム 3,000 本・上限に当たるプログラム 7 本の計 3,013 本で、前の CLI と標準出力・標準誤差・終了コードがバイト単位で一致した。
+
+### 段階 2 — WASM の入口
+
+- `cmd/rista-wasm/debug.go`（タグ `ristadebug`）: `ristaDebugStart`・`ristaDebugStartCircle`・`ristaDebugStep`・`ristaDebugStop`。タグの外の stub。
+- `scripts/build-wasm.sh` が TinyGo と標準 Go の両方で `dist/rista-debug.wasm` を出す。
+- CI で主の WASM の増分を確かめ、node の検査で2つのビルドの歩みを（鍵を並べて）比べる。
+
+### 段階 3 — ページ（主の WASM 0 バイト）
+
+- `web/debug/session.mjs`: 遅延読み込み。「続ける」は 1 フレームに 10k 歩ずつ。
+- `web/debug/view.mjs`: 欄と、`data-id` による強調。
+- `web/debug/locate.mjs` と `parseAt`。`circle.mjs` の区切りに `data-id`。
+- `app.mjs` は 220 行の上限なので、つなぐだけ。
+- Playwright があるときブラウザの検査。
+
+### 段階 4 — コレクションとステップオーバー・アウト
+
+- Set・Map を順に歩く。Heap は格納順（並べるのはオーナーが望むときだけ）。ページ送り。
+- ステップオーバー・アウトをフレームの深さから。
+
+### 段階 5 — 任意。それぞれオーナーの判断のあと
+
+- 5a. テキスト欄で強調するための木の位置（TinyGo +1.6 KB、計測）。
+- 5b. `ast.Pos` に終わりの位置。
+- 5c. 最初からやり直す戻りが遅すぎるときの、記録による巻き戻し。
+- 5d. 認識の結果を確かめる関門（Phase 6 の認識側）。
+
+各 PR は AGENTS.md に従い `TODO.md` と作業報告を更新する。
+
+## 選択肢
+
+| | minimal（再開できる機械） | trace-first（記録して再生） | spatial（図を先に） | 合わせた案（提案） |
+|---|---|---|---|---|
+| 学ぶ人への有用さ | 前へ進むだけ。Heap・Set・Map は大きさだけ。線形のみ（6） | 巻き戻し、オーバー・アウト（8） | 空間の言語にもっとも合う（9） | minimal のコア + spatial の図 + 最初からの戻り |
+| WASM / TinyGo | 主に入れると +15,006 バイト（5） | タグの外 +43 バイト（9） | S1 は 0 バイト（9） | 主は +64 バイト以下、別の WASM |
+| 上限と決定性 | 保つ（9） | 決定性が新しい約束。アドレスで再現しない（7） | 8 | 再現性を問いとして明示（Q3） |
+| 試験のしやすさ | 8 | 8 | 9 | 段階 1 の試験 |
+| 少しずつ取り込めるか | 8 | 形式・JS の復号・2つ目の WASM・窓が一度に来る（5） | 8 | 段階 0〜5 |
+| 今のコードとの合い方 | ループは同等の速さ（9） | `run` の中の `case opStep` で 15〜25% 遅い（5） | コアの API を決めていない（7） | `builtin` を通す |
+| 未決定の仕様の尊重 | 7 | 6 | ADR 0017 を決まりとして扱う（5） | 提案を決まりとして扱わない |
+| 合計 /70 | 52 | 48 | 55 | — |
+
+止める場所の選択肢:
+
+| | `run` の switch に case | `builtin` を通す（提案） | 命令ごとに戻る |
+|---|---|---|---|
+| ループの速さ | 15〜25% 遅い（計測） | 同等（計測） | 大きく遅い（未計測） |
+| 欠点 | ふつうの実行も遅くなる | 止めの印を誤りの形で返すのは珍しい | 命令を足すたびに直す |
+
+## 欠点
+
+- 止めを内部の誤り（`pauseMsg`）で返すのは珍しい形で、外に漏れないことを試験で縛る必要がある。
+- 戻るステップは最初からやり直すので、長い実行では遅い。実行の再現性という新しい約束に頼る。
+- デバッグの WASM は別に読み込むので、初めて使うときに待ちと通信が増える。標準 Go の版にも入れると2つのビルドを保つ手間が増える。
+- 段階 1 では Heap・Set・Map は大きさしか見えない。
+- 文ごとに止まるので、式の途中は見えない。テキスト欄の範囲の強調は段階 5 まで無い。
+- `TestStackBalance` に、タグによる例外が入る。
+
+## 見直し条件
+
+- オーナーが下の判断をしたとき（この ADR を書き直す）。
+- ADR 0016 Q11・ADR 0017 決定 1・決定 5 の扱いが決まったとき。
+- 時刻・乱数・アドレスで変わる動きを言語に入れるとき（戻るステップを作り直す）。
+- 最初からやり直す戻りが、学習用の大きさのプログラムで遅いと分かったとき（段階 5c）。
+- `builtin` を通す形がループの速さに響くと分かったとき、または TinyGo の更新で case の費用が変わったとき。
+- 認識（写真・手書き）が ID の形を変えるとき。
+
+## オーナーに決めてほしいこと
+
+1. WASM の予算: デバッガを遅延読み込みの別 `rista-debug.wasm` にする（提案）か、主の WASM に入れるか。計測: trace-first は別の WASM で TinyGo 約 +22,104 バイト・主に +43 バイト。minimal を主に入れると TinyGo +15,006 バイト（標準 Go +43,944 バイト）。標準 Go のビルドにも同じ動きで入れるか。
+2. ステップの単位: 文で、FOR は毎回の繰り返しで見出しに止まる（提案）でよいか。ステップオーバー・アウトは段階 4 でよいか。
+3. 再現性: 実行の再現性（時刻・乱数・アドレスで変わる動きを持たない）を言語の約束にしてよいか。最初からの戻りと後の記録はこれに頼る。
+4. 最初の対象: 図の実行（区切りの ID、spatial の提案）か、線形のコードか、段階 2 から両方か。ADR 0017 決定 1（幾何が正本）を認めるかによる。
+5. テキスト欄の強調: 木の位置のための TinyGo +1.6 KB・標準 Go +7 KB を認めるか。範囲を強調するため `ast.Pos` に終わりの位置を足すか。
+6. コレクション: Heap は格納順か並べた順か。Set・Map の1ページの大きさ。配列に同一性のための int32 の通し番号を足してよいか（配列は今 64 バイトのうち 60 を使う）。
+7. 止まり点と通過回数: 止まり点をページの状態だけに要素 ID を鍵にして持つか。デバッグでは通過回数を許すか。
+8. 提案の受け入れ: ADR 0016 の +15 KB の目安と ADR 0017 決定 5（+0 バイト）を拘束力のある決まりにするか。試作はどれも提案を決まりとして扱っていた。
+
+## 確かめていないこと
+
+- ブラウザでの動き（段階 3 の画面はまだ無い）。
+- 最初からやり直す戻りが、大きいプログラムでどれくらい遅いか。
+- 段階 1 のコアの大きさと速さは測った（「段階 1 で実装したこと」）。デバッグ用の WASM の大きさと、ブラウザでの 1 歩・10,000 歩の速さは段階 2 まで分からない。
+- TinyGo のビルドでのデバッグの試験は、ファイルを読まないものだけを動かす（`tools/check.sh`）。例を読む試験は WASM にファイルが無いので動かない。
+- 命令ごとに戻る案の速さ。
+- 認識（写真・手書き）との ID の対応。
+- Private Vault は参照していない。
