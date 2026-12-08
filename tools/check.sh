@@ -20,6 +20,7 @@ sh -n scripts/check-cpp.sh
 node --check web/app.mjs && node --check web/examples.mjs
 node --check web/wasm.mjs
 node --check web/circle.mjs
+node --check web/geometry.mjs
 node --check web/layout.mjs
 node --check web/packs.mjs
 node --check web/dictionary.mjs
@@ -30,11 +31,14 @@ node --check scripts/check-wasm-collector.mjs
 node --check scripts/check-wasm-packs.mjs
 node --check scripts/check-dictionary.mjs
 node --check scripts/check-page-browser.mjs
+node --check scripts/check-circle-invariance.mjs
 
 sh scripts/build-wasm.sh
 sh scripts/build-wasm.sh go
 node scripts/check-wasm.mjs
 node scripts/check-dictionary.mjs dist dist-go
+# Moving, scaling and turning a drawn circle keeps its meaning; the page geometry agrees with Go (ADR 0017).
+node scripts/check-circle-invariance.mjs dist dist-go
 # The page in a browser needs Playwright and Chromium, which the repository does not install; without
 # them the check says it was skipped and never that it ran.
 if node -e "require('playwright')" >/dev/null 2>&1; then
@@ -68,5 +72,5 @@ grep -F '<a href="https://rista-wasm.enludus.com/">TinyGo 版を試す</a>' dist
 grep -qF '<form id="circle-program">' dist/index.html
 grep -qF '<form id="circle-program">' dist-go/index.html
 grep -qF '<svg id="circle-preview"' dist/index.html
-test -f dist/style.css && test -f dist/layout.mjs
+test -f dist/style.css && test -f dist/layout.mjs && test -f dist/geometry.mjs && test -f dist-go/geometry.mjs
 test -f dist/packs.mjs && test -f dist/dictionary.mjs && test -f dist-go/packs.mjs && test -f dist-go/dictionary.mjs

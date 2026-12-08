@@ -3,8 +3,8 @@
 // that internal/spatial checks: a child circle sits inside its parent's
 // anchor band and apart from its siblings, so lowering the result gives
 // back the same program.
+import { TOLERANCE } from "./geometry.mjs"; // spatial.RadiusTolerance
 
-const TOLERANCE = 0.15; // spatial.RadiusTolerance
 const CHILD_DISTANCE = 0.5; // child centre, as a fraction of the parent radius
 const SAFETY = 1.08;
 
