@@ -1,6 +1,6 @@
 # ADR 0016 — 言語パック（予約語の綴りを差し替える層）
 
-- 状態: 提案（2026-12-08。日時は作業環境から取得したもので、計測した時刻ではない）。段階 1・2 を実装した（下の「段階 1 で実装したこと」「段階 2 で実装したこと」）。**オーナーの確認待ち**。下の「段階」の順に、1段ずつ別の PR にする。
+- 状態: 提案（2026-12-08。日時は作業環境から取得したもので、計測した時刻ではない）。段階 1・2・3 を実装した（下の「段階 1 で実装したこと」「段階 2 で実装したこと」「段階 3 で実装したこと」）。**オーナーの確認待ち**。下の「段階」の順に、1段ずつ別の PR にする。
   - オーナーが決めていること: 言語パックは alphabet・vocabulary・etymology・orthography を持ち、意味トークン、現代アイスランド語、歴史語彙、原義、時代、音価、ルーン綴り、史料状態（attested/reconstructed/coined）、出典、採用状態を記録する。予約語と識別子の衝突、複数トークンの同形、禁止文字、逆変換の曖昧性を CI で検査する（[language-packs.md](../../specification/language-packs.md)）。`breyta` は VAR の候補、`binda` は束縛の候補。**正式な綴りは決まっていない。**
   - この ADR が提案すること: パックの仕組み（データの形、型と関数、字句解析と整形の変え方）、パック間の変換、衝突の検査、試験、実装の段階、語彙の候補とその出典の状態。
   - この ADR は決めないこと: 予約語の最終的な綴り。下の語彙はすべて**候補**として扱う。
@@ -35,7 +35,7 @@
 - TSV にした理由: 1行1項目で差分が読みやすく、依存が要らず、検査しやすい。JSON はレビューの差分が読みにくく、TOML・YAML は依存が増える。
 - 生成器 `tools/packgen` は `go generate` でホストだけで動く（`encoding/json` を使ってよい）。出すものは2つ。
   1. `internal/lexicon/zz_tables.go`: `meaning → form` だけ。`adopted` の行と、`draft` のパックでは `candidate` の行。由来などの付帯情報は WASM に入れない。
-  2. `web/packs/<id>.json`: 付帯情報をすべて入れた辞書。ページが必要なときに読み込む（段階 3。段階 1 ではまだ作らない）。
+  2. `<id>.json`: 付帯情報をすべて入れた辞書。ページが必要なときに読み込む。段階 3 で、リポジトリには置かず `scripts/build-wasm.sh` が `packgen -dict` で `dist/packs/` に作る形にした。
 - 生成物がレビューしたデータとずれないよう、試験（`TestTablesUpToDate`）がデータから表をメモリの中で作り直し、ファイルと比べる。CI の手順を足さずに、今の `go test` で走る。
 
 ### 3. 型と関数（`internal/lexicon`、依存なし）
@@ -117,7 +117,7 @@ func Translit(s string) string                     // ルーン → ラテン文
 
 - CLI（標準の `flag`）: `rista run|check|fmt|cpp [-pack ID] FILE`、`rista fmt [-pack ID] -to ID FILE`（変換）、`rista packs`。旗なしの動きは変えない。旗の誤りは終了コード 2。試験は `cmd/rista/packs_test.go`。`auto` は決定 6 の承認のあとに足す（それまでは知らないパックとして断る）。
 - WASM: 後で選択肢が増えても形が変わらないよう、位置の引数ではなく選択肢のオブジェクトにする。`ristaEvaluate(src, input, {pack})`・`ristaEvaluateCircle(circle, input, {pack})`（円の JSON に `pack` を持たせてもよい）・`ristaCircleTree(src, {pack})`、新しく `ristaConvert(src, from, to)`（`{text}` か `{error}`）と `ristaPacks()`。今の呼び方はそのまま動く。
-- ページ: エディタの横にパックの選択（試案には「試案」の印）。切り替えると、レイアウトが整え直されると知らせてから `ristaConvert` で変換する。円のラベルも選んだパックに従う。「辞書」の欄は `web/packs/<id>.json` から、綴り・意味・現代アイスランド語・歴史形（再建形は `*`）・原義・時代・史料状態・出典のリンクを出す。attested・reconstructed・coined は色と文字の両方で見分ける。
+- ページ: エディタの横にパックの選択（試案には「試案」の印）。切り替えると、レイアウトが整え直されると知らせてから `ristaConvert` で変換する。円のラベルも選んだパックに従う。「辞書」の欄は `dist/packs/<id>.json`（ビルドで `packs/<id>.tsv` から作る。「段階 3 で実装したもの」を参照）から、綴り・意味・現代アイスランド語・歴史形（再建形は `*`）・原義・時代・史料状態・出典を出す。出典がリンクになるのは、列全体が https の URL のときだけ（ASCII・パーセントエンコード・パスつき。それ以外の URL はデータの検査で止める）。いまの行の出典は URL ではないので、リンクはまだない。attested・reconstructed・coined は色と文字の両方で見分ける。
 - 後で: エディタと円の上のツールチップ（JS で辞書の JSON と突き合わせ、WASM は増えない）、現代語から祖語へさかのぼる学習の表示、数字のパック。
 
 ### 9. WASM の大きさ
@@ -304,7 +304,14 @@ Rista の中の衝突（CI で検査する）と、古ノルド語の別の語�
 - CLI: `cmd/rista/args.go`（`parseArgs`、使い方、`rista packs`）。`run`・`check`・`cpp` は `CompileIn`、`fmt` は `syntax.Convert` を通す（`-to` がないときは同じパックへの変換で、整え直すだけ）。旗は命令と FILE の間に置く。`-` で始まる最初の引数は旗として読み、`rista run -- -x.rist` でそのファイルを開く。旗の誤り・知らないパック・`-to` を `fmt` 以外に付けたときは終了コード 2。
 - WASM: `ristaEvaluate(src, input?, {pack})`・`ristaEvaluateCircle(circle, input?, {pack})`・`ristaCircleTree(src, {pack})`・`ristaConvert(src, from, to)`・`ristaPacks()`。選択肢がない・`undefined`・`null`・`pack` がない・`pack: null` は `latin`。入力の位置にオブジェクトを渡すと `{error: "input must be a string; options go third"}`（黙って `latin` で動かさない）。`web/wasm.mjs` の `run`・`tree`・`runCircle`・`convert`・`packs`。
 - 試験: `cmd/rista/packs_test.go`、`scripts/check-wasm-packs.mjs`（各パックで変換・実行・逆変換、円の木→レイアウト→下ろしの往復、選択肢の誤り、TinyGo 版と標準 Go 版の一致）。レビューで、旗なしの CLI が前と1バイトも違わないこと（791 通り）を確かめた。
-- まだのもの: `auto`（決定 6）、ページ（段階 3）。選択肢の `pack` を読むときに JS の getter が投げた例外は、`{error}` でなく例外として呼び出し側に出る（`diagramFromJS` と同じ、前からの形）。
+- まだのもの: `auto`（決定 6）。選択肢の `pack` を読むときに JS の getter が投げた例外は、`{error}` でなく例外として呼び出し側に出る（`diagramFromJS` と同じ、前からの形）。
+
+## 段階 3 で実装したこと（2026-12-08）
+
+- ページ: `web/packs.mjs`（DOM なしの処理: 切り替え `switchPack`、例の変換 `exampleIn`、辞書の綴り・出典の規則）、`web/dictionary.mjs`（「辞書」の欄）、`app.mjs`・`index.html`・`style.css`。パックの選択はエディタの上。試案は選択肢に「（試案）」、横に「試案」の印。切り替える前から「変換でレイアウトが整え直される」と書いておき（この注意は消さない）、変換のあとは別の行で知らせる。同じパックを選び直しても何もしない。断られたら文字と前のパックをそのまま残し、理由を出す。空のエディタは変換せずに切り替える。実行・円の木・円からの実行に `{pack}` を渡す。円の IF・ELSE・FOR の印は辞書の綴りで見分ける。例は `latin` で書いたまま、ほかのパックでは変換して入れる。`latin` のときの動きは前と同じ。JSON の魔法陣データの欄は `latin` のまま（見本が `latin` のため）。
+- 辞書: `tools/packgen -dict DIR` が `packs/<id>.tsv` の全列と `source_url`（出典の列全体がリンクにできる https の URL のときだけ、それ以外は空）を `<id>.json` に書く。リンクにできる URL の規則は `packdata.SourceURL` だけで決める: ASCII（非 ASCII はパーセントエンコード）、小文字のホスト、ユーザー・ポートなし、パスつき（少なくとも `/`）、`.`・`..` の区切りなし、ブラウザが書き換えない形。`http://`・`https://` で始まるのに規則に合わない出典は、データの検査で理由つきで止める。ページの `sourceLink` も同じ形を確かめ、両方を `internal/lexicon/packdata/testdata/source-urls.tsv` の同じ例で試す。WASM（432,851 バイト）は変わらない。`zz_tables.go` も変わらない。値はすべて `textContent` で入れ、リンクは https だけ。attested・reconstructed・coined は色と文字（✓ 史料あり・* 再建形・+ 新造）と枠の線で分ける。今のデータの出典は「Zoëga ✔ b.html」のような文なので、リンクになる行はまだない。
+- フォントは同梱せず、`--runic`（Noto Sans Runic、Segoe UI Historic など）を指定した。
+- 試験: `scripts/check-page.mjs`（`packs.mjs` を Node で）、`scripts/check-dictionary.mjs`（JSON の行数・列・鍵、`source_url` が Go の書いたとおりページでリンクになること、辞書の綴りと WASM の変換の一致）、`check-wasm-packs.mjs` に各例を各パックで実行・往復。`scripts/check-page-browser.mjs`（Playwright があるときだけ。組み立てた `dist` をブラウザで開き、辞書の悪意ある行が文字のままであること、試案での実行・円、断られた切り替え、円の見出し、例の変換を確かめる）。
 
 ## 欠点
 
