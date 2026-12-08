@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/naki0227/rista/internal/ast"
+	"github.com/naki0227/rista/internal/lexicon"
 )
 
 // Format returns the canonical linear text of prog: one statement per line,
@@ -11,16 +12,21 @@ import (
 // single spaces around binary operators and only the parentheses that
 // precedence requires. Parse(Format(p)) yields the same program as p apart
 // from positions.
-func Format(prog *ast.Program) string {
+func Format(prog *ast.Program) string { return FormatIn(prog, lexicon.Latin()) }
+
+// FormatIn is Format with the reserved words and type names of pack pk.
+// ParseIn(FormatIn(p, pk), pk) yields the same program as p apart from
+// positions.
+func FormatIn(prog *ast.Program, pk *lexicon.Pack) string {
 	var b strings.Builder
-	writeStmts(&b, prog.Stmts, 0)
+	writeStmts(&b, prog.Stmts, 0, pk)
 	return b.String()
 }
 
-func writeStmts(b *strings.Builder, stmts []ast.Stmt, indent int) {
+func writeStmts(b *strings.Builder, stmts []ast.Stmt, indent int, pk *lexicon.Pack) {
 	for _, s := range stmts {
 		b.WriteString(strings.Repeat("    ", indent))
-		writeStmt(b, s, indent)
+		writeStmt(b, s, indent, pk)
 		if !endsWithBlock(s) {
 			b.WriteRune(StmtSep)
 		}
@@ -30,77 +36,84 @@ func writeStmts(b *strings.Builder, stmts []ast.Stmt, indent int) {
 
 // FormatStmt returns the canonical text of one statement without a final ᛬.
 // A statement with blocks spans several lines.
-func FormatStmt(s ast.Stmt) string {
+func FormatStmt(s ast.Stmt) string { return FormatStmtIn(s, lexicon.Latin()) }
+
+// FormatStmtIn is FormatStmt in pack pk.
+func FormatStmtIn(s ast.Stmt, pk *lexicon.Pack) string {
 	var b strings.Builder
-	writeStmt(&b, s, 0)
+	writeStmt(&b, s, 0, pk)
 	return b.String()
 }
 
-func writeBlock(b *strings.Builder, blk *ast.Block, indent int) {
+func writeBlock(b *strings.Builder, blk *ast.Block, indent int, pk *lexicon.Pack) {
 	if len(blk.Stmts) == 0 {
 		b.WriteString("{}")
 		return
 	}
 	b.WriteString("{\n")
-	writeStmts(b, blk.Stmts, indent+1)
+	writeStmts(b, blk.Stmts, indent+1, pk)
 	b.WriteString(strings.Repeat("    ", indent))
 	b.WriteByte('}')
 }
 
-func writeStmt(b *strings.Builder, s ast.Stmt, indent int) {
+func writeStmt(b *strings.Builder, s ast.Stmt, indent int, pk *lexicon.Pack) {
 	switch s := s.(type) {
 	case *ast.VarDecl:
 		if s.Inferred {
-			b.WriteString(s.Name + " := " + FormatExpr(s.Init))
+			b.WriteString(s.Name + " := " + FormatExprIn(s.Init, pk))
 			return
 		}
-		b.WriteString("VAR " + s.Name + " " + s.Type.String())
+		b.WriteString(pk.Form(lexicon.MVar) + " " + s.Name + " " + typeText(s.Type, pk))
 		if s.Init != nil {
-			b.WriteString(" = " + FormatExpr(s.Init))
+			b.WriteString(" = " + FormatExprIn(s.Init, pk))
 		}
 	case *ast.Assign:
-		b.WriteString(s.Name + " = " + FormatExpr(s.Value))
+		b.WriteString(s.Name + " = " + FormatExprIn(s.Value, pk))
 	case *ast.SetIndex:
-		b.WriteString(FormatExpr(s.Target) + " = " + FormatExpr(s.Value))
+		b.WriteString(FormatExprIn(s.Target, pk) + " = " + FormatExprIn(s.Value, pk))
 	case *ast.Print:
-		b.WriteString("print(" + FormatExpr(s.Value) + ")")
+		b.WriteString("print(" + FormatExprIn(s.Value, pk) + ")")
 	case *ast.Block:
-		writeBlock(b, s, indent)
+		writeBlock(b, s, indent, pk)
 	case *ast.If:
-		b.WriteString("IF " + FormatExpr(s.Cond) + " ")
-		writeBlock(b, s.Then, indent)
+		b.WriteString(pk.Form(lexicon.MIf) + " " + FormatExprIn(s.Cond, pk) + " ")
+		writeBlock(b, s.Then, indent, pk)
 		if s.Else != nil {
-			b.WriteString(" ELSE ")
-			writeStmt(b, s.Else, indent)
+			b.WriteString(" " + pk.Form(lexicon.MElse) + " ")
+			writeStmt(b, s.Else, indent, pk)
 		}
 	case *ast.For:
-		b.WriteString("FOR ")
+		b.WriteString(pk.Form(lexicon.MFor) + " ")
 		if s.Cond != nil {
-			b.WriteString(FormatExpr(s.Cond) + " ")
+			b.WriteString(FormatExprIn(s.Cond, pk) + " ")
 		}
-		writeBlock(b, s.Body, indent)
+		writeBlock(b, s.Body, indent, pk)
 	case *ast.Branch:
-		b.WriteString(s.Keyword())
+		if s.Continue {
+			b.WriteString(pk.Form(lexicon.MContinue))
+		} else {
+			b.WriteString(pk.Form(lexicon.MBreak))
+		}
 	case *ast.Return:
-		b.WriteString("RETURN")
+		b.WriteString(pk.Form(lexicon.MReturn))
 		if s.Value != nil {
-			b.WriteString(" " + FormatExpr(s.Value))
+			b.WriteString(" " + FormatExprIn(s.Value, pk))
 		}
 	case *ast.CallStmt:
-		b.WriteString(FormatExpr(s.Call))
+		b.WriteString(FormatExprIn(s.Call, pk))
 	case *ast.FuncDecl:
-		b.WriteString("FUNC " + s.Name + "(")
+		b.WriteString(pk.Form(lexicon.MFunc) + " " + s.Name + "(")
 		for i, p := range s.Params {
 			if i > 0 {
 				b.WriteString("᛫ ")
 			}
-			b.WriteString(p.Name + " " + p.Type.String())
+			b.WriteString(p.Name + " " + typeText(p.Type, pk))
 		}
 		b.WriteString(") ")
 		if s.Result != ast.Invalid {
-			b.WriteString(s.Result.String() + " ")
+			b.WriteString(typeText(s.Result, pk) + " ")
 		}
-		writeBlock(b, s.Body, indent)
+		writeBlock(b, s.Body, indent, pk)
 	default:
 		panic("syntax: unknown statement")
 	}
@@ -123,7 +136,10 @@ func precedence(e ast.Expr) int {
 }
 
 // FormatExpr returns the canonical text of an expression.
-func FormatExpr(e ast.Expr) string {
+func FormatExpr(e ast.Expr) string { return FormatExprIn(e, lexicon.Latin()) }
+
+// FormatExprIn is FormatExpr in pack pk.
+func FormatExprIn(e ast.Expr, pk *lexicon.Pack) string {
 	switch e := e.(type) {
 	case *ast.IntLit:
 		return e.Digits
@@ -131,9 +147,9 @@ func FormatExpr(e ast.Expr) string {
 		return e.Text
 	case *ast.BoolLit:
 		if e.Value {
-			return "TRUE"
+			return pk.Form(lexicon.MTrue)
 		}
-		return "FALSE"
+		return pk.Form(lexicon.MFalse)
 	case *ast.StringLit:
 		return QuoteString(e.Value)
 	case *ast.Ident:
@@ -145,12 +161,12 @@ func FormatExpr(e ast.Expr) string {
 			if i > 0 {
 				b.WriteString("᛫ ")
 			}
-			b.WriteString(FormatExpr(a))
+			b.WriteString(FormatExprIn(a, pk))
 		}
 		b.WriteString(")")
 		return b.String()
 	case *ast.Index:
-		return operand(e.X, len(binaryLevels)+1, false) + "[" + FormatExpr(e.Index) + "]"
+		return operand(e.X, len(binaryLevels)+1, false, pk) + "[" + FormatExprIn(e.Index, pk) + "]"
 	case *ast.ArrayLit:
 		var b strings.Builder
 		b.WriteString("[")
@@ -158,15 +174,15 @@ func FormatExpr(e ast.Expr) string {
 			if i > 0 {
 				b.WriteString("᛫ ")
 			}
-			b.WriteString(FormatExpr(x))
+			b.WriteString(FormatExprIn(x, pk))
 		}
 		b.WriteString("]")
 		return b.String()
 	case *ast.Unary:
-		return e.Op + operand(e.X, precedence(e), false)
+		return e.Op + operand(e.X, precedence(e), false, pk)
 	case *ast.Binary:
 		level := precedence(e)
-		return operand(e.X, level, false) + " " + e.Op + " " + operand(e.Y, level, true)
+		return operand(e.X, level, false, pk) + " " + e.Op + " " + operand(e.Y, level, true, pk)
 	}
 	panic("syntax: unknown expression")
 }
@@ -174,10 +190,36 @@ func FormatExpr(e ast.Expr) string {
 // operand formats x inside an operator of the given precedence, adding
 // parentheses when x binds more loosely (or equally, on the right of a
 // left-associative operator).
-func operand(x ast.Expr, parent int, right bool) string {
-	text := FormatExpr(x)
+func operand(x ast.Expr, parent int, right bool, pk *lexicon.Pack) string {
+	text := FormatExprIn(x, pk)
 	if p := precedence(x); p < parent || right && p == parent {
 		return "(" + text + ")"
 	}
 	return text
+}
+
+// typeText writes a type with the type names of pack pk. ast.Type.String
+// gives the same text in the Latin names, for diagnostics.
+func typeText(t ast.Type, pk *lexicon.Pack) string {
+	switch {
+	case t.IsArray():
+		return "[]" + typeText(t.Elem(), pk)
+	case t.IsMap():
+		return pk.Form(lexicon.MTypeMap) + "[" + typeText(t.MapKey(), pk) + "]" + typeText(t.MapVal(), pk)
+	case t.IsHeap():
+		return pk.Form(lexicon.MTypeHeap) + "[" + typeText(t.HeapElem(), pk) + "]"
+	case t.IsSet():
+		return pk.Form(lexicon.MTypeSet) + "[" + typeText(t.SetElem(), pk) + "]"
+	}
+	switch t {
+	case ast.Int:
+		return pk.Form(lexicon.MTypeInt)
+	case ast.Bool:
+		return pk.Form(lexicon.MTypeBool)
+	case ast.String:
+		return pk.Form(lexicon.MTypeString)
+	case ast.Float:
+		return pk.Form(lexicon.MTypeFloat)
+	}
+	return t.String() // "invalid"
 }

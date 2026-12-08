@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/naki0227/rista/internal/ast"
+	"github.com/naki0227/rista/internal/lexicon"
 )
 
 // Kind classifies a token.
@@ -42,24 +43,16 @@ const StmtSep = '᛬'
 // ItemSepRune separates parameters and arguments.
 const ItemSepRune = '᛫'
 
-var keywords = map[string]Kind{
-	"VAR":      KwVar,
-	"TRUE":     KwTrue,
-	"FALSE":    KwFalse,
-	"Int":      TypeName,
-	"Bool":     TypeName,
-	"String":   TypeName,
-	"Float":    TypeName,
-	"Heap":     TypeName, // Heap[T], ADR 0015
-	"Set":      TypeName, // Set[K], ADR 0015
-	"Map":      TypeName, // Map[K]V, ADR 0015
-	"IF":       KwIf,
-	"ELSE":     KwElse,
-	"FOR":      KwFor,
-	"BREAK":    KwBreak,
-	"CONTINUE": KwContinue,
-	"FUNC":     KwFunc,
-	"RETURN":   KwReturn,
+// meaningKinds is the token kind of each meaning of a reserved word; the
+// language pack (package lexicon) decides how the word is spelled.
+var meaningKinds = [lexicon.NumMeanings]Kind{
+	lexicon.MVar: KwVar, lexicon.MTrue: KwTrue, lexicon.MFalse: KwFalse,
+	lexicon.MIf: KwIf, lexicon.MElse: KwElse, lexicon.MFor: KwFor,
+	lexicon.MBreak: KwBreak, lexicon.MContinue: KwContinue,
+	lexicon.MFunc: KwFunc, lexicon.MReturn: KwReturn,
+	lexicon.MTypeInt: TypeName, lexicon.MTypeBool: TypeName, lexicon.MTypeString: TypeName,
+	lexicon.MTypeFloat: TypeName, lexicon.MTypeHeap: TypeName, lexicon.MTypeSet: TypeName,
+	lexicon.MTypeMap: TypeName,
 }
 
 // Token is a lexeme and where it starts.
@@ -70,17 +63,24 @@ type Token struct {
 }
 
 // Lexer splits linear source into tokens. Whitespace is ASCII space, tab, CR
-// and LF only; identifiers are ASCII for now (rune vocabulary comes later).
+// and LF only. Reserved words are spelled as the language pack says;
+// identifiers are ASCII, and in a runic pack may instead be written in the
+// runes of its alphabet (ADR 0016, 決定 4).
 type Lexer struct {
 	src       string
 	off       int
 	line, col int
 	unit      string
+	pack      *lexicon.Pack
 }
 
-// NewLexer returns a lexer for src; unit names the source in positions.
-func NewLexer(unit, src string) *Lexer {
-	return &Lexer{src: src, line: 1, col: 1, unit: unit}
+// NewLexer returns a lexer for src in the default pack, lexicon.Latin();
+// unit names the source in positions.
+func NewLexer(unit, src string) *Lexer { return NewLexerIn(unit, src, lexicon.Latin()) }
+
+// NewLexerIn returns a lexer for src written in pack p.
+func NewLexerIn(unit, src string, p *lexicon.Pack) *Lexer {
+	return &Lexer{src: src, line: 1, col: 1, unit: unit, pack: p}
 }
 
 func (l *Lexer) pos() ast.Pos { return ast.Pos{Unit: l.unit, Line: l.line, Col: l.col} }
@@ -136,15 +136,13 @@ func (l *Lexer) Next() Token {
 	switch {
 	case isDigit(c):
 		return l.number(start, pos)
+	case l.pack.Runic() && l.startsRunicWord(start):
+		return l.runicWord(start, pos)
 	case isLetter(c):
 		for l.off < len(l.src) && (isLetter(l.src[l.off]) || isDigit(l.src[l.off])) {
 			l.advance()
 		}
-		text := l.src[start:l.off]
-		if kind, ok := keywords[text]; ok {
-			return Token{Kind: kind, Text: text, Pos: pos}
-		}
-		return Token{Kind: Ident, Text: own(text), Pos: pos}
+		return l.word(l.src[start:l.off], pos)
 	}
 	for _, op := range twoCharOps {
 		if c == op[0] && l.peek(1) == op[1] {

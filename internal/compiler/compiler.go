@@ -8,6 +8,7 @@ import (
 	"github.com/naki0227/rista/internal/check"
 	"github.com/naki0227/rista/internal/cppgen"
 	"github.com/naki0227/rista/internal/interp"
+	"github.com/naki0227/rista/internal/lexicon"
 	"github.com/naki0227/rista/internal/syntax"
 )
 
@@ -18,8 +19,11 @@ type Compiled struct {
 }
 
 // Compile parses linear source and type-checks it.
-func Compile(source string) (*Compiled, error) {
-	prog, err := syntax.Parse(source)
+func Compile(source string) (*Compiled, error) { return CompileIn(source, lexicon.Latin()) }
+
+// CompileIn parses linear source written in pack p and type-checks it.
+func CompileIn(source string, p *lexicon.Pack) (*Compiled, error) {
+	prog, err := syntax.ParseIn(source, p)
 	if err != nil {
 		return nil, err
 	}

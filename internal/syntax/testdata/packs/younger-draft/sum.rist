@@ -1,0 +1,8 @@
+n := readInt()᛬
+ᛒᚱᛅᚢᛏᛅ sum Int᛬
+ᛒᚱᛅᚢᛏᛅ i Int᛬
+ᛘᛁᚦᛅᚾ i < n {
+    sum = sum + readInt()᛬
+    i = i + 1᛬
+}
+print(sum)᛬

@@ -1,0 +1,6 @@
+print(᚛Hello, world᚜)᛬
+ᚢᛁᚱᚴ greet(name String) String {
+    ᛋᚴᛁᛚᛅ ᚛ᚺᚨᛚ ᚜ + name + ᚛!᚜᛬
+}
+print(greet(᚛ᚱᛁᛊᛏᚨ᚜))᛬
+print(len(᚛ᚱᛁᛊᛏᚨ᚜))᛬

@@ -1,0 +1,15 @@
+ᛒᚱᛅᚢᛏᛅ i Int᛬
+ᛘᛁᚦᛅᚾ i < 30 {
+    i = i + 1᛬
+    fizz := i % 3 == 0᛬
+    buzz := i % 5 == 0᛬
+    ᛁᚠ fizz && buzz {
+        print(᚛FizzBuzz᚜)᛬
+    } ᛅᚾᛅᚱᛋ ᛁᚠ fizz {
+        print(᚛Fizz᚜)᛬
+    } ᛅᚾᛅᚱᛋ ᛁᚠ buzz {
+        print(᚛Buzz᚜)᛬
+    } ᛅᚾᛅᚱᛋ {
+        print(i)᛬
+    }
+}

@@ -1,12 +1,18 @@
 package syntax
 
-import "github.com/naki0227/rista/internal/ast"
+import (
+	"github.com/naki0227/rista/internal/ast"
+	"github.com/naki0227/rista/internal/lexicon"
+)
 
 // Parse reads a whole linear program. A simple statement is followed by ᛬
 // unless it is the last one in its block or program; a statement that ends
 // with a block (IF, FOR, { }) needs no ᛬ after it.
-func Parse(src string) (*ast.Program, error) {
-	p := newParser("", src)
+func Parse(src string) (*ast.Program, error) { return ParseIn(src, lexicon.Latin()) }
+
+// ParseIn reads a whole linear program written in pack pk.
+func ParseIn(src string, pk *lexicon.Pack) (*ast.Program, error) {
+	p := newParser("", src, pk)
 	if p.tok.Kind == EOF {
 		return nil, &Error{Pos: p.tok.Pos, Msg: "empty input: expected a statement such as print(7 - 3)"}
 	}
@@ -20,7 +26,12 @@ func Parse(src string) (*ast.Program, error) {
 // ParseStmt reads exactly one statement (an optional trailing ᛬ is allowed).
 // unit names the fragment in positions, e.g. a magic-circle segment ID.
 func ParseStmt(unit, src string) (ast.Stmt, error) {
-	p := newParser(unit, src)
+	return ParseStmtIn(unit, src, lexicon.Latin())
+}
+
+// ParseStmtIn is ParseStmt for a statement written in pack pk.
+func ParseStmtIn(unit, src string, pk *lexicon.Pack) (ast.Stmt, error) {
+	p := newParser(unit, src, pk)
 	if p.tok.Kind == EOF {
 		return nil, &Error{Pos: p.tok.Pos, Msg: "empty segment: expected a statement"}
 	}

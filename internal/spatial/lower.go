@@ -2,6 +2,7 @@ package spatial
 
 import (
 	"github.com/naki0227/rista/internal/ast"
+	"github.com/naki0227/rista/internal/lexicon"
 	"github.com/naki0227/rista/internal/syntax"
 )
 
@@ -10,13 +11,17 @@ func Lower(c Circle) (*ast.Program, error) {
 	return LowerDiagram(Diagram{Circles: []Circle{c}})
 }
 
-// LowerDiagram validates a diagram and returns its program. The outermost
-// circle holds the top-level statements and must not be empty. A child
-// circle with a FUNC signature at its centre is that function; a segment
-// whose text is a control header (IF cond, ELSE, ELSE IF cond, FOR [cond])
-// takes the child circle that follows it in reading order as its block;
-// any other child circle is a plain block.
-func LowerDiagram(d Diagram) (*ast.Program, error) {
+// LowerDiagram validates a diagram whose texts are in the default pack,
+// lexicon.Latin(), and returns its program; see LowerDiagramIn.
+func LowerDiagram(d Diagram) (*ast.Program, error) { return LowerDiagramIn(d, lexicon.Latin()) }
+
+// LowerDiagramIn validates a diagram whose texts are written in pack pk and
+// returns its program. The outermost circle holds the top-level statements
+// and must not be empty. A child circle with a FUNC signature at its centre
+// is that function; a segment whose text is a control header (IF cond,
+// ELSE, ELSE IF cond, FOR [cond]) takes the child circle that follows it in
+// reading order as its block; any other child circle is a plain block.
+func LowerDiagramIn(d Diagram, pk *lexicon.Pack) (*ast.Program, error) {
 	root, err := tree(d)
 	if err != nil {
 		return nil, err
@@ -24,7 +29,7 @@ func LowerDiagram(d Diagram) (*ast.Program, error) {
 	if len(root.circle.Segments) == 0 && len(root.children) == 0 {
 		return nil, &Error{Circle: root.circle.ID, Msg: "no statements on the circumference"}
 	}
-	l := &lowerer{seen: map[string]bool{}}
+	l := &lowerer{seen: map[string]bool{}, pack: pk}
 	for _, c := range d.Circles {
 		if c.ID != "" {
 			l.seen[c.ID] = true
@@ -42,6 +47,7 @@ func LowerDiagram(d Diagram) (*ast.Program, error) {
 
 type lowerer struct {
 	seen map[string]bool // segment and circle IDs, which must be unique
+	pack *lexicon.Pack   // of the texts
 }
 
 func (l *lowerer) circle(n *node) ([]ast.Stmt, error) {
@@ -69,12 +75,12 @@ func (l *lowerer) circle(n *node) ([]ast.Stmt, error) {
 			continue
 		}
 		seg := it.seg
-		h, isHeader, err := syntax.ParseHeader(seg.ID, seg.Text)
+		h, isHeader, err := syntax.ParseHeaderIn(seg.ID, seg.Text, l.pack)
 		if err != nil {
 			return nil, err
 		}
 		if !isHeader {
-			s, err := syntax.ParseStmt(seg.ID, seg.Text)
+			s, err := syntax.ParseStmtIn(seg.ID, seg.Text, l.pack)
 			if err != nil {
 				return nil, err
 			}
@@ -105,7 +111,7 @@ func (l *lowerer) circle(n *node) ([]ast.Stmt, error) {
 // function lowers a circle whose centre holds a FUNC signature. Its unit in
 // positions is the circle ID.
 func (l *lowerer) function(n *node, parentDepth int) (*ast.FuncDecl, error) {
-	h, isHeader, err := syntax.ParseHeader(n.circle.ID, n.circle.Label)
+	h, isHeader, err := syntax.ParseHeaderIn(n.circle.ID, n.circle.Label, l.pack)
 	if err != nil {
 		return nil, err
 	}

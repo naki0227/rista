@@ -1,0 +1,16 @@
+ᚢᛁᚱᚴ fib(n Int) Int {
+    ᛁᚠ n < 2 {
+        ᛋᚴᛁᛚᛅ n᛬
+    }
+    ᛋᚴᛁᛚᛅ fib(n - 1) + fib(n - 2)᛬
+}
+ᚢᛁᚱᚴ gcd(a Int᛫ b Int) Int {
+    ᛘᛁᚦᛅᚾ b != 0 {
+        t := a % b᛬
+        a = b᛬
+        b = t᛬
+    }
+    ᛋᚴᛁᛚᛅ a᛬
+}
+print(fib(20))᛬
+print(gcd(1071᛫ 462))᛬

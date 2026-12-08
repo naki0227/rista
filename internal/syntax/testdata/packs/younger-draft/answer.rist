@@ -1,0 +1,5 @@
+ᛒᚱᛅᚢᛏᛅ total Int᛬
+total = total + 40᛬
+answer := total + 2᛬
+print(answer)᛬
+print(answer == 42 && !(total < 0))᛬

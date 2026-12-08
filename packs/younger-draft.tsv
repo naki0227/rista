@@ -1,0 +1,23 @@
+# The younger-draft pack (ADR 0016, 段階 1): provisional Younger Futhark spellings for the mechanism and its tests.
+# Every row is a candidate, not adopted vocabulary; the owner replaces them in stage 4.
+# Sources, statuses and glosses are copied from the candidate table of ADR 0016. "Zoëga ✔ x.html" is https://norse.ulver.com/dct/zoega/x.html.
+# The rune spellings follow the spelling rules of ADR 0016 and were written out by Rista; they are not inscriptions.
+# Columns are tab-separated. "-" marks a column that does not apply; an empty column is not filled in yet.
+meaning	form	translit	modern_is	historical	original_meaning	period	phonetic	rune_spelling	attestation	source	adoption	note
+VAR	ᛒᚱᛅᚢᛏᛅ	brauta	breyta 女「変数」	breyta 動	「変える、変わる」	ON		ᛒᚱᛅᚢᛏᛅ	attested	Zoëga ✔ b.html。Wiktionary（アイスランド語、名詞「変数」）、is.wiktionary（計算機科学: 値を入れるもの）	candidate	動詞は ON-att、名詞「変数」は ModIs
+IF	ᛁᚠ	if	ef	ef 接（古形 if）	「もし、…の場合; …かどうか」	ON		ᛁᚠ	attested	Zoëga ✔ e.html。Wiktionary ON < *jabai	candidate	ON-att
+ELSE	ᛅᚾᛅᚱᛋ	anars	annars	annars 副	「そうでなければ」（annarr の属格）	ON		ᛅᚾᛅᚱᛋ	attested	Zoëga ✔ a.html	candidate	ON-att
+FOR	ᛘᛁᚦᛅᚾ	miþan	meðan	meðan 副・接	「その間; …する限り、…の間」	ON		ᛘᛁᚦᛅᚾ	attested	Zoëga ✔ m.html。Wiktionary ON（Sigrdrífumál 4「meðan lifum」）< *medanō	candidate	ON-att
+BREAK	ᛋᛚᛁᛏᛅ	slita	slíta	slíta 動	「（糸・綱を）切る」	ON		ᛋᛚᛁᛏᛅ	attested	Zoëga ✔ s.html	candidate	ON-att
+CONTINUE	ᚠᚱᛅᛘ	fram	fram	fram 副	「前へ; まっすぐ」	ON		ᚠᚱᛅᛘ	attested	Zoëga ✔ f.html	candidate	ON-att、予約語の使い方は coined
+FUNC	ᚢᛁᚱᚴ	uirk	verk	verk 中	「仕事、行い; 作品」	ON		ᚢᛁᚱᚴ	attested	Zoëga ✔ v.html。Wiktionary ON < *werką	candidate	ON-att、予約語の使い方は coined
+RETURN	ᛋᚴᛁᛚᛅ	skila	skila	skila 動	「説き明かす…; s. e-u aptr 物を返す」	ON		ᛋᚴᛁᛚᛅ	attested	Zoëga ✔ s.html。Wiktionary ON・アイスランド語	candidate	aptr と合わせて ON-att。単独で「返す」は ModIs
+TRUE	ᛋᛅᛏ	sat	satt	satt（sannr / saðr の中性）	「本当の」	ON		ᛋᛅᛏ	attested	Zoëga ✔ s.html。Wiktionary ON「sannr」< *sanþaz	candidate	ON-att。sitja の過去 sat と同じ綴り
+FALSE	ᚱᛅᚾᚴᛏ	rankt	rangt / rangur	rangt（rangr の中性）	「ゆがんだ; 誤った」（Zoëga は rétt と対にする）	ON		ᚱᛅᚾᚴᛏ	attested	Zoëga ✔ r.html。Wiktionary ON「rangr」< *wrangaz	candidate	ON-att。「偽」より「間違い」
+TYPE_INT	Int	Int	-	-	-	-	-	-	coined	-	candidate	型名を訳すかは未定（オーナーの判断 3）。段階 1 ではラテン文字のまま
+TYPE_BOOL	Bool	Bool	-	-	-	-	-	-	coined	-	candidate	型名を訳すかは未定（オーナーの判断 3）。段階 1 ではラテン文字のまま
+TYPE_STRING	String	String	-	-	-	-	-	-	coined	-	candidate	型名を訳すかは未定（オーナーの判断 3）。段階 1 ではラテン文字のまま
+TYPE_FLOAT	Float	Float	-	-	-	-	-	-	coined	-	candidate	型名を訳すかは未定（オーナーの判断 3）。段階 1 ではラテン文字のまま
+TYPE_HEAP	Heap	Heap	-	-	-	-	-	-	coined	-	candidate	型名を訳すかは未定（オーナーの判断 3）。段階 1 ではラテン文字のまま
+TYPE_SET	Set	Set	-	-	-	-	-	-	coined	-	candidate	型名を訳すかは未定（オーナーの判断 3）。段階 1 ではラテン文字のまま
+TYPE_MAP	Map	Map	-	-	-	-	-	-	coined	-	candidate	型名を訳すかは未定（オーナーの判断 3）。段階 1 ではラテン文字のまま
