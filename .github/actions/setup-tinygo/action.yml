@@ -1,0 +1,23 @@
+name: Install TinyGo
+description: Install the official TinyGo .deb (Linux x86-64) after checking its SHA-256.
+inputs:
+  version:
+    description: TinyGo version, e.g. 0.45.0
+    required: true
+  sha256:
+    description: SHA-256 of tinygo_<version>_amd64.deb
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        TINYGO_VERSION: ${{ inputs.version }}
+        TINYGO_DEB_SHA256: ${{ inputs.sha256 }}
+      run: |
+        deb="tinygo_${TINYGO_VERSION}_amd64.deb"
+        curl -fsSL -o "$RUNNER_TEMP/$deb" \
+          "https://github.com/tinygo-org/tinygo/releases/download/v${TINYGO_VERSION}/$deb"
+        echo "$TINYGO_DEB_SHA256  $RUNNER_TEMP/$deb" | sha256sum -c -
+        sudo dpkg -i "$RUNNER_TEMP/$deb"
+        tinygo version

@@ -1,6 +1,8 @@
 package packdata
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -143,7 +145,9 @@ func TestLoadRejects(t *testing.T) {
 	tests := []struct{ name, packs, latin, want string }{
 		{"pack header", "id\tscript\n", "", "packs.tsv:1: header must be"},
 		{"pack id", "id\tscript\tstatus\ttitle_ja\ttitle_en\nLatin\tlatin\tstable\ta\tb\n", "", `pack id "Latin"`},
-		{"missing file", "id\tscript\tstatus\ttitle_ja\ttitle_en\nlatin\tlatin\tstable\ta\tb\n", "", "no such file"},
+		// The text of a missing file is the OS's ("no such file" on Unix, "cannot find" on Windows);
+		// errors.Is checks the kind below.
+		{"missing file", "id\tscript\tstatus\ttitle_ja\ttitle_en\nlatin\tlatin\tstable\ta\tb\n", "", "latin.tsv"},
 		{"no header", "# only\n", "", "packs.tsv: no header"},
 		{"columns", "id\tscript\tstatus\ttitle_ja\ttitle_en\nlatin\tlatin\tstable\ta\tb\n", header + "\nVAR\tVAR\n", "latin.tsv:2: 2 columns, want 13"},
 		{"spaces", "id\tscript\tstatus\ttitle_ja\ttitle_en\nlatin\tlatin\tstable\ta \tb\n", "", "column title_ja has spaces"},
@@ -163,6 +167,9 @@ func TestLoadRejects(t *testing.T) {
 			_, err := Load(dir)
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Errorf("Load error = %v, want %q", err, tt.want)
+			}
+			if tt.name == "missing file" && !errors.Is(err, fs.ErrNotExist) {
+				t.Errorf("Load error = %v, want fs.ErrNotExist", err)
 			}
 		})
 	}

@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Lets a maintainer run the experimental job cpp-macos on demand (docs/adr/0023-ci-browser-and-platforms.md).
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -32,15 +34,106 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
-      - name: Install TinyGo
-        run: |
-          deb="tinygo_${TINYGO_VERSION}_amd64.deb"
-          curl -fsSL -o "$RUNNER_TEMP/$deb" \
-            "https://github.com/tinygo-org/tinygo/releases/download/v${TINYGO_VERSION}/$deb"
-          echo "$TINYGO_DEB_SHA256  $RUNNER_TEMP/$deb" | sha256sum -c -
-          sudo dpkg -i "$RUNNER_TEMP/$deb"
-          tinygo version
+      - uses: ./.github/actions/setup-tinygo
+        with:
+          version: ${{ env.TINYGO_VERSION }}
+          sha256: ${{ env.TINYGO_DEB_SHA256 }}
+      # Without Playwright the browser check prints "skipped"; the job "browser" runs it.
       - run: sh tools/check.sh
+
+  browser:
+    # The page in Chromium (scripts/check-page-browser.mjs) on both WASM builds, with the Playwright
+    # pinned in tools/e2e/package-lock.json (docs/adr/0023-ci-browser-and-platforms.md).
+    name: Browser E2E (Playwright, Chromium)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # check-page-browser.mjs and tools/check.sh load playwright with require(): NODE_PATH points them
+      # at tools/e2e, and RISTA_REQUIRE_BROWSER=1 fails the job when it cannot be loaded.
+      NODE_PATH: ${{ github.workspace }}/tools/e2e/node_modules
+      RISTA_REQUIRE_BROWSER: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: ./.github/actions/setup-tinygo
+        with:
+          version: ${{ env.TINYGO_VERSION }}
+          sha256: ${{ env.TINYGO_DEB_SHA256 }}
+      - name: Install Playwright and Chromium (headless shell)
+        run: |
+          npm ci --prefix tools/e2e --ignore-scripts --no-audit --no-fund
+          tools/e2e/node_modules/.bin/playwright install --with-deps --only-shell chromium
+      - name: Build both WASM editions
+        run: |
+          sh scripts/build-wasm.sh
+          sh scripts/build-wasm.sh go
+      - run: sh scripts/check-browser.sh dist dist-go
+
+  platforms:
+    # Go on the platforms other than the Linux x86-64 of the other jobs. This verifies; which
+    # platforms are supported is the owner's question D0019-4 (docs/adr/0023-ci-browser-and-platforms.md).
+    name: Go tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest # arm64
+          - os: windows-latest # x86-64
+          - os: ubuntu-24.04-arm # arm64; also the generated C++ with GCC, where char is unsigned
+            cpp: true
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - run: go version && go env GOOS GOARCH
+      - run: go vet ./...
+      # Includes the examples run by cmd/rista in-process (TestExamples) and as a process of this
+      # OS (TestExamplesProcess: real standard streams and exit status).
+      - run: go test ./...
+      - run: go build ./...
+      - name: Generated C++ compiles and runs (GCC)
+        if: matrix.cpp
+        run: |
+          c++ --version
+          sh scripts/check-cpp.sh
+      - name: Differential test (interpreter vs generated C++), without TestCPPSpeed
+        if: matrix.cpp
+        # The time limits of TestCPPSpeed were measured on ubuntu-24.04 (x86-64) only.
+        run: RISTA_CPP_DIFF=200 go test -run 'TestCPP(Input|Float|Builtin|Text|Heap|Set|Map|MapRef|Elem)?Differential' -v ./internal/compiler
+
+  cpp-macos:
+    # Experimental: the generated C++ with Apple clang and libc++. It is allowed to fail (the job is shown
+    # as failed, the workflow is not) until it has passed once; then it should become an ordinary job
+    # (docs/adr/0023-ci-browser-and-platforms.md, 見直しの条件). Until then it runs only on pushes to main
+    # and by hand, so that pull requests do not show an expected red check.
+    name: Generated C++ with Apple clang (experimental)
+    if: github.event_name != 'pull_request'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    env:
+      CXX: clang++
+      # On arm64 macOS, AddressSanitizer programs can print "malloc: nano zone abandoned ..." to
+      # standard error, which check-cpp.sh compares byte for byte. Turning the nano zone off avoids it.
+      MallocNanoZone: "0"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - run: |
+          clang++ --version
+          sh scripts/check-cpp.sh
+      - name: Differential test (interpreter vs generated C++), without TestCPPSpeed
+        run: RISTA_CPP_DIFF=200 go test -run 'TestCPP(Input|Float|Builtin|Text|Heap|Set|Map|MapRef|Elem)?Differential' -v ./internal/compiler
 
   race:
     name: Race test

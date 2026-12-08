@@ -77,7 +77,10 @@ func programs(t testing.TB, full bool) (progs []Program, skipped []string) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		srcs = append(srcs, source{strings.Replace(strings.TrimPrefix(f, "../../"), "../", "internal/", 1), string(b)})
+		// The name seeds the noise (seedFor), so it is written with / on every OS: on
+		// Windows Glob gives ..\..\examples\x.rist, and the data set would differ.
+		name := filepath.ToSlash(f)
+		srcs = append(srcs, source{strings.Replace(strings.TrimPrefix(name, "../../"), "../", "internal/", 1), string(b)})
 	}
 	n := 40
 	if full {

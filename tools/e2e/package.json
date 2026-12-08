@@ -1,0 +1,8 @@
+{
+  "name": "rista-e2e",
+  "private": true,
+  "description": "The pinned Playwright of the browser check (scripts/check-browser.sh); docs/adr/0023-ci-browser-and-platforms.md",
+  "dependencies": {
+    "playwright": "1.63.0"
+  }
+}
