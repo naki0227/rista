@@ -159,6 +159,8 @@
 
 計画（上）と違うところだけを書く。数字と時間は[作業報告](../work-logs/2026-12-08-recognition.md)。
 
+**黙った誤りの合計（見落としも含む。先にこの数字を見る）**: 全データ・全条件で **421 件**（過信の文の置換 244 + 区切りの見落とし 177）。正直な較正で見落としの無い条件だけが 0 件。見落としは `Reading` で報告できないので、自動の関門では 1 件も止められず、人の確認だけが止める（Q1・Q12）。OCR の文字誤り率（CER）が脱落を置換・挿入と同じ分子に数えるのと同じく、見落としを別枠にせず合計で示す（談話室の指摘、2026-12-08）。
+
 - **ファイル**: `layout.go`・`reading.go`・`gate.go`・`perturb.go`（揺らし検査）・`alternatives.go`（字形の候補）・`noise.go`・`bench.go` と、試験の `bench_test.go`・`data_test.go`・`gate_test.go`・`perturb_test.go`・`noise_test.go`・`layout_test.go`・`fuzz_test.go`。`recogeval_test.go` は作っていない。試験でないコードは約 1,100 行で、見込みの 300〜450 行を大きく超えた（揺らし検査の向き、候補の組み合わせ、境界の検査、評価の条件と表）。各ファイルは 300 行以下。
 - **型と関数**: `Evaluate(progs, conds, seeds, confusions) (Table, error)`（混同表を引数でとり、読めないプログラムは誤りを返す）。`LayoutDense(t, gap)`（下の「密な配置」）。`Noise` に `DropRate`（区切りの見落とし）と `Confusions` を足した。`Condition` に `Layout`（`""` か `"dense"`）と `DropRate`。
 - **揺らし検査の向き**: 単独の移動は 8 方向に加えて、円の中心から見た半径方向・接線方向の両向き（接線は 3° の判定に、半径方向は ±15% の帯に最も効く）。半径の ±δ の単独の移動は、中心の移動では見つからない場合がある（帯の端が 1.15 δ 動く。`TestGateRadiusMove`）。
