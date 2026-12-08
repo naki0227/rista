@@ -1,0 +1,21 @@
+# A provisional confusion table for the tests of internal/recogeval (ADR 0020, 段階 1).
+# It is NOT a statistic of real misreadings: no recognizer exists yet. Each row turns one
+# occurrence of from into to in a segment text. source says where a pair comes from:
+# "document" pairs are named in the documents (the note says where), "mechanical" pairs are
+# generic slips. <drop> and <dup> drop or double one character. ᚷ / × is left out: × is in no
+# pack (packs/*.tsv), so it could not be read. A from of more than one letter is a word and only
+# replaces a whole word (ᛋᛅᛏ never inside ᚢᛋᛅᛏ); a from of one glyph is a confusion of strokes and
+# applies inside words too (ᛁ in ᛁᚠ), since a recognizer sees strokes, not words. Columns are tab-separated.
+from	to	source	note
+ᛋᛅᛏ	ᚢᛋᛅᛏ	document	ADR 0016 の注 10: satt ᛋᛅᛏ と ósatt ᚢᛋᛅᛏ は先頭の ᚢ だけの差
+ᚢᛋᛅᛏ	ᛋᛅᛏ	document	同上の逆向き
+ᛁ	|	document	spatial-grammar.md:11 の「ᛁと直線」。| は演算子としてある
+|	ᛁ	document	同上の逆向き
+1	7	mechanical	数字
+7	1	mechanical	数字
+0	8	mechanical	数字
+8	0	mechanical	数字
+3	8	mechanical	数字
+8	3	mechanical	数字
+<drop>	-	mechanical	1文字の脱落
+<dup>	-	mechanical	1文字の重複

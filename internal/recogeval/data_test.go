@@ -1,0 +1,108 @@
+package recogeval
+
+import (
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/naki0227/rista/internal/check"
+	"github.com/naki0227/rista/internal/lexicon"
+	"github.com/naki0227/rista/internal/syntax"
+)
+
+// fullRun says whether the long evaluation runs: every program that
+// compiles in internal/compiler/testdata and five seeds
+// (RISTA_RECOG_FULL=1). The default is the examples and two seeds.
+func fullRun() bool { return os.Getenv("RISTA_RECOG_FULL") == "1" }
+
+func confusions(t testing.TB) []Confusion {
+	t.Helper()
+	b, err := os.ReadFile("testdata/confusions.tsv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := ParseConfusions(string(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// rings are short programs of 2 or 3 print statements, n of them. In the
+// dense layout they are tight rings in which honest position noise can swap
+// two anchors into another valid program, which longer programs almost never
+// show: some other anchor leaves its band or its 3° first.
+func rings(n int) []string {
+	var out []string
+	for i := 0; i < n; i++ {
+		var st []string
+		for j := 0; j < 2+i%2; j++ {
+			st = append(st, "print("+strconv.Itoa(10*i+j)+")")
+		}
+		out = append(out, strings.Join(st, "᛬ ")+"\n")
+	}
+	return out
+}
+
+// programs returns the data set in both packs: the examples (and in the
+// full run the compiler's testdata) and the rings. Programs that do not
+// compile (the error cases of the compiler tests) and programs that cannot
+// be converted to a pack are left out and counted in skipped.
+func programs(t testing.TB, full bool) (progs []Program, skipped []string) {
+	t.Helper()
+	files, err := filepath.Glob("../../examples/*.rist")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if full {
+		more, err := filepath.Glob("../compiler/testdata/*.rist")
+		if err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, more...)
+	}
+	sort.Strings(files)
+	latin := lexicon.Latin()
+	younger, ok := lexicon.Get("younger-draft")
+	if !ok {
+		t.Fatal("no younger-draft pack")
+	}
+	type source struct{ name, text string }
+	var srcs []source
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		srcs = append(srcs, source{strings.Replace(strings.TrimPrefix(f, "../../"), "../", "internal/", 1), string(b)})
+	}
+	n := 40
+	if full {
+		n = 100
+	}
+	for i, r := range rings(n) {
+		srcs = append(srcs, source{"ring " + strconv.Itoa(i), r})
+	}
+	for _, sr := range srcs {
+		name, b := sr.name, sr.text
+		prog, err := syntax.Parse(string(b))
+		if err == nil {
+			_, err = check.Check(prog)
+		}
+		if err != nil {
+			skipped = append(skipped, name+" (latin: does not compile)")
+			continue
+		}
+		progs = append(progs, Program{Name: name, Source: string(b), Pack: latin})
+		src, err := syntax.Convert(string(b), latin, younger)
+		if err != nil {
+			skipped = append(skipped, name+" (younger-draft: "+err.Error()+")")
+			continue
+		}
+		progs = append(progs, Program{Name: name, Source: src, Pack: younger})
+	}
+	return progs, skipped
+}
