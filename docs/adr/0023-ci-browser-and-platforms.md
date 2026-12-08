@@ -122,6 +122,7 @@
 3. **D0023-3**: Windows で生成 C++ を試すか（MSVC・MinGW・clang-cl のどれか）。提案: 試さない（AtCoder の提出先は GCC/Clang）。
 4. **D0023-4**: ブラウザの確認を Firefox・WebKit にも広げるか。提案: 今は Chromium だけ。対応するブラウザは D0019-4 で決める。
 5. **D0023-5**: Playwright の版の上げ方。提案: 手で上げる（`tools/e2e` で `npm install playwright@<版> --save-exact` し、lockfile を見て PR）。Dependabot などの自動化は新しい設定なので、入れるなら別に判断する。あわせて、GitHub の action をコミットの SHA で固定するか。
+   - 別案（談話室の指摘、2026-12-08、未採用・未検証）: `browser` ジョブを Playwright 公式のコンテナイメージ（`mcr.microsoft.com/playwright:v1.63.0-noble`）で動かし、`@sha256:<digest>` で固定する。`--with-deps` の apt とブラウザのダウンロードがイメージにまとまり、版が固まる。イメージのタグは lockfile の Playwright と同じ版でなければブラウザが見つからない（Playwright の Docker の説明）。digest で固定するとタグが更新されても気づかないので、採るなら更新の手順を決める: (1) `tools/e2e` の Playwright を上げる、(2) 同じ版のタグのイメージの digest を取り直す、(3) `ci.yml` の `container:` を両方そろえて1つの PR にする。digest の取得とコンテナでの TinyGo の導入（今の `setup-tinygo` は `sudo dpkg` を使う）は試していない。
 6. **D0023-6**: Apple clang の libc++ で生成 C++ が通らないとき（とくに `double` の `std::from_chars` が無いとき）どうするか。案: (a) 生成 C++ の補助関数を、意味（受け付ける綴りと値）を変えずに libc++ でも通る形に書き直す、(b) macOS の CI だけ Homebrew の LLVM（新しい libc++）を使う、(c) macOS では生成 C++ を試さない。提案: 最初の `cpp-macos` の結果を見てから決める。生成 C++ の提出先（AtCoder）は GCC/Clang の Linux なので、(c) でも提出には影響しない。
 
 どのプラットフォームを「対応」とするかは D0019-4（[ADR 0019](0019-release-and-compatibility.md)）で、この ADR は決めない。
