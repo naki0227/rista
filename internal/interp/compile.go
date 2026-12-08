@@ -143,6 +143,8 @@ func (c *compiler) stmt(s ast.Stmt) {
 			c.emit(opEmptyArray, int32(s.Type.Elem()), s.Pos)
 		case s.Type.IsHeap(): // and a new heap, which is an array (heap.go)
 			c.emit(opEmptyArray, int32(s.Type.HeapElem()), s.Pos)
+		case s.Type.IsSet():
+			c.emit(opNewSet, int32(s.Type.SetElem()), s.Pos)
 		default: // 0, FALSE and the empty String are the same value
 			c.emit(opInt, 0, s.Pos)
 		}

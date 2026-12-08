@@ -1,0 +1,6 @@
+FUNC size(s Set[Int]) Int {
+    RETURN 1
+}᛬
+FUNC rows(a [][]Float) {
+}᛬
+print(2)

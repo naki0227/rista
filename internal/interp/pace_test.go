@@ -5,7 +5,7 @@ package interp
 import "testing"
 
 // TestAllocationsCallThePacer checks that every way in which a program makes
-// a String, an array or a heap calls the pacer first (internal/pace): the collector
+// a String, an array, a heap or a set calls the pacer first (internal/pace): the collector
 // of the TinyGo build is only kept from running at every allocation where
 // the run does that. Each program is run without the operation and with it.
 func TestAllocationsCallThePacer(t *testing.T) {
@@ -25,6 +25,12 @@ func TestAllocationsCallThePacer(t *testing.T) {
 		{"push onto a heap", "VAR h Heap[String]᛬ print(1)", "VAR h Heap[String]᛬ push(h᛫ ᚛a᚜)᛬ print(1)", ""},
 		{"copy of a heap", "VAR h Heap[Float]᛬ print(1)", "VAR h Heap[Float]᛬ g := copy(h)᛬ print(1)", ""},
 		{"fill with one heap for each element", "VAR h Heap[Int]᛬ a := fill(1᛫ h)᛬ print(1)", "VAR h Heap[Int]᛬ a := fill(2᛫ h)᛬ print(1)", ""},
+		{"an empty set", "print(1)", "VAR s Set[Int]᛬ print(1)", ""},
+		{"add to a set", "VAR s Set[String]᛬ print(1)", "VAR s Set[String]᛬ add(s᛫ ᚛a᚜)᛬ print(1)", ""},
+		{"add, which asks before it knows that the key is there", "VAR s Set[Int]᛬ add(s᛫ 1)᛬ print(1)", "VAR s Set[Int]᛬ add(s᛫ 1)᛬ add(s᛫ 1)᛬ print(1)", ""},
+		{"keys", "VAR s Set[Int]᛬ add(s᛫ 1)᛬ print(1)", "VAR s Set[Int]᛬ add(s᛫ 1)᛬ k := keys(s)᛬ print(1)", ""},
+		{"copy of a set", "VAR s Set[Float]᛬ print(1)", "VAR s Set[Float]᛬ t := copy(s)᛬ print(1)", ""},
+		{"fill with one set for each element", "VAR s Set[Int]᛬ a := fill(1᛫ s)᛬ print(1)", "VAR s Set[Int]᛬ a := fill(2᛫ s)᛬ print(1)", ""},
 		{"+ of Strings", "s := ᚛a᚜᛬ print(1)", "s := ᚛a᚜᛬ t := s + s᛬ print(1)", ""},
 		{"a part of a String", "s := ᚛abc᚜᛬ print(1)", "s := ᚛abc᚜᛬ t := slice(s᛫ 0᛫ 2)᛬ print(1)", ""},
 		{"join", "a := [᚛a᚜᛫ ᚛b᚜]᛬ print(1)", "a := [᚛a᚜᛫ ᚛b᚜]᛬ t := join(a᛫ ᚛᚜)᛬ print(1)", ""},

@@ -1,0 +1,6 @@
+VAR s Set[String]᛬
+add(s᛫ ᚛a᚜)᛬
+print(first(s))᛬
+delete(s᛫ ᚛a᚜)᛬
+print(len(s))᛬
+x := first(s)

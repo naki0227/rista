@@ -1,0 +1,24 @@
+n := readInt()᛬
+q := readInt()᛬
+VAR stations Set[Int]᛬
+VAR i Int᛬
+FOR i < n {
+    add(stations᛫ readInt())᛬
+    i = i + 1
+}᛬
+none := 9223372036854775807᛬
+i = 0᛬
+FOR i < q {
+    x := readInt()᛬
+    best := none᛬
+    r := atLeast(stations᛫ x᛫ none)᛬
+    IF r != none {
+        best = r - x
+    }᛬
+    l := atMost(stations᛫ x᛫ -none)᛬
+    IF l != -none && x - l < best {
+        best = x - l
+    }᛬
+    print(best)᛬
+    i = i + 1
+}

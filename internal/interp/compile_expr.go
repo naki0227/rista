@@ -137,6 +137,7 @@ var builtins = map[string]opcode{
 	"push": opPush, "pop": opPopArray, "copy": opCopy,
 	"readInt": opReadInt, "readString": opReadString, "readLine": opReadLine, "readFloat": opReadFloat,
 	"sqrt": opSqrt, "min": opMin, "max": opMax, "sort": opSort, "reverse": opReverse,
+	"add": opSetAdd, "delete": opSetDelete, "has": opSetHas, "keys": opSetKeys, "first": opSetFirst, "last": opSetLast,
 	"slice": opSlice, "chars": opChars, "join": opJoin, "ord": opOrd, "chr": opChr, "toFixed": opToFixed,
 }
 
@@ -166,6 +167,14 @@ func (c *compiler) builtin(e *ast.Call) bool {
 		if first == ast.String {
 			op = opLenString
 		}
+	case "atLeast":
+		op, operand = opSetBound, atLeast
+	case "above":
+		op, operand = opSetBound, above
+	case "atMost":
+		op, operand = opSetBound, atMost
+	case "below":
+		op, operand = opSetBound, below
 	case "fill":
 		op, operand = opFill, int32(c.info.Types[e.Args[1]])
 	case "abs":
@@ -193,5 +202,5 @@ func (c *compiler) builtin(e *ast.Call) bool {
 		}
 	}
 	c.emit(op, operand, e.Pos)
-	return op != opPush && op != opHeapPush && op != opSort && op != opReverse && op != opWrite
+	return op != opPush && op != opHeapPush && op != opSetAdd && op != opSetDelete && op != opSort && op != opReverse && op != opWrite
 }

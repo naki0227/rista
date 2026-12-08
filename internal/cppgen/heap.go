@@ -38,10 +38,14 @@ T rista_heap_pop(const rista_array<T>& h, const char* pos) {
 
 `
 
-// elemType returns the element type of an array or a heap.
+// elemType returns the element type of an array or a heap, or the key
+// type of a set.
 func elemType(t ast.Type) ast.Type {
 	if t.IsHeap() {
 		return t.HeapElem()
+	}
+	if t.IsSet() {
+		return t.SetElem()
 	}
 	return t.Elem()
 }

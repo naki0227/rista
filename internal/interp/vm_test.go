@@ -39,6 +39,7 @@ var balancePrograms = []struct{ src, input, want string }{
 	{"FUNC loop(n Int) Int { i := 0᛬ FOR { i = i + 1᛬ IF i > n { { RETURN i * 2 } } } }᛬ print(loop(3) + loop(loop(1)))", "", "18\n"},
 	{"s := ᚛héllo᚜᛬ print(s[1])᛬ print(slice(s᛫ 1᛫ 3))᛬ c := chars(s)᛬ reverse(c)᛬ print(join(c᛫ ᚛-᚜))᛬ print(ord(s[0]))᛬ print(chr(5792))᛬ print(toString(12) + toString(1.5) + toString(TRUE))᛬ print(toFixed(2.0 / 3.0᛫ 3))᛬ print(toInt(᚛-42᚜) + 1)᛬ print(toFloat(᚛2.5᚜))", "", "é\nél\no-l-l-é-h\n104\nᚠ\n121.5true\n0.667\n-41\n2.5\n"},
 	{"VAR h Heap[Int]᛬ push(h᛫ 3)᛬ push(h᛫ 1)᛬ push(h᛫ 2)᛬ print(top(h))᛬ pop(h)᛬ print(pop(h) + len(h))᛬ VAR f Heap[Float]᛬ push(f᛫ -0.5)᛬ push(f᛫ 1.5)᛬ g := copy(f)᛬ print(pop(g))᛬ VAR t Heap[String]᛬ push(t᛫ ᚛b᚜)᛬ push(t᛫ ᚛a᚜)᛬ print(pop(t) + top(t))᛬ hs := fill(2᛫ h)᛬ push(hs[1]᛫ 0)᛬ print(top(hs[1]) + top(hs[0]))", "", "1\n3\n-0.5\nab\n3\n"},
+	{"VAR s Set[String]᛬ add(s᛫ ᚛b᚜)᛬ add(s᛫ ᚛a᚜)᛬ add(s᛫ ᚛c᚜)᛬ delete(s᛫ ᚛c᚜)᛬ print(has(s᛫ ᚛a᚜))᛬ print(len(s))᛬ print(keys(s))᛬ print(first(s) + last(s))᛬ print(atLeast(s᛫ ᚛aa᚜᛫ ᚛-᚜) + above(s᛫ ᚛b᚜᛫ ᚛-᚜))᛬ VAR f Set[Float]᛬ add(f᛫ 0.5)᛬ t := fill(2᛫ copy(f))᛬ print(below(t[1]᛫ 1.0᛫ 0.0))", "", "true\n2\na b\nab\nb-\n0.5\n"},
 	{"s := ᚛héllo᚜᛬ print(s < ᚛i᚜)᛬ print(s > ᚛i᚜)᛬ print(s <= s)᛬ print(s >= ᚛z᚜)", "", "true\nfalse\ntrue\nfalse\n"},
 }
 

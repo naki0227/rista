@@ -87,6 +87,14 @@ const (
 	opHeapPush // heap.go
 	opHeapPop
 	opHeapTop
+	opNewSet // set.go; a is the key type
+	opSetAdd
+	opSetDelete
+	opSetHas
+	opSetKeys
+	opSetFirst
+	opSetLast
+	opSetBound // a is the bound (tree.go)
 
 	// Strings (ADR 0006, ADR 0012); they run in textOp.
 	opConcat
@@ -118,21 +126,21 @@ const (
 // function and is counted by the compiler.
 func effect(op opcode) int32 {
 	switch op {
-	case opCount, opInt, opConst, opLoad, opArray, opEmptyArray, opReadInt, opReadString, opReadLine, opReadFloat:
+	case opCount, opInt, opConst, opLoad, opArray, opEmptyArray, opNewSet, opReadInt, opReadString, opReadLine, opReadFloat:
 		return 1
 	case opHalt, opJump, opIter, opReturn, opNoReturn, opNot, opNeg, opNegFloat, opBitNot, opAlloc,
-		opLen, opPopArray, opCopy, opHeapPop, opHeapTop, opToFloat, opToInt, opSqrt, opAbs, opAbsFloat,
+		opLen, opPopArray, opCopy, opHeapPop, opHeapTop, opSetKeys, opSetFirst, opSetLast, opToFloat, opToInt, opSqrt, opAbs, opAbsFloat,
 		opLenString, opChars, opOrd, opChr, opToString, opParseInt, opParseFloat:
 		return 0
 	case opJumpFalse, opAnd, opOr, opReturnValue, opStore, opPop,
 		opAdd, opSub, opMul, opDiv, opRem, opBitAnd, opBitOr, opBitXor, opShl, opShr,
 		opFloatAdd, opFloatSub, opFloatMul, opFloatDiv,
 		opEq, opNe, opLt, opGt, opLe, opGe, opIndex,
-		opAppend, opPrint, opWrite, opFill, opMin, opMax, opSort, opReverse,
+		opAppend, opPrint, opWrite, opFill, opMin, opMax, opSort, opReverse, opSetHas,
 		opConcat, opEqString, opNeString, opLtString, opGtString, opLeString, opGeString,
 		opIndexString, opJoin, opToFixed:
 		return -1
-	case opPush, opHeapPush, opSlice:
+	case opPush, opHeapPush, opSetAdd, opSetDelete, opSetBound, opSlice:
 		return -2
 	case opSetIndex:
 		return -3

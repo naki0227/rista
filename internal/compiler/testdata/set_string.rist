@@ -1,0 +1,30 @@
+VAR s Set[String]᛬
+add(s᛫ ᚛b᚜)᛬
+add(s᛫ ᚛᚜)᛬
+add(s᛫ ᚛ᚠ᚜)᛬
+add(s᛫ ᚛B᚜)᛬
+add(s᛫ ᚛ab᚜)᛬
+add(s᛫ ᚛a᚜)᛬
+add(s᛫ ᚛😀᚜)᛬
+add(s᛫ ᚛日本᚜)᛬
+add(s᛫ ᚛b᚜)᛬
+add(s᛫ ᚛᚜)᛬
+print(len(s))᛬
+k := keys(s)᛬
+VAR i Int᛬
+FOR i < len(k) {
+    print(᚛[᚜ + k[i] + ᚛]᚜)᛬
+    i = i + 1
+}᛬
+print(has(s᛫ ᚛᚜))᛬
+print(has(s᛫ ᚛c᚜))᛬
+print(᚛[᚜ + first(s) + ᚛] [᚜ + last(s) + ᚛]᚜)᛬
+print(atLeast(s᛫ ᚛aa᚜᛫ ᚛-᚜))᛬
+print(above(s᛫ ᚛b᚜᛫ ᚛-᚜))᛬
+print(atMost(s᛫ ᚛ᚢ᚜᛫ ᚛-᚜))᛬
+print(below(s᛫ ᚛a᚜᛫ ᚛-᚜) == ᚛᚜)᛬
+print(above(s᛫ ᚛😀᚜᛫ ᚛-᚜))᛬
+delete(s᛫ ᚛᚜)᛬
+delete(s᛫ ᚛zz᚜)᛬
+print(below(s᛫ ᚛a᚜᛫ ᚛-᚜))᛬
+print(join(keys(s)᛫ ᚛,᚜))

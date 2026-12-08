@@ -1,0 +1,25 @@
+VAR s Set[Float]᛬
+add(s᛫ 2.5)᛬
+add(s᛫ -0.0)᛬
+add(s᛫ 0.0)᛬
+add(s᛫ -1.5)᛬
+add(s᛫ 1.7976931348623157e308)᛬
+add(s᛫ -1.7976931348623157e308)᛬
+add(s᛫ 5e-324)᛬
+add(s᛫ 2.5)᛬
+print(len(s))᛬
+print(keys(s))᛬
+print(has(s᛫ 0.0))᛬
+print(has(s᛫ -0.0))᛬
+print(has(s᛫ 1e-300))᛬
+print(atLeast(s᛫ 1e-300᛫ -1.0))᛬
+print(below(s᛫ 0.0᛫ -1.0))᛬
+print(atMost(s᛫ -0.0᛫ -1.0))᛬
+print(above(s᛫ 2.5᛫ -1.0))᛬
+delete(s᛫ -0.0)᛬
+delete(s᛫ 0.0)᛬
+print(keys(s))᛬
+print(first(s) / 2.0)᛬
+print(last(s) / 2.0)᛬
+print(atMost(s᛫ -1.7976931348623157e308᛫ 0.5))᛬
+print(atLeast(s᛫ 1.7976931348623157e308᛫ 0.5))

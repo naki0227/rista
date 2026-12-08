@@ -159,3 +159,12 @@ func TestHeapSegments(t *testing.T) {
 		t.Errorf("lowered:\n%q\nwant:\n%q", got, want)
 	}
 }
+
+// TestSetSegments: a set type and its functions reach a circle through the
+// linear grammar of each segment (ADR 0015).
+func TestSetSegments(t *testing.T) {
+	c := sample([]string{"VAR s Set[String]", "add(s᛫ ᚛a᚜)", "print(atLeast(s᛫ ᚛᚜᛫ ᚛-᚜))"}, []float64{60, 180, 300})
+	if got, want := lowered(t, c), "VAR s Set[String]᛬\nadd(s᛫ ᚛a᚜)᛬\nprint(atLeast(s᛫ ᚛᚜᛫ ᚛-᚜))᛬\n"; got != want {
+		t.Errorf("lowered:\n%q\nwant:\n%q", got, want)
+	}
+}

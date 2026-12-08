@@ -49,7 +49,7 @@ std::int64_t f_fact(std::int64_t v_n);
 bool f_isEven(std::int64_t v_n);
 bool f_isOdd(std::int64_t v_n);
 void f_show(std::int64_t v_label, bool v_ok);
-std::int64_t f_first(std::int64_t v_n);
+std::int64_t f_firstOver(std::int64_t v_n);
 std::int64_t f_noisy(std::int64_t v_x);
 
 std::int64_t f_fact([[maybe_unused]] std::int64_t v_n) {
@@ -88,7 +88,7 @@ void f_show([[maybe_unused]] std::int64_t v_label, [[maybe_unused]] bool v_ok) {
     std::cout << (v_ok ? "true" : "false") << '\n';
 }
 
-std::int64_t f_first([[maybe_unused]] std::int64_t v_n) {
+std::int64_t f_firstOver([[maybe_unused]] std::int64_t v_n) {
     [[maybe_unused]] std::int64_t v_i = 0;
     for (;;) {
         const std::int64_t t8 = rista_add(v_i, 1LL, "23:15");
@@ -112,7 +112,7 @@ int main() {
     f_show(1LL, t11);
     const bool t12 = f_isOdd(10LL);
     f_show(2LL, t12);
-    const std::int64_t t13 = f_first(50LL);
+    const std::int64_t t13 = f_firstOver(50LL);
     std::cout << t13 << '\n';
     const std::int64_t t14 = f_noisy(1LL);
     const std::int64_t t15 = f_noisy(2LL);

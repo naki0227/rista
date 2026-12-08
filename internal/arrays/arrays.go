@@ -1,5 +1,6 @@
 // Package arrays holds the runtime diagnostics of arrays (ADR 0008) and
-// heaps (ADR 0015) that the interpreter and the generated C++ share.
+// of heaps and sets (ADR 0015) that the interpreter and the generated C++
+// share.
 package arrays
 
 import "strconv"
@@ -33,3 +34,6 @@ func FillMessage(n int64) string { return FillPrefix + strconv.FormatInt(n, 10) 
 
 // HeapEmptyMessage is the diagnostic for pop or top on an empty heap.
 const HeapEmptyMessage = "the heap is empty"
+
+// SetEmptyMessage is the diagnostic for first or last of an empty set.
+const SetEmptyMessage = "the set is empty"
