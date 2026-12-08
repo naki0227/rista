@@ -1,0 +1,39 @@
+FUNC fill3(h Heap[Int]᛫ base Int) Heap[Int] {
+    push(h᛫ base + 3)᛬
+    push(h᛫ base + 1)᛬
+    push(h᛫ base + 2)᛬
+    RETURN h
+}᛬
+FUNC drain(h Heap[Int]) {
+    FOR len(h) > 0 {
+        write(pop(h))᛬
+        write(᚛ ᚜)
+    }᛬
+    print(᚛.᚜)
+}᛬
+VAR a Heap[Int]᛬
+b := a᛬
+c := fill3(b᛫ 10)᛬
+print(len(a))᛬
+d := copy(a)᛬
+push(d᛫ 0)᛬
+print(top(d))᛬
+print(top(a))᛬
+drain(c)᛬
+print(len(a))᛬
+print(len(d))᛬
+drain(d)᛬
+VAR hs []Heap[Int]᛬
+push(hs᛫ a)᛬
+push(hs᛫ fill3(a᛫ 20))᛬
+g := fill(2᛫ hs[1])᛬
+push(g[0]᛫ 5)᛬
+print(top(g[0]))᛬
+print(top(g[1]))᛬
+print(len(hs[0]))᛬
+reverse(g)᛬
+drain(g[1])᛬
+cp := copy(hs)᛬
+pop(cp[0])᛬
+print(len(cp[0]))᛬
+print(len(hs[0]))

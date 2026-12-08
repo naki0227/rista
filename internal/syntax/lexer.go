@@ -22,7 +22,7 @@ const (
 	KwVar    // VAR
 	KwTrue   // TRUE
 	KwFalse  // FALSE
-	TypeName // Int, Bool
+	TypeName // Int, Bool, String, Float, Heap
 	KwIf     // IF
 	KwElse   // ELSE
 	KwFor    // FOR
@@ -50,6 +50,7 @@ var keywords = map[string]Kind{
 	"Bool":     TypeName,
 	"String":   TypeName,
 	"Float":    TypeName,
+	"Heap":     TypeName, // Heap[T], ADR 0015
 	"IF":       KwIf,
 	"ELSE":     KwElse,
 	"FOR":      KwFor,

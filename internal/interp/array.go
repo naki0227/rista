@@ -11,7 +11,9 @@ import (
 
 // array is a Rista array (ADR 0008). Values of array type are pointers to
 // it, so assignment and calls share the array. Elements are stored by
-// type, so an []Int costs 8 bytes per element and not a whole value.
+// type, so an []Int costs 8 bytes per element and not a whole value. A heap
+// (ADR 0015) is an array too, kept in heap order (heap.go); an array of
+// arrays or heaps keeps its elements in arrs.
 type array struct {
 	elem  ast.Type
 	ints  []int64
@@ -24,7 +26,7 @@ func newArray(elem ast.Type) *array { return &array{elem: elem} }
 
 func (a *array) len() int {
 	switch {
-	case a.elem.IsArray():
+	case a.elem.IsRef():
 		return len(a.arrs)
 	case a.elem == ast.Bool:
 		return len(a.bools)
@@ -36,7 +38,7 @@ func (a *array) len() int {
 
 func (a *array) get(i int) value {
 	switch {
-	case a.elem.IsArray():
+	case a.elem.IsRef():
 		return value{a: a.arrs[i]}
 	case a.elem == ast.Bool:
 		return boolean(a.bools[i])
@@ -48,7 +50,7 @@ func (a *array) get(i int) value {
 
 func (a *array) set(i int, v value) {
 	switch {
-	case a.elem.IsArray():
+	case a.elem.IsRef():
 		a.arrs[i] = v.a
 	case a.elem == ast.Bool:
 		a.bools[i] = v.truth()
@@ -61,7 +63,7 @@ func (a *array) set(i int, v value) {
 
 func (a *array) push(v value) {
 	switch {
-	case a.elem.IsArray():
+	case a.elem.IsRef():
 		a.arrs = append(a.arrs, v.a)
 	case a.elem == ast.Bool:
 		a.bools = append(a.bools, v.truth())
@@ -76,7 +78,7 @@ func (a *array) push(v value) {
 func (a *array) truncate() {
 	n := a.len() - 1
 	switch {
-	case a.elem.IsArray():
+	case a.elem.IsRef():
 		a.arrs[n] = nil // let the GC free it
 		a.arrs = a.arrs[:n]
 	case a.elem == ast.Bool:
@@ -113,7 +115,7 @@ func (m *machine) deepCopy(a *array) (*array, string) {
 	}
 	c := &array{elem: a.elem}
 	switch {
-	case a.elem.IsArray():
+	case a.elem.IsRef():
 		c.arrs = make([]*array, n)
 		for i, x := range a.arrs {
 			y, msg := m.deepCopy(x)
@@ -132,8 +134,8 @@ func (m *machine) deepCopy(a *array) (*array, string) {
 	return c, ""
 }
 
-// fill makes an array of n copies of v; an array v is copied deeply for
-// every element, so fill(h ᛫ fill(w ᛫ 0)) makes h separate rows.
+// fill makes an array of n copies of v; an array or a heap v is copied
+// deeply for every element, so fill(h ᛫ fill(w ᛫ 0)) makes h separate rows.
 func (m *machine) fill(n int64, v value, elem ast.Type) (*array, string) {
 	if n < 0 {
 		return nil, arrays.FillMessage(n)
@@ -146,7 +148,7 @@ func (m *machine) fill(n int64, v value, elem ast.Type) (*array, string) {
 	}
 	a := &array{elem: elem}
 	switch {
-	case elem.IsArray():
+	case elem.IsRef():
 		a.arrs = make([]*array, n)
 		for i := range a.arrs {
 			c, msg := m.deepCopy(v.a)

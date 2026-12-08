@@ -157,10 +157,10 @@ func (c *checker) stmt(s ast.Stmt) error {
 		}
 	case *ast.Print:
 		t, err := c.typedExpr(s.Value)
-		if err == nil && t.IsArray() && t.Elem().IsArray() {
-			return errorf(s.Value.ExprPos(), "cannot print %s; print each row", t.String())
+		if err != nil {
+			return err
 		}
-		return err
+		return noOutput("print", s.Value.ExprPos(), t)
 	default:
 		return c.control(s)
 	}
@@ -271,8 +271,8 @@ func (c *checker) binary(e *ast.Binary) (ast.Type, error) {
 		}
 		return ast.Bool, nil
 	case "==", "!=":
-		if x.IsArray() || y.IsArray() {
-			return ast.Invalid, errorf(e.Pos, "operator %s cannot compare arrays; compare their elements", e.Op)
+		if err := compareRefs(e, x, y); err != nil {
+			return ast.Invalid, err
 		}
 		if x != y {
 			return ast.Invalid, errorf(e.Pos, "operator %s needs operands of the same type, got %s and %s", e.Op, x.String(), y.String())

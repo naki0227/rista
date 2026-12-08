@@ -1,0 +1,4 @@
+VAR q Heap[String]᛬
+push(q᛫ ᚛x᚜)᛬
+print(pop(q))᛬
+print(pop(q))

@@ -133,7 +133,9 @@ func FuzzParseFormat(f *testing.F) {
 	for _, s := range []string{"print(7 - 3)", "x := -(1 - -2) <= 3 && !TRUE᛬print(x)", "VAR b Bool᛬b = (b == b) != b",
 		"IF a {print(1)} ELSE IF b {} ELSE {FOR x < 2 {BREAK}}", "{{x := 1}᛬FOR {CONTINUE᛬}}",
 		"FUNC f(a Int᛫ b Bool) Int { RETURN f(a᛫ b) * 2 }᛬print(f(1᛫ TRUE))", "FUNC g() { RETURN }",
-		"print(a & b | c ^ ~d << 2 >> (e + 1) == f)"} {
+		"print(a & b | c ^ ~d << 2 >> (e + 1) == f)",
+		"VAR q Heap[Int]᛬push(q᛫ 2)᛬print(top(q))", "FUNC h(a []Heap[String]᛫ b Heap[Float]) [][]Heap[Int] { RETURN [[pop(a[0])]] }",
+		"VAR q Heap[Bool]", "VAR q Heap[Heap[Int]]"} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, src string) {

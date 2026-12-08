@@ -2,7 +2,8 @@ package syntax
 
 import "github.com/naki0227/rista/internal/ast"
 
-// typeName reads a type: Int, Bool, String, or []T for an array of T.
+// typeName reads a type: Int, Bool, String, Float, Heap[T] (ADR 0015) or
+// []T for an array of T.
 func (p *parser) typeName() (ast.Type, error) {
 	dims := 0
 	for p.isOp("[") {
@@ -16,20 +17,62 @@ func (p *parser) typeName() (ast.Type, error) {
 		}
 	}
 	if p.tok.Kind != TypeName {
-		return ast.Invalid, p.unexpected("type Int, Float, Bool, String or []T")
+		return ast.Invalid, p.unexpected("type Int, Float, Bool, String, Heap[T] or []T")
 	}
-	t := ast.Int
-	switch p.tok.Text {
-	case "Bool":
-		t = ast.Bool
-	case "String":
-		t = ast.String
-	case "Float":
-		t = ast.Float
+	var t ast.Type
+	if p.tok.Text == "Heap" {
+		h, err := p.heapType()
+		if err != nil {
+			return ast.Invalid, err
+		}
+		t = h
+	} else {
+		t = scalarType(p.tok.Text)
+		p.next()
 	}
-	p.next()
 	for ; dims > 0; dims-- {
 		t = ast.ArrayOf(t)
+	}
+	return t, nil
+}
+
+func scalarType(name string) ast.Type {
+	switch name {
+	case "Bool":
+		return ast.Bool
+	case "String":
+		return ast.String
+	case "Float":
+		return ast.Float
+	}
+	return ast.Int
+}
+
+// heapType reads Heap[T] from the word Heap on. T is read as one word, not
+// as a type, so Heap[Heap[...]] stops at once however deep it goes.
+func (p *parser) heapType() (ast.Type, error) {
+	p.next() // Heap
+	if !p.isOp("[") {
+		return ast.Invalid, p.unexpected(`"[": write the element type, as in Heap[Int]`)
+	}
+	p.next()
+	t := ast.Invalid
+	got := "an array"
+	switch {
+	case p.tok.Kind == TypeName && p.tok.Text == "Heap":
+		got = "a Heap"
+	case p.tok.Kind == TypeName:
+		got = p.tok.Text
+		t = ast.HeapOf(scalarType(got)) // Invalid for Bool
+	case !p.isOp("["):
+		return ast.Invalid, p.unexpected("the element type of Heap: Int, Float or String")
+	}
+	if t == ast.Invalid {
+		return ast.Invalid, &Error{Pos: p.tok.Pos, Msg: "the element type of Heap must be Int, Float or String, not " + got}
+	}
+	p.next()
+	if err := p.expectOp("]"); err != nil {
+		return ast.Invalid, err
 	}
 	return t, nil
 }
