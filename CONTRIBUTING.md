@@ -6,15 +6,15 @@ Before you start, read the [development rules](AGENTS.md), the [roadmap](docs/ro
 
 ## Toolchain
 
-The versions are pinned in [.github/workflows/ci.yml](.github/workflows/ci.yml). CI runs on GitHub's `ubuntu-24.04` runners (Linux x86-64); no other platform is tested.
+The versions are pinned in [.github/workflows/ci.yml](.github/workflows/ci.yml). Every check runs on GitHub's `ubuntu-24.04` runners (Linux x86-64). The job `platforms` also runs the Go tests on macOS (arm64), Windows (x86-64) and Linux arm64. Running there is verification, not a promise of support: which platforms are supported is still the owner's decision (D0019-4 in [ADR 0019](docs/adr/0019-release-and-compatibility.md); [ADR 0023](docs/adr/0023-ci-browser-and-platforms.md)).
 
 | Tool | CI | Notes |
 |---|---|---|
 | Go | `1.27.x` (latest patch) | `go.mod` says `go 1.23.0`, but only 1.27 is tested. |
 | TinyGo | `0.45.0` | The official `tinygo_0.45.0_amd64.deb`, checked against SHA-256 `f34269122b1dc0982f80d6a95483cffeecdb661f49e81b4307729dd7a33e96ce`. |
-| Node.js | `24` | Runs the WASM and page checks. No npm packages are needed. |
+| Node.js | `24` | Runs the WASM and page checks. The repository root needs no npm packages. |
 | C++ compiler | `c++` of the runner (GCC 13), then `clang++` with `libclang-rt-dev` | Only for `scripts/check-cpp.sh` and the differential tests. |
-| Playwright + Chromium | not installed in CI | Optional browser check; skipped when absent. |
+| Playwright + Chromium | `1.63.0`, pinned in `tools/e2e/package-lock.json`; only in the job `browser` | Optional locally; `tools/check.sh` skips the browser check when Playwright is absent. |
 
 Set-up on Ubuntu 24.04 x86-64 (the same steps as CI):
 
@@ -31,7 +31,7 @@ go version && tinygo version && node --version
 
 ## Checks
 
-CI has three jobs, run on every pull request and on pushes to `main`. Run them locally before opening a pull request.
+CI runs these jobs on every pull request and on pushes to `main`: `check`, `race`, `cpp` (below), `browser` and `platforms` (one job per OS). The experimental `cpp-macos` runs only on pushes to `main` and by hand (`workflow_dispatch`) until it has passed once. `browser`, `platforms` and `cpp-macos` were added on 2026-12-08 and their first results on GitHub are still to come; running `platforms` on every pull request is a provisional default until the owner answers D0023-2. Run the first three, and the browser check if you can, locally before opening a pull request.
 
 ### 1. `sh tools/check.sh` (job `check`)
 
@@ -45,7 +45,7 @@ In order, it runs:
 - both WASM builds (`sh scripts/build-wasm.sh` into `dist/`, `sh scripts/build-wasm.sh go` into `dist-go/`), then `node scripts/check-wasm.mjs`, which runs the same programs on both builds in separate Node.js processes and compares output and diagnostics (it also checks, in `scripts/check-wasm-recycle.mjs`, that after a heavy run a fresh instance replaces the large one, answers the same, and that the old memory is freed: ADR 0021);
 - prints the size of `dist/rista.wasm` (reported, not checked: there is no size budget yet);
 - `node scripts/check-dictionary.mjs dist dist-go` and `node scripts/check-circle-invariance.mjs dist dist-go` (every page example and `examples/*.rist`, drawn as a circle, moved, scaled and turned, must run the same);
-- the browser check `node scripts/check-page-browser.mjs` for both builds, **only if** `node -e "require('playwright')"` succeeds; otherwise it prints `browser check: skipped (no playwright)`. A skipped check is not a passed check: say so in your pull request;
+- the browser check `sh scripts/check-browser.sh dist dist-go` (`node scripts/check-page-browser.mjs` for each build), **only if** `node -e "require('playwright')"` succeeds; otherwise it prints `browser check: skipped (no playwright)` (with `RISTA_REQUIRE_BROWSER=1` it fails instead). A skipped check is not a passed check: say so in your pull request. In CI the job `browser` runs it with Playwright installed;
 - that `dist/rista.wasm` contains no C++ helper text, that each `wasm_exec.js` is the one of the toolchain that built it, and the page titles and links.
 
 `tools/check.sh` exits non-zero on the first failure.
@@ -68,6 +68,23 @@ CXX=clang++ RISTA_CPP_DIFF=200 RISTA_CPP_DIFF_SEED=100000 go test -run 'TestCPP(
 ```
 
 With `-tags ristadebug`, two more counts can be raised: `RISTA_DEBUG_GEN` / `RISTA_DEBUG_GEN_SEED` (random programs stepped by the debugger in `internal/compiler`, default 1000) and `RISTA_DEBUG_SCOPES` / `RISTA_DEBUG_SCOPES_SEED` (`internal/interp`, default 100). `tools/check.sh` runs them with the defaults.
+
+### 4. Browser check (job `browser`)
+
+Installs the Playwright of `tools/e2e` (exact version and sha512 integrity in its `package-lock.json`; the repository root stays free of npm packages) and its Chromium headless shell, builds both WASM editions and runs the browser check with `RISTA_REQUIRE_BROWSER=1`, so the job cannot pass by skipping. Exactly as CI (the second line downloads the browser and installs system packages with `sudo`):
+
+```sh
+npm ci --prefix tools/e2e --ignore-scripts --no-audit --no-fund
+tools/e2e/node_modules/.bin/playwright install --with-deps --only-shell chromium
+sh scripts/build-wasm.sh && sh scripts/build-wasm.sh go
+NODE_PATH=$PWD/tools/e2e/node_modules RISTA_REQUIRE_BROWSER=1 sh scripts/check-browser.sh dist dist-go
+```
+
+### 5. Other platforms (job `platforms`, and `cpp-macos`)
+
+On `macos-latest` (arm64), `windows-latest` (x86-64) and `ubuntu-24.04-arm`: `go vet ./...`, `go test ./...` and `go build ./...`. `go test ./...` includes `TestExamplesProcess` and `TestExitStatusProcess` (`cmd/rista/process_test.go`), which run the test binary itself as `rista` in a separate process, so the examples go through the real standard streams and exit status of each OS. On Linux arm64 the job also runs `scripts/check-cpp.sh` and the differential tests without `TestCPPSpeed` (its time limits were measured on x86-64). `cpp-macos` runs the same C++ checks with Apple clang and libc++ (with `MallocNanoZone=0`, so that AddressSanitizer does not write to standard error); it is experimental (`continue-on-error`, not on pull requests) until it has passed once. It is expected to fail if Apple's libc++ lacks `std::from_chars` for `double`, which the generated `readFloat` uses; what to do then is owner question D0023-6. TinyGo, the WASM builds, the page and the shell scripts are only checked on Linux x86-64.
+
+Checkouts must keep LF line endings on every OS, because the tests compare bytes: `.gitattributes` sets `* text=auto eol=lf` (only `internal/compiler/testdata/input.in`, which has a CRLF line on purpose, is `-text`). Do not depend on `/`, OS error texts or a POSIX shell in Go tests; use `filepath`, `errors.Is` and `t.TempDir()`.
 
 ## Tests and goldens
 

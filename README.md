@@ -94,7 +94,7 @@ cf deploy ./dist
 
 デプロイ結果に表示された公開 URL を開き、ローカルと同じ正常入力と不正入力を確認する。計測時は同じブラウザと端末を使い、開発者ツールでキャッシュを無効化してページを5回再読み込みする。各回の「実行可能まで」と、初回クリック時の「実行」を記録する。WASM サイズは画面に表示される展開後のバイト数を使う。起動時間は WASM の取得開始から Go の評価関数が呼び出せるまで、実行時間は JavaScript から評価関数を呼び出して結果を受け取るまで。計測には HTML と JavaScript の取得や画面描画は含まれない。ブラウザのバージョン、端末、回線、日時とともに記録する。
 
-CI（`.github/workflows/ci.yml`）は push to main と PR で `tools/check.sh`、`go test -race ./...`、`scripts/check-cpp.sh` を実行する。TinyGo は公式リリースの deb を SHA-256 照合して導入する。
+CI（`.github/workflows/ci.yml`）は push to main と PR で `tools/check.sh`、`go test -race ./...`、`scripts/check-cpp.sh` を実行する。TinyGo は公式リリースの deb を SHA-256 照合して導入する。さらに、Playwright（`tools/e2e` で版を固定）の Chromium で両版のページを確かめ（skip を許さない）、macOS・Windows・Linux arm64 で Go の `go vet`・`go test`・`go build` を動かす。これらのジョブは 2026-12-08 に足したもので、最初の CI の結果は未確認。他の OS のジョブを毎回の PR で動かすのは、オーナーの判断（D0023-2）が出るまでの仮の既定。これは確かめる範囲で、対応するプラットフォームはオーナーの判断待ち（[ADR 0023](docs/adr/0023-ci-browser-and-platforms.md)、[ADR 0019](docs/adr/0019-release-and-compatibility.md) の D0019-4）。
 
 ローカルの Node.js 実測と条件は [WASM 作業報告](docs/work-logs/2026-12-05-wasm-prototype.md) を参照。
 TinyGo とのオフライン比較は [TinyGo 作業報告](docs/work-logs/2026-12-06-tinygo-wasm.md) を参照。
