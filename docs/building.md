@@ -6,11 +6,11 @@
 
 | 環境 | 状態 |
 |---|---|
-| Linux x86-64、Ubuntu 24.04（GitHub Actions の `ubuntu-24.04`） | CI で毎回すべての検査（`tools/check.sh`、race、生成 C++、ブラウザ）を確かめる（ブラウザの `browser` ジョブは 2026-12-08 に足した。最初の CI の結果は未確認） |
+| Linux x86-64、Ubuntu 24.04（GitHub Actions の `ubuntu-24.04`） | CI で毎回すべての検査（`tools/check.sh`、race、生成 C++、ブラウザ）を確かめる（ブラウザの `browser` ジョブは 2026-12-08 に足した。最初の CI で通った（naki0227/rista#45 の CI、head 06620bf、2026-12-08）） |
 | Linux x86-64、Ubuntu 24.04.5 LTS（4 CPU、メモリ 15 GB） | この文書の手順を実行して確かめた |
-| macOS arm64（`macos-latest`）、Windows x86-64（`windows-latest`）、Linux arm64（`ubuntu-24.04-arm`） | CI の `platforms` で Go の部分だけ（`go vet ./...`・`go test ./...`・`go build ./...`）を確かめる（2026-12-08 に足した。最初の結果は GitHub の CI で出る）。Linux arm64 では生成 C++ も GCC で確かめ、macOS の Apple clang は実験のジョブ（失敗してもワークフローは通る。通るまでは PR では動かさず、`main` への push と手での実行だけ）。TinyGo・WASM・ページ・`scripts/*.sh` はこれらの OS では確かめていない（POSIX sh・`sha256sum`・`cmp`・TinyGo の deb を前提にしている） |
+| macOS arm64（`macos-latest`）、Windows x86-64（`windows-latest`）、Linux arm64（`ubuntu-24.04-arm`） | CI の `platforms` で Go の部分だけ（`go vet ./...`・`go test ./...`・`go build ./...`）を確かめる（2026-12-08 に足し、最初の CI で 3 つとも通った（naki0227/rista#45 の CI、head 06620bf、2026-12-08））。Linux arm64 では生成 C++ も GCC で確かめ、macOS の Apple clang は実験のジョブ（失敗してもワークフローは通る。通るまでは PR では動かさず、`main` への push と手での実行だけ）。TinyGo・WASM・ページ・`scripts/*.sh` はこれらの OS では確かめていない（POSIX sh・`sha256sum`・`cmp`・TinyGo の deb を前提にしている） |
 | 他のディストリビューション、macOS x86-64、Windows arm64 | **確かめていない** |
-| ブラウザ | CI の `browser` で、Playwright 1.63.0 の Chromium（headless shell）を使い自動で確かめる（2026-12-08 に足した。最初の CI の結果は未確認）。他のブラウザでの自動の確認は無い |
+| ブラウザ | CI の `browser` で、Playwright 1.63.0 の Chromium（headless shell）を使い自動で確かめる（2026-12-08 に足した。最初の CI で通った（naki0227/rista#45 の CI、head 06620bf、2026-12-08））。他のブラウザでの自動の確認は無い |
 
 CI で確かめていることは「対応」の約束ではない。どのプラットフォームとブラウザを対応とするかはオーナーの判断待ち（[ADR 0019](adr/0019-release-and-compatibility.md) の D0019-4）。CI の範囲の決め方は [ADR 0023](adr/0023-ci-browser-and-platforms.md)（提案）。
 

@@ -108,3 +108,7 @@ arm64 の `char` の模擬（`-funsigned-char`）は、`check-cpp.sh` と生成 
 2. 失敗した OS があれば、そのジョブのログから直す（Windows なら `cmd/rista/process_test.go` と `internal/recogeval/data_test.go` から）。
 3. マージ後か手で `cpp-macos` を動かす（`gh workflow run CI --ref <branch>`）。通ったら `continue-on-error` と `if` を外す。`from_chars` で落ちたら D0023-6 をオーナーに聞く（ADR 0023 の見直し条件）。
 4. オーナーの答え（D0019-4、D0023-1〜6）を待つ。
+
+## 最初の CI の結果（2026-12-08T22:55Z に確認）
+
+naki0227/rista#45 の head 06620bf で、すべてのジョブが通った: Go tests（macos-latest・windows-latest・ubuntu-24.04-arm）、Browser E2E（Playwright、Chromium）、既存の check・race・cpp。`cpp-macos`（Apple clang、実験）は PR では動かさない設定なので skipped で、まだ一度も動いていない（`main` への push か手での実行で初めて動く。D0023-6）。README・building.md・TODO の「未確認」をこの結果に直した。
