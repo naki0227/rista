@@ -1,0 +1,36 @@
+h := readInt()᛬
+w := readInt()᛬
+VAR g []String᛬
+VAR i Int᛬
+FOR i < h {
+    push(g᛫ readString())᛬
+    i = i + 1᛬
+}
+dist := fill(h * w᛫ -1)᛬
+VAR q []Int᛬
+IF g[0][0] == ᚛.᚜ {
+    dist[0] = 0᛬
+    push(q᛫ 0)᛬
+}
+dy := [1᛫ -1᛫ 0᛫ 0]᛬
+dx := [0᛫ 0᛫ 1᛫ -1]᛬
+head := 0᛬
+FOR head < len(q) {
+    cur := q[head]᛬
+    head = head + 1᛬
+    y := cur / w᛬
+    x := cur % w᛬
+    VAR k Int᛬
+    FOR k < 4 {
+        ny := y + dy[k]᛬
+        nx := x + dx[k]᛬
+        IF ny >= 0 && ny < h && nx >= 0 && nx < w {
+            IF g[ny][nx] == ᚛.᚜ && dist[ny * w + nx] < 0 {
+                dist[ny * w + nx] = dist[cur] + 1᛬
+                push(q᛫ ny * w + nx)᛬
+            }
+        }
+        k = k + 1᛬
+    }
+}
+print(dist[h * w - 1])᛬

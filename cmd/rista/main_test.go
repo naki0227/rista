@@ -86,16 +86,31 @@ func TestSourceLimit(t *testing.T) {
 	}
 }
 
-// TestExamples keeps examples/*.rist canonically formatted and runnable:
-// each prints examples/<name>.out when examples/<name>.in, if there is one,
-// is its standard input, and writes nothing to standard error. Every .out
-// and .in belongs to an example.
-func TestExamples(t *testing.T) {
-	paths, err := filepath.Glob("../../examples/*.rist")
-	if err != nil || len(paths) == 0 {
-		t.Fatalf("no examples: %v", err)
+// exampleDirs are the directories of examples: the examples of the language,
+// and the typical AtCoder problems (examples/atcoder, docs/atcoder-gaps.md).
+var exampleDirs = []string{"../../examples", "../../examples/atcoder"}
+
+// examplePaths returns the .rist files of every directory in exampleDirs;
+// each directory must have at least one.
+func examplePaths(t *testing.T) []string {
+	t.Helper()
+	var paths []string
+	for _, dir := range exampleDirs {
+		p, err := filepath.Glob(dir + "/*.rist")
+		if err != nil || len(p) == 0 {
+			t.Fatalf("no examples in %s: %v", dir, err)
+		}
+		paths = append(paths, p...)
 	}
-	for _, path := range paths {
+	return paths
+}
+
+// TestExamples keeps the examples (examples/*.rist and examples/atcoder/*.rist)
+// canonically formatted and runnable: each prints <name>.out when <name>.in,
+// if there is one, is its standard input, and writes nothing to standard
+// error. Every .out and .in belongs to an example.
+func TestExamples(t *testing.T) {
+	for _, path := range examplePaths(t) {
 		src, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
@@ -118,14 +133,16 @@ func TestExamples(t *testing.T) {
 			t.Errorf("%s: stdout differs from %s.out:\n%s", path, base, out)
 		}
 	}
-	for _, ext := range []string{"*.out", "*.in"} {
-		extra, err := filepath.Glob("../../examples/" + ext)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, path := range extra {
-			if _, err := os.Stat(strings.TrimSuffix(path, filepath.Ext(path)) + ".rist"); err != nil {
-				t.Errorf("%s has no matching .rist: %v", path, err)
+	for _, dir := range exampleDirs {
+		for _, ext := range []string{"*.out", "*.in"} {
+			extra, err := filepath.Glob(dir + "/" + ext)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, path := range extra {
+				if _, err := os.Stat(strings.TrimSuffix(path, filepath.Ext(path)) + ".rist"); err != nil {
+					t.Errorf("%s has no matching .rist: %v", path, err)
+				}
 			}
 		}
 	}

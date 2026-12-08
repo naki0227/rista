@@ -18,17 +18,21 @@ const TURNS = Array.from({ length: 10 }, (_, i) => i * 37); // 0°..333°
 const MOVES = [[1e5, -1e5], [-1e5, 1e5]];
 const PACKS = ["latin", "younger-draft"];
 
-// Programs besides the page examples: the examples of the CLI (examples/*.rist, with <name>.in as input),
-// and one that fails while running, so that errors are compared too.
+// Programs besides the page examples: the examples of the CLI (examples/*.rist and examples/atcoder/*.rist,
+// with <name>.in as input), and one that fails while running, so that errors are compared too.
 const extra = {
   overflow: "m := 9223372036854775807᛬ print(m)᛬ IF m > 0 { print(m + 1) } ELSE { print(0) }",
 };
 const extraInputs = {};
-for (const file of (await readdir(new URL("examples/", root))).filter((f) => f.endsWith(".rist")).sort()) {
-  const name = `examples/${file}`;
-  extra[name] = await readFile(new URL(name, root), "utf8");
-  const input = new URL(name.replace(/\.rist$/, ".in"), root);
-  extraInputs[name] = await readFile(input, "utf8").catch(() => "");
+for (const dir of ["examples/", "examples/atcoder/"]) {
+  const files = (await readdir(new URL(dir, root))).filter((f) => f.endsWith(".rist")).sort();
+  assert.ok(files.length > 0, `no examples in ${dir}`);
+  for (const file of files) {
+    const name = `${dir}${file}`;
+    extra[name] = await readFile(new URL(name, root), "utf8");
+    const input = new URL(name.replace(/\.rist$/, ".in"), root);
+    extraInputs[name] = await readFile(input, "utf8").catch(() => "");
+  }
 }
 
 function checkGeometry(geometry) {

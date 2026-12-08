@@ -1,0 +1,44 @@
+n := readInt()᛬
+m := readInt()᛬
+VAR none []Int᛬
+to := fill(n᛫ none)᛬
+cost := fill(n᛫ none)᛬
+VAR i Int᛬
+FOR i < m {
+    a := readInt() - 1᛬
+    b := readInt() - 1᛬
+    c := readInt()᛬
+    push(to[a]᛫ b)᛬
+    push(cost[a]᛫ c)᛬
+    i = i + 1᛬
+}
+dist := fill(n᛫ -1)᛬
+dist[0] = 0᛬
+VAR q Map[Int][]Int᛬
+q[0] = [0]᛬
+FOR len(q) > 0 {
+    d := first(q)᛬
+    bucket := q[d]᛬
+    v := pop(bucket)᛬
+    IF len(bucket) == 0 {
+        delete(q᛫ d)᛬
+    }
+    IF d > dist[v] {
+        CONTINUE᛬
+    }
+    VAR e Int᛬
+    FOR e < len(to[v]) {
+        w := to[v][e]᛬
+        nd := d + cost[v][e]᛬
+        IF dist[w] < 0 || nd < dist[w] {
+            dist[w] = nd᛬
+            IF has(q᛫ nd) {
+                push(q[nd]᛫ w)᛬
+            } ELSE {
+                q[nd] = [w]᛬
+            }
+        }
+        e = e + 1᛬
+    }
+}
+print(dist[n - 1])᛬

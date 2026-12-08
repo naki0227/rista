@@ -3,7 +3,6 @@ package interp
 import (
 	"math"
 	"os"
-	"path/filepath"
 	"reflect"
 	"testing"
 
@@ -49,14 +48,11 @@ func circleLayout(tree *spatial.Tree) spatial.Diagram {
 	return d
 }
 
-// circlePrograms are the examples and a program with every kind of
+// circlePrograms are the examples in dirs and a program with every kind of
 // statement in a function, by name.
-func circlePrograms(t *testing.T) map[string]string {
+func circlePrograms(t *testing.T, dirs []string) map[string]string {
 	t.Helper()
-	files, err := filepath.Glob("../../examples/*.rist")
-	if err != nil || len(files) == 0 {
-		t.Fatalf("no examples: %v", err)
-	}
+	files := examplePaths(t, dirs)
 	srcs := map[string]string{"nested": `FUNC f(a Int᛫ b Bool) Int { IF b { RETURN a } ELSE IF a > 0 { RETURN 1 } ELSE { {} } RETURN 0 }᛬
 VAR i Int᛬ FOR i < 3 { i = i + 1᛬ IF i == 2 { CONTINUE } FOR { BREAK } }᛬ print(f(i᛫ TRUE))`}
 	for _, f := range files {
@@ -64,7 +60,7 @@ VAR i Int᛬ FOR i < 3 { i = i + 1᛬ IF i == 2 { CONTINUE } FOR { BREAK } }᛬ 
 		if err != nil {
 			t.Fatal(err)
 		}
-		srcs[filepath.Base(f)] = string(b)
+		srcs[exampleName(f)] = string(b)
 	}
 	return srcs
 }
@@ -107,7 +103,7 @@ func diagramIDs(d spatial.Diagram) map[string]bool {
 // differ: every instruction of the circle that can fail is reported at an
 // ID of the diagram, so a step debugger can show where a circle run is.
 func TestCircleCodeEqualsLinear(t *testing.T) {
-	for name, src := range circlePrograms(t) {
+	for name, src := range circlePrograms(t, exampleDirs) {
 		lin, cir, li, ci, d := lowerBoth(t, name, src)
 		pl, pc := compile(lin, li), compile(cir, ci)
 		if !reflect.DeepEqual(pl.code, pc.code) || !reflect.DeepEqual(pl.consts, pc.consts) ||

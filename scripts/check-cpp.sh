@@ -4,9 +4,9 @@
 # standard output (.out), the same diagnostic on standard error (.err) and
 # exit status 1 when a runtime error is expected, otherwise empty standard
 # error and exit status 0.
-# Then do the same for the C++ that `rista cpp` generates from every examples/*.rist: its standard
-# output must be examples/<name>.out (the interpreter's, checked by TestExamples), with empty
-# standard error and exit status 0. Needs go to build cmd/rista.
+# Then do the same for the C++ that `rista cpp` generates from every examples/*.rist and
+# examples/atcoder/*.rist: its standard output must be <name>.out (the interpreter's, checked by
+# TestExamples), with empty standard error and exit status 0. Needs go to build cmd/rista.
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -60,12 +60,15 @@ echo "C++ goldens: $count ok ($("$cxx" --version | head -n 1))"
 
 go build -o "$work/rista" ./cmd/rista
 examples=0
-for source in examples/*.rist; do
+for source in examples/*.rist examples/atcoder/*.rist; do
+    # Without a match the pattern stays as it is.
     if [ ! -e "$source" ]; then
-        break
+        echo "$source: no examples" >&2
+        exit 1
     fi
     base=${source%.rist}
-    name=example-$(basename "$base")
+    # examples/atcoder/lis -> example-atcoder-lis, so that names in the two directories do not clash.
+    name=example-$(printf '%s' "${base#examples/}" | tr / -)
     "$work/rista" cpp "$source" > "$work/$name.cpp" || {
         echo "$source: rista cpp failed" >&2
         exit 1

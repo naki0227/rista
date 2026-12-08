@@ -1,0 +1,31 @@
+n := readInt()᛬
+sh := 1 << 30᛬
+VAR keysOf []Int᛬
+VAR byKey Map[Int][]Int᛬
+VAR i Int᛬
+FOR i < n {
+    x := readInt()᛬
+    y := readInt()᛬
+    k := x * sh + (sh - 1 - y)᛬
+    IF !has(byKey᛫ k) {
+        VAR none []Int᛬
+        byKey[k] = none᛬
+        push(keysOf᛫ k)᛬
+    }
+    push(byKey[k]᛫ i + 1)᛬
+    i = i + 1᛬
+}
+sort(keysOf)᛬
+i = 0᛬
+FOR i < len(keysOf) {
+    k := keysOf[i]᛬
+    x := k / sh᛬
+    y := sh - 1 - k % sh᛬
+    idx := byKey[k]᛬
+    VAR j Int᛬
+    FOR j < len(idx) {
+        print(toString(x) + ᚛ ᚜ + toString(y) + ᚛ ᚜ + toString(idx[j]))᛬
+        j = j + 1᛬
+    }
+    i = i + 1᛬
+}

@@ -1,0 +1,28 @@
+FUNC cutsNeeded(a []Int᛫ x Int) Int {
+    c := 0᛬
+    VAR i Int᛬
+    FOR i < len(a) {
+        c = c + (a[i] + x - 1) / x - 1᛬
+        i = i + 1᛬
+    }
+    RETURN c᛬
+}
+n := readInt()᛬
+k := readInt()᛬
+VAR a []Int᛬
+VAR i Int᛬
+FOR i < n {
+    push(a᛫ readInt())᛬
+    i = i + 1᛬
+}
+lo := 0᛬
+hi := 1000000000᛬
+FOR hi - lo > 1 {
+    mid := (lo + hi) / 2᛬
+    IF cutsNeeded(a᛫ mid) <= k {
+        hi = mid᛬
+    } ELSE {
+        lo = mid᛬
+    }
+}
+print(hi)᛬

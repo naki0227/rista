@@ -1,0 +1,15 @@
+n := readInt()᛬
+w := readInt()᛬
+dp := fill(w + 1᛫ 0)᛬
+VAR i Int᛬
+FOR i < n {
+    wt := readInt()᛬
+    v := readInt()᛬
+    j := w᛬
+    FOR j >= wt {
+        dp[j] = max(dp[j]᛫ dp[j - wt] + v)᛬
+        j = j - 1᛬
+    }
+    i = i + 1᛬
+}
+print(dp[w])᛬

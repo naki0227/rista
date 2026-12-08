@@ -1,0 +1,41 @@
+n := readInt()᛬
+m := readInt()᛬
+VAR none []Int᛬
+adj := fill(n᛫ none)᛬
+VAR i Int᛬
+FOR i < m {
+    a := readInt() - 1᛬
+    b := readInt() - 1᛬
+    push(adj[a]᛫ b)᛬
+    push(adj[b]᛫ a)᛬
+    i = i + 1᛬
+}
+seen := fill(n᛫ FALSE)᛬
+count := 0᛬
+best := 0᛬
+VAR s Int᛬
+FOR s < n {
+    IF !seen[s] {
+        count = count + 1᛬
+        size := 0᛬
+        VAR st []Int᛬
+        push(st᛫ s)᛬
+        seen[s] = TRUE᛬
+        FOR len(st) > 0 {
+            v := pop(st)᛬
+            size = size + 1᛬
+            VAR e Int᛬
+            FOR e < len(adj[v]) {
+                u := adj[v][e]᛬
+                IF !seen[u] {
+                    seen[u] = TRUE᛬
+                    push(st᛫ u)᛬
+                }
+                e = e + 1᛬
+            }
+        }
+        best = max(best᛫ size)᛬
+    }
+    s = s + 1᛬
+}
+print(toString(count) + ᚛ ᚜ + toString(best))᛬

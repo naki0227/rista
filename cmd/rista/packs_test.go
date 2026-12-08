@@ -74,13 +74,10 @@ func TestFmtPack(t *testing.T) {
 	}
 }
 
-// TestFmtConvertExamples converts every example to each pack and back.
+// TestFmtConvertExamples converts every example (examplePaths) to each pack
+// and back.
 func TestFmtConvertExamples(t *testing.T) {
-	paths, err := filepath.Glob("../../examples/*.rist")
-	if err != nil || len(paths) == 0 {
-		t.Fatalf("no examples: %v", err)
-	}
-	for _, path := range paths {
+	for _, path := range examplePaths(t) {
 		src, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)

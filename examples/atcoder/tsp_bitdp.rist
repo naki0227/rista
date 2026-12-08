@@ -1,0 +1,53 @@
+n := readInt()᛬
+d := fill(n᛫ fill(n᛫ 0))᛬
+VAR i Int᛬
+FOR i < n {
+    VAR j Int᛬
+    FOR j < n {
+        d[i][j] = readInt()᛬
+        j = j + 1᛬
+    }
+    i = i + 1᛬
+}
+inf := 1 << 60᛬
+full := 1 << n᛬
+dp := fill(full᛫ fill(n᛫ inf))᛬
+dp[1][0] = 0᛬
+VAR s Int᛬
+FOR s < full {
+    IF s & 1 == 0 {
+        s = s + 1᛬
+        CONTINUE᛬
+    }
+    row := dp[s]᛬
+    VAR v Int᛬
+    FOR v < n {
+        cur := row[v]᛬
+        IF cur < inf {
+            dv := d[v]᛬
+            VAR u Int᛬
+            FOR u < n {
+                IF s & 1 << u == 0 {
+                    t := s | 1 << u᛬
+                    nc := cur + dv[u]᛬
+                    IF nc < dp[t][u] {
+                        dp[t][u] = nc᛬
+                    }
+                }
+                u = u + 1᛬
+            }
+        }
+        v = v + 1᛬
+    }
+    s = s + 1᛬
+}
+best := inf᛬
+i = 1᛬
+FOR i < n {
+    best = min(best᛫ dp[full - 1][i] + d[i][0])᛬
+    i = i + 1᛬
+}
+IF n == 1 {
+    best = 0᛬
+}
+print(best)᛬

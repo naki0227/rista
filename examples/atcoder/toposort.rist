@@ -1,0 +1,40 @@
+n := readInt()᛬
+m := readInt()᛬
+VAR none []Int᛬
+adj := fill(n᛫ none)᛬
+indeg := fill(n᛫ 0)᛬
+VAR i Int᛬
+FOR i < m {
+    a := readInt() - 1᛬
+    b := readInt() - 1᛬
+    push(adj[a]᛫ b)᛬
+    indeg[b] = indeg[b] + 1᛬
+    i = i + 1᛬
+}
+VAR q Heap[Int]᛬
+i = 0᛬
+FOR i < n {
+    IF indeg[i] == 0 {
+        push(q᛫ i)᛬
+    }
+    i = i + 1᛬
+}
+VAR order []Int᛬
+FOR len(q) > 0 {
+    v := pop(q)᛬
+    push(order᛫ v + 1)᛬
+    VAR e Int᛬
+    FOR e < len(adj[v]) {
+        u := adj[v][e]᛬
+        indeg[u] = indeg[u] - 1᛬
+        IF indeg[u] == 0 {
+            push(q᛫ u)᛬
+        }
+        e = e + 1᛬
+    }
+}
+IF len(order) < n {
+    print(-1)᛬
+} ELSE {
+    print(order)᛬
+}
