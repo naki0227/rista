@@ -88,7 +88,7 @@ func (g *gen) utf8(e ast.Expr, v string) string {
 		return cString(lit.Value)
 	}
 	g.need("rista_utf8")
-	return "rista_utf8(" + v + ")"
+	return "rista_utf8{" + v + "}"
 }
 
 // appendTo emits `s = s + x + y` on a String as `s += x; s += y;`, so

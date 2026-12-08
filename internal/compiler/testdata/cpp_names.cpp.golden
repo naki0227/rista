@@ -28,6 +28,8 @@ std::int64_t rista_add(std::int64_t x, std::int64_t y, const char* pos) {
 }  // namespace
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     [[maybe_unused]] std::int64_t v_int = 1LL;
     [[maybe_unused]] std::int64_t v_class = 2LL;
     [[maybe_unused]] std::int64_t v_main = 3LL;

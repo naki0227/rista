@@ -3,6 +3,9 @@ package cppgen
 import "github.com/naki0227/rista/internal/ast"
 
 func (g *gen) binary(b *block, e *ast.Binary) string {
+	if g.info.Types[e.X] == ast.String && e.Op != "+" {
+		return g.compareText(b, e)
+	}
 	x := g.expr(b, e.X)
 	switch e.Op {
 	case "&&", "||":
@@ -51,4 +54,19 @@ func (g *gen) binary(b *block, e *ast.Binary) string {
 		return g.xor(e, x, y)
 	}
 	return "(" + x + " " + e.Op + " " + y + ")"
+}
+
+// compareText emits a comparison of two Strings. An operand that is an
+// element of an array is compared in place (ref.go); the result is then
+// computed at once, while the reference is valid.
+func (g *gen) compareText(b *block, e *ast.Binary) string {
+	x, refX := g.elem(b, e.X, e.Y)
+	y, refY := g.elem(b, e.Y)
+	text := "(" + x + " " + e.Op + " " + y + ")"
+	if !refX && !refY {
+		return text
+	}
+	t := g.temp()
+	b.add("const bool %s = %s;", t, text)
+	return t
 }

@@ -209,17 +209,19 @@ K rista_set_below(const rista_set_ptr<K>& s, const K& k, const K& none) {
 
 }  // namespace
 
-std::int64_t f_size(rista_set_ptr<std::int64_t> v_s);
-void f_rows(rista_array<rista_array<double>> v_a);
+std::int64_t f_size(const rista_set_ptr<std::int64_t>& v_s);
+void f_rows(const rista_array<rista_array<double>>& v_a);
 
-std::int64_t f_size([[maybe_unused]] rista_set_ptr<std::int64_t> v_s) {
+std::int64_t f_size([[maybe_unused]] const rista_set_ptr<std::int64_t>& v_s) {
     return 1LL;
 }
 
-void f_rows([[maybe_unused]] rista_array<rista_array<double>> v_a) {
+void f_rows([[maybe_unused]] const rista_array<rista_array<double>>& v_a) {
 }
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     std::cout << 2LL << '\n';
     return 0;
 }

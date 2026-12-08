@@ -69,7 +69,7 @@ std::string rista_fmt(double x) {
 // small to tell from zero. It returns 0 for a number, 1 for a word that is
 // not one and 2 for one outside the Float range; readFloat and toFloat of
 // a String share it.
-const scanFloatHelper = `int rista_scan_float(const std::string& w, double& out) {
+const scanFloatHelper = `int rista_scan_float(std::string_view w, double& out) {
     std::size_t i = 0;
     const auto digits = [&]() {
         const std::size_t start = i;
@@ -104,7 +104,7 @@ const scanFloatHelper = `int rista_scan_float(const std::string& w, double& out)
 `
 
 const readFloatHelper = `double rista_read_float(const char* pos) {
-    const std::string w = rista_read_word(pos, "readFloat");
+    const std::string_view w = rista_read_word(pos, "readFloat");
     double v = 0;
     const int fault = rista_scan_float(w, v);
     if (fault != 0) {

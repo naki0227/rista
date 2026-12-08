@@ -65,6 +65,8 @@ std::string rista_fmt(double x) {
 }  // namespace
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     const double t1 = rista_sqrt(0x0p+00, "1:7");
     std::cout << rista_fmt(t1) << '\n';
     const double t2 = rista_sqrt((-0x1.56e1fc2f8f359p-997), "2:7");

@@ -260,6 +260,8 @@ K rista_set_below(const rista_set_ptr<K>& s, const K& k, const K& none) {
 }  // namespace
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     [[maybe_unused]] rista_set_ptr<double> v_s = rista_set_new<double>();
     rista_set_add<double>(v_s, 0x1.4p+01);
     rista_set_add<double>(v_s, (-0x0p+00));

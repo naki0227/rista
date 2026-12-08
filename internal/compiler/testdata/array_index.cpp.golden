@@ -128,11 +128,13 @@ template <class T>
 }  // namespace
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     const rista_array<std::int64_t> t1 = rista_make<std::int64_t>({1LL, 2LL, 3LL});
     [[maybe_unused]] rista_array<std::int64_t> v_a = t1;
-    const std::int64_t t2 = rista_get<std::int64_t>(v_a, 2LL, "2:8");
-    std::cout << t2 << '\n';
-    const std::int64_t t3 = rista_get<std::int64_t>(v_a, 3LL, "3:8");
-    std::cout << t3 << '\n';
+    const std::size_t t2 = rista_index<std::int64_t>(v_a, 2LL, "2:8");
+    std::cout << (*v_a)[t2] << '\n';
+    const std::size_t t3 = rista_index<std::int64_t>(v_a, 3LL, "3:8");
+    std::cout << (*v_a)[t3] << '\n';
     return 0;
 }

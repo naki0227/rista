@@ -7,6 +7,23 @@ import (
 	"github.com/naki0227/rista/internal/ast"
 )
 
+// block collects statements at one indentation level.
+type block struct {
+	indent int
+	lines  []string
+}
+
+func (b *block) add(format string, args ...any) {
+	b.lines = append(b.lines, strings.Repeat("    ", b.indent)+fmt.Sprintf(format, args...))
+}
+
+func (b *block) String() string {
+	if len(b.lines) == 0 {
+		return ""
+	}
+	return strings.Join(b.lines, "\n") + "\n"
+}
+
 // nested emits a C++ block body one level deeper than b.
 func (g *gen) nested(b *block, fill func(inner *block)) {
 	inner := &block{indent: b.indent + 1}

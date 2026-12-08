@@ -91,7 +91,9 @@ bool rista_input_space(char c) {
 var readerHelpers = map[string]string{
 	// rista_read_word is shared by the reads of one word; a program that
 	// only reads lines has no use for it.
-	"rista_read_word": `std::string rista_read_word(const char* pos, const char* fn) {
+	// The word is a view into the input, which never changes once read,
+	// so readInt and readFloat copy nothing.
+	"rista_read_word": `std::string_view rista_read_word(const char* pos, const char* fn) {
     rista_input& in = rista_in(pos);
     while (in.off < in.src.size() && rista_input_space(in.src[in.off])) {
         ++in.off;
@@ -104,14 +106,14 @@ var readerHelpers = map[string]string{
         ++in.off;
     }
     in.after_word = true;
-    return in.src.substr(start, in.off - start);
+    return std::string_view(in.src).substr(start, in.off - start);
 }
 
 `,
 	// rista_scan_int follows stdin.Scan: 0 for an integer, 1 for a word
 	// that is not one, 2 for one outside the Int range. readInt and toInt
 	// of a String share it.
-	"rista_scan_int": `int rista_scan_int(const std::string& w, std::int64_t& out) {
+	"rista_scan_int": `int rista_scan_int(std::string_view w, std::int64_t& out) {
     std::size_t i = 0;
     bool neg = false;
     if (!w.empty() && (w[0] == '+' || w[0] == '-')) {
@@ -145,7 +147,7 @@ var readerHelpers = map[string]string{
 
 `,
 	"rista_read_int": `std::int64_t rista_read_int(const char* pos) {
-    const std::string w = rista_read_word(pos, "readInt");
+    const std::string_view w = rista_read_word(pos, "readInt");
     std::int64_t n = 0;
     const int fault = rista_scan_int(w, n);
     if (fault != 0) {
@@ -181,12 +183,12 @@ var readerHelpers = map[string]string{
     while (in.off < in.src.size() && in.src[in.off] != '\n') {
         ++in.off;
     }
-    std::string line = in.src.substr(start, in.off - start);
+    std::string_view line = std::string_view(in.src).substr(start, in.off - start);
     if (in.off < in.src.size()) {
         ++in.off;
     }
     if (!line.empty() && line.back() == '\r') {
-        line.pop_back();
+        line.remove_suffix(1);
     }
     return rista_utf32(line);
 }

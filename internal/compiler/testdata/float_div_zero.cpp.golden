@@ -65,6 +65,8 @@ std::string rista_fmt(double x) {
 }  // namespace
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     [[maybe_unused]] double v_x = 0x0p+00;
     std::cout << rista_fmt(0x1.8p+00) << '\n';
     const double t1 = rista_fdiv(0x1p+00, v_x, "3:11");

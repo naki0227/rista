@@ -43,6 +43,8 @@ std::int64_t rista_sub(std::int64_t x, std::int64_t y, const char* pos) {
 }  // namespace
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     [[maybe_unused]] std::int64_t v_x = 40LL;
     const std::int64_t t1 = rista_add(v_x, 2LL, "2:8");
     [[maybe_unused]] std::int64_t v_y = t1;

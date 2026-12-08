@@ -6,6 +6,7 @@
 #include <charconv>
 #include <cmath>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <iterator>
 
@@ -140,7 +141,7 @@ bool rista_input_space(char c) {
     return c == ' ' || c == '\t' || c == '\n' || c == '\r';
 }
 
-int rista_scan_float(const std::string& w, double& out) {
+int rista_scan_float(std::string_view w, double& out) {
     std::size_t i = 0;
     const auto digits = [&]() {
         const std::size_t start = i;
@@ -183,7 +184,7 @@ bool rista_narrow(const std::u32string& s, std::string& out) {
     return true;
 }
 
-std::u32string rista_utf32(const std::string& s) {
+std::u32string rista_utf32(std::string_view s) {
     std::u32string out;
     out.reserve(s.size());
     const auto at = [&](std::size_t i) { return static_cast<char32_t>(static_cast<unsigned char>(s[i])); };
@@ -228,12 +229,12 @@ std::u32string rista_read_line(const char* pos) {
     while (in.off < in.src.size() && in.src[in.off] != '\n') {
         ++in.off;
     }
-    std::string line = in.src.substr(start, in.off - start);
+    std::string_view line = std::string_view(in.src).substr(start, in.off - start);
     if (in.off < in.src.size()) {
         ++in.off;
     }
     if (!line.empty() && line.back() == '\r') {
-        line.pop_back();
+        line.remove_suffix(1);
     }
     return rista_utf32(line);
 }
@@ -251,6 +252,8 @@ double rista_to_float(const std::u32string& s, const char* pos) {
 }  // namespace
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     const double t1 = rista_to_float(std::u32string(U"1e3"), "1:7");
     std::cout << rista_fmt(t1) << '\n';
     const std::u32string t2 = rista_read_line("2:15");

@@ -202,6 +202,8 @@ T rista_heap_pop(const rista_array<T>& h, const char* pos) {
 }  // namespace
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     [[maybe_unused]] rista_array<double> v_q = rista_new<double>();
     rista_heap_push<double>(v_q, 0x1.8p+00);
     const double t1 = rista_heap_top<double>(v_q, "3:7");

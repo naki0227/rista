@@ -173,6 +173,8 @@ std::int64_t rista_sub(std::int64_t x, std::int64_t y, const char* pos) {
 }  // namespace
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     [[maybe_unused]] rista_array<std::int64_t> v_q = rista_new<std::int64_t>();
     rista_heap_push<std::int64_t>(v_q, 5LL);
     rista_heap_push<std::int64_t>(v_q, 2LL);

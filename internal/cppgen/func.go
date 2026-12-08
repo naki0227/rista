@@ -20,11 +20,21 @@ func resultType(t ast.Type) string {
 }
 
 // signature returns the C++ declaration of d; with unused set, every
-// parameter is marked [[maybe_unused]].
+// parameter is marked [[maybe_unused]]. A String or a reference (an
+// array, heap, set or map: a std::shared_ptr) that the body never assigns
+// is received as a const reference, so a call copies no String and
+// changes no reference count (G-4 of docs/atcoder-gaps.md). The body
+// cannot see the caller's variables (phase2.md), so nothing can change
+// the String while the call runs; an element of an array is passed by
+// reference only when the callee cannot reach the array (argRef).
 func signature(d *ast.FuncDecl, unused bool) string {
+	set := assigned(d.Body.Stmts, map[string]bool{})
 	params := make([]string, len(d.Params))
 	for i, p := range d.Params {
 		params[i] = cppType(p.Type) + " " + Name(p.Name)
+		if (p.Type == ast.String || p.Type.IsRef()) && !set[p.Name] {
+			params[i] = "const " + cppType(p.Type) + "& " + Name(p.Name)
+		}
 		if unused {
 			params[i] = "[[maybe_unused]] " + params[i]
 		}
@@ -63,8 +73,8 @@ func (g *gen) funcs(prog *ast.Program) string {
 // emitted first, left to right.
 func (g *gen) args(b *block, e *ast.Call) string {
 	args := make([]string, len(e.Args))
-	for i, a := range e.Args {
-		args[i] = g.expr(b, a)
+	for i := range e.Args {
+		args[i] = g.arg(b, e, i)
 	}
 	switch e.Name {
 	case "len":
@@ -109,6 +119,25 @@ func (g *gen) args(b *block, e *ast.Call) string {
 		return helper + "(" + cString(e.Pos.String()) + ")"
 	}
 	return FuncName(e.Name) + "(" + strings.Join(args, ", ") + ")"
+}
+
+// inPlace lists the predeclared functions whose helpers read a String or
+// array argument through a const reference and change no array.
+var inPlace = map[string]bool{"len": true, "write": true, "slice": true, "chars": true, "ord": true, "toInt": true, "toFloat": true}
+
+// arg emits argument i of e. A String or array element that the function
+// only reads is passed in place (ref.go) when no later argument has a
+// call; a user function must also be unable to reach the array.
+func (g *gen) arg(b *block, e *ast.Call, i int) string {
+	a := e.Args[i]
+	t := g.info.Types[a]
+	user := g.info.Funcs[e.Name] != nil
+	switch {
+	case inPlace[e.Name] && !user && (t == ast.String || t.IsArray()),
+		user && t == ast.String && g.argRef(e):
+		return g.operand(b, a, e.Args[i+1:]...)
+	}
+	return g.expr(b, a)
 }
 
 // call emits a call that has a value as its own statement, since it may

@@ -245,6 +245,8 @@ K rista_map_below(const rista_map_ptr<K, V>& m, const K& k, const K& none) {
 }  // namespace
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     [[maybe_unused]] rista_map_ptr<std::u32string, std::int64_t> v_m = rista_map_new<std::u32string, std::int64_t>();
     rista_map_put<std::u32string, std::int64_t>(v_m, std::u32string(U"secret"), 1LL);
     const std::int64_t t1 = rista_map_at<std::u32string, std::int64_t>(v_m, std::u32string(U"secret"), "3:8");

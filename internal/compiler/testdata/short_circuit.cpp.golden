@@ -43,6 +43,8 @@ std::int64_t rista_sub(std::int64_t x, std::int64_t y, const char* pos) {
 }  // namespace
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     [[maybe_unused]] std::int64_t v_m = 9223372036854775807LL;
     [[maybe_unused]] bool v_f = false;
     bool t2 = v_f;

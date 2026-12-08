@@ -37,6 +37,8 @@ std::int64_t rista_shl(std::int64_t x, std::int64_t n, const char* pos) {
 }  // namespace
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     [[maybe_unused]] std::int64_t v_x = 3LL;
     const std::int64_t t1 = rista_shl(v_x, 61LL, "2:9");
     std::cout << t1 << '\n';

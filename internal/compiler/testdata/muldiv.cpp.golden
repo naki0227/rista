@@ -79,6 +79,8 @@ std::int64_t rista_sub(std::int64_t x, std::int64_t y, const char* pos) {
 }  // namespace
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     const std::int64_t t1 = rista_mul(3LL, 4LL, "1:13");
     const std::int64_t t2 = rista_add(2LL, t1, "1:9");
     const std::int64_t t3 = rista_div(10LL, 3LL, "1:22");

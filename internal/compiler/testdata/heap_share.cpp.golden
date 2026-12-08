@@ -165,10 +165,10 @@ std::int64_t rista_add(std::int64_t x, std::int64_t y, const char* pos) {
 
 }  // namespace
 
-rista_array<std::int64_t> f_fill3(rista_array<std::int64_t> v_h, std::int64_t v_base);
-void f_drain(rista_array<std::int64_t> v_h);
+rista_array<std::int64_t> f_fill3(const rista_array<std::int64_t>& v_h, std::int64_t v_base);
+void f_drain(const rista_array<std::int64_t>& v_h);
 
-rista_array<std::int64_t> f_fill3([[maybe_unused]] rista_array<std::int64_t> v_h, [[maybe_unused]] std::int64_t v_base) {
+rista_array<std::int64_t> f_fill3([[maybe_unused]] const rista_array<std::int64_t>& v_h, [[maybe_unused]] std::int64_t v_base) {
     const std::int64_t t1 = rista_add(v_base, 3LL, "2:18");
     rista_heap_push<std::int64_t>(v_h, t1);
     const std::int64_t t2 = rista_add(v_base, 1LL, "3:18");
@@ -178,7 +178,7 @@ rista_array<std::int64_t> f_fill3([[maybe_unused]] rista_array<std::int64_t> v_h
     return v_h;
 }
 
-void f_drain([[maybe_unused]] rista_array<std::int64_t> v_h) {
+void f_drain([[maybe_unused]] const rista_array<std::int64_t>& v_h) {
     for (;;) {
         const std::int64_t t4 = rista_size<std::int64_t>(v_h);
         if (!(t4 > 0LL)) {
@@ -192,6 +192,8 @@ void f_drain([[maybe_unused]] rista_array<std::int64_t> v_h) {
 }
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     [[maybe_unused]] rista_array<std::int64_t> v_a = rista_new<std::int64_t>();
     [[maybe_unused]] rista_array<std::int64_t> v_b = v_a;
     const rista_array<std::int64_t> t6 = f_fill3(v_b, 10LL);

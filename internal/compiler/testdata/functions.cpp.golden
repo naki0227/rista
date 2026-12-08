@@ -106,6 +106,8 @@ std::int64_t f_noisy([[maybe_unused]] std::int64_t v_x) {
 }
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     const std::int64_t t10 = f_fact(20LL);
     std::cout << t10 << '\n';
     const bool t11 = f_isEven(10LL);

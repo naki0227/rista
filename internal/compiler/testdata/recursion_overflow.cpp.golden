@@ -50,6 +50,8 @@ std::int64_t f_fact([[maybe_unused]] std::int64_t v_n) {
 }
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     const std::int64_t t4 = f_fact(20LL);
     std::cout << t4 << '\n';
     const std::int64_t t5 = f_fact(21LL);

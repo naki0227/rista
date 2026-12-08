@@ -4,6 +4,7 @@
 #include <iostream>
 #include <limits>
 #include <string>
+#include <string_view>
 #include <iterator>
 
 #pragma GCC diagnostic ignored "-Wtautological-compare"
@@ -13,26 +14,35 @@
 
 namespace {
 
-std::string rista_utf8(const std::u32string& s) {
-    std::string out;
-    out.reserve(s.size());
-    for (const char32_t c : s) {
+struct rista_utf8 {
+    const std::u32string& s;
+};
+
+std::ostream& operator<<(std::ostream& out, const rista_utf8& v) {
+    char buf[256];
+    std::size_t n = 0;
+    for (const char32_t c : v.s) {
+        if (n > sizeof buf - 4) {
+            out.write(buf, static_cast<std::streamsize>(n));
+            n = 0;
+        }
         if (c < 0x80) {
-            out += static_cast<char>(c);
+            buf[n++] = static_cast<char>(c);
         } else if (c < 0x800) {
-            out += static_cast<char>(0xC0 | (c >> 6));
-            out += static_cast<char>(0x80 | (c & 0x3F));
+            buf[n++] = static_cast<char>(0xC0 | (c >> 6));
+            buf[n++] = static_cast<char>(0x80 | (c & 0x3F));
         } else if (c < 0x10000) {
-            out += static_cast<char>(0xE0 | (c >> 12));
-            out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
-            out += static_cast<char>(0x80 | (c & 0x3F));
+            buf[n++] = static_cast<char>(0xE0 | (c >> 12));
+            buf[n++] = static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+            buf[n++] = static_cast<char>(0x80 | (c & 0x3F));
         } else {
-            out += static_cast<char>(0xF0 | (c >> 18));
-            out += static_cast<char>(0x80 | ((c >> 12) & 0x3F));
-            out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
-            out += static_cast<char>(0x80 | (c & 0x3F));
+            buf[n++] = static_cast<char>(0xF0 | (c >> 18));
+            buf[n++] = static_cast<char>(0x80 | ((c >> 12) & 0x3F));
+            buf[n++] = static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+            buf[n++] = static_cast<char>(0x80 | (c & 0x3F));
         }
     }
+    out.write(buf, static_cast<std::streamsize>(n));
     return out;
 }
 
@@ -113,7 +123,7 @@ bool rista_input_space(char c) {
     return c == ' ' || c == '\t' || c == '\n' || c == '\r';
 }
 
-std::string rista_read_word(const char* pos, const char* fn) {
+std::string_view rista_read_word(const char* pos, const char* fn) {
     rista_input& in = rista_in(pos);
     while (in.off < in.src.size() && rista_input_space(in.src[in.off])) {
         ++in.off;
@@ -126,10 +136,10 @@ std::string rista_read_word(const char* pos, const char* fn) {
         ++in.off;
     }
     in.after_word = true;
-    return in.src.substr(start, in.off - start);
+    return std::string_view(in.src).substr(start, in.off - start);
 }
 
-int rista_scan_int(const std::string& w, std::int64_t& out) {
+int rista_scan_int(std::string_view w, std::int64_t& out) {
     std::size_t i = 0;
     bool neg = false;
     if (!w.empty() && (w[0] == '+' || w[0] == '-')) {
@@ -161,7 +171,7 @@ int rista_scan_int(const std::string& w, std::int64_t& out) {
     return 0;
 }
 
-std::u32string rista_utf32(const std::string& s) {
+std::u32string rista_utf32(std::string_view s) {
     std::u32string out;
     out.reserve(s.size());
     const auto at = [&](std::size_t i) { return static_cast<char32_t>(static_cast<unsigned char>(s[i])); };
@@ -194,7 +204,7 @@ std::int64_t rista_add(std::int64_t x, std::int64_t y, const char* pos) {
 }
 
 std::int64_t rista_read_int(const char* pos) {
-    const std::string w = rista_read_word(pos, "readInt");
+    const std::string_view w = rista_read_word(pos, "readInt");
     std::int64_t n = 0;
     const int fault = rista_scan_int(w, n);
     if (fault != 0) {
@@ -224,12 +234,12 @@ std::u32string rista_read_line(const char* pos) {
     while (in.off < in.src.size() && in.src[in.off] != '\n') {
         ++in.off;
     }
-    std::string line = in.src.substr(start, in.off - start);
+    std::string_view line = std::string_view(in.src).substr(start, in.off - start);
     if (in.off < in.src.size()) {
         ++in.off;
     }
     if (!line.empty() && line.back() == '\r') {
-        line.pop_back();
+        line.remove_suffix(1);
     }
     return rista_utf32(line);
 }
@@ -249,6 +259,8 @@ std::int64_t rista_sub(std::int64_t x, std::int64_t y, const char* pos) {
 }  // namespace
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     const std::int64_t t1 = rista_read_int("1:6");
     [[maybe_unused]] std::int64_t v_n = t1;
     [[maybe_unused]] std::int64_t v_sum = 0;
@@ -266,16 +278,16 @@ int main() {
     std::cout << v_sum << '\n';
     const std::u32string t5 = rista_read_string("9:9");
     [[maybe_unused]] std::u32string v_name = t5;
-    std::cout << rista_utf8((std::u32string(U"Hello, ") + v_name)) << '\n';
+    std::cout << rista_utf8{(std::u32string(U"Hello, ") + v_name)} << '\n';
     const std::int64_t t6 = static_cast<std::int64_t>(v_name.size());
     std::cout << t6 << '\n';
     const std::u32string t7 = rista_read_line("12:9");
     [[maybe_unused]] std::u32string v_line = t7;
-    std::cout << rista_utf8(v_line) << '\n';
+    std::cout << rista_utf8{v_line} << '\n';
     const std::int64_t t8 = static_cast<std::int64_t>(v_line.size());
     std::cout << t8 << '\n';
     const std::u32string t9 = rista_read_line("15:7");
-    std::cout << rista_utf8(t9) << '\n';
+    std::cout << rista_utf8{t9} << '\n';
     const std::int64_t t10 = rista_read_int("16:7");
     const std::int64_t t11 = rista_read_int("16:19");
     const std::int64_t t12 = rista_sub(t10, t11, "16:17");

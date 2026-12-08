@@ -239,6 +239,8 @@ std::int64_t rista_sub(std::int64_t x, std::int64_t y, const char* pos) {
 }  // namespace
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     [[maybe_unused]] rista_set_ptr<std::int64_t> v_s = rista_set_new<std::int64_t>();
     rista_set_add<std::int64_t>(v_s, 5LL);
     const std::int64_t t1 = rista_neg(3LL, "3:8");

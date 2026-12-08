@@ -6,6 +6,7 @@
 #include <initializer_list>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <iterator>
 
@@ -203,7 +204,7 @@ bool rista_input_space(char c) {
     return c == ' ' || c == '\t' || c == '\n' || c == '\r';
 }
 
-std::string rista_read_word(const char* pos, const char* fn) {
+std::string_view rista_read_word(const char* pos, const char* fn) {
     rista_input& in = rista_in(pos);
     while (in.off < in.src.size() && rista_input_space(in.src[in.off])) {
         ++in.off;
@@ -216,10 +217,10 @@ std::string rista_read_word(const char* pos, const char* fn) {
         ++in.off;
     }
     in.after_word = true;
-    return in.src.substr(start, in.off - start);
+    return std::string_view(in.src).substr(start, in.off - start);
 }
 
-int rista_scan_int(const std::string& w, std::int64_t& out) {
+int rista_scan_int(std::string_view w, std::int64_t& out) {
     std::size_t i = 0;
     bool neg = false;
     if (!w.empty() && (w[0] == '+' || w[0] == '-')) {
@@ -252,7 +253,7 @@ int rista_scan_int(const std::string& w, std::int64_t& out) {
 }
 
 std::int64_t rista_read_int(const char* pos) {
-    const std::string w = rista_read_word(pos, "readInt");
+    const std::string_view w = rista_read_word(pos, "readInt");
     std::int64_t n = 0;
     const int fault = rista_scan_int(w, n);
     if (fault != 0) {
@@ -272,6 +273,8 @@ std::int64_t rista_sub(std::int64_t x, std::int64_t y, const char* pos) {
 }  // namespace
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     const rista_array<std::int64_t> t1 = rista_fill<std::int64_t>(2LL, 0LL, "1:6");
     [[maybe_unused]] rista_array<std::int64_t> v_a = t1;
     const std::int64_t t2 = rista_sub(0LL, 1LL, "2:8");

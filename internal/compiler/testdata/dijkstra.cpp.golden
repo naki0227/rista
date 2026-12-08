@@ -8,6 +8,7 @@
 #include <initializer_list>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <iterator>
 
@@ -233,7 +234,7 @@ bool rista_input_space(char c) {
     return c == ' ' || c == '\t' || c == '\n' || c == '\r';
 }
 
-std::string rista_read_word(const char* pos, const char* fn) {
+std::string_view rista_read_word(const char* pos, const char* fn) {
     rista_input& in = rista_in(pos);
     while (in.off < in.src.size() && rista_input_space(in.src[in.off])) {
         ++in.off;
@@ -246,10 +247,10 @@ std::string rista_read_word(const char* pos, const char* fn) {
         ++in.off;
     }
     in.after_word = true;
-    return in.src.substr(start, in.off - start);
+    return std::string_view(in.src).substr(start, in.off - start);
 }
 
-int rista_scan_int(const std::string& w, std::int64_t& out) {
+int rista_scan_int(std::string_view w, std::int64_t& out) {
     std::size_t i = 0;
     bool neg = false;
     if (!w.empty() && (w[0] == '+' || w[0] == '-')) {
@@ -317,7 +318,7 @@ std::int64_t rista_neg(std::int64_t x, const char* pos) {
 }
 
 std::int64_t rista_read_int(const char* pos) {
-    const std::string w = rista_read_word(pos, "readInt");
+    const std::string_view w = rista_read_word(pos, "readInt");
     std::int64_t n = 0;
     const int fault = rista_scan_int(w, n);
     if (fault != 0) {
@@ -346,9 +347,9 @@ std::int64_t rista_sub(std::int64_t x, std::int64_t y, const char* pos) {
 
 }  // namespace
 
-rista_array<std::int64_t> f_dijkstra(std::int64_t v_n, rista_array<std::int64_t> v_head, rista_array<std::int64_t> v_next, rista_array<std::int64_t> v_to, rista_array<std::int64_t> v_cost);
+rista_array<std::int64_t> f_dijkstra(std::int64_t v_n, const rista_array<std::int64_t>& v_head, const rista_array<std::int64_t>& v_next, const rista_array<std::int64_t>& v_to, const rista_array<std::int64_t>& v_cost);
 
-rista_array<std::int64_t> f_dijkstra([[maybe_unused]] std::int64_t v_n, [[maybe_unused]] rista_array<std::int64_t> v_head, [[maybe_unused]] rista_array<std::int64_t> v_next, [[maybe_unused]] rista_array<std::int64_t> v_to, [[maybe_unused]] rista_array<std::int64_t> v_cost) {
+rista_array<std::int64_t> f_dijkstra([[maybe_unused]] std::int64_t v_n, [[maybe_unused]] const rista_array<std::int64_t>& v_head, [[maybe_unused]] const rista_array<std::int64_t>& v_next, [[maybe_unused]] const rista_array<std::int64_t>& v_to, [[maybe_unused]] const rista_array<std::int64_t>& v_cost) {
     [[maybe_unused]] std::int64_t v_inf = 9223372036854775807LL;
     const rista_array<std::int64_t> t1 = rista_fill<std::int64_t>(v_n, v_inf, "3:13");
     [[maybe_unused]] rista_array<std::int64_t> v_dist = t1;
@@ -398,6 +399,8 @@ rista_array<std::int64_t> f_dijkstra([[maybe_unused]] std::int64_t v_n, [[maybe_
 }
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     const std::int64_t t17 = rista_read_int("27:6");
     [[maybe_unused]] std::int64_t v_n = t17;
     const std::int64_t t18 = rista_read_int("28:6");
@@ -440,8 +443,8 @@ int main() {
         if (t29 == 9223372036854775807LL) {
             std::cout << "unreachable" << '\n';
         } else {
-            const std::int64_t t30 = rista_get<std::int64_t>(v_dist, v_i, "50:19");
-            std::cout << t30 << '\n';
+            const std::size_t t30 = rista_index<std::int64_t>(v_dist, v_i, "50:19");
+            std::cout << (*v_dist)[t30] << '\n';
         }
         const std::int64_t t31 = rista_add(v_i, 1LL, "52:11");
         v_i = t31;

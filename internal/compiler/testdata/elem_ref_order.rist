@@ -1,0 +1,5 @@
+FUNC grow(a []String᛫ n Int) Int { print(᚛grow᚜)᛬ push(a᛫ ᚛grown᚜)᛬ RETURN n }᛬
+g := [᚛ab᚜᛫ ᚛cd᚜]᛬
+print(g[1][grow(g᛫ 0)])᛬
+print(len(g[2]))᛬
+print(g[3][grow(g᛫ 0)])᛬
