@@ -2,12 +2,28 @@
 set -eu
 
 cd "$(dirname "$0")/.."
+usage='Usage: sh scripts/build-wasm.sh [go|tinygo|stack]'
 if [ "$#" -gt 1 ]; then
-    echo "Usage: sh scripts/build-wasm.sh [go|tinygo]" >&2
+    echo "$usage" >&2
     exit 2
 fi
 
-case "${1-tinygo}" in
+# The flags of the TinyGo builds, kept in one place: the page's build (tinygo) and the build that
+# measures its stack (stack) must not drift apart.
+#
+# Goroutine stacks do not grow in TinyGo (64 KB by default for wasm), and every call from the page
+# gets a fresh one of stack_size. The parser, the checker and the compilers recurse over the syntax
+# tree: at the nesting limit (internal/syntax maxDepth) the deepest call uses about 616 KB (one
+# magic circle holding 200 nested calls), so 2 MB holds it 3.4 times. TinyGo does not catch an
+# overflow in time, so tools/check.sh reads stack_size from this line (in KB or MB), measures the
+# stack with the build "stack" and fails below twice (scripts/check-wasm-stack.mjs). A running
+# program does not recurse; the file size does not depend on the stack size, but the memory and the
+# time of each call grow with it (docs/adr/0011-stack-machine.md, 「スタックの大きさの見直し」).
+stack_size=2MB
+tinygo_flags='-target wasm -opt z -no-debug'
+
+mode=${1-tinygo}
+case "$mode" in
     go)
         out=dist-go
         edition='標準 Go 版'
@@ -21,24 +37,28 @@ case "${1-tinygo}" in
         mkdir -p "$out"
         GOOS=js GOARCH=wasm go build -o "$out/rista.wasm" ./cmd/rista-wasm
         ;;
-    tinygo)
+    tinygo | stack)
         out=dist
         edition='TinyGo 版'
         other_edition='標準 Go 版'
         other_host=rista-wasm-go.enludus.com
         tinygoroot=$(tinygo env TINYGOROOT)
         shim="$tinygoroot/targets/wasm_exec.js"
-        mkdir -p "$out"
-        # Goroutine stacks do not grow in TinyGo (64 KB by default for wasm).
-        # The parser, the checker and the compilers recurse over the syntax
-        # tree: at the nesting limit (internal/syntax maxDepth) they need
-        # 256-512 KB, and 2 MB holds about eight times that nesting. A
-        # running program does not recurse (docs/adr/0011-stack-machine.md).
-        # The file size is unchanged.
-        tinygo build -target wasm -opt z -no-debug -stack-size 2MB -o "$out/rista.wasm" ./cmd/rista-wasm
+        if [ "$mode" = stack ]; then
+            # Not for the page: every call reports the stack it used (cmd/rista-wasm/stack_on.go).
+            # Its own stack is larger than the 3 MB it paints.
+            out=dist-stack
+            mkdir -p "$out"
+            # shellcheck disable=SC2086 # tinygo_flags is a list of flags.
+            tinygo build $tinygo_flags -tags ristastack -stack-size 4MB -o "$out/rista.wasm" ./cmd/rista-wasm
+        else
+            mkdir -p "$out"
+            # shellcheck disable=SC2086 # tinygo_flags is a list of flags.
+            tinygo build $tinygo_flags -stack-size "$stack_size" -o "$out/rista.wasm" ./cmd/rista-wasm
+        fi
         ;;
     *)
-        echo "Usage: sh scripts/build-wasm.sh [go|tinygo]" >&2
+        echo "$usage" >&2
         exit 2
         ;;
 esac

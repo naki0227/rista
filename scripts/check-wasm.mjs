@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { checkCollector } from "./check-wasm-collector.mjs";
 import { checkPacks } from "./check-wasm-packs.mjs";
 import { checkRecycle } from "./check-wasm-recycle.mjs";
+import { checkStack } from "./check-wasm-stack.mjs";
 
 const [variant, ...extraArgs] = process.argv.slice(2);
 if (extraArgs.length || (variant !== undefined && !["go", "tinygo"].includes(variant))) {
@@ -81,7 +82,7 @@ async function checkVariant(directory) {
         error: "1:44: stack limit exceeded (the calls in progress hold more than 1000000 values; recursion too deep)",
       }],
       // The parser, the checker and the compilers recurse over the tree, on V8's stack in the TinyGo
-      // build: it must survive every shape at the nesting limit (scripts/build-wasm.sh -stack-size).
+      // build: it must survive every shape at the nesting limit (stack_size in scripts/build-wasm.sh).
       ["print(" + "(".repeat(200) + "-1" + ")".repeat(200) + ")", { error: "1:207: nesting is too deep (more than 200 levels of blocks, parentheses or operators)" }],
       ["{".repeat(100) + "print(" + "(".repeat(99) + "1" + ")".repeat(99) + ")" + "}".repeat(100), { output: "1\n" }],
       ["print(" + "(".repeat(200) + "1" + ")".repeat(200) + ")", { output: "1\n" }],
@@ -276,6 +277,8 @@ async function checkVariant(directory) {
     assert.deepEqual(rista.tree("print(1"), { error: "1:8: unexpected end of input, expected \")\"" });
     const page = await import(new URL("packs.mjs", directory));
     results.push(...checkPacks(rista, { sampleCircle, layout, sep, examples, inputs, page }));
+    // Every entry point at the nesting limit (scripts/check-wasm-stack.mjs).
+    results.push(...checkStack(rista, { sep }));
 
     const iterations = 1000;
     const start = performance.now();
