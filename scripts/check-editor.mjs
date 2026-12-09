@@ -35,8 +35,15 @@ const run = (d, name) => {
   const { output, error, linear } = rista.runCircle(d, inputs[name] ?? "");
   return { output, error, linear };
 };
-// A geometry error is one that internal/spatial reports about the drawing, not the program in it.
-const geometryError = (r) => r.error !== undefined && /touches or crosses|not on the circumference|ambiguous|centre is too close/.test(r.error);
+// A geometry error is one that internal/spatial reports about the circles and anchors themselves
+// (circle.go, diagram.go). The editor must never keep one. A draft that is not yet a whole program may
+// fail otherwise ("no circles", "exactly one outermost circle", "no statements", the lowering rules).
+const GEOMETRY = [
+  "must be finite and the radius positive", "start marker ᛭ is not on the circumference", "IDs must be", "duplicate",
+  "anchor must be finite", "anchor is not on the circumference", "too close to the centre", "order is ambiguous",
+  "touches or crosses", "more than 1000 circles", "nested more than",
+];
+const geometryError = (r) => r.error !== undefined && GEOMETRY.some((m) => r.error.includes(m));
 
 const drawings = Object.entries(examples).map(([name, code]) => {
   const { tree, error } = rista.tree(code);
@@ -104,6 +111,41 @@ for (const { name, drawing } of drawings) {
   const root = ops.addRoot(d, { x: 1000, y: 0 }, 50);
   assert.deepEqual(root.circles.at(-1), { id: "c4", center: { x: 1000, y: 0 }, radius: 50, segments: [], start: { x: 1000, y: -50 } });
   checks += 9;
+}
+
+// What review found (2026-12-09): each was accepted, and the WASM refused the drawing.
+{
+  const d = freeze(layout({ items: [{ text: "print(1)" }, { circle: { items: [] } }, { text: "print(2)" }] }));
+  refuses(() => ops.resizeCircle(d, "c2", 0.0001), /radius positive/, "a radius rounded to 0");
+  refuses(() => ops.scaleAll(d, 1e-6), /radius positive/, "a drawing scaled to nothing");
+  refuses(() => ops.addChild(d, "c1", 36, 0.001), /radius positive/, "a new radius rounded to 0");
+  refuses(() => ops.resizeCircle(ops.rotateAll(d, 5), "c2", 0.0012), /start marker is not on/, "a start marker rounded off its circle");
+  refuses(() => ops.scaleAll(d, 1e300), /finite/, "a drawing scaled past the limits");
+  refuses(() => ops.moveCircle(d, "c1", 2e7, 0), /finite/, "a drawing moved past the limits");
+  refuses(() => structure({ circles: [{ id: "c1", center: { x: 0, y: 0 }, radius: 100, start: { x: 0, y: -30 }, segments: [] }] }), /start marker/, "a start marker inside");
+  refuses(() => structure({ circles: [{ id: "c1", center: { x: 0, y: 0 }, radius: 100, start: { x: 0, y: -100 }, segments: [{ id: "c1", x: 100, y: 0, text: "x" }] }] }), /duplicate ID c1/, "a segment named as a circle");
+  refuses(() => structure({ circles: [{ id: "c1", center: { x: 0, y: 0 }, radius: 100, start: { x: 0, y: -100 }, segments: [{ id: "s", x: NaN, y: 0, text: "x" }] }] }), /finite/, "a NaN anchor");
+  // IDs: a segment named c2 is taken, and a number too large to count exactly does not repeat a name.
+  const named = freeze({ circles: [{ ...d.circles[0], segments: [...d.circles[0].segments, { id: "c4", ...d.circles[0].segments[0], text: "print(5)" }].slice(1) }, ...d.circles.slice(1)] });
+  assert.notEqual(ops.addRoot(ops.removeCircle(named, "c2"), { x: 5000, y: 0 }, 10).circles.at(-1).id, "c4", "a new circle takes a segment's name");
+  const huge = freeze({ circles: [{ id: "c9007199254740993", center: { x: 0, y: 0 }, radius: 100, start: { x: 0, y: -100 }, segments: [] }] });
+  assert.equal(ops.addRoot(huge, { x: 5000, y: 0 }, 10).circles.at(-1).id, "c1", "a huge number is left out");
+  // A drawing that is a draft is kept: the WASM refuses it only as a program.
+  for (const draft of [ops.addRoot(d, { x: 1000, y: 0 }, 50), ops.removeCircle(d, "c1")]) {
+    assert.equal(geometryError(run(draft, "")), false, JSON.stringify(run(draft, "")));
+  }
+  // The margin of a new segment holds for the rounded point: on a tiny circle rounding moves it.
+  const tiny = freeze({ circles: [{ id: "c1", center: { x: 0.004, y: 0 }, radius: 0.3, start: { x: 0.004, y: -0.3 }, segments: [] }] });
+  for (let deg = 4; deg < 6; deg += 0.25) {
+    try {
+      const got = ops.addSegment(tiny, "c1", deg, "x").circles[0].segments[0];
+      const at = Math.atan2(got.y, got.x - 0.004) * (180 / Math.PI) + 90;
+      assert.ok(at >= 4.5 - 1e-9, `the margin at ${deg}°: ${at}°`);
+    } catch (e) {
+      if (!(e instanceof EditError)) throw e;
+    }
+  }
+  checks += 15;
 }
 
 // History: coalesced steps, limits, and undo after a new commit drops the redo.

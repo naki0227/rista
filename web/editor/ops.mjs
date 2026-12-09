@@ -3,7 +3,9 @@
 // leaves it as it was; nothing is changed in place. After every operation the geometry must be clear
 // (structure.mjs), so the editor never keeps a drawing whose reading the page would refuse. What the
 // editor places itself keeps a margin: 1.5 × MIN_GAP_DEG between items and SAFETY on the radii, as
-// layout does; a move or a resize by the user only has to stay clear. Coordinates are rounded to 0.01.
+// layout does; a move or a resize by the user only has to stay clear. Coordinates are rounded to 0.01;
+// the margins are checked on the rounded points. A drawing that is not yet a whole program (no circle,
+// several outermost circles, an empty circle) is kept as a draft (ADR 0017, 決定 2; structure.mjs).
 // IDs never change; a new one is the largest c<n> + 1, or <circle>-<k> with the largest k + 1. No DOM.
 import { MIN_GAP_DEG, clockwiseDeg, parents, relation, transform } from "../geometry.mjs";
 import { EditError, sameStructure, structure } from "./structure.mjs";
@@ -67,9 +69,10 @@ function commit(before, after, keep) {
   return after;
 }
 
-// roomAt refuses a place for the item id of circle c, at deg, that is closer than the margin to the
+// roomAt refuses a place for the item id of circle c, at point, that is closer than the margin to the
 // start marker or to another item of c in after.
-function roomAt(after, c, id, deg) {
+function roomAt(after, c, id, point) {
+  const deg = clockwiseDeg(c.center, c.start, point); // of the rounded point
   const gap = MIN_GAP_DEG * GAP_MARGIN;
   if (deg < gap || deg > 360 - gap) throw new EditError(`too close to the start marker of circle ${c.id}`);
   const parentOf = parents(after.circles);
@@ -83,18 +86,24 @@ function roomAt(after, c, id, deg) {
   }
 }
 
-function nextCircleID(d) {
-  const n = Math.max(0, ...d.circles.map((c) => Number(/^c(\d+)$/.exec(c.id)?.[1] ?? 0)));
-  return `c${n + 1}`;
-}
+// taken is every name in d: circles and segments share them (internal/spatial).
+const taken = (d) => new Set(d.circles.flatMap((o) => [o.id, ...(o.segments ?? []).map((s) => s.id)]));
 
-function nextSegmentID(d, c) {
-  const taken = new Set(d.circles.flatMap((o) => [o.id, ...(o.segments ?? []).map((s) => s.id)]));
-  const prefix = `${c.id}-`;
-  let k = Math.max(0, ...(c.segments ?? []).map((s) => (s.id.startsWith(prefix) ? Number(s.id.slice(prefix.length)) || 0 : 0)));
-  while (taken.has(`${prefix}${++k}`));
+// fresh is prefix + the smallest k above the numbers that names of the form prefix<k> use, and above
+// any name in use. Numbers too large to count exactly are left out; the loop still skips what is taken.
+function fresh(names, prefix) {
+  let k = 0;
+  for (const id of names) {
+    const m = id.startsWith(prefix) ? /^\d{1,9}$/.exec(id.slice(prefix.length)) : null;
+    if (m) k = Math.max(k, Number(m[0]));
+  }
+  while (names.has(`${prefix}${++k}`));
   return `${prefix}${k}`;
 }
+
+const nextCircleID = (d) => fresh(taken(d), "c");
+
+const nextSegmentID = (d, c) => fresh(taken(d), `${c.id}-`);
 
 // addSegment writes text on circle circleID at deg clockwise from its start marker.
 export function addSegment(d, circleID, deg, text) {
@@ -102,8 +111,9 @@ export function addSegment(d, circleID, deg, text) {
   const c = circleOf(after, circleID);
   const id = nextSegmentID(after, c);
   deg = degrees(deg);
-  (c.segments ??= []).push({ id, ...at(c, deg), text: checkText(text) });
-  roomAt(after, c, id, deg);
+  const p = at(c, deg);
+  (c.segments ??= []).push({ id, ...p, text: checkText(text) });
+  roomAt(after, c, id, p);
   return commit(d, after);
 }
 
@@ -113,7 +123,7 @@ export function moveSegment(d, id, deg) {
   const { circle, segment } = segmentOf(after, id);
   deg = degrees(deg);
   Object.assign(segment, at(circle, deg));
-  roomAt(after, circle, id, deg);
+  roomAt(after, circle, id, segment);
   return commit(d, after);
 }
 
@@ -157,7 +167,7 @@ export function addChild(d, parentID, deg, radius) {
   }
   after.circles.push(c);
   if (parents(after.circles).get(c) !== p) throw new EditError(`the new circle would not be a child of circle ${p.id}`);
-  roomAt(after, p, c.id, deg);
+  roomAt(after, p, c.id, c.center);
   return commit(d, after);
 }
 
