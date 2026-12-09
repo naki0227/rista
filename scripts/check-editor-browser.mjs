@@ -12,7 +12,8 @@ import { serveDist } from "./serve-dist.mjs";
 // - a drag or a key that would put a statement on the start marker is refused with the amount and the limit,
 //   and leaves the drawing and the redo as they were,
 // - keys while the button is down are ignored, so the drop never undoes them,
-// - dragging a circle moves it, and dragging ᛭ turns the reading order,
+// - dragging a circle moves it, and dragging ᛭ turns the reading order; a failed run keeps the drawing and
+//   its undo,
 // - JSON of the wrong shape is refused with words; in another pack the headers and links are drawn,
 // - the rune buttons write ᛫ and ᚛᚜ into the field, text that looks like markup stays text, and the JSON field gets the edited drawing back,
 // - there are no page or console errors.
@@ -145,8 +146,13 @@ try {
   // Drag ᛭ from the top to the bottom: the reading starts at s3 now, before x is declared.
   await drag(await at(120, 30), await at(120, 210));
   assert.match(await message(), /᛭ を動かしました/);
+  const drawn = await page.innerHTML("#edit-canvas");
   assert.match(await run(), /診断/, "the statements after the marker come first");
+  // A failed run keeps the drawing and its history, so it can be fixed there (談話室, 2026-12-09).
+  assert.equal(await page.innerHTML("#edit-canvas"), drawn, "a failed run keeps the drawing");
+  assert.ok(!(await page.isDisabled("#edit-undo")), "a failed run keeps the undo");
   await page.click("#edit-undo");
+  assert.equal(await run(), "1\n40\ntrue", "undo after a failed run fixes it");
   // Drag the circle by its ring: everything moves with it.
   const c1 = await at(ring.x, ring.y);
   await drag(c1, { x: c1.x + 40, y: c1.y + 20 });

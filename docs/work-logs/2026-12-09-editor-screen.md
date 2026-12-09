@@ -48,7 +48,7 @@ Phase 3 の終了条件「小さな術式を描いて実行できる、回転/�
 ## 検証
 
 - `sh tools/check.sh`: exit 0（2026-12-09、手元。`dist/rista.wasm` 441,347 バイト、`check-editor` の断りの detail 384 件、`check-editor-screen` 110 件、`check-editor-browser` は `dist`・`dist-go` とも ok）。
-- `node scripts/check-editor-browser.mjs dist`: `{"editor":"ok"}`。コードの図が「魔法陣から実行」と同じ出力、円 1 つの JSON の書き換え・追加で出力が変わる、ドラッグ・undo・redo、᛭ への移動の断り（角度と必要な角度）と redo が残ること、キーの 5 回が 1 歩、᛭ を動かすと読み順が変わる、円のドラッグ、ルーンのボタンがカーソルの位置に入ること、マークアップに見える文が文字のまま、JSON 欄への書き出し。
+- `node scripts/check-editor-browser.mjs dist`: `{"editor":"ok"}`。コードの図が「魔法陣から実行」と同じ出力、円 1 つの JSON の書き換え・追加で出力が変わる、ドラッグ・undo・redo、᛭ への移動の断り（角度と必要な角度）と redo が残ること、キーの 5 回が 1 歩、᛭ を動かすと読み順が変わる、円のドラッグ、ルーンのボタンがカーソルの位置に入ること、実行が失敗しても図と undo が残り、undo で直せること（談話室の依頼）、マークアップに見える文が文字のまま、JSON 欄への書き出し。
 - 見た目は Chromium のスクリーンショットで確かめた（手元のみ）。
 
 ## 未確認
