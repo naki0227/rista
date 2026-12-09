@@ -226,6 +226,17 @@ try {
   assert.match(await message(), /できません — version 9 was written by a newer Rista/);
   assert.equal(await run(), fizz, "a refused file leaves the drawing");
 
+  // The page's pack is always a named one (談話室 #2714: file.mjs refuses "auto"): a drawing taken from the
+  // code saves in every pack the page offers, and the file names that pack.
+  const offered = await page.$$eval("#pack option", (os) => os.map((o) => o.value));
+  assert.ok(offered.length >= 2 && !offered.includes("auto") && !offered.includes(""), `named packs: ${offered}`);
+  for (const id of offered) {
+    await page.selectOption("#pack", id);
+    await page.click("#edit-from-code");
+    assert.match(await saveFile(), new RegExp(`"pack": "${id}"`), `a drawing from the code saves in ${id}`);
+  }
+  await page.selectOption("#pack", "latin");
+
   // A refused save leaves the drawing and its history, and the JSON field still takes the drawing (談話室,
   // 2026-12-09). On a circle of radius 1, rounding to 0.01 moves b closer than 3° to a: find such a place
   // with file.mjs itself, load it from the JSON field, edit, and save.

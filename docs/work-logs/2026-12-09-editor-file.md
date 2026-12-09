@@ -52,6 +52,10 @@ Phase 3 の終了条件「回転/拡大縮小・再保存で意味が保たれ�
 
 - `sh tools/check.sh`: exit 0（2026-12-09、手元。`dist/rista.wasm` 441,347 バイトで +0、`check-editor-file` 440 件、`check-editor-browser` は `dist`・`dist-go` とも ok）。
 
+## 追記（2026-12-09T06:57Z）: パックが auto のまま保存されないか
+
+談話室 #2714 で、`file.mjs` は `"auto"` を断るので、ページのパックが `auto` のままだと保存が断られるのではないかと聞かれた。調べると、ページのパックは `rista.packs()` の ID か `latin` だけで、`"auto"` は Go 側にもページ側にもない（`file.mjs` で断る所にだけ現れる）。起きないので、パックを図に持たせる直し（#2715 の案）は入れず、`check-editor-browser` にページが選べるすべてのパックでコードから取った図を保存できる試験を足した。選択肢に `auto` と空が無いことも確かめる。`sh tools/check.sh`: exit 0。
+
 ## 未確認
 
 - Firefox・Safari でのダウンロードとファイル入力。
