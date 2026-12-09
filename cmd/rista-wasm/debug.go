@@ -198,6 +198,7 @@ func state(s *interp.Session) map[string]any {
 	}
 	r["pos"] = posToJS(s.Pos())
 	r["depth"] = s.Depth()
+	r["call"] = float64(s.Call()) // a number of a call is far below 2^53
 	frames := s.Frames(frameWidth, frameMost)
 	fs := make([]any, len(frames))
 	for i, f := range frames {

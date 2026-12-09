@@ -9,3 +9,10 @@ const debugBuild = false
 
 // errPause is never returned in this build.
 var errPause error
+
+// callIDs is empty in this build: run calls its methods only under
+// debugBuild, so no code is left of them.
+type callIDs struct{}
+
+func (*callIDs) enter() {}
+func (*callIDs) leave() {}

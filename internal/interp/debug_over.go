@@ -2,95 +2,85 @@
 
 package interp
 
-import (
-	"sort"
+import "slices"
 
-	"github.com/naki0227/rista/internal/ast"
-)
+// Step over and step out (ADR 0018, 段階 4) by the calls in progress, not
+// only their depth. They start one statement at a time and look at the
+// calls at each pause, so that their pauses are exactly those single steps
+// that pause in the call they started in or in one of its callers
+// (TestDebugStepOverFilters). Every call of a run has its own number
+// (callIDs, debug_on.go), so another call at the same depth, such as g(2)
+// after g(1) in g(1) + g(2), is not mistaken for the first (試案, Q2).
 
-// Step over and step out (ADR 0018, 段階 4) from the depth of the calls.
-// They start one statement at a time and compare the depth at each pause,
-// so that their pauses are exactly those of single steps whose depth is
-// low enough (TestDebugStepOverFilters).
+// Goal is where a step over or out goes: the calls that were in progress
+// when it began, up to the one it may pause in. A pause in one of them
+// reaches it. The zero Goal and that of a step out at the top level run
+// to the end.
+type Goal struct {
+	calls []uint64 // the numbers of the calls, the outermost first
+	ok    bool     // false: to the end
+}
 
-// StepOver starts statements until the run pauses at Depth() at most what
-// it is now, ends or fails. The calls that the statement makes run to
-// their return. Only the depth counts, not which call it is: once the
-// current call returns, the run can pause in another call at the same
-// depth, such as g(2) after g(1) in g(1) + g(2) (TestDebugStepOverGolden). It starts at
-// most max statements and reports whether it got there: false when the
-// statements ran out first, and the run is paused in a deeper call.
-func (s *Session) StepOver(max int) bool { return s.StepTo(s.Depth(), max) }
+// GoalOver is the goal of a step over from here: a pause in the current
+// call or in one of its callers.
+func (s *Session) GoalOver() Goal { return s.goal(s.Depth()) }
 
-// StepOut starts statements until the run pauses at Depth() less than it
-// is now, ends or fails. That is in the caller only when the caller has a
-// statement left; else it can be in another call that a caller's caller
-// makes, at the caller's depth. At the top level it runs to the end. max
-// is that of StepOver.
-func (s *Session) StepOut(max int) bool { return s.StepTo(s.Depth()-1, max) }
+// GoalOut is the goal of a step out from here: a pause in one of the
+// callers of the current call. At the top level, the end.
+func (s *Session) GoalOut() Goal { return s.goal(s.Depth() - 1) }
+
+func (s *Session) goal(depth int) Goal {
+	if s.done || depth < 0 {
+		return Goal{}
+	}
+	return Goal{calls: slices.Clone(s.m.callIDs.ids[:depth]), ok: true}
+}
+
+// at reports whether the run is paused in one of the calls of g.
+func (s *Session) at(g Goal) bool {
+	ids := s.m.callIDs.ids
+	d := len(ids)
+	if !g.ok || d > len(g.calls) {
+		return false
+	}
+	// Numbers are not reused, so the innermost call alone tells.
+	return d == 0 || ids[d-1] == g.calls[d-1]
+}
+
+// StepOver starts statements until the run pauses in the current call or
+// one of its callers, ends or fails. The calls that the statement makes
+// run to their return, and so do other calls at the same depth that start
+// before the run gets back: in g(1) + g(2), a step over from the last
+// statement of g(1) does not pause in g(2), but at the next pause in their
+// caller or its callers (TestDebugStepOverGolden). It starts at most max statements and reports
+// whether it got there: false when the statements ran out first, and the
+// run is paused in another call; StepTo with GoalOver taken before goes
+// on.
+func (s *Session) StepOver(max int) bool { return s.StepTo(s.GoalOver(), max) }
+
+// StepOut starts statements until the run pauses in a caller of the
+// current call, ends or fails. That is the caller only when the caller has
+// a statement left; else one of its callers. At the top level it runs to
+// the end. max is that of StepOver.
+func (s *Session) StepOut(max int) bool { return s.StepTo(s.GoalOut(), max) }
 
 // StepTo starts at least one statement and then more until the run
-// pauses at Depth() <= depth, ends or fails; a negative depth runs to the
-// end. It starts at most max statements and reports whether it got there.
-// A step over or out that ran out of statements continues with StepTo
-// and the same depth. An ended run reports true and does nothing; a max
-// below 1 starts nothing.
-func (s *Session) StepTo(depth, max int) bool {
+// pauses in one of the calls of g, ends or fails. It starts at most max
+// statements and reports whether it got there. An ended run reports true
+// and does nothing; a max below 1 starts nothing.
+func (s *Session) StepTo(g Goal, max int) bool {
 	if s.done {
 		return true
 	}
 	if max <= 0 {
 		return false
 	}
-	// Depth walks every frame, which is slow in a deep recursion at every
-	// statement; the bases of the frames follow the run one step at a time.
-	chain := s.bases()
 	s.m.pacer.Start()
 	for range max {
 		s.run(1)
-		if s.done {
-			return true
-		}
-		chain = s.follow(chain)
-		if len(chain)-1 <= depth {
+		if s.done || s.at(g) {
 			return true
 		}
 	}
 	return false
-}
-
-// bases lists where the variables of each call in progress start, the top
-// level first. They grow: a call's frame is above its caller's.
-func (s *Session) bases() []int {
-	var b []int
-	s.walk(func(_ int32, _, base int, _ ast.Pos) { b = append(b, base) })
-	for i, j := 0, len(b)-1; i < j; i, j = i+1, j-1 {
-		b[i], b[j] = b[j], b[i]
-	}
-	return b
-}
-
-// follow is bases after one statement, from chain, the bases one statement
-// earlier. Between two pauses the run returns from any number of calls but
-// enters at most one new call: a function whose body has a statement
-// starts with an opStmt (compileWith), and one without returns at once.
-// So the frame of the pause is either a frame of chain that is still in
-// progress, or a new call made by one of them.
-func (s *Session) follow(chain []int) []int {
-	b := s.m.base
-	i := sort.SearchInts(chain, b)
-	if i == 0 && b == chain[0] {
-		return chain[:1] // the top level
-	}
-	caller := int(int32(s.m.stack[b-1].i)) // where the caller's variables start (vm.go)
-	if i < len(chain) && chain[i] == b && chain[i-1] == caller {
-		// A frame of chain, or a new call in its place from the same
-		// caller: the same depth either way.
-		return chain[:i+1]
-	}
-	j := sort.SearchInts(chain, caller)
-	if j == len(chain) || chain[j] != caller {
-		return s.bases() // not expected (see above); walk all the frames
-	}
-	return append(chain[:j+1], b)
 }

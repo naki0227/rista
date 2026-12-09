@@ -2,19 +2,23 @@
 
 package main
 
-import "syscall/js"
+import (
+	"syscall/js"
+
+	"github.com/naki0227/rista/internal/interp"
+)
 
 // Step over and step out (ADR 0018, 段階 4). ristaDebugStepOver([n]) runs
-// until the run pauses at a depth at most the current one,
-// ristaDebugStepOut([n]) until it pauses at a smaller depth (at the top
-// level, to the end). Only the depth counts, not which call it is
-// (StepTo in internal/interp). Each starts at most n statements (10,000
-// when n is missing; n as in ristaDebugStep), so that one call never holds
-// the page long, and adds reached to the result: false when the statements
-// ran out first.
+// until the run pauses in the current call or one of its callers,
+// ristaDebugStepOut([n]) until it pauses in one of the callers (at the top
+// level, to the end). Another call at the same depth does not count
+// (Session.StepTo in internal/interp). Each starts at most n statements
+// (10,000 when n is missing; n as in ristaDebugStep), so that one call
+// never holds the page long, and adds reached to the result: false when
+// the statements ran out first.
 //
 // An unfinished step over or out is kept: the next call of the same kind
-// goes on to the depth it was going to, so that the page can continue one
+// goes on to the calls it was going to, so that the page can continue one
 // in parts (試案). Any other call (a step, the other kind, a start or a
 // stop) forgets it.
 
@@ -22,19 +26,19 @@ import "syscall/js"
 // batch for Continue.
 const overBatch = 10_000
 
-// goal is the depth that an unfinished step over or out goes to.
-type goal struct {
-	out   bool
-	depth int
+// unfinishedGoal is where an unfinished step over or out goes.
+type unfinishedGoal struct {
+	out  bool
+	goal interp.Goal
 }
 
-var unfinished *goal
+var unfinished *unfinishedGoal
 
-func debugStepOver(_ js.Value, args []js.Value) any { return stepToDepth(args, false) }
+func debugStepOver(_ js.Value, args []js.Value) any { return stepToGoal(args, false) }
 
-func debugStepOut(_ js.Value, args []js.Value) any { return stepToDepth(args, true) }
+func debugStepOut(_ js.Value, args []js.Value) any { return stepToGoal(args, true) }
 
-func stepToDepth(args []js.Value, out bool) any {
+func stepToGoal(args []js.Value, out bool) any {
 	n, msg := stepCount(args, overBatch)
 	if msg != "" {
 		return failure(msg)
@@ -42,12 +46,12 @@ func stepToDepth(args []js.Value, out bool) any {
 	g := unfinished
 	unfinished = nil
 	if g == nil || g.out != out {
-		g = &goal{out: out, depth: session.Depth()}
+		g = &unfinishedGoal{out: out, goal: session.GoalOver()}
 		if out {
-			g.depth--
+			g.goal = session.GoalOut()
 		}
 	}
-	reached := session.StepTo(g.depth, n)
+	reached := session.StepTo(g.goal, n)
 	if !reached {
 		unfinished = g
 	}

@@ -71,6 +71,8 @@ func (v value) truth() bool { return v.i != 0 }
 
 // machine is the state of a run.
 type machine struct {
+	callIDs callIDs // the calls in progress, for the step debugger only; empty otherwise (debug_on.go)
+
 	prog       *program
 	stack      []value // variables and intermediate values of the calls in progress
 	sp         int     // values on the stack; run keeps its own count while it runs
