@@ -118,6 +118,26 @@ assert.equal(link("Zoëga", "https://example.com/"), null, "source_url must be t
 assert.equal(sourceLink({ source: "https://example.com/" }), null, "no source_url, no link");
 assert.equal(sourceLink({ source: 1, source_url: 1 }), null);
 
+// The words of the step debugger's position (web/debug/locate.mjs, ADR 0018 段階 3); its marks on
+// the drawing and the session are checked in a browser (scripts/check-debug-browser.mjs).
+{
+  const { lineText, segmentText, where } = await import("../web/debug/locate.mjs");
+  const text = "VAR i Int᛬\nFOR i < 3 {\r\n    i = i + 1\n}";
+  assert.equal(lineText(text, 1), "VAR i Int᛬");
+  assert.equal(lineText(text, 2), "FOR i < 3 {", "a CR before the LF is not part of the line");
+  for (const n of [0, 5, 1.5, NaN, undefined]) assert.equal(lineText(text, n), null, String(n));
+  assert.equal(where(null), "—");
+  assert.equal(where({ unit: "", line: 3, col: 5 }, { kind: "source", text }), "行 3・列 5 「i = i + 1」");
+  assert.equal(where({ unit: "", line: 9, col: 1 }, { kind: "source", text }), "行 9・列 1");
+  const diagram = { circles: [{ id: "c1", segments: [{ id: "c1-1", text: " print(x) " }] }, { id: "c2" }] };
+  assert.equal(segmentText(diagram, "c1-1"), " print(x) ");
+  assert.equal(segmentText(diagram, "c1"), null, "a circle is not a segment");
+  assert.equal(segmentText({ id: "x", segments: [{ id: 7, text: "a" }] }, "7"), "a", "one circle; IDs as strings");
+  assert.equal(segmentText(null, "c1-1"), null);
+  assert.equal(where({ unit: "c1-1", line: 1, col: 1 }, { kind: "circle", diagram }), "区切り c1-1（1:1） 「print(x)」");
+  assert.equal(where({ unit: "zz", line: 1, col: 2 }, { kind: "circle", diagram }), "区切り zz（1:2）");
+}
+
 // Replacing the WASM instance after a heavy run (web/recycle.mjs, ADR 0021).
 await import("./check-page-recycle.mjs");
 

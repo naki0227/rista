@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { extname, resolve, sep } from "node:path";
+import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { serveDist } from "./serve-dist.mjs";
 
 // A smoke test of the page in a browser (ADR 0016, 段階 3): it serves a built DIST, opens it in
 // Chromium with Playwright and checks what scripts/check-page.mjs cannot see without the DOM:
@@ -21,21 +21,7 @@ const packs = await import(pathToFileURL(`${dist}/packs.mjs`));
 const urlCases = (await readFile(new URL("../internal/lexicon/packdata/testdata/source-urls.tsv", import.meta.url), "utf8"))
   .replace(/\n$/, "").split("\n").filter((line) => !line.startsWith("#")).map((line) => line.split("\t"));
 
-const types = { ".html": "text/html", ".mjs": "text/javascript", ".js": "text/javascript", ".css": "text/css",
-  ".json": "application/json", ".wasm": "application/wasm" };
-const server = createServer(async (request, response) => {
-  const path = resolve(dist, "." + decodeURIComponent(new URL(request.url, "http://x").pathname).replace(/\/$/, "/index.html"));
-  try {
-    if (!path.startsWith(dist + sep)) throw new Error("outside");
-    const body = await readFile(path);
-    response.writeHead(200, { "content-type": types[extname(path)] ?? "application/octet-stream" });
-    response.end(body);
-  } catch {
-    response.writeHead(404).end();
-  }
-});
-await new Promise((done) => server.listen(0, "127.0.0.1", done));
-const origin = `http://127.0.0.1:${server.address().port}`;
+const { origin, close: closeServer } = await serveDist(dist);
 
 const draftID = "younger-draft";
 const hostile = '<img id="hostile" src="x" onerror="window.pwned = 1">';
@@ -186,6 +172,6 @@ try {
   assert.deepEqual(failures, []);
 } finally {
   await browser.close();
-  server.close();
+  closeServer();
 }
 console.log(JSON.stringify({ browser: dist, chromium: browser.version(), sourceURLs: urlCases.length, recycledBytes }));
