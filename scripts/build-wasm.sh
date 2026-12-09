@@ -36,6 +36,8 @@ case "$mode" in
         fi
         mkdir -p "$out"
         GOOS=js GOARCH=wasm go build -o "$out/rista.wasm" ./cmd/rista-wasm
+        # The step debugger (ADR 0018), loaded by the page only when it is used.
+        GOOS=js GOARCH=wasm go build -tags ristadebug -o "$out/rista-debug.wasm" ./cmd/rista-wasm
         ;;
     tinygo | stack)
         out=dist
@@ -55,6 +57,10 @@ case "$mode" in
             mkdir -p "$out"
             # shellcheck disable=SC2086 # tinygo_flags is a list of flags.
             tinygo build $tinygo_flags -stack-size "$stack_size" -o "$out/rista.wasm" ./cmd/rista-wasm
+            # The step debugger (ADR 0018): the same flags and the tag ristadebug. The main build above
+            # does not have it; the page loads this one only when it is used.
+            # shellcheck disable=SC2086 # tinygo_flags is a list of flags.
+            tinygo build $tinygo_flags -tags ristadebug -stack-size "$stack_size" -o "$out/rista-debug.wasm" ./cmd/rista-wasm
         fi
         ;;
     *)

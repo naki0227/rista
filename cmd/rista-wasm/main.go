@@ -61,6 +61,8 @@ func main() {
 	// Language packs (ADR 0016): convert between them and list them.
 	js.Global().Set("ristaConvert", register(convert))
 	js.Global().Set("ristaPacks", register(packs))
+	// The step debugger, only in the build with the tag ristadebug (ADR 0018).
+	registerDebug()
 	select {}
 }
 

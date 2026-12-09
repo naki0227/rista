@@ -1,0 +1,172 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { performance } from "node:perf_hooks";
+import { fileURLToPath } from "node:url";
+
+// The entry points of the step debugger (docs/adr/0018-step-debugger.md, 段階 2). Each build runs in a
+// process of its own (the TinyGo and the Go shims both set globalThis.Go): its page build must not have
+// ristaDebug*, and its debug build (rista-debug.wasm) steps the programs below one statement at a time,
+// in chunks of 7, and must end with the output and error of ristaEvaluate. The parent compares the
+// states of every step between the two builds, with the keys of every object sorted (Go maps have no
+// order), and prints the sizes and the times of one step and of 10,000 steps.
+//
+// Usage: node scripts/check-debug-wasm.mjs [dist dist-go]   (default: dist dist-go)
+
+const args = process.argv.slice(2);
+const root = new URL("../", import.meta.url);
+
+// canonical copies v with the keys of every object sorted.
+function canonical(v) {
+  if (Array.isArray(v)) return v.map(canonical);
+  if (v && typeof v === "object") return Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonical(v[k])]));
+  return v;
+}
+
+const debugNames = ["ristaDebugStart", "ristaDebugStartCircle", "ristaDebugStep", "ristaDebugStop"];
+
+// instantiate runs the main of a WASM file, which registers its functions on globalThis and waits.
+async function instantiate(file) {
+  for (const name of [...debugNames, "ristaEvaluate", "ristaEvaluateCircle"]) delete globalThis[name];
+  const bytes = await readFile(file);
+  const go = new globalThis.Go();
+  const { instance } = await WebAssembly.instantiate(bytes, go.importObject);
+  Promise.resolve(go.run(instance)).catch(() => {}); // the Go build's run never resolves
+  return bytes.byteLength;
+}
+
+const call = (name, ...a) => canonical(globalThis[name](...a));
+
+async function child(dir) {
+  const base = new URL(`${dir}/`, root);
+  await import(new URL("wasm_exec.js", base));
+  const { examples, inputs, sep } = await import(new URL("examples.mjs", base));
+  const { sampleCircle, sampleNested } = await import(new URL("circle.mjs", base));
+  const metrics = {};
+
+  // The page's build has none of the debugger.
+  metrics.mainBytes = await instantiate(new URL("rista.wasm", base));
+  assert.equal(typeof globalThis.ristaEvaluate, "function", `${dir}/rista.wasm registers ristaEvaluate`);
+  for (const name of debugNames) assert.equal(globalThis[name], undefined, `${dir}/rista.wasm must not register ${name}`);
+
+  metrics.debugBytes = await instantiate(new URL("rista-debug.wasm", base));
+  for (const name of debugNames) assert.equal(typeof globalThis[name], "function", `${dir}/rista-debug.wasm registers ${name}`);
+
+  const linear = {
+    basic: [examples.basic, ""],
+    control: [examples.control, ""],
+    functions: [examples.functions, ""],
+    arrays: [examples.arrays, inputs.arrays],
+    strings: [examples.strings, inputs.strings],
+    // An error in the middle of a loop, and readInt with no input left.
+    index: [`VAR a []Int${sep} push(a᛫ 1)${sep} VAR i Int${sep} FOR i < 3 { print(a[i])${sep} i = i + 1 }`, ""],
+    noInput: [`x := readInt()${sep} print(x)`, ""],
+  };
+  const circles = { sampleCircle, sampleNested };
+  const traces = {};
+  const limit = 5000;
+  const walk = (name, start, want, chunk) => {
+    const states = [call(...start)];
+    while (!states.at(-1).done) {
+      assert.ok(states.length < limit, `${name}: more than ${limit} steps`);
+      states.push(call("ristaDebugStep", chunk));
+    }
+    const last = states.at(-1);
+    assert.equal(last.output, want.output ?? "", `${name}: output`);
+    assert.equal(last.error, want.error, `${name}: error`);
+    return states;
+  };
+  for (const [name, [src, input]] of Object.entries(linear)) {
+    const want = call("ristaEvaluate", src, input);
+    traces[name] = walk(name, ["ristaDebugStart", src, input], want, 1);
+    const sevens = walk(name, ["ristaDebugStart", src, input], want, 7);
+    assert.equal(sevens.at(-1).steps, traces[name].at(-1).steps, `${name}: steps in chunks of 7`);
+    assert.ok(traces[name].slice(1, -1).every((s) => s.pos && s.frames.length >= 1), `${name}: paused states have pos and frames`);
+  }
+  for (const [name, circle] of Object.entries(circles)) {
+    const want = call("ristaEvaluateCircle", circle, "");
+    traces[name] = walk(name, ["ristaDebugStartCircle", circle, ""], want, 1);
+    assert.equal(traces[name][0].linear, want.linear, `${name}: linear text`);
+    // Every pause of a circle is at one of its segments.
+    for (const s of traces[name].filter((s) => s.pos)) assert.notEqual(s.pos.unit, "", `${name}: pos.unit`);
+  }
+  checkCalls(sep);
+  traces.calls = [call("ristaDebugStop")];
+  Object.assign(metrics, timeSteps(sep));
+  return { traces, metrics };
+}
+
+// checkCalls checks the answers to bad calls: errors, never a panic (which would end the instance).
+function checkCalls(sep) {
+  call("ristaDebugStop");
+  const none = { error: "no debug session: call ristaDebugStart first" };
+  assert.deepEqual(call("ristaDebugStep", 1), none);
+  assert.deepEqual(call("ristaDebugStop"), { stopped: false });
+  assert.deepEqual(call("ristaDebugStart", "print(᛬"), canonical({ error: call("ristaEvaluate", "print(᛬").error }));
+  assert.deepEqual(call("ristaDebugStep"), none, "a failed start leaves no session");
+  assert.match(call("ristaDebugStart").error, /expected a source string/);
+  assert.match(call("ristaDebugStart", "print(1)", 5).error, /input must be a string/);
+  // A null input is no input, as in ristaEvaluate (packs.go treats null options the same way).
+  for (const fn of ["ristaDebugStart", "ristaEvaluate"]) assert.equal(call(fn, "print(1)", null).error, undefined, fn);
+  assert.equal(call("ristaDebugStep", 1_000_000).output, call("ristaEvaluate", "print(1)", null).output);
+  assert.match(call("ristaDebugStart", "print(1)", {}).error, /options go third/);
+  assert.match(call("ristaDebugStart", "print(1)", "", { pack: "elder" }).error, /unknown pack/);
+  assert.match(call("ristaDebugStartCircle", "not a circle").error, /expected an object/);
+  const src = `VAR i Int${sep} FOR i < 3 { i = i + 1 }${sep} print(i)`;
+  const first = call("ristaDebugStart", src);
+  assert.deepEqual([first.done, first.steps, first.pos.line, first.pos.col], [false, 0, 1, 1]);
+  for (const bad of [0, -1, 1.5, NaN, Infinity, 1_000_001, "1", null, {}]) {
+    assert.match(call("ristaDebugStep", bad).error, /steps must be/, `step(${String(bad)})`);
+  }
+  assert.match(call("ristaDebugStep", 1, 2).error, /optional number/);
+  assert.equal(call("ristaDebugStep", undefined).steps, 1, "a missing n is 1");
+  const end = call("ristaDebugStep", 1_000_000);
+  assert.deepEqual([end.done, end.output, end.pos, end.frames], [true, "3\n", undefined, undefined]);
+  assert.deepEqual(call("ristaDebugStep", 5), end, "a step after the end changes nothing");
+  // A new start replaces the session.
+  call("ristaDebugStart", src);
+  call("ristaDebugStart", "print(42)");
+  assert.equal(call("ristaDebugStep", 10).output, "42\n");
+  assert.match(call("ristaDebugStop", 1).error, /no arguments/);
+  assert.deepEqual(call("ristaDebugStop"), { stopped: true });
+  assert.deepEqual(call("ristaDebugStep", 1), none, "a step after stop");
+  // Deep recursion: depth counts every call, frames are bounded.
+  call("ristaDebugStart", `FUNC f(n Int) Int { IF n == 0 { RETURN 0 }${sep} RETURN f(n - 1) }${sep} print(f(1000))`);
+  const deep = call("ristaDebugStep", 1999); // the IF of f(1000) is step 1, each call two more
+  assert.equal(deep.depth, 1000, JSON.stringify(deep.pos));
+  assert.equal(deep.frames.length, 17);
+  assert.equal(deep.frames.at(-1).func, "");
+  call("ristaDebugStop");
+}
+
+// timeSteps measures one call of ristaDebugStep(1) and of ristaDebugStep(10000) on a long loop: the best
+// of 7 runs, each the mean of its calls.
+function timeSteps(sep) {
+  const src = `VAR i Int${sep} VAR s Int${sep} FOR i < 100000000 { s = s + i${sep} i = i + 1 }`;
+  const best = (calls, n) => {
+    let ms = Infinity;
+    for (let run = 0; run < 7; run++) {
+      call("ristaDebugStart", src);
+      const t0 = performance.now();
+      for (let i = 0; i < calls; i++) globalThis.ristaDebugStep(n);
+      ms = Math.min(ms, (performance.now() - t0) / calls);
+      assert.equal(call("ristaDebugStep", 1).steps, calls * n + 1);
+    }
+    call("ristaDebugStop");
+    return Number(ms.toFixed(4));
+  };
+  return { step1Ms: best(1000, 1), step10kMs: best(20, 10000) };
+}
+
+if (args[0] === "--child") {
+  console.log(JSON.stringify(await child(args[1])));
+} else {
+  const dirs = args.length ? args : ["dist", "dist-go"];
+  const script = fileURLToPath(import.meta.url);
+  const runs = dirs.map((dir) => ({ dir, ...JSON.parse(execFileSync(process.execPath, [script, "--child", dir], { encoding: "utf8", maxBuffer: 1 << 28 })) }));
+  for (const run of runs.slice(1)) {
+    assert.deepEqual(run.traces, runs[0].traces, `the steps of ${run.dir} differ from those of ${runs[0].dir}`);
+  }
+  const steps = Object.values(runs[0].traces).reduce((n, t) => n + t.length, 0);
+  console.log(JSON.stringify({ programs: Object.keys(runs[0].traces).length, states: steps, builds: runs.map(({ dir, metrics }) => ({ dir, ...metrics })) }));
+}
