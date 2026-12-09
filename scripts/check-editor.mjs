@@ -7,7 +7,7 @@ import { readFile } from "node:fs/promises";
 // the program (setText, setLabel, resizeCircle, rotateAll, scaleAll) run with the same output and linear
 // text in the WASM; and random sequences of operations (mulberry32, 500 × 30) always leave a drawing
 // that the WASM reads without a geometry error, and undo back to the start one step at a time and redo
-// to the end, byte for byte.
+// to the end, byte for byte; after undoing half, refused operations keep the redo (review, 2026-12-09).
 //
 // Usage: node scripts/check-editor.mjs [dir]   (default: dist)
 
@@ -178,14 +178,14 @@ function mulberry32(seed) {
 
 let applied = 0;
 let refused = 0;
+let keptRedo = 0; // refusals after an undo, with the redo kept
 for (let seed = 1; seed <= 500; seed++) {
   const rand = mulberry32(seed);
   const pick = (xs) => xs[Math.floor(rand() * xs.length)];
   const { name, drawing } = pick(drawings);
   const h = new History(drawing, { limit: 1000 });
   const states = [drawing];
-  for (let k = 0; k < 30; k++) {
-    const d = h.present;
+  const randomOp = (d) => {
     const c = pick(d.circles) ?? { id: "none", radius: 50, center: { x: 0, y: 0 } };
     const segs = d.circles.flatMap((o) => o.segments);
     const deg = rand() * 360;
@@ -203,11 +203,17 @@ for (let seed = 1; seed <= 500; seed++) {
       () => ops.removeCircle(d, c.id),
       () => ops.addRoot(d, { x: (rand() - 0.5) * 4000, y: (rand() - 0.5) * 4000 }, 20 + rand() * 200),
     ];
-    let next;
     try {
-      next = freeze(pick(choices)());
+      return freeze(pick(choices)());
     } catch (e) {
-      if (!(e instanceof EditError)) throw new Error(`seed ${seed} step ${k}: ${e.stack}`);
+      if (!(e instanceof EditError)) throw new Error(`seed ${seed}: ${e.stack}`);
+      return null;
+    }
+  };
+  for (let k = 0; k < 30; k++) {
+    const d = h.present;
+    const next = randomOp(d);
+    if (next === null) {
       assert.equal(h.present, d, `seed ${seed}: a refusal kept the drawing`);
       refused++;
       continue;
@@ -221,5 +227,24 @@ for (let seed = 1; seed <= 500; seed++) {
   for (let i = states.length - 1; i > 0; i--) assert.equal(json(h.undo()), json(states[i - 1]), `seed ${seed}: undo ${i}`);
   assert.equal(h.canUndo, false);
   for (let i = 1; i < states.length; i++) assert.equal(json(h.redo()), json(states[i]), `seed ${seed}: redo ${i}`);
+  // After undoing half, refused operations leave both the drawing and the redo as they were (they are
+  // never committed); the first accepted one, committed, drops the redo.
+  const half = Math.floor((states.length - 1) / 2);
+  const back = states.length - 1 - half;
+  for (let i = 0; i < back; i++) h.undo();
+  for (let tries = 0; tries < 20; tries++) {
+    const before = h.present;
+    const next = randomOp(before);
+    if (next !== null) {
+      h.commit(next);
+      assert.equal(h.canRedo, false, `seed ${seed}: a commit drops the redo`);
+      break;
+    }
+    assert.equal(h.present, before);
+    assert.equal(h.canRedo, back > 0, `seed ${seed}: a refusal after undo keeps the redo`);
+    if (back > 0) keptRedo++;
+  }
+  if (h.canRedo) for (let i = half + 1; i < states.length; i++) assert.equal(json(h.redo()), json(states[i]), `seed ${seed}: redo after refusals ${i}`);
 }
-console.log(JSON.stringify({ editor: dir, drawings: drawings.length, checks, applied, refused }));
+assert.ok(keptRedo > 100, `only ${keptRedo} refusals after an undo`);
+console.log(JSON.stringify({ editor: dir, drawings: drawings.length, checks, applied, refused, keptRedo }));
