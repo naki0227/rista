@@ -117,7 +117,7 @@ try {
   assert.deepEqual(await marked(), [], "no mark after the end");
 
   // Drawing the JSON of 魔法陣データ over the preview stops a session of the circle, not one of the code.
-  await page.click("details.advanced:not(#dictionary) > summary");
+  await page.click("details:has(#circle-program) > summary");
   for (const [target, stops] of [["circle", true], ["source", false]]) {
     await page.selectOption("#debug-target", target);
     await page.click("#debug-start");

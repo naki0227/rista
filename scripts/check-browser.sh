@@ -1,6 +1,7 @@
 #!/bin/sh
-# Run the browser checks (scripts/check-page-browser.mjs and, for the step debugger of ADR 0018,
-# scripts/check-debug-browser.mjs) on each built DIST given, e.g. dist dist-go.
+# Run the browser checks (scripts/check-page-browser.mjs; for the step debugger of ADR 0018,
+# scripts/check-debug-browser.mjs; for the editor screen of ADR 0017, scripts/check-editor-browser.mjs)
+# on each built DIST given, e.g. dist dist-go.
 # It needs Playwright and its Chromium, which the repository root does not install (tools/e2e has the
 # pinned version that CI uses: docs/adr/0023-ci-browser-and-platforms.md). Without Playwright it says
 # that the check was skipped, never that it ran; with RISTA_REQUIRE_BROWSER=1 it fails instead, so
@@ -11,6 +12,7 @@ set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 page_check=$root/scripts/check-page-browser.mjs
 debug_check=$root/scripts/check-debug-browser.mjs
+editor_check=$root/scripts/check-editor-browser.mjs
 if [ "$#" -eq 0 ]; then
     echo 'Usage: sh scripts/check-browser.sh DIST...   (DIST relative to the current directory)' >&2
     exit 2
@@ -31,4 +33,5 @@ for dist in "$@"; do
     fi
     node "$page_check" "$dist"
     node "$debug_check" "$dist"
+    node "$editor_check" "$dist"
 done

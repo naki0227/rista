@@ -1,0 +1,190 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
+import { serveDist } from "./serve-dist.mjs";
+
+// The editor screen of magic circles in a browser (docs/adr/0017-spatial-editor.md, 段階 6, 試案). It serves
+// a built DIST, opens it in Chromium with Playwright and checks that:
+// - the drawing of the code, read into the editor, runs as 魔法陣から実行 does,
+// - a single circle from the JSON field (without an ID) is read, and its statements can be rewritten and added,
+//   with the run following the edit,
+// - dragging a statement along its circle moves it, undo and redo (buttons and keys) go back and forth,
+// - a drag or a key that would put a statement on the start marker is refused with the amount and the limit,
+//   and leaves the drawing and the redo as they were,
+// - keys while the button is down are ignored, so the drop never undoes them,
+// - dragging a circle moves it, and dragging ᛭ turns the reading order,
+// - JSON of the wrong shape is refused with words; in another pack the headers and links are drawn,
+// - the rune buttons write ᛫ and ᚛᚜ into the field, text that looks like markup stays text, and the JSON field gets the edited drawing back,
+// - there are no page or console errors.
+// Usage: node scripts/check-editor-browser.mjs [DIST]   (scripts/check-browser.sh runs it with Playwright)
+const dist = resolve(process.argv[2] ?? "dist");
+const { chromium } = createRequire(import.meta.url)("playwright");
+const { origin, close: closeServer } = await serveDist(dist);
+
+const browser = await chromium.launch();
+const failures = [];
+try {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 1400 } });
+  page.on("pageerror", (error) => failures.push(`page error: ${error.message}`));
+  page.on("console", (message) => message.type() === "error" && failures.push(`console: ${message.text()}`));
+  await page.goto(`${origin}/`);
+  await page.waitForFunction(() => /実行可能まで/.test(document.querySelector("#status").textContent));
+  await page.click("#circle-editor summary");
+  await page.waitForFunction(() => !document.querySelector("#edit-from-code").disabled);
+  const text = (selector) => page.textContent(selector);
+  const message = () => text("#edit-message");
+  const present = () => page.evaluate(() => JSON.parse(document.querySelector("#circle-source").value));
+  // at is the screen point of a drawing point.
+  const at = (x, y) =>
+    page.evaluate(([x, y]) => {
+      const svg = document.querySelector("#edit-canvas");
+      const p = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM());
+      return { x: p.x, y: p.y };
+    }, [x, y]);
+  const anchorOf = (id) =>
+    page.evaluate((id) => {
+      const a = document.querySelector(`#edit-canvas circle.anchor[data-id="${id}"]`);
+      return { x: Number(a.getAttribute("cx")), y: Number(a.getAttribute("cy")) };
+    }, id);
+  const drag = async (from, to, steps = 8) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps });
+    await page.mouse.up();
+  };
+  const run = async () => {
+    await page.click("#edit-run");
+    return text("#edit-result");
+  };
+
+  // The code's drawing runs as the circle panel runs it.
+  await page.click("#edit-from-code");
+  assert.match(await message(), /コードの魔法陣を読み込みました/);
+  assert.ok((await page.locator("#edit-canvas g.circle").count()) > 0, "the code's circles are drawn");
+  const edited = await run();
+  await page.click("#run-circle");
+  assert.equal(edited, await text("#result"), "the editor runs the code's drawing as 魔法陣から実行 does");
+  assert.ok(await page.isDisabled("#edit-undo"), "nothing to undo after a load");
+
+  // One circle without an ID, from the JSON field (web/circle.mjs sampleCircle).
+  await page.evaluate(() => (document.querySelector("#circle-program").closest("details").open = true));
+  await page.click("#sample-single");
+  await page.click("#edit-from-json");
+  assert.match(await message(), /JSON の魔法陣を読み込みました/);
+  assert.equal(await run(), "4\ntrue");
+  await page.click('#edit-canvas text[data-id="s3"]');
+  assert.equal(await text("#edit-chosen"), "文 s3");
+  assert.equal(await page.inputValue("#edit-text"), "print(x)");
+  // The rune buttons write into the field at the caret; ᚛᚜ leaves the caret between the marks.
+  await page.fill("#edit-text", "print()");
+  await page.evaluate(() => document.querySelector("#edit-text").setSelectionRange(6, 6));
+  await page.click("#edit-insert-string");
+  await page.keyboard.type("hi");
+  assert.equal(await page.inputValue("#edit-text"), "print(᚛hi᚜)");
+  await page.click("#edit-insert-item");
+  assert.equal(await page.inputValue("#edit-text"), "print(᚛hi᛫᚜)");
+  await page.fill("#edit-text", "print(x * 10)");
+  await page.click("#edit-set-text");
+  assert.equal(await run(), "40\ntrue");
+  // The widest gap of c1 is between s1 (30°) and s2 (120°): the new statement is read second.
+  const ring = await page.evaluate(() => {
+    const r = document.querySelector('#edit-canvas g.circle[data-id="c1"] .ring');
+    return { x: Number(r.getAttribute("cx")) + Number(r.getAttribute("r")) * 0.5, y: Number(r.getAttribute("cy")) };
+  });
+  await page.mouse.click(...Object.values(await at(ring.x, ring.y)));
+  assert.equal(await text("#edit-chosen"), "円 c1");
+  await page.fill("#edit-text", "print(1)");
+  await page.click("#edit-add-segment");
+  assert.equal(await text("#edit-chosen"), "文 c1-1", "the new statement is chosen");
+  assert.equal(await run(), "1\n40\ntrue");
+
+  // Drag s4 (300°) to 330° along the circle: one step of undo; the order stays.
+  const before = await anchorOf("s4");
+  const target = { x: 120 + 90 * Math.cos(((330 - 90) * Math.PI) / 180), y: 120 + 90 * Math.sin(((330 - 90) * Math.PI) / 180) };
+  await drag(await at(before.x, before.y), await at(target.x, target.y));
+  assert.match(await message(), /文を動かしました/);
+  const moved = await anchorOf("s4");
+  assert.ok(Math.hypot(moved.x - target.x, moved.y - target.y) < 1, `s4 at ${JSON.stringify(moved)}, wanted ${JSON.stringify(target)}`);
+  await page.click("#edit-undo");
+  assert.deepEqual(await anchorOf("s4"), before, "undo puts s4 back");
+  await page.click("#edit-redo");
+  assert.deepEqual(await anchorOf("s4"), moved, "redo moves it again");
+  await page.click("#edit-undo");
+
+  // Keys while the button is down are ignored (review, 2026-12-09): before, the drop undid a Ctrl+Z or a
+  // Delete made during the drag. Here s4 is dragged, and Ctrl+Z and Delete come before the button is let go.
+  const s3 = await anchorOf("s3");
+  await page.mouse.move(...Object.values(await at(before.x, before.y)));
+  await page.mouse.down();
+  await page.mouse.move(...Object.values(await at(target.x, target.y)), { steps: 4 });
+  await page.keyboard.press("Control+z");
+  await page.keyboard.press("Delete");
+  await page.mouse.up();
+  assert.deepEqual(await anchorOf("s4"), moved, "the drag is kept");
+  assert.deepEqual(await anchorOf("s3"), s3, "the keys did nothing");
+  assert.equal(await page.locator('#edit-canvas circle.anchor[data-id="s4"]').count(), 1, "Delete did not remove s4");
+  await page.click("#edit-undo");
+  assert.deepEqual(await anchorOf("s4"), before, "one undo takes the drag back");
+  assert.equal(await run(), "1\n40\ntrue");
+
+  // Onto the start marker: refused with the amount, and the redo stays.
+  await drag(await at(before.x, before.y), await at(120, 30), 1);
+  assert.match(await message(), /できません — too close to the start marker of circle c1（角度 0(\.0\d)?°。4\.5° 以上あけてください）/);
+  assert.deepEqual(await anchorOf("s4"), before, "a refused drag leaves s4");
+  assert.ok(!(await page.isDisabled("#edit-redo")), "a refused drag keeps the redo");
+  // Keys: s1 is at 30°; 5° to the left five times reaches 5°, the sixth (0°) is refused.
+  await page.click('#edit-canvas text[data-id="s1"]');
+  for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowLeft");
+  assert.match(await message(), /start marker of circle c1（角度 0(\.0\d)?°。4\.5° 以上あけてください）/);
+  await page.keyboard.press("Control+z"); // the five accepted presses are one step
+  assert.equal(await run(), "1\n40\ntrue");
+  assert.ok(Math.abs((await anchorOf("s1")).x - 165) < 0.02, "Ctrl+Z undoes the five presses at once");
+  await page.keyboard.press("Control+Shift+z");
+  assert.ok((await anchorOf("s1")).x < 165, "Ctrl+Shift+Z redoes them");
+
+  // Drag ᛭ from the top to the bottom: the reading starts at s3 now, before x is declared.
+  await drag(await at(120, 30), await at(120, 210));
+  assert.match(await message(), /᛭ を動かしました/);
+  assert.match(await run(), /診断/, "the statements after the marker come first");
+  await page.click("#edit-undo");
+  // Drag the circle by its ring: everything moves with it.
+  const c1 = await at(ring.x, ring.y);
+  await drag(c1, { x: c1.x + 40, y: c1.y + 20 });
+  assert.match(await message(), /円を動かしました/);
+  await page.click("#edit-to-json");
+  const json = await present();
+  assert.ok(json.circles[0].center.x > 120, "the circle moved right");
+  assert.equal(json.circles[0].segments.length, 5);
+
+  // Markup is text.
+  await page.click('#edit-canvas text[data-id="c1-1"]');
+  await page.fill("#edit-text", '<img src=x onerror="window.hacked=1">');
+  await page.click("#edit-set-text");
+  assert.equal(await page.locator("#edit-canvas img, img[src=x]").count(), 0);
+  assert.equal(await page.evaluate(() => window.hacked), undefined);
+  // The JSON field runs what was written back.
+  await page.click("#edit-to-json");
+  await page.click("#circle-program button[type=submit]");
+  assert.match(await text("#circle-result"), /診断/, "markup is not a statement");
+
+  // JSON of the wrong shape is refused with words, not a page error.
+  await page.fill("#circle-source", '{"circles": [null]}');
+  await page.click("#edit-from-json");
+  assert.match(await message(), /できません — each circle must be an object/);
+
+  // In another pack, the editor draws the headers and their links as the circle panel does.
+  await page.selectOption("#pack", "younger-draft");
+  await page.selectOption("#example", "fizzbuzz");
+  await page.waitForFunction(() => document.querySelectorAll("#circle-preview text.header").length === 5);
+  await page.click("#edit-from-code");
+  assert.equal(await page.locator("#edit-canvas text.header").count(), 5, "headers in the editor");
+  assert.equal(await page.locator("#edit-canvas line.link").count(), await page.locator("#circle-preview line.link").count(), "links");
+  const fizz = await run();
+  assert.match(fizz, /FizzBuzz/);
+  assert.doesNotMatch(fizz, /診断/);
+  assert.equal(failures.length, 0, failures.join("\n"));
+  console.log(JSON.stringify({ editor: "ok", dist }));
+} finally {
+  await browser.close();
+  await closeServer();
+}

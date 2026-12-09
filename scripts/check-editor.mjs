@@ -7,7 +7,8 @@ import { readFile } from "node:fs/promises";
 // the program (setText, setLabel, resizeCircle, rotateAll, scaleAll) run with the same output and linear
 // text in the WASM; and random sequences of operations (mulberry32, 500 × 30) always leave a drawing
 // that the WASM reads without a geometry error, and undo back to the start one step at a time and redo
-// to the end, byte for byte; after undoing half, refused operations keep the redo (review, 2026-12-09).
+// to the end, byte for byte; after undoing half, refused operations keep the redo (review, 2026-12-09);
+// a refusal by an angle or a distance carries how far it was (EditError detail, 段階 6).
 //
 // Usage: node scripts/check-editor.mjs [dir]   (default: dist)
 
@@ -176,6 +177,18 @@ function mulberry32(seed) {
   };
 }
 
+// A refusal by an angle or a distance says how far it was (段階 6, review 2026-12-09): value on the wrong
+// side of limit. The relation of two circles ("too close to circle c2") has no one number.
+let measured = 0;
+function measuredRefusal(e, seed) {
+  const d = e.detail;
+  if (/too close to (?!circle )|not on the circumference/.test(e.message)) assert.ok(d, `seed ${seed}: ${e.message} without detail`);
+  if (!d) return;
+  assert.ok(d.measure === "angle" || d.measure === "distance", `seed ${seed}: measure ${d.measure}`);
+  assert.ok(d.bound === "min" ? d.value < d.limit : d.bound === "max" && d.value > d.limit, `seed ${seed}: ${e.message} ${JSON.stringify(d)}`);
+  measured++;
+}
+
 let applied = 0;
 let refused = 0;
 let keptRedo = 0; // refusals after an undo, with the redo kept
@@ -207,6 +220,7 @@ for (let seed = 1; seed <= 500; seed++) {
       return freeze(pick(choices)());
     } catch (e) {
       if (!(e instanceof EditError)) throw new Error(`seed ${seed}: ${e.stack}`);
+      measuredRefusal(e, seed);
       return null;
     }
   };
@@ -247,4 +261,5 @@ for (let seed = 1; seed <= 500; seed++) {
   if (h.canRedo) for (let i = half + 1; i < states.length; i++) assert.equal(json(h.redo()), json(states[i]), `seed ${seed}: redo after refusals ${i}`);
 }
 assert.ok(keptRedo > 100, `only ${keptRedo} refusals after an undo`);
-console.log(JSON.stringify({ editor: dir, drawings: drawings.length, checks, applied, refused, keptRedo }));
+assert.ok(measured > 100, `only ${measured} refusals with detail`);
+console.log(JSON.stringify({ editor: dir, drawings: drawings.length, checks, applied, refused, keptRedo, measured }));
