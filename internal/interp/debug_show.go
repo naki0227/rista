@@ -26,7 +26,7 @@ import (
 //     shown are decoded, however long the String.
 //   - An array as [a b c], nested arrays alike; the elements that do not
 //     fit are not visited.
-//   - A Heap, a Set and a Map only as their size, "(size n)", for now.
+//   - A Heap, a Set and a Map with their size first (debug_collections.go).
 func show(v value, t ast.Type, width int) string {
 	w := shower{left: max(width, 1)}
 	w.value(v, t)
@@ -102,14 +102,10 @@ func (w *shower) value(v value, t ast.Type) {
 			w.value(v.a.get(k), t.Elem())
 		}
 		w.put("]")
-	case t.IsRef(): // a Heap, a Set or a Map
-		n := 0
-		if a := v.a; a != nil && a.tree != nil {
-			n = a.tree.count // a Set or a Map keeps freed slots (tree.go)
-		} else if a != nil {
-			n = a.len()
-		}
-		w.put("(size " + strconv.Itoa(n) + ")")
+	case t.IsHeap():
+		w.heap(v.a, t.HeapElem())
+	case t.IsSet() || t.IsMap():
+		w.collection(v.a, t)
 	case t == ast.String:
 		s := v.s.get()
 		if limit := w.left * text.Width; len(s) > limit {
