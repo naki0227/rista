@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { serveDist } from "./serve-dist.mjs";
 
 // The editor screen of magic circles in a browser (docs/adr/0017-spatial-editor.md, 段階 6, 試案). It serves
@@ -17,7 +18,8 @@ import { serveDist } from "./serve-dist.mjs";
 //   its undo,
 // - JSON of the wrong shape is refused with words; in another pack the headers and links are drawn,
 // - a saved file (試案) opens in its own pack and runs the same, also after turning and scaling, saving it
-//   again gives the same bytes, and a file of a newer version is refused,
+//   again gives the same bytes, and a file of a newer version is refused; a refused save keeps the drawing,
+//   its undo and the way out to the JSON field,
 // - the rune buttons write ᛫ and ᚛᚜ into the field, text that looks like markup stays text, and the JSON field gets the edited drawing back,
 // - there are no page or console errors.
 // Usage: node scripts/check-editor-browser.mjs [DIST]   (scripts/check-browser.sh runs it with Playwright)
@@ -223,6 +225,42 @@ try {
   await openFile(saved.replace('"version": 0', '"version": 9'));
   assert.match(await message(), /できません — version 9 was written by a newer Rista/);
   assert.equal(await run(), fizz, "a refused file leaves the drawing");
+
+  // A refused save leaves the drawing and its history, and the JSON field still takes the drawing (談話室,
+  // 2026-12-09). On a circle of radius 1, rounding to 0.01 moves b closer than 3° to a: find such a place
+  // with file.mjs itself, load it from the JSON field, edit, and save.
+  const { serializeCircleFile } = await import(pathToFileURL(`${dist}/editor/file.mjs`).href);
+  const onUnit = (deg) => ({ x: Math.sin((deg * Math.PI) / 180), y: -Math.cos((deg * Math.PI) / 180) });
+  const unit = (deg) => ({ circles: [{ id: "c", center: { x: 0, y: 0 }, radius: 1, start: { x: 0, y: -1 },
+    segments: [{ id: "a", ...onUnit(30), text: "print(1)" }, { id: "b", ...onUnit(deg), text: "print(2)" }] }] });
+  const near = Array.from({ length: 400 }, (_, k) => 32.9 + k * 0.001).find((deg) => {
+    try {
+      serializeCircleFile(unit(deg), "latin");
+      return false;
+    } catch (error) {
+      return /rounding to 0\.01/.test(error.message);
+    }
+  });
+  assert.ok(near, "a place that rounding changes");
+  await page.fill("#circle-source", JSON.stringify(unit(near)));
+  await page.click("#edit-from-json");
+  await page.click('#edit-canvas text[data-id="b"]');
+  await page.fill("#edit-text", "print(3)");
+  await page.click("#edit-set-text");
+  await page.click("#edit-to-json");
+  const written = await page.inputValue("#circle-source");
+  const canvas = await page.innerHTML("#edit-canvas");
+  let downloads = 0;
+  page.on("download", () => downloads++);
+  await page.click("#edit-save");
+  assert.match(await message(), /できません — rounding to 0\.01/);
+  assert.equal(downloads, 0, "nothing is downloaded");
+  assert.equal(await page.innerHTML("#edit-canvas"), canvas, "a refused save keeps the drawing");
+  assert.ok(!(await page.isDisabled("#edit-undo")), "a refused save keeps the undo");
+  await page.fill("#circle-source", "");
+  await page.click("#edit-to-json");
+  assert.equal(await page.inputValue("#circle-source"), written, "the JSON field takes the same drawing");
+  assert.equal(await run(), "1\n3");
   assert.equal(failures.length, 0, failures.join("\n"));
   console.log(JSON.stringify({ editor: "ok", dist }));
 } finally {
