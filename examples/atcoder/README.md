@@ -18,6 +18,17 @@ RISTA_ATCODER_MAX=nolimits go test -count=1 ./cmd/rista -run TestAtCoderMax -v  
 
 例を足したり、例の書き方を変えたりしたら、このテストの表（`maxCases`）と生成器も直す。計測と、届く理由は [docs/atcoder-gaps.md](../../docs/atcoder-gaps.md) と [作業報告](../../docs/work-logs/2026-12-08-atcoder-audit.md)。
 
+### 深い再帰を手元の生成 C++ で動かすとき（G-5）
+
+生成 C++ には再帰の深さの上限がなく、深すぎる再帰は OS のスタックが尽きて `Segmentation fault`（終了コード 139）で落ちる（[ADR 0005](../../docs/adr/0005-execution-limits.md)）。Linux や macOS の既定のスタックは 8 MB のことが多い。手元で確かめるときは、同じシェルで先にスタックを広げる:
+
+```sh
+ulimit -s 65536   # 64 MB。このシェルとその子だけに効く
+./a.out < input.txt
+```
+
+測った目安（2026-12-09、g++ 13.3 `-O2`、x86-64 Linux）: 一直線の木 2×10^5 頂点を再帰の DFS（[作業報告](../../docs/work-logs/2026-12-08-atcoder-audit.md) の `dfs_rec`）でたどると、16 MB では落ち、32 MB で通る。1段あたりの大きさはコンパイラと最適化で変わるので、余裕をもって広げる。提出先のジャッジのスタックの大きさは、ここでは確かめていない（ジャッジの説明を見る）。スタックを広げられないときは、配列をスタックにして再帰をやめる（[components.rist](components.rist)）。インタプリタ（`rista run`・ページ）は自前のスタックで動くので OS のスタックでは落ちず、スタックの上限（1,000,000 個）に届くと `stack limit exceeded` の診断になる（この 2×10^5 頂点の例は届く）（[ADR 0011](../../docs/adr/0011-stack-machine.md)）。
+
 | 例 | 型 | 問題（入力 → 出力） | 見せること・回避策 |
 |---|---|---|---|
 | [grid_bfs.rist](grid_bfs.rist) | 幅優先探索（グリッド） | H×W の迷路（`.` は通れる、`#` は壁）。左上から右下への最短の歩数、届かなければ -1 | 行を `[]String` に読み `g[y][x]` で1文字を見る。キューは配列と先頭の添字。生成 C++ では `g[y][x]` が行全体を写す（G-3） |
