@@ -28,18 +28,25 @@ func ParseInt(w string) (int64, string) {
 		return 0, NotIntMessage
 	}
 	// Accumulate as a negative number, whose range is one larger.
+	// The form of the whole word is checked before its range: a long word
+	// with a non-digit is not an integer (ADR 0007).
 	var n int64
 	const min = -1 << 63
+	over := false
 	for ; i < len(w); i++ {
 		c := w[i]
 		if c < '0' || c > '9' {
 			return 0, NotIntMessage
 		}
 		d := int64(c - '0')
-		if n < (min+d)/10 {
-			return 0, RangeMessage
+		if over || n < (min+d)/10 {
+			over = true
+			continue
 		}
 		n = n*10 - d
+	}
+	if over {
+		return 0, RangeMessage
 	}
 	if !neg {
 		if n == min {
