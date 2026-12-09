@@ -11,13 +11,18 @@ const examples = {
   basic: `x := 7 - 3${sep}\nVAR big Bool = x > 3${sep}\nprint(x)${sep}\nprint(big)`,
   control: `VAR i Int${sep}\nFOR i < 5 {\n    i = i + 1${sep}\n    IF i == 3 {\n        CONTINUE\n    }\n    print(i * i)\n}`,
   fizzbuzz: `VAR i Int${sep}\nFOR i < 15 {\n    i = i + 1${sep}\n    IF i % 15 == 0 {\n        print(${open}FizzBuzz${close})\n    } ELSE IF i % 3 == 0 {\n        print(${open}Fizz${close})\n    } ELSE IF i % 5 == 0 {\n        print(${open}Buzz${close})\n    } ELSE {\n        print(i)\n    }\n}`,
+  input: `n := readInt()${sep}\nVAR sum Int${sep}\nVAR i Int${sep}\nFOR i < n {\n    sum = sum + readInt()${sep}\n    i = i + 1\n}\nprint(sum)${sep}\nprint(${open}Hello, ${close} + readString())${sep}\nprint(readLine())`,
   functions: `FUNC fact(n Int) Int {\n    IF n <= 1 {\n        RETURN 1\n    }\n    RETURN n * fact(n - 1)\n}\nFUNC gcd(a Int${item} b Int) Int {\n    FOR b != 0 {\n        t := a % b${sep}\n        a = b${sep}\n        b = t\n    }\n    RETURN a\n}\nprint(fact(10))${sep}\nprint(gcd(1071${item} 462))`,
 };
+
+// inputs is the standard input each example starts with.
+const inputs = { input: "3\n10 20 30\nᚱᛁᛊᛏᚨ\nrunes and spaces\n" };
 
 const $ = (selector) => document.querySelector(selector);
 const form = $("#program");
 const runButton = form.querySelector("button[type=submit]");
 const source = $("#source");
+const stdin = $("#stdin");
 const status = $("#status");
 const result = $("#result");
 const execution = $("#execution");
@@ -95,6 +100,7 @@ source.addEventListener("input", () => {
 });
 $("#example").addEventListener("change", (event) => {
   source.value = examples[event.target.value];
+  stdin.value = inputs[event.target.value] ?? "";
   draw();
 });
 $("#insert-sep").addEventListener("click", () => insert(sep));
@@ -120,10 +126,10 @@ try {
   status.textContent = `実行可能まで ${rista.readyMs.toFixed(2)} ms（WASM ${rista.wasmBytes} bytes）`;
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    show(result, rista.run(source.value), "コードの実行");
+    show(result, rista.run(source.value, stdin.value), "コードの実行");
   });
   runCircleButton.addEventListener("click", () => {
-    if (diagram) show(result, rista.runCircle(diagram), "魔法陣の実行");
+    if (diagram) show(result, rista.runCircle(diagram, stdin.value), "魔法陣の実行");
   });
   circleForm.addEventListener("submit", (event) => {
     event.preventDefault();

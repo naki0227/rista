@@ -15,6 +15,7 @@
 | 一部完了 | 空間文法とレイアウトの縦切り | 円1つの魔法陣データを共通 AST に下ろし、線形と同値・回転/拡大/平行移動で不変・曖昧な配置はエラー。ページで SVG 表示と実行が可能（[作業報告](docs/work-logs/2026-12-07-spatial-circle.md)）。入れ子の円をブロックとして読む暫定規則を実装（[spatial-grammar.md](specification/spatial-grammar.md) の Phase 2 節、[作業報告](docs/work-logs/2026-12-07-spatial-nested.md)）。関数は中心に署名を書いた円。ページはコードから魔法陣を自動で描き、クリックで拡大できる（[作業報告](docs/work-logs/2026-12-07-circle-ui.md)）。反復の経路・三角形などの図形・保存形式は未着手 |
 | 一部完了 | Lexer・Parser・型検査 | Phase 1 の線形の縦切り（Int/Bool、変数、+ -、比較、論理、print、位置つき診断、型検査）を実装。仕様は [phase1.md](specification/phase1.md)。Phase 2a でブロック・IF/ELSE・FOR・BREAK/CONTINUE・スコープを追加（[phase2.md](specification/phase2.md)、[作業報告](docs/work-logs/2026-12-07-phase2-control-flow.md)）。`* / %`（ADR 0004 の推奨どおり）と例 `examples/factorial.rist`・`fizzbuzz.rist` を追加。関数（`FUNC`・`RETURN`・再帰、例 `examples/recursion.rist`）を追加。文字列 `String`（`᚛…᚜`、連結・`len`、[ADR 0006](docs/adr/0006-strings.md)）で Hello world と文字の FizzBuzz（`examples/hello.rist`・`fizzbuzz.rist`、[作業報告](docs/work-logs/2026-12-07-strings.md)） |
 | 一部完了 | C++コード生成 | Phase 1 の範囲で検査付き生成、ゴールデン6件と乱択差分テストで Go インタプリタと一致。[作業報告](docs/work-logs/2026-12-07-phase1-linear.md) |
+| 進行中 | AtCoder の問題を解けるようにする | オーナーの依頼（2026-12-07）。順に: 標準入力 `readInt`・`readString`・`readLine`（済み、[ADR 0007](docs/adr/0007-standard-input.md)、[作業報告](docs/work-logs/2026-12-07-standard-input.md)）→ 配列（参照の意味、`copy`、境界検査、2次元）→ 文字列の添字 → Float → sort・min/max/abs・ビット演算・map/set・優先度つきキュー・構造体。生成 C++ をそのまま提出できること |
 | 未着手 | クラス・配列 | オブジェクトモデルと配列境界、固定レイアウト |
 | 未着手 | エディタ・formatter | 手書き補助、入力、Undo、意味保存テスト |
 | 未着手 | 認識とデバッグ | 誤認識修正、ID対応、ステップ表示 |

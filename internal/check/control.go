@@ -40,8 +40,8 @@ func (c *checker) control(s ast.Stmt) error {
 	case *ast.Return:
 		return c.returnStmt(s)
 	case *ast.CallStmt:
-		if s.Call.Name == "len" {
-			return errorf(s.Call.Pos, "the value of len(...) is not used")
+		if builtins[s.Call.Name].pure {
+			return errorf(s.Call.Pos, "the value of %s(...) is not used", s.Call.Name)
 		}
 		t, err := c.call(s.Call)
 		if err != nil {

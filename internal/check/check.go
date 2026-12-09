@@ -24,10 +24,8 @@ type Info struct {
 	Types map[ast.Expr]ast.Type
 	Ints  map[*ast.IntLit]int64
 	Funcs map[string]*ast.FuncDecl // every function, by name
+	Reads bool                     // the program calls readInt, readString or readLine
 }
-
-// Predeclared names that a program may not declare.
-var predeclared = map[string]bool{"print": true, "len": true}
 
 // Check type-checks prog. Each block opens a scope. It fills in the type of `:=`
 // declarations. Integer semantics follow ADR 0004 (option A, accepted):
@@ -97,7 +95,7 @@ func errorf(pos ast.Pos, format string, args ...string) error {
 func (c *checker) stmt(s ast.Stmt) error {
 	switch s := s.(type) {
 	case *ast.VarDecl:
-		if predeclared[s.Name] {
+		if predeclared(s.Name) {
 			return errorf(s.NamePos, "%s is predeclared and cannot be declared", s.Name)
 		}
 		if _, ok := c.info.Funcs[s.Name]; ok {

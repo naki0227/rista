@@ -14,7 +14,7 @@ func (c *checker) declareFuncs(stmts []ast.Stmt) error {
 		if !ok {
 			continue
 		}
-		if predeclared[d.Name] {
+		if predeclared(d.Name) {
 			return errorf(d.NamePos, "%s is predeclared and cannot be declared", d.Name)
 		}
 		if _, dup := c.info.Funcs[d.Name]; dup {
@@ -30,7 +30,7 @@ func (c *checker) declareFuncs(stmts []ast.Stmt) error {
 func (c *checker) funcBody(d *ast.FuncDecl) error {
 	params := map[string]ast.Type{}
 	for _, p := range d.Params {
-		if _, ok := c.info.Funcs[p.Name]; ok || predeclared[p.Name] {
+		if _, ok := c.info.Funcs[p.Name]; ok || predeclared(p.Name) {
 			return errorf(p.NamePos, "parameter %s has the name of a function", p.Name)
 		}
 		if _, dup := params[p.Name]; dup {
@@ -78,8 +78,8 @@ func (c *checker) returnStmt(r *ast.Return) error {
 // call checks a call and returns the function's result type (Invalid for
 // a function without a value).
 func (c *checker) call(e *ast.Call) (ast.Type, error) {
-	if e.Name == "len" {
-		return c.lenCall(e)
+	if b, ok := builtins[e.Name]; ok {
+		return c.builtinCall(e, b)
 	}
 	d, ok := c.info.Funcs[e.Name]
 	if !ok {
@@ -101,22 +101,6 @@ func (c *checker) call(e *ast.Call) (ast.Type, error) {
 		}
 	}
 	return d.Result, nil
-}
-
-// lenCall checks the predeclared len(s): the number of characters (code
-// points) of a String (ADR 0006).
-func (c *checker) lenCall(e *ast.Call) (ast.Type, error) {
-	if len(e.Args) != 1 {
-		return ast.Invalid, errorf(e.Pos, "len takes 1 argument(s), got %s", strconv.Itoa(len(e.Args)))
-	}
-	t, err := c.expr(e.Args[0])
-	if err != nil {
-		return ast.Invalid, err
-	}
-	if t != ast.String {
-		return ast.Invalid, errorf(e.Args[0].ExprPos(), "argument 1 of len must be String, got %s", t.String())
-	}
-	return ast.Int, nil
 }
 
 // terminates reports whether s never completes normally: it returns, or

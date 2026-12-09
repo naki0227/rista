@@ -35,8 +35,16 @@ func CompileAST(prog *ast.Program) (*Compiled, error) {
 	return &Compiled{Program: prog, Info: info}, nil
 }
 
-// Run executes the program; see interp.Run.
-func (c *Compiled) Run() (string, error) { return interp.Run(c.Program, c.Info) }
+// Run executes the program with empty standard input; see interp.Run.
+func (c *Compiled) Run() (string, error) { return interp.Run(c.Program, c.Info, "") }
+
+// RunInput executes the program with the given standard input.
+func (c *Compiled) RunInput(input string) (string, error) {
+	return interp.Run(c.Program, c.Info, input)
+}
 
 // CPP returns the generated C++ source.
 func (c *Compiled) CPP() string { return cppgen.Generate(c.Program, c.Info) }
+
+// ReadsInput reports whether the program reads standard input.
+func (c *Compiled) ReadsInput() bool { return c.Info.Reads }

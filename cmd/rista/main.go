@@ -1,6 +1,7 @@
 // Command rista runs, checks, formats and compiles linear Rista programs.
 //
-//	rista run   FILE   run with the interpreter
+//	rista run   FILE   run with the interpreter; standard input is the
+//	                   program's input (ADR 0007) unless FILE is "-"
 //	rista check FILE   parse and type-check only
 //	rista fmt   FILE   print the canonical formatting
 //	rista cpp   FILE   print the generated C++20 program
@@ -20,8 +21,12 @@ import (
 
 const usage = "usage: rista run|check|fmt|cpp FILE (FILE may be - for standard input)"
 
-// maxSource bounds the input read into memory.
+// maxSource bounds the source read into memory.
 const maxSource = 1 << 20
+
+// maxInput bounds the program's standard input read into memory. AtCoder
+// inputs are a few MiB at most.
+const maxInput = 64 << 20
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
@@ -68,7 +73,20 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	case "cpp":
 		fmt.Fprint(stdout, program.CPP())
 	case "run":
-		out, err := program.Run()
+		input := ""
+		if path != "-" && program.ReadsInput() {
+			b, err := io.ReadAll(io.LimitReader(stdin, maxInput+1))
+			if err != nil {
+				fmt.Fprintln(stderr, "rista:", err)
+				return 1
+			}
+			if len(b) > maxInput {
+				fmt.Fprintf(stderr, "rista: standard input is larger than %d bytes\n", maxInput)
+				return 1
+			}
+			input = string(b)
+		}
+		out, err := program.RunInput(input)
 		fmt.Fprint(stdout, out)
 		if err != nil {
 			fmt.Fprintf(stderr, "%s:%v\n", name, err)

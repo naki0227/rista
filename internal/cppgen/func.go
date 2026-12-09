@@ -65,6 +65,10 @@ func (g *gen) args(b *block, e *ast.Call) string {
 		g.helpers["rista_len"] = true
 		return "rista_len(" + args[0] + ")"
 	}
+	if helper, ok := readers[e.Name]; ok {
+		g.helpers[helper] = true
+		return helper + "(" + cString(e.Pos.String()) + ")"
+	}
 	return FuncName(e.Name) + "(" + strings.Join(args, ", ") + ")"
 }
 

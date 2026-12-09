@@ -36,9 +36,19 @@ func (m *machine) loop(s *ast.For) (flow, error) {
 // name while the others are evaluated, so they cannot hide a variable of the
 // caller; they are named once all are known.
 func (m *machine) call(e *ast.Call) (value, error) {
-	if e.Name == "len" { // predeclared; no function can take its name
+	switch e.Name { // predeclared; no function can take these names
+	case "len":
 		v, err := m.expr(e.Args[0])
 		return value{i: int64(utf8.RuneCountInString(v.s))}, err
+	case "readInt":
+		n, err := m.in.readInt(e.Pos)
+		return value{i: n}, err
+	case "readString":
+		w, err := m.in.word(e.Pos, "readString")
+		return value{s: w}, err
+	case "readLine":
+		l, err := m.in.readLine(e.Pos)
+		return value{s: l}, err
 	}
 	d := m.info.Funcs[e.Name]
 	base := len(m.vars)

@@ -31,8 +31,12 @@ func Generate(prog *ast.Program, info *check.Info) string {
 	b.WriteString("#include <cstdint>\n#include <cstdlib>\n#include <iostream>\n#include <limits>\n")
 	// Only programs with String values need <string> (ADR 0006); every use
 	// is spelled std::string.
-	if strings.Contains(funcs, "std::string") || strings.Contains(body.String(), "std::string") {
+	reads := g.helpers["rista_read_int"] || g.helpers["rista_read_string"] || g.helpers["rista_read_line"]
+	if reads || strings.Contains(funcs, "std::string") || strings.Contains(body.String(), "std::string") {
 		b.WriteString("#include <string>\n")
+	}
+	if reads {
+		b.WriteString("#include <iterator>\n")
 	}
 	b.WriteString("\n")
 	// Rista programs may legitimately compare a value with itself or assign
@@ -47,6 +51,9 @@ func Generate(prog *ast.Program, info *check.Info) string {
 		}
 		if g.helpers["rista_div"] || g.helpers["rista_rem"] {
 			b.WriteString(divByZeroHelper)
+		}
+		if reads {
+			b.WriteString(inputHelper)
 		}
 		names := make([]string, 0, len(g.helpers))
 		for name := range g.helpers {

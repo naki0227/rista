@@ -22,18 +22,19 @@ export async function loadRista(wasmURL) {
   return {
     wasmBytes: bytes.byteLength,
     readyMs: performance.now() - start,
-    run(source) {
+    // run evaluates source; input is its standard input (ADR 0007).
+    run(source, input = "") {
       const start = performance.now();
-      const result = evaluate(source);
+      const result = evaluate(source, input);
       return { ...result, runMs: performance.now() - start };
     },
     // tree returns {tree: {label, items: [{text} | {circle}]}} or {error}.
     tree(source) {
       return circleTree(source);
     },
-    runCircle(circle) {
+    runCircle(circle, input = "") {
       const start = performance.now();
-      const result = evaluateCircle(circle);
+      const result = evaluateCircle(circle, input);
       return { ...result, runMs: performance.now() - start };
     },
   };

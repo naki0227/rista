@@ -13,7 +13,7 @@ import (
 var update = flag.Bool("update", false, "rewrite testdata/*.cpp.golden")
 
 // TestGolden runs every testdata/*.rist through the interpreter and the C++
-// generator. scripts/check-cpp.sh compiles the same goldens and checks that
+// generator, with testdata/*.in as standard input when it exists. scripts/check-cpp.sh compiles the same goldens and checks that
 // the C++ program prints the same .out and .err.
 func TestGolden(t *testing.T) {
 	sources, err := filepath.Glob("testdata/*.rist")
@@ -28,7 +28,11 @@ func TestGolden(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			out, runErr := c.Run()
+			input := "" // standard input, when the test has one
+			if b, err := os.ReadFile(base + ".in"); err == nil {
+				input = string(b)
+			}
+			out, runErr := c.RunInput(input)
 			if want := readFile(t, base+".out"); out != want {
 				t.Errorf("stdout = %q, want %q", out, want)
 			}

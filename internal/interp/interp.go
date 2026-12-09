@@ -38,15 +38,15 @@ type Limits struct {
 // fact(n) gets about 200 levels deep.
 var DefaultLimits = Limits{Iterations: 1_000_000, Output: 1 << 20, Depth: 1500, Strings: 16 << 20}
 
-// Run executes prog with DefaultLimits.
-func Run(prog *ast.Program, info *check.Info) (string, error) {
-	return RunLimited(prog, info, DefaultLimits)
+// Run executes prog with DefaultLimits and the given standard input.
+func Run(prog *ast.Program, info *check.Info, input string) (string, error) {
+	return RunLimited(prog, info, input, DefaultLimits)
 }
 
 // RunLimited executes prog and returns its standard output (each print adds
 // one line). On a runtime error it returns the output so far and the error.
-func RunLimited(prog *ast.Program, info *check.Info, limits Limits) (string, error) {
-	m := &machine{info: info, limits: limits}
+func RunLimited(prog *ast.Program, info *check.Info, input string, limits Limits) (string, error) {
+	m := &machine{info: info, limits: limits, in: reader{src: input}}
 	_, err := m.block(prog.Stmts)
 	return m.out.String(), err
 }
@@ -71,6 +71,7 @@ type machine struct {
 	vars       []binding // variables in scope, innermost last
 	frame      int       // index in vars where the current function's variables start
 	out        strings.Builder
+	in         reader
 	limits     Limits
 	iterations int
 	strings    int   // bytes made by string +, against limits.Strings

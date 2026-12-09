@@ -29,6 +29,22 @@ func TestRunRuntimeError(t *testing.T) {
 	}
 }
 
+func TestRunInput(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "sum.rist")
+	if err := os.WriteFile(path, []byte("print(readInt() + readInt())᛬print(readLine())"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut := call(t, "2 3\nrune line\n", "run", path)
+	if code != 0 || out != "5\nrune line\n" || errOut != "" {
+		t.Errorf("got %d %q %q", code, out, errOut)
+	}
+	// With the source on standard input, the program's input is empty.
+	code, out, errOut = call(t, "print(1)᛬print(readInt())", "run", "-")
+	if code != 1 || out != "1\n" || errOut != "<stdin>:1:16: readInt: no more input\n" {
+		t.Errorf("got %d %q %q", code, out, errOut)
+	}
+}
+
 func TestFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "a.rist")
 	if err := os.WriteFile(path, []byte("print(1 +)"), 0o644); err != nil {
@@ -84,7 +100,8 @@ func TestExamples(t *testing.T) {
 		if code, out, errOut := call(t, "", "fmt", path); code != 0 || out != string(src) {
 			t.Errorf("%s is not canonically formatted (%d %q)", path, code, errOut)
 		}
-		if code, _, errOut := call(t, "", "run", path); code != 0 {
+		input, _ := os.ReadFile(strings.TrimSuffix(path, ".rist") + ".in")
+		if code, _, errOut := call(t, string(input), "run", path); code != 0 {
 			t.Errorf("%s: %d %q", path, code, errOut)
 		}
 	}
