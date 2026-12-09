@@ -112,6 +112,17 @@ function checkCalls(sep) {
   assert.match(call("ristaDebugStart", "print(1)", {}).error, /options go third/);
   assert.match(call("ristaDebugStart", "print(1)", "", { pack: "elder" }).error, /unknown pack/);
   assert.match(call("ristaDebugStartCircle", "not a circle").error, /expected an object/);
+  // No argument of the wrong kind may panic (a panic stops a TinyGo instance): each is an error and
+  // leaves no session, and the instance still answers afterwards.
+  for (const bad of [null, undefined, 5, true, [], {}, { circles: 5 }, { circles: [null] }]) {
+    assert.equal(typeof call("ristaDebugStartCircle", bad).error, "string", `startCircle(${JSON.stringify(bad)})`);
+    assert.deepEqual(call("ristaDebugStep"), none, "a failed circle start leaves no session");
+  }
+  assert.equal(call("ristaDebugStartCircle").error !== undefined, true);
+  // A run that fails is reported with done and error, so the page can turn its step buttons off.
+  const failed = call("ristaDebugStart", `VAR a []Int${sep} push(a᛫ 1)${sep} print(a[5])`);
+  const failedEnd = call("ristaDebugStep", 1_000_000);
+  assert.deepEqual([failed.done, failedEnd.done, typeof failedEnd.error], [false, true, "string"]);
   const src = `VAR i Int${sep} FOR i < 3 { i = i + 1 }${sep} print(i)`;
   const first = call("ristaDebugStart", src);
   assert.deepEqual([first.done, first.steps, first.pos.line, first.pos.col], [false, 0, 1, 1]);
