@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { serveDist } from "./serve-dist.mjs";
 
@@ -15,6 +16,8 @@ import { serveDist } from "./serve-dist.mjs";
 // - dragging a circle moves it, and dragging ᛭ turns the reading order; a failed run keeps the drawing and
 //   its undo,
 // - JSON of the wrong shape is refused with words; in another pack the headers and links are drawn,
+// - a saved file (試案) opens in its own pack and runs the same, also after turning and scaling, saving it
+//   again gives the same bytes, and a file of a newer version is refused,
 // - the rune buttons write ᛫ and ᚛᚜ into the field, text that looks like markup stays text, and the JSON field gets the edited drawing back,
 // - there are no page or console errors.
 // Usage: node scripts/check-editor-browser.mjs [DIST]   (scripts/check-browser.sh runs it with Playwright)
@@ -188,6 +191,38 @@ try {
   const fizz = await run();
   assert.match(fizz, /FizzBuzz/);
   assert.doesNotMatch(fizz, /診断/);
+
+  // Save to a file (試案, ADR 0017 決定 2), turn, open the file again: it reads in its own pack, runs the same,
+  // and saving again gives the same bytes. Then turned and scaled, saved and opened: still the same output.
+  const saveFile = async () => {
+    const [download] = await Promise.all([page.waitForEvent("download"), page.click("#edit-save")]);
+    assert.equal(download.suggestedFilename(), "circle.ristc");
+    return readFile(await download.path(), "utf8");
+  };
+  // openFile opens text as a file and waits for the panel to say what it did (reading a file is async).
+  const openFile = async (text) => {
+    await page.evaluate(() => (document.querySelector("#edit-message").textContent = ""));
+    await page.setInputFiles("#edit-open", { name: "circle.ristc", mimeType: "application/json", buffer: Buffer.from(text) });
+    await page.waitForFunction(() => document.querySelector("#edit-message").textContent !== "");
+  };
+  const saved = await saveFile();
+  assert.match(saved, /"pack": "younger-draft"/);
+  await page.click("#edit-turn-right");
+  await page.click("#edit-zoom-in");
+  const turned = await saveFile();
+  await page.selectOption("#pack", "latin"); // the file's pack wins over the page's
+  await openFile(saved);
+  assert.match(await message(), /ファイル circle\.ristc/);
+  assert.match(await message(), /パック younger-draft/);
+  assert.equal(await page.locator("#edit-canvas text.header").count(), 5, "headers of the file's pack");
+  assert.equal(await run(), fizz, "the opened file runs the same");
+  assert.equal(await saveFile(), saved, "saving again gives the same bytes");
+  await openFile(turned);
+  assert.match(await message(), /ファイル circle\.ristc/);
+  assert.equal(await run(), fizz, "turned, scaled, saved and opened: the same output");
+  await openFile(saved.replace('"version": 0', '"version": 9'));
+  assert.match(await message(), /できません — version 9 was written by a newer Rista/);
+  assert.equal(await run(), fizz, "a refused file leaves the drawing");
   assert.equal(failures.length, 0, failures.join("\n"));
   console.log(JSON.stringify({ editor: "ok", dist }));
 } finally {

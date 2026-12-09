@@ -165,3 +165,6 @@ svg .text.current { fill: var(--accent); font-weight: bold; text-decoration: und
 #edit-canvas .text.chosen { fill: var(--accent); font-weight: bold; }
 #edit-message.error { color: #c0392b; }
 #edit-text { flex: 1 1 16rem; font: inherit; padding: 0.2rem 0.4rem; }
+.file-button { display: inline-flex; align-items: center; padding: 0.35rem 0.8rem; border: 1px solid var(--line, #ccc); border-radius: 6px; cursor: pointer; font-size: 0.9rem; }
+.file-button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.file-button:focus-within { outline: 2px solid var(--accent); }

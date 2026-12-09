@@ -145,11 +145,13 @@ print(len(᚛ᚱᛁᛊᛏᚨ᚜))</textarea>
 
   <details class="advanced" id="circle-editor">
     <summary>魔法陣を図のまま編集する（試案）</summary>
-    <p>コードの魔法陣か、下の魔法陣データ（JSON）を読み込んで、図のまま編集します。文と ᛭ はドラッグで円周に沿って動き、円はドラッグで中身ごと動きます。重なる・近すぎるなど、ページが読めなくなる操作は断り、理由と外れた量を示します。図を選んで ← → で文を 5° ずつ動かし、Delete で消せます。ファイルへの保存は形式が決まっていないので、JSON 欄へ書き出します。</p>
+    <p>コードの魔法陣か、下の魔法陣データ（JSON）を読み込んで、図のまま編集します。文と ᛭ はドラッグで円周に沿って動き、円はドラッグで中身ごと動きます。重なる・近すぎるなど、ページが読めなくなる操作は断り、理由と外れた量を示します。図を選んで ← → で文を 5° ずつ動かし、Delete で消せます。ファイルの形式（.ristc）は試案で、オーナーの判断の前なので互換を約束しません（version 0）。ファイルのパックが、ページで選んだパックより優先します。</p>
     <div class="actions">
       <button type="button" id="edit-from-code" disabled>コードの魔法陣を読み込む</button>
       <button type="button" id="edit-from-json" disabled>JSON 欄から読み込む</button>
       <button type="button" id="edit-to-json" disabled>JSON 欄へ書き出す</button>
+      <button type="button" id="edit-save" disabled title="試案の形式（.ristc、version 0、互換の約束なし）で保存します">ファイルに保存（試案）</button>
+      <label class="file-button">ファイルを開く（試案）<input type="file" id="edit-open" accept=".ristc,.json,application/json"></label>
       <button type="button" id="edit-undo" disabled title="Ctrl+Z">元に戻す</button>
       <button type="button" id="edit-redo" disabled title="Ctrl+Shift+Z または Ctrl+Y">やり直す</button>
       <button type="button" id="edit-run" class="primary" disabled>▶ 編集した魔法陣を実行</button>
