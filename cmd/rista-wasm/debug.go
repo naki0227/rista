@@ -149,7 +149,16 @@ func inputArg(args []js.Value) error {
 // (a limit of the top level) is a session that is already done. linear is
 // the text of a circle, "" for linear source.
 func begin(program *compiler.Compiled, in, linear string) any {
-	s, _ := program.Debug(in)
+	// Debug's error is s.Err() of the session it returns, which state
+	// reports with done, so it is not lost. A nil session would be a bug;
+	// report it rather than panic in state.
+	s, err := program.Debug(in)
+	if s == nil {
+		if err == nil {
+			err = errors.New("debug: no session")
+		}
+		return failure(err.Error())
+	}
 	session = s
 	r := state(s)
 	if linear != "" {

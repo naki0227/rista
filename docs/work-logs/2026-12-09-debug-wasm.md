@@ -94,3 +94,11 @@ TinyGo の 1 歩の時間のほとんどは呼び出しそのものの費用と�
 ## 次回の最初の作業
 
 - `sh tools/check.sh` を走らせ、ADR 0018 へのオーナーの返事を確かめる。段階 3 は `web/debug/session.mjs`（`rista-debug.wasm` の遅延読み込みと 10k 歩ずつの「続ける」）から始める。
+
+## レビュー対応（2026-12-09T01:53Z）
+
+談話室スレッド 1 #2630〜#2634 の指摘 2 点。
+
+- `begin` が `Debug` のエラーを捨てている: `interp.Debug` は常にセッションを返し、エラーはそのセッションの `Err()` と同じなので、`state` が `done` と一緒に `error` を返していて消えてはいなかった。それをコメントに書き、セッションが nil のとき（あれば不具合）は panic せずに `{error}` を返す守りを足した。実行時に失敗するプログラムが `done: true` と `error` を返すこと（ページがボタンを切る材料）を `check-debug-wasm.mjs` に足した。
+- `ristaDebugStartCircle` が引数の型を見ない: `diagramFromJS` が物でないものを先に断っていた。null・undefined・数・真偽・配列・`{}`・`{circles: 5}`・`{circles: [null]}` と引数なしがどれも `{error}` になり、セッションが残らず、インスタンスがその後も答えることを両方のビルドで確かめる検査を足した。
+- 主の TinyGo の WASM は 441,347 バイトのまま。`dist/rista-debug.wasm` は 468,627 → 468,883 バイト（+256）。`node scripts/check-debug-wasm.mjs dist dist-go` が通る。
