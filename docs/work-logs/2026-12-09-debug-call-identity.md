@@ -45,3 +45,10 @@
 ## 次回の最初のファイル・コマンド
 
 - オーナーの Q2 の答えを見る。深さに戻すなら、このコミットを revert する。`go test -tags ristadebug ./internal/interp -run 'StepOver|Calls'`。
+
+## 追記 2026-12-09T03:53Z（`date -u`）: レビューの端のケース
+
+- レビュー（#2671・#2672）の依頼で、試験のプログラムに 3 本を足した。`g(1) + g(2)`、本体が空の FOR の条件の中の同じ呼び出し `FOR g(a) > 0 { }`、`g(g(1))`。`debugPrograms` に入れたので、絞り方の試験と、番号をスタックと照らす検査の両方を通る。
+- `TestDebugStepOverGolden` に 2 本を足した。空の FOR では、f が条件の前に毎回 FOR で止まり、g からのオーバーは次の g ではなく FOR（6:1）で止まる。`g(g(1))` では、内側の g からのオーバーが外側の g（同じ深さ）で止まらず、最上位の次の文（9:1）まで進む。
+- 前提「関数の中の後ろへの飛び先は、どれも FOR の `opStmt`」を `compile.go` の `loop` のコメントに書いた（コメントだけ。主の TinyGo の WASM はバイト一致のまま）。
+- `go test -tags ristadebug ./internal/interp`、`sh tools/check.sh` は通過。

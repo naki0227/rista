@@ -247,6 +247,8 @@ func TestDebugStepOverGolden(t *testing.T) {
 	// f or its callers, here at the top level, as f has no statement left.
 	// Single steps do go into g(2). A step out goes past g(2) too.
 	twice := "FUNC g(n Int) Int {\nRETURN n\n}\nFUNC f() Int {\nRETURN g(1) + g(2)\n}\nx := f()᛬\nprint(x)"
+	empty := "FUNC g(a []Int) Int {\nRETURN pop(a)\n}\nFUNC f() Int {\na := [0᛫ 1᛫ 2]᛬\nFOR g(a) > 0 { }\nRETURN len(a)\n}\nprint(f())"
+	nest := "FUNC g(n Int) Int {\nm := n + 1᛬\nRETURN m\n}\nFUNC f() Int {\nRETURN g(g(1))\n}\nprint(f())᛬\nprint(0)"
 	fails := "FUNC g(a []Int) Int {\nb := 1᛬\nRETURN a[5]\n}\nprint(1)᛬\nx := g([1])᛬\nprint(x)"
 	for _, tt := range []struct{ name, src, ops, want string }{
 		{"over the recursion", fib, "oo", "o 6:1 d0\ndone true \"2\\n\" <nil>"},
@@ -266,6 +268,13 @@ func TestDebugStepOverGolden(t *testing.T) {
 		{"single steps into the next call", twice, "sss", "s 5:1 d1\ns 2:1 d2\ns 2:1 d2\ndone false \"\" <nil>"},
 		{"out of g(1), past g(2)", twice, "ssu", "s 5:1 d1\ns 2:1 d2\nu 8:1 d0\ndone false \"\" <nil>"},
 		{"out at the top level", fib, "u", "done true \"2\\n\" <nil>"},
+		// The same call of g from a FOR with an empty body: f pauses at its
+		// FOR before each condition, and each g is a new call, so a step
+		// over from g pauses at the FOR, not in the next g.
+		{"over a call in an empty FOR", empty, "sssoo", "s 5:1 d1\ns 6:1 d1\ns 2:1 d2\no 6:1 d1\no 6:1 d1\ndone false \"\" <nil>"},
+		// g(g(1)): a step over from the inner g does not pause in the outer
+		// one, which starts when the inner returns, at the same depth.
+		{"over the inner call of g(g(1))", nest, "sssooo", "s 6:1 d1\ns 2:1 d2\ns 3:1 d2\no 9:1 d0\ndone true \"3\\n0\\n\" <nil>"},
 	} {
 		if got := overTrace(t, tt.src, tt.ops); got != tt.want {
 			t.Errorf("%s:\n%s\nwant\n%s", tt.name, got, tt.want)
