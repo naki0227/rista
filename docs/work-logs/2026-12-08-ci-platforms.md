@@ -112,3 +112,12 @@ arm64 の `char` の模擬（`-funsigned-char`）は、`check-cpp.sh` と生成 
 ## 最初の CI の結果（2026-12-08T22:55Z に確認）
 
 naki0227/rista#45 の head 06620bf で、すべてのジョブが通った: Go tests（macos-latest・windows-latest・ubuntu-24.04-arm）、Browser E2E（Playwright、Chromium）、既存の check・race・cpp。`cpp-macos`（Apple clang、実験）は PR では動かさない設定なので skipped で、まだ一度も動いていない（`main` への push か手での実行で初めて動く。D0023-6）。README・building.md・TODO の「未確認」をこの結果に直した。
+
+## CRLF のソースを固定するテスト（2026-12-09T00:09Z）
+
+レビュー（談話室スレッド 1 #2603〜#2610）で、`.gitattributes` の `eol=lf` が外れたときや Windows のエディタで保存したソースを、テストが何も固定していないと指摘された。挙動はもともと安全側（字句解析器は CR を空白として読み飛ばし、文字列リテラルの中の CR は「line break in string literal」のエラー）だが、変わっても気づけなかった。`internal/syntax/crlf_test.go` に 2 本足した。
+
+- `TestCRLFSource`: `examples/*.rist` と `examples/atcoder/*.rist` の全部を CRLF に直して、LF 版と同じトークンが同じ位置で出ることを確かめる。
+- `TestCRInStringLiteral`: リテラルの中の `\r`・`\r\n`・閉じない `\r` がエラーになる。
+
+確認: `go test ./internal/syntax` が通る。`isSpace` から `'\r'` を外すと `TestCRLFSource` が失敗することを手元で確かめて元に戻した（ミューテーション確認）。
