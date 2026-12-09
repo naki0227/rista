@@ -7,7 +7,8 @@ import { fileURLToPath } from "node:url";
 // The entry points of the step debugger (docs/adr/0018-step-debugger.md, 段階 2). Each build runs in a
 // process of its own (the TinyGo and the Go shims both set globalThis.Go): its page build must not have
 // ristaDebug*, and its debug build (rista-debug.wasm) steps the programs below one statement at a time,
-// in chunks of 7, and must end with the output and error of ristaEvaluate. The parent compares the
+// in chunks of 7, and must end with the output and error of ristaEvaluate; its step over and step out
+// (段階 4) must pause exactly at the single steps whose depth is low enough. The parent compares the
 // states of every step between the two builds, with the keys of every object sorted (Go maps have no
 // order), and prints the sizes and the times of one step and of 10,000 steps.
 //
@@ -23,7 +24,7 @@ function canonical(v) {
   return v;
 }
 
-const debugNames = ["ristaDebugStart", "ristaDebugStartCircle", "ristaDebugStep", "ristaDebugStop"];
+const debugNames = ["ristaDebugStart", "ristaDebugStartCircle", "ristaDebugStep", "ristaDebugStepOver", "ristaDebugStepOut", "ristaDebugStop"];
 
 // instantiate runs the main of a WASM file, which registers its functions on globalThis and waits.
 async function instantiate(file) {
@@ -82,6 +83,7 @@ async function child(dir) {
     const sevens = walk(name, ["ristaDebugStart", src, input], want, 7);
     assert.equal(sevens.at(-1).steps, traces[name].at(-1).steps, `${name}: steps in chunks of 7`);
     assert.ok(traces[name].slice(1, -1).every((s) => s.pos && s.frames.length >= 1), `${name}: paused states have pos and frames`);
+    for (const out of [false, true]) traces[`${name} ${out ? "out" : "over"}`] = checkOver(name, src, input, traces[name], out);
   }
   for (const [name, circle] of Object.entries(circles)) {
     const want = call("ristaEvaluateCircle", circle, "");
@@ -94,6 +96,33 @@ async function child(dir) {
   traces.calls = [call("ristaDebugStop")];
   Object.assign(metrics, timeSteps(sep));
   return { traces, metrics };
+}
+
+// checkOver steps over (or out) from every pause in turn, with room and one statement at a time, and
+// checks that it pauses at the next single step whose depth is at most (less than) the depth before.
+function checkOver(name, src, input, singles, out) {
+  const fn = out ? "ristaDebugStepOut" : "ristaDebugStepOver";
+  const key = (s) => JSON.stringify([s.steps, s.done, s.pos, s.depth, s.output, s.error]);
+  const states = [call("ristaDebugStart", src, input)];
+  let at = 0;
+  while (!states.at(-1).done) {
+    let next = at + 1;
+    while (!singles[next].done && (singles[next].depth > singles[at].depth || (out && singles[next].depth === singles[at].depth))) next++;
+    const got = call(fn, 1_000_000);
+    assert.equal(got.reached, true, `${name}: ${fn} reached`);
+    assert.equal(key(got), key(singles[next]), `${name}: ${fn} from step ${singles[at].steps}`);
+    states.push(got);
+    at = next;
+  }
+  // In parts of one statement: the calls that run out keep going to the same depth.
+  call("ristaDebugStart", src, input);
+  for (const want of states.slice(1)) {
+    let got;
+    do got = call(fn, 1);
+    while (!got.reached);
+    assert.equal(key(got), key(want), `${name}: ${fn} one statement at a time`);
+  }
+  return states;
 }
 
 // checkCalls checks the answers to bad calls: errors, never a panic (which would end the instance).
@@ -147,6 +176,40 @@ function checkCalls(sep) {
   assert.equal(deep.depth, 1000, JSON.stringify(deep.pos));
   assert.equal(deep.frames.length, 17);
   assert.equal(deep.frames.at(-1).func, "");
+  call("ristaDebugStop");
+  checkOverCalls(sep, none);
+}
+
+// checkOverCalls checks the arguments of step over and out (those of ristaDebugStep), an unfinished
+// step over that the next one continues, and what forgets it.
+function checkOverCalls(sep, none) {
+  for (const fn of ["ristaDebugStepOver", "ristaDebugStepOut"]) {
+    call("ristaDebugStop");
+    assert.deepEqual(call(fn), none, `${fn} with no session`);
+    call("ristaDebugStart", "print(1)");
+    for (const bad of [0, -1, 1.5, NaN, Infinity, 1_000_001, "1", null, {}]) {
+      assert.match(call(fn, bad).error, /steps must be/, `${fn}(${String(bad)})`);
+    }
+    assert.match(call(fn, 1, 2).error, /optional number/);
+    const end = call(fn); // at the top level both run to the end
+    assert.deepEqual([end.done, end.reached, end.output, end.steps], [true, true, "1\n", 1]);
+    assert.deepEqual(call(fn, 3), end, `${fn} after the end changes nothing`);
+  }
+  const src = `FUNC f(n Int) Int { IF n == 0 { RETURN 0 }${sep} y := f(n - 1)${sep} RETURN y + 1 }${sep} x := f(50)${sep} print(x)`;
+  call("ristaDebugStart", src);
+  const part = call("ristaDebugStepOver", 5);
+  assert.deepEqual([part.reached, part.steps, part.depth], [false, 5, 3]);
+  const rest = call("ristaDebugStepOver");
+  assert.deepEqual([rest.reached, rest.depth, rest.pos.line, rest.steps], [true, 0, 1, 1 + 2 * 50 + 2 + 50]);
+  // A single step or the other kind forgets the unfinished step over: the next one stops after the call
+  // it is in (RETURN y + 1), not at the top level.
+  for (const between of [["ristaDebugStep", 1], ["ristaDebugStepOut", 1]]) {
+    call("ristaDebugStart", src);
+    call("ristaDebugStepOver", 5);
+    const moved = call(...between);
+    const over = call("ristaDebugStepOver");
+    assert.deepEqual([moved.depth, over.reached, over.depth], [3, true, 3], `step over after ${between[0]}`);
+  }
   call("ristaDebugStop");
 }
 

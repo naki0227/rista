@@ -7,19 +7,21 @@
 // memory of an instance only grows (ADR 0021), and once nothing refers to it the browser frees it.
 // The compiled module is kept, so the next session does not fetch again.
 
-// CHUNK is how many statements 続ける runs in one animation frame.
+// CHUNK is how many statements 続ける, ステップオーバー and ステップアウト run in one animation frame.
 export const CHUNK = 10_000;
 
 const names = {
   start: "ristaDebugStart",
   startCircle: "ristaDebugStartCircle",
   step: "ristaDebugStep",
+  over: "ristaDebugStepOver",
+  out: "ristaDebugStepOut",
   stop: "ristaDebugStop",
 };
 // The debug build registers the functions of the page's build too (cmd/rista-wasm/main.go).
 const pageNames = ["ristaEvaluate", "ristaEvaluateCircle", "ristaCircleTree", "ristaConvert", "ristaPacks"];
 
-// instantiate makes an instance of module and returns its four functions. The page's functions on
+// instantiate makes an instance of module and returns its functions. The page's functions on
 // globalThis are put back as they were, and the debugger's are taken off it: only the returned
 // object reaches the instance, so dropping it frees the instance. Nothing is awaited between
 // taking the globals and putting them back, so web/wasm.mjs, which reads them right after its own
@@ -49,7 +51,8 @@ async function instantiate(module) {
 
 // debugger makes the page's one debugging session (ADR 0018, 決定 3) for the WASM at wasmURL.
 // Every method returns the last state of ristaDebugStep: {steps, output, done, error?, pos?, depth?,
-// frames?, linear?}, or {error} when a session could not start.
+// frames?, linear?, reached?}, or {error} when a session could not start. reached is there after a
+// step over or out: false when it ran out of statements before it got there (ADR 0018, 段階 4).
 export function createDebugger(wasmURL) {
   let module = null; // the compiled WASM, kept between sessions
   let fns = null; // the functions of the current session's instance; null when there is none
@@ -110,9 +113,11 @@ export function createDebugger(wasmURL) {
       return settle(call("step", n));
     },
     // continue runs CHUNK statements in each animation frame until the run ends, pause or stop is
-    // called, or another session starts. onState sees the state after every frame. It resolves to
-    // the last state.
-    continue(onState = () => {}) {
+    // called, or another session starts. With how "over" or "out" it steps over or out instead, and
+    // also ends where that gets to; after a pause, the same how goes on to the same place (the WASM
+    // keeps an unfinished step over or out). onState sees the state after every frame. It resolves
+    // to the last state.
+    continue(onState = () => {}, how = "step") {
       if (!fns || running) return Promise.resolve(state);
       running = true;
       const mine = ++loop;
@@ -129,7 +134,13 @@ export function createDebugger(wasmURL) {
             done(state);
             return;
           }
-          onState(this.step(CHUNK));
+          const next = settle(call(how, CHUNK));
+          onState(next);
+          if (how !== "step" && next.reached !== false) {
+            running = false;
+            done(state);
+            return;
+          }
           requestAnimationFrame(frame);
         };
         requestAnimationFrame(frame);

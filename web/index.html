@@ -106,6 +106,8 @@ print(len(᚛ᚱᛁᛊᛏᚨ᚜))</textarea>
         <button type="button" id="debug-start" disabled title="デバッグ用の WASM を読み込み、最初の文の前で止めます">デバッグ開始</button>
         <button type="button" id="debug-step" disabled title="文を1つ進めます">1歩</button>
         <button type="button" id="debug-continue" disabled title="終わるか一時停止するまで進めます">続ける</button>
+        <button type="button" id="debug-over" disabled title="深さ（進行中の呼び出しの数）が今以下の文まで進めます。より深い呼び出しの中では止まりません。今の呼び出しが戻った後に同じ深さの別の呼び出しがあれば、その中で止まります">ステップオーバー</button>
+        <button type="button" id="debug-out" disabled title="深さが今より小さい文まで進めます。呼び出し元に残りの文がなければ、さらに先の文（呼び出し元の呼び出し元や、そこからの別の呼び出しの中）で止まります。最上位では終わりまで進めます">ステップアウト</button>
         <button type="button" id="debug-stop" disabled title="セッションを捨てます">止める</button>
       </div>
       <p id="debug-status" class="note" role="status">文ごとに止めながら実行します。魔法陣を対象にすると、今の文を図の上で示します。</p>

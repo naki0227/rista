@@ -31,7 +31,7 @@ GOOS=js GOARCH=wasm go vet -tags ristadebug ./...
 # cannot run there: the WASM has no files.
 tinygo test -target wasm -opt z -stack-size 2MB ./internal/pace
 tinygo test -target wasm -opt z -stack-size 2MB -tags ristadebug \
-    -run 'TestDebugPausesDoNotPace|TestDebugStepAfterDone|TestDebugFramesDepth|TestDebugScopes|TestDebugStackInvariant|TestDebugLimitsMidStep|TestDebugRestartDeterminism|TestDebugTraceGolden|TestShow|TestAppend|TestDebugAppend' \
+    -run 'TestDebugPausesDoNotPace|TestDebugStepAfterDone|TestDebugFramesDepth|TestDebugScopes|TestDebugStackInvariant|TestDebugLimitsMidStep|TestDebugRestartDeterminism|TestDebugTraceGolden|TestShow|TestAppend|TestDebugAppend|TestDebugStepOverGolden|TestDebugStepOverEdges|TestDebugFollowDeep' \
     ./internal/interp
 
 sh -n scripts/build-wasm.sh
