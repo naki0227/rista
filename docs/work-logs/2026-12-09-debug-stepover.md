@@ -69,7 +69,7 @@ node での 1 回の呼び出し（7 回の最良、ms、TinyGo・標準 Go）: 
 
 ## 未確認・残り
 
-- 魔法陣を対象にしたオーバー・アウトの検査（同じ命令に下りるので動くはずだが、Go・node・ブラウザの検査は線形のコードだけ）。
+- 魔法陣を対象にしたオーバー・アウトの node とブラウザの検査（Go は `TestDebugStepOverCircle` を後から足した。下の「魔法陣の試験」）。
 - Firefox・Safari、遅い端末で 10,000 文が 1 フレームに収まるか。
 - Private Vault は参照していない（この環境では権限を確かめていない）。
 
@@ -77,3 +77,7 @@ node での 1 回の呼び出し（7 回の最良、ms、TinyGo・標準 Go）: 
 
 - 最初に開くファイル: `docs/adr/0018-step-debugger.md` の「段階 4（一部）で実装したこと」と「オーナーに決めてほしいこと」。
 - 段階 4 の残り（Set・Map・Heap の中身）は Q6 の答えを待つ。コマンド: `go test -tags ristadebug ./internal/interp/ -run StepOver`。
+
+## 魔法陣の試験（2026-12-09T03:13Z）
+
+PR を出した後、未確認に挙げた「魔法陣でのオーバー・アウト」を Go で確かめる `internal/interp/debug_over_circle_test.go`（`TestDebugStepOverCircle`、タグ `ristadebug`）を足した。例（`examples/`・`examples/atcoder/`）と入れ子の試験のプログラムを、ページと同じ形の魔法陣に描いて（`circleLayout`）下ろし、オーバー・アウトそれぞれで、止まる歩数・深さの列と最後の出力・誤りが線形のコードと同じこと、魔法陣の止まる位置の区切りの ID がどれも図にあることを確かめる。区切りの ID の集合を空にすると失敗することを確かめた（`nested: paused at "cab-b", which is not in the diagram`）。この試験は線形との同値を見るもので、オーバー・アウトそのものの正しさは `TestDebugStepOverFilters` が見る。`go test -tags ristadebug ./internal/interp` が通る（20.6 秒）。
