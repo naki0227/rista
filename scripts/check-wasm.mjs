@@ -57,11 +57,11 @@ async function checkVariant(directory) {
       // Recursion of every shape must stop with a diagnostic, not overflow the TinyGo or V8 stack.
       [`FUNC d(n Int) Int { RETURN e(e(e(e(e(e(e(e(d(n - 1))))))))) }${sep} FUNC e(x Int) Int { RETURN x }${sep} print(d(1))`, {
         output: "",
-        error: "1:42: evaluation depth limit exceeded (more than 1500 nested blocks and expressions; recursion too deep)",
+        error: "1:42: evaluation depth limit exceeded (more than 1200 nested blocks and expressions; recursion too deep)",
       }],
       [`FUNC d(n Int) Int { ${"{".repeat(190)} RETURN 1 + d(n - 1) ${"}".repeat(190)} }${sep} print(d(1))`, {
         output: "",
-        error: "1:168: evaluation depth limit exceeded (more than 1500 nested blocks and expressions; recursion too deep)",
+        error: "1:61: evaluation depth limit exceeded (more than 1200 nested blocks and expressions; recursion too deep)",
       }],
       // The TinyGo build must survive the nesting limit (scripts/build-wasm.sh -stack-size).
       ["print(" + "(".repeat(200) + "-1" + ")".repeat(200) + ")", { error: "1:207: nesting is too deep (more than 200 levels of blocks, parentheses or operators)" }],
@@ -74,6 +74,20 @@ async function checkVariant(directory) {
       ["print(\u169ba\u202eb\u169c)", { error: "1:9: bidirectional control character U+202E in string literal" }],
       [`s := \u169bab\u169c${sep} FOR { s = s + s }`, { output: "", error: "1:24: string limit exceeded (strings made by + total more than 16777216 bytes in one run)" }],
     ];
+    // Arrays (ADR 0008): shared on assignment, copy() for a deep copy, checked indexes.
+    const arrayCases = [
+      [`a := [3\u16eb 1\u16eb 4]${sep} b := a${sep} b[0] = 9${sep} c := copy(a)${sep} c[1] = 0${sep} push(a\u16eb 5)${sep} print(a)${sep} print(c)${sep} print(len(b))`, { output: "9 1 4 5\n9 0 4\n4\n" }],
+      [`g := fill(2\u16eb fill(3\u16eb FALSE))${sep} g[1][2] = TRUE${sep} print(g[0])${sep} print(g[1])`, { output: "false false false\nfalse false true\n" }],
+      [`a := [1]${sep} print(a[1])`, { output: "", error: "1:18: index 1 is out of range for an array of length 1" }],
+      [`VAR a []String${sep} print(pop(a))`, { output: "", error: "1:23: pop from an empty array" }],
+      [`a := fill(20000000\u16eb 0)`, { output: "", error: "1:6: array limit exceeded (more than 16777216 elements made in one run)" }],
+      [`a := [[1]]${sep} print(a)`, { error: "1:19: cannot print [][]Int; print each row" }],
+    ];
+    for (const [source, expected] of arrayCases) {
+      const { runMs, ...result } = rista.run(source);
+      assert.deepEqual(result, expected, JSON.stringify(source));
+    }
+
     // Standard input (ADR 0007): the second argument of run and runCircle.
     const inputCases = [
       [`print(readInt() + readInt())${sep} print(readString())${sep} print(readLine())`, "2 -5\nᚱᛁ  \nrunes  and spaces\r\n", { output: "-3\nᚱᛁ\nrunes  and spaces\n" }],

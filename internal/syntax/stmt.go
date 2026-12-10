@@ -200,10 +200,28 @@ func (p *parser) stmt() (ast.Stmt, error) {
 				return nil, err
 			}
 			return &ast.Assign{Pos: start.Pos, Name: start.Text, Value: value}, nil
+		case p.isOp("["):
+			return p.setIndex(start)
 		}
-		return nil, p.unexpected(`":=", "=" or "("`)
+		return nil, p.unexpected(`":=", "=", "[" or "("`)
 	}
 	return nil, p.unexpected("a statement (VAR, assignment, call, IF, FOR, RETURN, FUNC or a block)")
+}
+
+// setIndex reads `name[i]... = value` after the name.
+func (p *parser) setIndex(name Token) (ast.Stmt, error) {
+	x, err := p.indexes(&ast.Ident{Pos: name.Pos, Name: name.Text})
+	if err != nil {
+		return nil, err
+	}
+	if err := p.expectOp("="); err != nil {
+		return nil, err
+	}
+	value, err := p.expr()
+	if err != nil {
+		return nil, err
+	}
+	return &ast.SetIndex{Target: x.(*ast.Index), Value: value}, nil
 }
 
 func (p *parser) varDecl() (ast.Stmt, error) {

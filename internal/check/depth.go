@@ -36,6 +36,11 @@ func stmtNesting(s ast.Stmt, depth int) error {
 		return exprNesting(s.Init, depth)
 	case *ast.Assign:
 		return exprNesting(s.Value, depth)
+	case *ast.SetIndex:
+		if err := exprNesting(s.Target, depth); err != nil {
+			return err
+		}
+		return exprNesting(s.Value, depth)
 	case *ast.Print:
 		return exprNesting(s.Value, depth)
 	case *ast.Return:
@@ -88,6 +93,10 @@ func exprNesting(e ast.Expr, depth int) error {
 		operands = []ast.Expr{e.X, e.Y}
 	case *ast.Call:
 		operands = e.Args
+	case *ast.Index:
+		operands = []ast.Expr{e.X, e.Index}
+	case *ast.ArrayLit:
+		operands = e.Elems
 	default:
 		return nil
 	}

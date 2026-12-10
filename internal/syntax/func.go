@@ -2,9 +2,21 @@ package syntax
 
 import "github.com/naki0227/rista/internal/ast"
 
+// typeName reads a type: Int, Bool, String, or []T for an array of T.
 func (p *parser) typeName() (ast.Type, error) {
+	dims := 0
+	for p.isOp("[") {
+		p.next()
+		if err := p.expectOp("]"); err != nil {
+			return ast.Invalid, err
+		}
+		dims++
+		if dims > maxArrayDims {
+			return ast.Invalid, &Error{Pos: p.tok.Pos, Msg: "too many array dimensions (more than 8)"}
+		}
+	}
 	if p.tok.Kind != TypeName {
-		return ast.Invalid, p.unexpected("type Int, Bool or String")
+		return ast.Invalid, p.unexpected("type Int, Bool, String or []T")
 	}
 	t := ast.Int
 	switch p.tok.Text {
@@ -14,8 +26,14 @@ func (p *parser) typeName() (ast.Type, error) {
 		t = ast.String
 	}
 	p.next()
+	for ; dims > 0; dims-- {
+		t = ast.ArrayOf(t)
+	}
 	return t, nil
 }
+
+// maxArrayDims bounds []...[]T; deeper arrays have no use in practice.
+const maxArrayDims = 8
 
 // funcDecl reads `FUNC name(p T ᛫ q U) [T] { ... }`.
 func (p *parser) funcDecl() (*ast.FuncDecl, error) {
@@ -52,8 +70,11 @@ func (p *parser) funcDecl() (*ast.FuncDecl, error) {
 		d.Params = append(d.Params, param)
 	}
 	p.next() // ")"
-	if p.tok.Kind == TypeName {
-		t, _ := p.typeName()
+	if p.tok.Kind == TypeName || p.isOp("[") {
+		t, err := p.typeName()
+		if err != nil {
+			return nil, err
+		}
 		d.Result = t
 	}
 	body, err := p.block()

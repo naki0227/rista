@@ -28,6 +28,7 @@ Rista aims to make magic circles executable programs, combining historical writi
 - [実行の上限と生成 C++](docs/adr/0005-execution-limits.md)
 - [文字列型（一部提案）](docs/adr/0006-strings.md)
 - [標準入力（一部提案）](docs/adr/0007-standard-input.md)
+- [配列（一部提案）](docs/adr/0008-arrays.md)
 - [Todo](TODO.md)
 - [作業報告](docs/work-logs/2026-12-05-design-capture.md)
 

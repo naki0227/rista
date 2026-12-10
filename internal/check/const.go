@@ -14,6 +14,19 @@ func (c *checker) constant(e ast.Expr) (v int64, ok bool, err error) {
 	switch e := e.(type) {
 	case *ast.IntLit:
 		return c.info.Ints[e], true, nil
+	case *ast.Index:
+		if _, _, err := c.constant(e.X); err != nil {
+			return 0, false, err
+		}
+		_, _, err := c.constant(e.Index)
+		return 0, false, err
+	case *ast.ArrayLit:
+		for _, a := range e.Elems {
+			if _, _, err := c.constant(a); err != nil {
+				return 0, false, err
+			}
+		}
+		return 0, false, nil
 	case *ast.Call:
 		for _, a := range e.Args {
 			if _, _, err := c.constant(a); err != nil {

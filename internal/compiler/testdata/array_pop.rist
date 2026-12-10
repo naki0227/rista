@@ -1,0 +1,4 @@
+VAR a []Bool᛬
+push(a᛫ TRUE)᛬
+print(pop(a))᛬
+print(pop(a))
