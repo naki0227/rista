@@ -58,8 +58,10 @@ func same(a, b []string) bool {
 }
 
 // r2 rounds to 0.01 as JavaScript's Math.round(v * 100) / 100 does: halves go up, not away from zero.
+// The conversion rounds the product to float64 before it is compared: without it, arm64 may fuse the
+// product into x-f (FMA) and decide 2.675 the other way (CI, 2026-12-10).
 func r2(v float64) float64 {
-	x := v * 100
+	x := float64(v * 100)
 	f := math.Floor(x)
 	if x-f >= 0.5 {
 		f++

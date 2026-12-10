@@ -275,7 +275,8 @@ func FuzzDecode(f *testing.F) {
 	})
 }
 
-// The numbers and strings are written as the page writes them (Math.round, JSON.stringify).
+// The numbers and strings are written as the page writes them (Math.round, JSON.stringify). 2.675 is
+// 267.5 after the product is rounded, so it goes up as in JavaScript, also on arm64 (no FMA).
 func TestCanonicalPieces(t *testing.T) {
 	for _, c := range []struct {
 		v    float64
