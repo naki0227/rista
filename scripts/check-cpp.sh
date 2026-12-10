@@ -97,3 +97,35 @@ if [ "$examples" -eq 0 ]; then
     exit 1
 fi
 echo "C++ of the examples: $examples ok"
+
+# The magic-circle files (ADR 0017, 段階 4): `rista cpp FILE.ristc` compiles and prints what
+# `rista run FILE.ristc` prints. Goldens that need standard input (their run fails on /dev/null) are left out.
+circles=0
+for source in internal/circlefile/testdata/ok/*.ristc; do
+    if [ ! -e "$source" ]; then
+        echo "$source: no magic-circle goldens" >&2
+        exit 1
+    fi
+    name=circle-$(basename "${source%.ristc}")
+    if ! "$work/rista" run "$source" < /dev/null > "$work/$name.want" 2> /dev/null; then
+        continue
+    fi
+    "$work/rista" cpp "$source" > "$work/$name.cpp"
+    # shellcheck disable=SC2086
+    "$cxx" $cxxflags -x c++ "$work/$name.cpp" -o "$work/$name" || {
+        echo "$source: generated C++ does not compile" >&2
+        exit 1
+    }
+    status=0
+    "$work/$name" < /dev/null > "$work/$name.stdout" 2> "$work/$name.stderr" || status=$?
+    if [ "$status" -ne 0 ] || ! cmp -s "$work/$name.want" "$work/$name.stdout" || [ -s "$work/$name.stderr" ]; then
+        echo "$source: generated C++ exit $status (want 0 and the output of rista run)" >&2
+        exit 1
+    fi
+    circles=$((circles + 1))
+done
+if [ "$circles" -lt 5 ]; then
+    echo "only $circles magic-circle goldens compiled" >&2
+    exit 1
+fi
+echo "C++ of the magic-circle files: $circles ok"

@@ -12,17 +12,23 @@ import (
 
 const usage = `usage: rista run|check|fmt|cpp [-pack ID] FILE
        rista fmt [-pack ID] -to ID FILE
+       rista fmt -linear FILE.ristc
        rista packs
        rista version
 FILE may be - for standard input. -pack names the language pack FILE is
 written in (default latin); fmt -to rewrites it in another pack. rista packs
-lists the packs; rista version prints the version of this build.`
+lists the packs; rista version prints the version of this build.
+A FILE ending in .ristc is a magic-circle file (ADR 0017): it is read in the
+pack it names, and -pack, if given, must be that pack. fmt writes it in the
+canonical form; fmt -linear prints the linear program it reads as.`
 
 // command is one parsed command line.
 type command struct {
 	name     string
 	path     string
 	pack, to *lexicon.Pack // to is nil unless fmt -to was given
+	packSet  bool          // -pack was given
+	linear   bool          // fmt -linear (magic-circle files only)
 }
 
 // parseArgs reads the command line. On a usage error it writes the reason
@@ -53,6 +59,7 @@ func parseArgs(args []string, stderr io.Writer) (c command, ok bool) {
 	fs.SetOutput(io.Discard)
 	packID := fs.String("pack", lexicon.Latin().ID, "")
 	toID := fs.String("to", "", "")
+	linear := fs.Bool("linear", false, "")
 	if err := fs.Parse(args[1:]); err != nil {
 		if err == flag.ErrHelp {
 			return fail("")
@@ -68,7 +75,19 @@ func parseArgs(args []string, stderr io.Writer) (c command, ok bool) {
 		return fail("%s", msg)
 	}
 	set := false
-	fs.Visit(func(f *flag.Flag) { set = set || f.Name == "to" })
+	fs.Visit(func(f *flag.Flag) {
+		set = set || f.Name == "to"
+		c.packSet = c.packSet || f.Name == "pack"
+	})
+	if *linear {
+		if c.name != "fmt" || !isCircle(c.path) {
+			return fail("-linear is only for fmt of a magic-circle file (.ristc)")
+		}
+		c.linear = true
+	}
+	if set && isCircle(c.path) {
+		return fail("-to is not for magic-circle files; fmt -linear prints the program, which fmt -to can convert")
+	}
 	if set {
 		if c.name != "fmt" {
 			return fail("-to is only for fmt")
