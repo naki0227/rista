@@ -17,8 +17,8 @@ import { serveDist } from "./serve-dist.mjs";
 // - dragging a circle moves it, and dragging ᛭ turns the reading order; a failed run keeps the drawing and
 //   its undo,
 // - JSON of the wrong shape is refused with words; in another pack the headers and links are drawn,
-// - a saved file (試案) opens in its own pack and runs the same, also after turning and scaling, saving it
-//   again gives the same bytes, and a file of a newer version is refused; a refused save keeps the drawing,
+// - a saved file opens only in the pack the page is in, and then runs the same, also after turning and
+//   scaling, saving it again gives the same bytes, and a file of a newer version is refused; a refused save keeps the drawing,
 //   its undo and the way out to the JSON field,
 // - the rune buttons write ᛫ and ᚛᚜ into the field, text that looks like markup stays text, and the JSON field gets the edited drawing back,
 // - there are no page or console errors.
@@ -212,7 +212,13 @@ try {
   await page.click("#edit-turn-right");
   await page.click("#edit-zoom-in");
   const turned = await saveFile();
-  await page.selectOption("#pack", "latin"); // the file's pack wins over the page's
+  // A file opens only in the pack the page is in (ADR 0017 Q2: a different pack is an error, not an override).
+  await page.selectOption("#pack", "latin");
+  await openFile(saved);
+  assert.match(await message(), /できません — the file is written in pack younger-draft, but the page is in pack latin/);
+  assert.equal(await run(), fizz, "a file in another pack leaves the drawing");
+  await page.selectOption("#pack", "younger-draft");
+  await page.waitForFunction(() => document.querySelectorAll("#circle-preview text.header").length === 5);
   await openFile(saved);
   assert.match(await message(), /ファイル circle\.ristc/);
   assert.match(await message(), /パック younger-draft/);

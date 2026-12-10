@@ -1,6 +1,8 @@
-// The magic-circle file (docs/adr/0017-spatial-editor.md, 決定 2・3・4, 段階 5). 試案: the container
-// (JSON, .ristc) and the pack mark are the owner's questions 1 and 2, and taking this in before they are
-// answered is question 14; nothing here is a promise of compatibility (version 0 is "experimental").
+// The magic-circle file (docs/adr/0017-spatial-editor.md, 決定 2・3・4, 段階 5). The owner answered (2026-12-10):
+// the container is JSON with the extension .ristc (Q1); a file must name its pack, "auto" is refused, and a
+// pack that differs from the one the reader was asked for is an error, not an override (Q2); and the format
+// may come in as 試案 before the paper experiment (Q14). Version 0 is "experimental": no promise of
+// compatibility yet (Q3 is open).
 //
 // A file holds only what the geometry needs (決定 1): format, version, pack, and the circles with their
 // segments in the order they were saved. Parents, reading order and the linear text are derived each
@@ -33,8 +35,9 @@ function keys(v, kind, where) {
 }
 
 // parseCircleFile reads the text of a file into {pack, diagram}, or throws EditError. packs is the list of
-// the pack IDs the page knows; "auto" is refused (the file must say its pack).
-export function parseCircleFile(text, packs) {
+// the pack IDs the page knows; "auto" is refused (the file must say its pack). expected, when given, is the
+// pack the reader works in (the page's choice, or -pack): a file in another pack is refused (Q2).
+export function parseCircleFile(text, packs, expected) {
   if (typeof text !== "string") throw new EditError("the file must be text");
   if (new TextEncoder().encode(text).length > MAX_BYTES) throw new EditError(`the file is larger than ${MAX_BYTES} bytes`);
   let data;
@@ -49,6 +52,9 @@ export function parseCircleFile(text, packs) {
   if (data.version > VERSION) throw new EditError(`version ${data.version} was written by a newer Rista (this one reads ${VERSION})`);
   if (data.pack === "auto") throw new EditError('the pack must be named; "auto" is not allowed in a file');
   if (typeof data.pack !== "string" || !packs.includes(data.pack)) throw new EditError(`unknown pack ${JSON.stringify(data.pack)}`);
+  if (expected !== undefined && data.pack !== expected) {
+    throw new EditError(`the file is written in pack ${data.pack}, but the page is in pack ${expected}; switch to ${data.pack} first`);
+  }
   if (!Array.isArray(data.circles)) throw new EditError("circles must be an array");
   const circles = data.circles.map((c, i) => {
     keys(c, "circle", `circle ${i + 1}`);

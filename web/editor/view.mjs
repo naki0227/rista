@@ -26,8 +26,8 @@ const SCALE = 1.1;
 // attachEditor wires the panel root. codeDiagram returns the drawing of the code, or null when the code has
 // an error; codeOptions are the options the code runs with (its pack). show(target, run, label) prints a run.
 // codeHeader is the IF/ELSE/FOR pattern of the code's pack (packs.mjs), for drawing its links; packIDs the
-// IDs of the packs the page knows, and headerFor(id) the pattern of one (a promise), for a file.
-export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, codeHeader, packIDs, headerFor, circleSource, show }) {
+// IDs of the packs the page knows, for a file.
+export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, codeHeader, packIDs, circleSource, show }) {
   const $ = (id) => root.querySelector(`#edit-${id}`);
   const svg = $("canvas");
   const message = $("message");
@@ -136,7 +136,8 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
     circleSource.value = JSON.stringify(history.present, null, 2);
     tell(options.pack && options.pack !== "latin" ? "JSON 欄に書き出しました（JSON 欄はラテン文字のパックで読みます）" : "JSON 欄に書き出しました");
   });
-  // A file (file.mjs, 試案): its pack wins over the page's choice, and the page says so.
+  // A file (file.mjs; ADR 0017 Q1・Q2): it opens only in the pack the page is in (a file in another pack
+  // is refused with words that name both), and the drawing keeps the pack it was saved in.
   $("save").addEventListener("click", () => {
     const pack = options.pack ?? "latin";
     let text;
@@ -160,15 +161,10 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
     if (file.size > MAX_BYTES) return tell(new EditError(`the file is larger than ${MAX_BYTES} bytes`));
     const mine = ++loads;
     try {
-      const { pack, diagram } = parseCircleFile(await file.text(), packIDs());
-      let pattern;
-      try {
-        pattern = await headerFor(pack);
-      } catch {
-        // Without the dictionary the drawing still loads; only the IF/ELSE/FOR marks stay latin.
-      }
+      const read = await file.text();
       if (mine !== loads) return; // a newer file, load or edit came while this one was read
-      load(diagram, { pack }, pattern, `ファイル ${file.name}（パック ${pack}。実行もこのパックで読みます）`);
+      const { pack, diagram } = parseCircleFile(read, packIDs(), codeOptions().pack);
+      load(diagram, { pack }, codeHeader(), `ファイル ${file.name}（パック ${pack}）`);
     } catch (error) {
       if (!(error instanceof EditError)) throw error;
       if (mine === loads) tell(error);
