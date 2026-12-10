@@ -1,0 +1,16 @@
+FUNC fact(n Int) Int {
+    IF n <= 1 {
+        RETURN 1
+    }
+    RETURN n * fact(n - 1)
+}
+FUNC gcd(a Int᛫ b Int) Int {
+    FOR b != 0 {
+        t := a % b᛬
+        a = b᛬
+        b = t
+    }
+    RETURN a
+}
+print(fact(10))᛬
+print(gcd(1071᛫ 462))

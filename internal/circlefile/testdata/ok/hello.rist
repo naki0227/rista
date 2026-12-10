@@ -1,0 +1,6 @@
+print(᚛Hello, world᚜)᛬
+FUNC greet(name String) String {
+    RETURN ᚛ᚺᚨᛚ ᚜ + name + ᚛!᚜
+}
+print(greet(᚛ᚱᛁᛊᛏᚨ᚜))᛬
+print(len(᚛ᚱᛁᛊᛏᚨ᚜))

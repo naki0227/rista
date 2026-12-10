@@ -1,0 +1,60 @@
+{
+  "format": "rista-circle",
+  "version": 0,
+  "pack": "latin",
+  "circles": [
+    {
+      "id": "c1",
+      "center": {
+        "x": 0,
+        "y": 0
+      },
+      "radius": 958.11,
+      "start": {
+        "x": 0,
+        "y": -958.11
+      },
+      "segments": [
+        {
+          "id": "c1-1",
+          "x": 911.22,
+          "y": -296.07,
+          "text": "print(᚛Hello, world᚜)"
+        },
+        {
+          "id": "c1-3",
+          "x": -563.17,
+          "y": 775.13,
+          "text": "print(greet(᚛ᚱᛁᛊᛏᚨ᚜))"
+        },
+        {
+          "id": "c1-4",
+          "x": -911.22,
+          "y": -296.07,
+          "text": "print(len(᚛ᚱᛁᛊᛏᚨ᚜))"
+        }
+      ]
+    },
+    {
+      "id": "c2",
+      "center": {
+        "x": 281.58,
+        "y": 387.57
+      },
+      "radius": 270,
+      "start": {
+        "x": 281.58,
+        "y": 117.57
+      },
+      "label": "FUNC greet(name String) String",
+      "segments": [
+        {
+          "id": "c2-1",
+          "x": 281.58,
+          "y": 657.57,
+          "text": "RETURN ᚛ᚺᚨᛚ ᚜ + name + ᚛!᚜"
+        }
+      ]
+    }
+  ]
+}

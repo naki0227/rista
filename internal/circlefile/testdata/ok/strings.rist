@@ -1,0 +1,17 @@
+s := readLine()᛬
+print(len(s))᛬
+print(s[0] + s[len(s) - 1])᛬
+c := chars(s)᛬
+reverse(c)᛬
+print(join(c᛫ ᚛᚜))᛬
+VAR i Int᛬
+VAR digits Int᛬
+FOR i < len(s) {
+    IF s[i] >= ᚛0᚜ && s[i] <= ᚛9᚜ {
+        digits = digits + ord(s[i]) - ord(᚛0᚜)
+    }᛬
+    i = i + 1
+}
+print(digits)᛬
+print(toString(digits) + ᚛ / 3 = ᚜ + toFixed(toFloat(digits) / 3.0᛫ 2))᛬
+print(toInt(slice(s᛫ 6᛫ 10)) + 1)

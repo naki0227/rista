@@ -1,0 +1,13 @@
+VAR i Int᛬
+FOR i < 15 {
+    i = i + 1᛬
+    IF i % 15 == 0 {
+        print(᚛FizzBuzz᚜)
+    } ELSE IF i % 3 == 0 {
+        print(᚛Fizz᚜)
+    } ELSE IF i % 5 == 0 {
+        print(᚛Buzz᚜)
+    } ELSE {
+        print(i)
+    }
+}
