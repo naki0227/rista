@@ -66,7 +66,7 @@ func TestCircleFileRefuses(t *testing.T) {
 		{[]string{"fmt", "-to", "younger-draft", fizz}, 2, "rista: -to is not for magic-circle files; fmt -linear prints the program, which fmt -to can convert\n"},
 		{[]string{"fmt", "-linear", goldens + "fizzbuzz.rist"}, 2, "rista: -linear is only for fmt of a magic-circle file (.ristc)\n"},
 		{[]string{"run", "-linear", fizz}, 2, "rista: -linear is only for fmt of a magic-circle file (.ristc)\n"},
-		{[]string{"run", "missing.ristc"}, 1, "missing.ristc: open missing.ristc: no such file or directory\n"},
+		{[]string{"run", "missing.ristc"}, 1, "missing.ristc: open missing.ristc: "}, // the rest is the OS's words,
 	} {
 		code, out, errOut := call(t, "", c.args...)
 		if code != c.code || out != "" || !strings.HasPrefix(errOut, c.err) {
