@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/naki0227/rista/internal/lexicon"
 	"github.com/naki0227/rista/internal/spatial"
 	"github.com/naki0227/rista/internal/syntax"
 )
@@ -17,6 +18,10 @@ type jsTree struct {
 	Items []struct {
 		Text   string  `json:"text"`
 		Circle *jsTree `json:"circle"`
+		Struct *struct {
+			Label  string   `json:"label"`
+			Fields []string `json:"fields"`
+		} `json:"struct"`
 	} `json:"items"`
 }
 
@@ -25,6 +30,8 @@ func (t *jsTree) tree() *spatial.Tree {
 	for _, it := range t.Items {
 		if it.Circle != nil {
 			out.Items = append(out.Items, spatial.TreeItem{Child: it.Circle.tree()})
+		} else if it.Struct != nil {
+			out.Items = append(out.Items, spatial.TreeItem{Struct: &spatial.TreeStruct{Label: it.Struct.Label, Fields: it.Struct.Fields}})
 		} else {
 			out.Items = append(out.Items, spatial.TreeItem{Text: it.Text})
 		}
@@ -37,7 +44,20 @@ type jsPoint struct {
 	Y float64 `json:"y"`
 }
 
+type jsSegment struct {
+	ID   string  `json:"id"`
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Text string  `json:"text"`
+}
+
 type jsDiagram struct {
+	Rects []struct {
+		ID      string      `json:"id"`
+		Label   string      `json:"label"`
+		Corners []jsPoint   `json:"corners"`
+		Fields  []jsSegment `json:"fields"`
+	} `json:"rects"`
 	Circles []struct {
 		ID       string  `json:"id"`
 		Label    string  `json:"label"`
@@ -61,6 +81,16 @@ func (d jsDiagram) diagram() spatial.Diagram {
 			sc.Segments = append(sc.Segments, spatial.Segment{ID: s.ID, At: spatial.Point{X: s.X, Y: s.Y}, Text: s.Text})
 		}
 		out.Circles = append(out.Circles, sc)
+	}
+	for _, r := range d.Rects {
+		sr := spatial.Rect{ID: r.ID, Label: r.Label}
+		for i := 0; i < 4 && i < len(r.Corners); i++ {
+			sr.Corners[i] = spatial.Point(r.Corners[i])
+		}
+		for _, s := range r.Fields {
+			sr.Fields = append(sr.Fields, spatial.Segment{ID: s.ID, At: spatial.Point{X: s.X, Y: s.Y}, Text: s.Text})
+		}
+		out.Rects = append(out.Rects, sr)
 	}
 	return out
 }
@@ -87,6 +117,9 @@ func TestLayoutGolden(t *testing.T) {
 	}
 	for _, c := range golden.Cases {
 		got, want := Layout(c.Tree.tree()), c.Diagram.diagram()
+		if !reflect.DeepEqual(got.Rects, want.Rects) {
+			t.Errorf("%s: rectangles %+v, want %+v", c.Name, got.Rects, want.Rects)
+		}
 		if len(got.Circles) != len(want.Circles) {
 			t.Errorf("%s: %d circles, want %d", c.Name, len(got.Circles), len(want.Circles))
 			continue
@@ -177,5 +210,31 @@ func TestLayoutGoldenTrees(t *testing.T) {
 	files, _ := filepath.Glob("../../examples/*.rist")
 	if n != len(files) {
 		t.Errorf("%d examples in the golden file, %d in examples/", n, len(files))
+	}
+}
+
+// TestLayoutRecords lays out programs with STRUCTs, in both packs, and
+// lowers them back, in every pack: each STRUCT is a rectangle.
+func TestLayoutRecords(t *testing.T) {
+	src := `STRUCT Edge { to Int᛬ cost Int᛬ name String }᛬ STRUCT P { e Edge᛬ ok Bool }᛬
+FUNC f(p P) Int { RETURN p.e.cost }᛬
+VAR h Heap[Edge]᛬ push(h᛫ Edge(1᛫ 2᛫ ᚛a᚜))᛬ p := P(top(h)᛫ TRUE)᛬ IF p.ok { print(f(p)) }`
+	for _, pk := range lexicon.All() {
+		prog, err := syntax.Parse(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tree := spatial.FromProgramIn(prog, pk)
+		d := Layout(tree)
+		if len(d.Rects) != 2 {
+			t.Fatalf("%s: %d rectangles, want 2", pk.ID, len(d.Rects))
+		}
+		got, err := spatial.LowerDiagramIn(d, pk)
+		if err != nil {
+			t.Fatalf("%s: %v", pk.ID, err)
+		}
+		if g, w := syntax.Format(got), syntax.Format(prog); g != w {
+			t.Errorf("%s: round trip\n%s\nwant\n%s", pk.ID, g, w)
+		}
 	}
 }
