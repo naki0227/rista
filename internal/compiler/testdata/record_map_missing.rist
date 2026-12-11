@@ -1,0 +1,7 @@
+STRUCT P { x Int᛬ s String }
+VAR m Map[String]P᛬
+m[᚛a᚜] = P(1᛫ ᚛one᚜)᛬
+m[᚛a᚜].s = m[᚛a᚜].s + ᚛!᚜᛬
+print(m[᚛a᚜].s)᛬
+m[᚛b᚜].x = 2᛬
+print(9)

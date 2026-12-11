@@ -43,6 +43,11 @@ func stmtNesting(s ast.Stmt, depth int) error {
 			return err
 		}
 		return exprNesting(s.Value, depth)
+	case *ast.SetField:
+		if err := exprNesting(s.Target, depth); err != nil {
+			return err
+		}
+		return exprNesting(s.Value, depth)
 	case *ast.Print:
 		return exprNesting(s.Value, depth)
 	case *ast.Return:
@@ -97,6 +102,8 @@ func exprNesting(e ast.Expr, depth int) error {
 		operands = e.Args
 	case *ast.Index:
 		operands = []ast.Expr{e.X, e.Index}
+	case *ast.Selector:
+		operands = []ast.Expr{e.X}
 	case *ast.ArrayLit:
 		operands = e.Elems
 	default:

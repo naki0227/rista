@@ -164,7 +164,7 @@ func (c *compiler) stmt(s ast.Stmt) {
 	at := -1
 	if debugBuild && c.dbg != nil {
 		switch s.(type) {
-		case *ast.Block, *ast.FuncDecl, *ast.For: // a FOR stops at its condition (loop)
+		case *ast.Block, *ast.FuncDecl, *ast.StructDecl, *ast.For: // a FOR stops at its condition (loop)
 		default:
 			at = c.stop(s.StmtPos())
 		}
@@ -180,6 +180,8 @@ func (c *compiler) stmt(s ast.Stmt) {
 			c.emit(opEmptyArray, int32(s.Type.HeapElem()), s.Pos)
 		case s.Type.IsSet() || s.Type.IsMap():
 			c.emit(opNewSet, int32(s.Type), s.Pos)
+		case s.Type.IsRecord(): // one record of zeros serves all: records never change
+			c.constant(value{a: zeroRecord(s.Type)}, s.Pos)
 		default: // 0, FALSE and the empty String are the same value
 			c.emit(opInt, 0, s.Pos)
 		}
@@ -208,6 +210,10 @@ func (c *compiler) stmt(s ast.Stmt) {
 			op = opMapStore
 		}
 		c.emit(op, 0, s.Target.Pos)
+	case *ast.SetField:
+		c.setField(s)
+	case *ast.StructDecl:
+		// A STRUCT makes no code.
 	case *ast.Print:
 		c.read(s.Value)
 		c.emit(opPrint, int32(c.info.Types[s.Value]), s.Pos)

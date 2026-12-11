@@ -15,7 +15,7 @@ func TestArrayErrors(t *testing.T) {
 		{"a := [1 2]", `1:9: unexpected "2", expected ᛫ or "]"`},
 		{"a := [1", `1:8: unexpected end of input, expected ᛫ or "]"`},
 		{"VAR a [Int", `1:8: unexpected "Int", expected "]"`},
-		{"VAR a []", "1:9: unexpected end of input, expected type Int, Float, Bool, String, Heap[T], Set[K], Map[K]V or []T"},
+		{"VAR a []", "1:9: unexpected end of input, expected type Int, Float, Bool, String, Heap[T], Set[K], Map[K]V, []T or a STRUCT name"},
 		{"VAR a [][][][][][][][][]Int", "1:25: too many array dimensions (more than 8)"},
 		{"x := 1᛬ print(x[0])", "1:16: cannot index a Int value"},
 		{"b := TRUE᛬ print(b[0])", "1:19: cannot index a Bool value"},

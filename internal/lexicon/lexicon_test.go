@@ -73,7 +73,7 @@ func TestYoungerSpellings(t *testing.T) {
 	}{
 		{lexicon.MVar, "ᛒᚱᛅᚢᛏᛅ", "brauta"}, {lexicon.MIf, "ᛁᚠ", "if"}, {lexicon.MElse, "ᛅᚾᛅᚱᛋ", "anars"},
 		{lexicon.MFor, "ᛘᛁᚦᛅᚾ", "miþan"}, {lexicon.MBreak, "ᛋᛚᛁᛏᛅ", "slita"}, {lexicon.MContinue, "ᚠᚱᛅᛘ", "fram"},
-		{lexicon.MFunc, "ᚢᛁᚱᚴ", "uirk"}, {lexicon.MReturn, "ᛋᚴᛁᛚᛅ", "skila"}, {lexicon.MTrue, "ᛋᛅᛏ", "sat"},
+		{lexicon.MFunc, "ᚢᛁᚱᚴ", "uirk"}, {lexicon.MReturn, "ᛋᚴᛁᛚᛅ", "skila"}, {lexicon.MStruct, "ᛋᛘᛁᚦ", "smiþ"}, {lexicon.MTrue, "ᛋᛅᛏ", "sat"},
 		{lexicon.MFalse, "ᚢᛋᛅᛏ", "usat"}, {lexicon.MTypeInt, "ᚼᛅᛁᛚᛏᛅᛚᛅ", "hailtala"},
 		{lexicon.MTypeBool, "ᚱᚬᚴᛁᛚᛏᛁ", "rąkilti"}, {lexicon.MTypeString, "ᛋᛏᚱᛁᚾᚴᛦ", "strinkʀ"},
 		{lexicon.MTypeFloat, "ᚠᛚᛅᚢᛏᛁᛏᛅᛚᛅ", "flautitala"}, {lexicon.MTypeHeap, "ᚼᚱᚢᚴᛅ", "hruka"},

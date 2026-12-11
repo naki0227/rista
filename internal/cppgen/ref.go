@@ -25,6 +25,10 @@ func assigned(stmts []ast.Stmt, set map[string]bool) map[string]bool {
 		switch s := s.(type) {
 		case *ast.Assign:
 			set[s.Name] = true
+		case *ast.SetField:
+			if name := rootName(s); name != "" {
+				set[name] = true
+			}
 		case *ast.Block:
 			assigned(s.Stmts, set)
 		case *ast.If:
@@ -63,6 +67,12 @@ func (g *gen) hasCall(es ...ast.Expr) bool {
 	for _, e := range es {
 		switch e := e.(type) {
 		case *ast.Call:
+			if _, ok := g.info.Records[e.Name]; ok { // makes a record
+				if g.hasCall(e.Args...) {
+					return true
+				}
+				continue
+			}
 			if g.info.Funcs[e.Name] != nil || !unchanging[e.Name] || g.hasCall(e.Args...) {
 				return true
 			}
@@ -76,6 +86,10 @@ func (g *gen) hasCall(es ...ast.Expr) bool {
 			}
 		case *ast.Index:
 			if g.hasCall(e.X, e.Index) {
+				return true
+			}
+		case *ast.Selector:
+			if g.hasCall(e.X) {
 				return true
 			}
 		case *ast.ArrayLit:

@@ -29,6 +29,7 @@ const (
 	MContinue
 	MFunc
 	MReturn
+	MStruct // ADR 0015, 4
 	MTypeInt
 	MTypeBool
 	MTypeString
@@ -42,7 +43,7 @@ const (
 // meaningNames are the names of the meanings in the data files.
 var meaningNames = [NumMeanings]string{
 	MVar: "VAR", MTrue: "TRUE", MFalse: "FALSE", MIf: "IF", MElse: "ELSE", MFor: "FOR",
-	MBreak: "BREAK", MContinue: "CONTINUE", MFunc: "FUNC", MReturn: "RETURN",
+	MBreak: "BREAK", MContinue: "CONTINUE", MFunc: "FUNC", MReturn: "RETURN", MStruct: "STRUCT",
 	MTypeInt: "TYPE_INT", MTypeBool: "TYPE_BOOL", MTypeString: "TYPE_STRING", MTypeFloat: "TYPE_FLOAT",
 	MTypeHeap: "TYPE_HEAP", MTypeSet: "TYPE_SET", MTypeMap: "TYPE_MAP",
 }

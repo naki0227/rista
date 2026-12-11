@@ -26,10 +26,12 @@ func (p Pos) String() string {
 //
 //	bits 0-3   the head: Int, Bool, String, Float, the three heap types
 //	           (heap.go), the three set types (set.go) and the three map
-//	           types (map.go), one for each key type
+//	           types (map.go), one for each key type, and 14 for a
+//	           record (record.go)
 //	bits 4-7   the number of array dimensions, 0 to 8 (the parser stops
 //	           at 8)
-//	bits 8-30  the value type V of a map type, itself a Type (map.go)
+//	bits 8-30  the value type V of a map type, itself a Type (map.go), or
+//	           the number of a record's definition (record.go)
 //
 // So []Heap[Int] works like []Int, and an array of maps like an array of
 // any other type: ArrayOf adds one dimension to whatever t is.
@@ -90,6 +92,9 @@ func (t Type) String() string {
 	}
 	if t.IsMap() {
 		return "Map[" + t.MapKey().String() + "]" + t.MapVal().String()
+	}
+	if t.IsRecord() {
+		return t.Record().Name
 	}
 	if t < 0 || int(t) >= len(typeNames) {
 		return "invalid"

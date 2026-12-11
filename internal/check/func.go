@@ -17,6 +17,9 @@ func (c *checker) declareFuncs(stmts []ast.Stmt) error {
 		if predeclared(d.Name) {
 			return errorf(d.NamePos, "%s is predeclared and cannot be declared", d.Name)
 		}
+		if err := c.nameInUse(d.Name, d.NamePos); err != nil {
+			return err
+		}
 		if _, dup := c.info.Funcs[d.Name]; dup {
 			return errorf(d.NamePos, "function %s is already declared", d.Name)
 		}
@@ -32,6 +35,9 @@ func (c *checker) funcBody(d *ast.FuncDecl) error {
 	for _, p := range d.Params {
 		if _, ok := c.info.Funcs[p.Name]; ok || predeclared(p.Name) {
 			return errorf(p.NamePos, "parameter %s has the name of a function", p.Name)
+		}
+		if err := c.nameInUse(p.Name, p.NamePos); err != nil {
+			return err
 		}
 		if _, dup := params[p.Name]; dup {
 			return errorf(p.NamePos, "duplicate parameter %s", p.Name)
@@ -80,6 +86,9 @@ func (c *checker) returnStmt(r *ast.Return) error {
 func (c *checker) call(e *ast.Call) (ast.Type, error) {
 	if b, ok := builtins[e.Name]; ok {
 		return c.builtinCall(e, b)
+	}
+	if t, ok := c.records[e.Name]; ok {
+		return c.construct(e, t)
 	}
 	d, ok := c.info.Funcs[e.Name]
 	if !ok {

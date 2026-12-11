@@ -48,6 +48,8 @@ func (c *compiler) expr(e ast.Expr) {
 		default:
 			c.emit(opIndex, 0, e.Pos)
 		}
+	case *ast.Selector:
+		c.selector(e)
 	case *ast.ArrayLit:
 		// The elements are put into the array one by one, so a long
 		// literal needs no room on the stack; it is counted once they
@@ -101,6 +103,8 @@ func (c *compiler) binary(e *ast.Binary) {
 	}
 	operand := c.info.Types[e.X] // both operands have this type
 	switch {
+	case ok && operand.IsRecord(): // only == and != (record.go)
+		op += opEqRecord - opEq
 	case ok && operand == ast.String:
 		op += opEqString - opEq
 	case ok: // Int, Bool and Float compare as stored
@@ -123,6 +127,10 @@ func (c *compiler) binary(e *ast.Binary) {
 // result, if any, replaces the value that opCount pushes.
 func (c *compiler) call(e *ast.Call) bool {
 	i, ok := c.index[e.Name]
+	if t, isRecord := c.info.Records[e.Name]; isRecord {
+		c.construct(e, t)
+		return true
+	}
 	if !ok { // predeclared; no function can take these names
 		return c.builtin(e)
 	}

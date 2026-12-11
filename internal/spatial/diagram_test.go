@@ -174,7 +174,7 @@ func TestLabelErrors(t *testing.T) {
 	tests := []struct{ blk, fn, want string }{
 		{"", "FUNC f()", "circle fn: a function circle must be directly inside the outermost circle"},
 		{"IF TRUE", "", "circle blk: the centre text must be a function signature"},
-		{"FUNC f(x)", "", "blk:1:9: unexpected \")\", expected type Int, Float, Bool, String, Heap[T], Set[K], Map[K]V or []T"},
+		{"FUNC f(x)", "", "blk:1:9: unexpected \")\", expected type Int, Float, Bool, String, Heap[T], Set[K], Map[K]V, []T or a STRUCT name"},
 		{"FUNC f() {}", "", "circle blk: the centre text must be a function signature"},
 	}
 	for _, tt := range tests {

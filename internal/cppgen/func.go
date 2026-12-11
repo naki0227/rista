@@ -32,7 +32,7 @@ func signature(d *ast.FuncDecl, unused bool) string {
 	params := make([]string, len(d.Params))
 	for i, p := range d.Params {
 		params[i] = cppType(p.Type) + " " + Name(p.Name)
-		if (p.Type == ast.String || p.Type.IsRef()) && !set[p.Name] {
+		if (p.Type == ast.String || p.Type.IsRef() || p.Type.IsRecord()) && !set[p.Name] {
 			params[i] = "const " + cppType(p.Type) + "& " + Name(p.Name)
 		}
 		if unused {

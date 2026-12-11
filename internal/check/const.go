@@ -21,6 +21,9 @@ func (c *checker) constant(e ast.Expr) (v int64, ok bool, err error) {
 		}
 		_, _, err := c.constant(e.Index)
 		return 0, false, err
+	case *ast.Selector:
+		_, _, err := c.constant(e.X)
+		return 0, false, err
 	case *ast.ArrayLit:
 		for _, a := range e.Elems {
 			if _, _, err := c.constant(a); err != nil {

@@ -143,7 +143,7 @@ func (a *array) release(n int32) {
 	if a.elem == ast.String {
 		a.strs[n] = nil // let the collector free the String
 	}
-	if v := t.vals; v != nil && (v.elem == ast.String || v.elem.IsRef()) {
+	if v := t.vals; v != nil && (v.elem == ast.String || stored(v.elem)) {
 		v.set(int(n), value{}) // and the value
 	}
 	t.links[2*n] = t.free

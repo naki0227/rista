@@ -44,6 +44,7 @@ var balancePrograms = []struct{ src, input, want string }{
 	{"VAR m Map[String]Int᛬ m[᚛b᚜] = 2᛬ m[᚛b᚜] = m[᚛b᚜] + 1᛬ print(get(m᛫ ᚛b᚜᛫ 0) + get(m᛫ ᚛a᚜᛫ 10))᛬ VAR g Map[Int][]Int᛬ VAR e []Int᛬ g[1] = e᛬ push(g[1]᛫ 5)᛬ g[1][0] = 6᛬ print(g[1])", "", "13\n6\n"},
 	{"VAR s String᛬ s = s + ᚛a᚜᛬ s = s + ᚛bc᚜ + toString(1)᛬ s = s + ᚛d᚜᛬ t := s᛬ s = s + ᚛e᚜᛬ print(t)᛬ print(s)᛬ print(len(s))᛬ print(s[5] + slice(s᛫ 0᛫ 2))", "", "abc1d\nabc1de\n6\neab\n"},
 	{"FUNC f(s String) String { s = s + ᚛!᚜ + s[0]᛬ RETURN s }᛬ s := ᚛ab᚜᛬ s = s + f(s)᛬ s = s + ᚛.᚜᛬ print(s)", "", "abab!a.\n"},
+	{"STRUCT P { x Int᛬ s String }᛬ STRUCT E { p P᛬ w Float }᛬ VAR z E᛬ e := E(P(1᛫ ᚛a᚜)᛫ 2.5)᛬ e.p.x = 3᛬ ps := [e.p᛫ z.p]᛬ ps[1].s = ᚛b᚜᛬ VAR m Map[Int]P᛬ m[7] = ps[0]᛬ m[7].x = m[7].x + 1᛬ print(e.p.x + ps[0].x + m[7].x)᛬ print(ps[1].s + e.p.s)᛬ print(e.p == ps[0])᛬ print(z != E(P(0᛫ ᚛᚜)᛫ 0.0))", "", "10\nba\ntrue\nfalse\n"},
 	{"s := ᚛héllo᚜᛬ print(s < ᚛i᚜)᛬ print(s > ᚛i᚜)᛬ print(s <= s)᛬ print(s >= ᚛z᚜)", "", "true\nfalse\ntrue\nfalse\n"},
 }
 

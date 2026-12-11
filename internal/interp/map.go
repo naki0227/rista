@@ -29,13 +29,13 @@ func newCollection(t ast.Type) *array {
 	return a
 }
 
-// mapOp runs m[k], m[k] = v and get(m᛫ k᛫ d); the map is lowest on the
+// mapOp runs m[k], m[k] = v, get(m᛫ k᛫ d) and m[k].f = v; the map is lowest on the
 // stack, then the key, then the value. Neither m[k] nor get adds a key. It
 // returns the diagnostic of a failure, or "", and adds to *read what the
 // String comparisons may read.
-func (m *machine) mapOp(op opcode, read *int) string {
+func (m *machine) mapOp(in instr, read *int) string {
 	s, sp := m.stack, m.sp
-	switch op {
+	switch in.op {
 	case opMapIndex:
 		m.sp = sp - 1
 		a := s[sp-2].a
@@ -52,6 +52,15 @@ func (m *machine) mapOp(op opcode, read *int) string {
 		} else {
 			s[sp-3] = s[sp-1]
 		}
+	case opMapWith: // a field of the record m[k] (record.go)
+		m.sp = sp - 3
+		a := s[sp-3].a
+		n := int(a.find(s[sp-2], read))
+		if n < 0 {
+			return missingKey(a.elem, s[sp-2])
+		}
+		v := a.tree.vals
+		v.set(n, value{a: m.with(v.get(n).a, m.prog.fields[in.a], s[sp-1])})
 	default: // opMapStore
 		m.sp = sp - 3
 		a := s[sp-3].a

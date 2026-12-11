@@ -1,0 +1,111 @@
+package check
+
+import (
+	"strconv"
+
+	"github.com/naki0227/rista/internal/ast"
+)
+
+// declareStructs records every STRUCT (ADR 0015, 4). The linear parser
+// already makes the record types and rejects a STRUCT inside a block or
+// declared twice; other front ends may not.
+func (c *checker) declareStructs(stmts []ast.Stmt) error {
+	c.records = map[string]ast.Type{}
+	c.info.Records = c.records
+	for _, s := range stmts {
+		d, ok := s.(*ast.StructDecl)
+		if !ok {
+			continue
+		}
+		if predeclared(d.Name) {
+			return errorf(d.NamePos, "%s is predeclared and cannot be declared", d.Name)
+		}
+		if _, dup := c.records[d.Name]; dup {
+			return errorf(d.NamePos, "STRUCT %s is already declared", d.Name)
+		}
+		if !d.Type.IsRecord() {
+			return errorf(d.Pos, "STRUCT %s has no record type", d.Name)
+		}
+		c.records[d.Name] = d.Type
+	}
+	return nil
+}
+
+// nameInUse rejects a variable, parameter or function named like a record:
+// R(...) makes a record, and the name stays one thing in the program.
+func (c *checker) nameInUse(name string, pos ast.Pos) error {
+	if _, ok := c.records[name]; ok {
+		return errorf(pos, "%s is already declared as a STRUCT", name)
+	}
+	return nil
+}
+
+// selector checks x.f: x is a record with a field f.
+func (c *checker) selector(e *ast.Selector) (ast.Type, error) {
+	x, err := c.expr(e.X)
+	if err != nil {
+		return ast.Invalid, err
+	}
+	if !x.IsRecord() {
+		return ast.Invalid, errorf(e.Pos, "a %s value has no fields", x.String())
+	}
+	r := x.Record()
+	i := r.Field(e.Name)
+	if i < 0 {
+		return ast.Invalid, errorf(e.Pos, "%s has no field %s", r.Name, e.Name)
+	}
+	return r.Fields[i].Type, nil
+}
+
+// setField checks `x.f = v`: the field is one of a record in a variable,
+// an element of an array or a value of a map, perhaps through more fields.
+func (c *checker) setField(s *ast.SetField) error {
+	want, err := c.typedExpr(s.Target)
+	if err != nil {
+		return err
+	}
+	x := s.Target.X
+	for {
+		f, ok := x.(*ast.Selector)
+		if !ok {
+			break
+		}
+		x = f.X
+	}
+	switch x := x.(type) {
+	case *ast.Ident:
+	case *ast.Index:
+		if c.info.Types[x.X] == ast.String {
+			return errorf(s.Target.Pos, "a character of a String has no fields")
+		}
+	default:
+		return errorf(s.Target.Pos, "cannot assign to a field of this value: assign to a field of a variable or of an element")
+	}
+	t, err := c.typedExpr(s.Value)
+	if err != nil {
+		return err
+	}
+	if t != want {
+		return errorf(s.Value.ExprPos(), "cannot assign a %s value to field %s (%s)", t.String(), s.Target.Name, want.String())
+	}
+	return nil
+}
+
+// construct checks R(a ᛫ b ...), which makes a record from a value for
+// every field, in the order of the STRUCT.
+func (c *checker) construct(e *ast.Call, t ast.Type) (ast.Type, error) {
+	r := t.Record()
+	if len(e.Args) != len(r.Fields) {
+		return ast.Invalid, errorf(e.Pos, "%s has %s field(s), got %s value(s)", r.Name, strconv.Itoa(len(r.Fields)), strconv.Itoa(len(e.Args)))
+	}
+	for i, a := range e.Args {
+		at, err := c.expr(a)
+		if err != nil {
+			return ast.Invalid, err
+		}
+		if f := r.Fields[i]; at != f.Type {
+			return ast.Invalid, errorf(a.ExprPos(), "field %s of %s is %s, got %s", f.Name, r.Name, f.Type.String(), at.String())
+		}
+	}
+	return t, nil
+}

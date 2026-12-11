@@ -35,6 +35,7 @@ const (
 	String   // ᚛…᚜ literal; Text is the value with escapes resolved
 	BadToken // a malformed literal; Text is the diagnostic
 	Float    // 2.5, 1e-9 (ADR 0009)
+	KwStruct // STRUCT (ADR 0015, 4)
 )
 
 // StmtSep is the statement separator rune of the linear notation.
@@ -49,7 +50,7 @@ var meaningKinds = [lexicon.NumMeanings]Kind{
 	lexicon.MVar: KwVar, lexicon.MTrue: KwTrue, lexicon.MFalse: KwFalse,
 	lexicon.MIf: KwIf, lexicon.MElse: KwElse, lexicon.MFor: KwFor,
 	lexicon.MBreak: KwBreak, lexicon.MContinue: KwContinue,
-	lexicon.MFunc: KwFunc, lexicon.MReturn: KwReturn,
+	lexicon.MFunc: KwFunc, lexicon.MReturn: KwReturn, lexicon.MStruct: KwStruct,
 	lexicon.MTypeInt: TypeName, lexicon.MTypeBool: TypeName, lexicon.MTypeString: TypeName,
 	lexicon.MTypeFloat: TypeName, lexicon.MTypeHeap: TypeName, lexicon.MTypeSet: TypeName,
 	lexicon.MTypeMap: TypeName,
@@ -152,7 +153,7 @@ func (l *Lexer) Next() Token {
 		}
 	}
 	switch c {
-	case '(', ')', '{', '}', '[', ']', '+', '-', '*', '/', '%', '!', '=', '<', '>', '&', '|', '^', '~':
+	case '(', ')', '{', '}', '[', ']', '.', '+', '-', '*', '/', '%', '!', '=', '<', '>', '&', '|', '^', '~':
 		l.advance()
 		return Token{Kind: Op, Text: string(c), Pos: pos}
 	}
