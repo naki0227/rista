@@ -127,4 +127,5 @@ func (g *gen) uses(t ast.Type) {
 	if t.Base().IsSet() {
 		g.sets = true
 	}
+	g.usesMap(t)
 }

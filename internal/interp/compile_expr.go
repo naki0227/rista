@@ -40,9 +40,12 @@ func (c *compiler) expr(e ast.Expr) {
 	case *ast.Index:
 		c.expr(e.X)
 		c.expr(e.Index)
-		if c.info.Types[e.X] == ast.String {
+		switch x := c.info.Types[e.X]; {
+		case x == ast.String:
 			c.emit(opIndexString, 0, e.Pos)
-		} else {
+		case x.IsMap():
+			c.emit(opMapIndex, 0, e.Pos)
+		default:
 			c.emit(opIndex, 0, e.Pos)
 		}
 	case *ast.ArrayLit:
@@ -137,7 +140,7 @@ var builtins = map[string]opcode{
 	"push": opPush, "pop": opPopArray, "copy": opCopy,
 	"readInt": opReadInt, "readString": opReadString, "readLine": opReadLine, "readFloat": opReadFloat,
 	"sqrt": opSqrt, "min": opMin, "max": opMax, "sort": opSort, "reverse": opReverse,
-	"add": opSetAdd, "delete": opSetDelete, "has": opSetHas, "keys": opSetKeys, "first": opSetFirst, "last": opSetLast,
+	"add": opSetAdd, "delete": opSetDelete, "has": opSetHas, "keys": opSetKeys, "first": opSetFirst, "last": opSetLast, "get": opMapGet,
 	"slice": opSlice, "chars": opChars, "join": opJoin, "ord": opOrd, "chr": opChr, "toFixed": opToFixed,
 }
 

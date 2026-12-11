@@ -132,6 +132,20 @@ For       = "FOR" [ Expr ] Block ;
 - `Set` は型の名前、`add`・`has`・`delete`・`keys`・`first`・`last`・`atLeast`・`above`・`atMost`・`below` は組み込みの名前になり、変数や関数の名前に使えない。
 - C++ では `std::shared_ptr<std::set<K>>`（`rista_set_ptr<K>`）。
 
+## 順序つきの対応表（`Map`）
+
+[ADR 0015](../docs/adr/0015-collections.md)（提案。オーナーの確認待ち）。
+
+- 型 `Map[K]V`（K は Int・Float・String だけ。V は Int・Float・Bool・String・`Heap[T]`・`Set[K]` と、それらの配列）。`[]Map[Int]Int` のような配列は書ける。値に `Map` は書けない（構文エラー `a map value cannot be a map yet`）。`Map[Bool]Int` などは構文エラー。
+- `VAR m Map[String]Int` は空の対応表。配列と同じく参照: 代入・引数・戻り値は同じ対応表を指し、`copy(m)`・`fill(n᛫ m)` は値まで写す。
+- `m[k]` は k の値。k がなければ実行時エラー（Int の鍵は `key 5 is not in the map`、Float の鍵は `print` と同じ形で数を出す、String の鍵は `the key is not in the map`）。読んでも鍵は増えない。
+- `m[k] = v` は追加か上書き。`m`・`k`・`v` の順に評価してから入れる。`m[k][j] = v` は `m[k]` を読んでから配列に書く。
+- `get(m᛫ k᛫ d)` は k の値、なければ d（d はいつも評価する。鍵は増えない）。数える形は `c[x] = get(c᛫ x᛫ 0) + 1`。
+- `has`・`delete`・`len`・`keys`・`first`・`last`・`atLeast`・`above`・`atMost`・`below` は `Set` と同じで、鍵について答える（値は `m[k]` で読む）。空の `first`・`last` は実行時エラー `the map is empty`。
+- 書けないもの（型エラー）: `==`・`!=`、`print`・`write`（`keys(m)` を案内する）、`sort`・`push`・`pop`・`top`・`add`（`m[k] = v` を案内する）。
+- `Map` は型の名前、`get` は組み込みの名前になり、変数や関数の名前に使えない。
+- C++ では `std::shared_ptr<std::map<K, V>>`（`rista_map_ptr<K, V>`）。`m[k]` の読みは `find` で、鍵を足さない。
+
 ## 小数（`Float`）
 
 [ADR 0009](../docs/adr/0009-float.md)。64ビット（C++ の `double`）にすることはオーナーが決めた。細部は提案のまま。
@@ -173,10 +187,10 @@ Go インタプリタ（WASM 版・CLI の `run`）は、ページや端末が�
 | 上限 | 値 | 診断 |
 |---|---|---|
 | `FOR` の反復回数（実行全体の合計） | 1,000,000 | `iteration limit exceeded (more than 1000000 FOR iterations)`（`FOR` の位置） |
-| 関数の呼び出し回数（実行全体の合計。自分で定義した関数の呼び出しのほか、何も作らずに時間だけかかる操作も数える。`sort`・`reverse` は要素16個ごとに1回。String の比較（`sort` の中の比較も）は、読みうる 2,048 バイト（約 683 文字）ごとに1回。String のヒープの `push`・`pop` と、String の集合の操作は、その中の比較が読みうるバイトを合わせて 2,048 バイトごとに1回。String の `toInt`・`toFloat` は 128 バイト（約 43 文字）ごとに1回。それより短い String は数えない） | 1,000,000 | `call limit exceeded (more than 1000000 function calls; sorting or reversing a long array and comparing long strings count as calls)`（呼び出し・演算子の位置） |
+| 関数の呼び出し回数（実行全体の合計。自分で定義した関数の呼び出しのほか、何も作らずに時間だけかかる操作も数える。`sort`・`reverse` は要素16個ごとに1回。String の比較（`sort` の中の比較も）は、読みうる 2,048 バイト（約 683 文字）ごとに1回。String のヒープの `push`・`pop` と、String の鍵の集合・対応表の操作は、その中の比較が読みうるバイトを合わせて 2,048 バイトごとに1回。String の `toInt`・`toFloat` は 128 バイト（約 43 文字）ごとに1回。それより短い String は数えない） | 1,000,000 | `call limit exceeded (more than 1000000 function calls; sorting or reversing a long array and comparing long strings count as calls)`（呼び出し・演算子の位置） |
 | 標準出力 | 1 MiB | `output limit exceeded (more than 1048576 bytes)`（`print` の位置） |
 | スタックの上の値（実行中の呼び出しが持つ引数・変数・計算途中の値と、呼び出し1つにつき1個の合計） | 1,000,000 | `stack limit exceeded (the calls in progress hold more than 1000000 values; recursion too deep)`（入りきらなかった呼び出しの位置） |
-| 作る配列の要素（実行全体の合計。`fill`・`push`・`copy`・リテラル・`VAR`。配列を1つ作るごとに、要素とは別に8と数える。ヒープも同じ: `VAR` で8、`push` で1、`copy` で要素数＋8。集合は `VAR` で8、新しく入った鍵1つで2、`keys` で要素数＋8、`copy` で8＋鍵の数×2） | 16,777,216 | `array limit exceeded (more than 16777216 elements made in one run)` |
+| 作る配列の要素（実行全体の合計。`fill`・`push`・`copy`・リテラル・`VAR`。配列を1つ作るごとに、要素とは別に8と数える。ヒープも同じ: `VAR` で8、`push` で1、`copy` で要素数＋8。集合は `VAR` で8、新しく入った鍵1つで2、`keys` で要素数＋8、`copy` で8＋鍵の数×2。対応表は `VAR` で8、新しく入った鍵1つで3（既にある鍵への代入は0）、`keys` で要素数＋8、`copy` で8＋鍵の数×3と値を写した分） | 16,777,216 | `array limit exceeded (more than 16777216 elements made in one run)` |
 | 作る String の文字数（実行全体の合計。`+`・`join`・`toString`・`toFixed`・`slice`。String を1つ作るごとに、文字数とは別に4と数える。`join` は要素1つにつき1も数える。`s[i]`・`chr`、`slice` のうち何も作らない3つ（String 全体・空の部分・1文字）、標準入力から読んだ String は数えない） | 16,777,216 | `string limit exceeded (more than 16777216 characters of strings made in one run)`（作った演算子・呼び出しの位置） |
 
 スタックの上限は再帰の深さの上限でもある。深さは、呼び出し1つがスタックに置く値の数で決まる。実測では、引数1個の関数が自分を呼ぶだけ（`RETURN f(n - 1)`）なら 499,997 段、`RETURN n + f(n - 1)` の形で 333,331 段、引数4個・変数3個の深さ優先探索で 111,110 段まで動く。終わらない再帰は、呼び出し回数の上限より先に必ずこの上限で止まる。インタプリタは、実行中の呼び出しを自前のスタックに置き、TinyGo やブラウザのスタックを使わない。そのため、再帰の形（引数の中の呼び出し、ブロックや `FOR` の中の呼び出し）によって深さが変わることはない。値は使うメモリで決めた（上限まで使うと 16 MB。値1個は 16 バイトで、[ADR 0013](../docs/adr/0013-string-values.md) までは 24 バイトだった）。経緯と実測は [ADR 0011](../docs/adr/0011-stack-machine.md) にある。2026-12-07 より前は「評価中のブロック・式の入れ子 1,200」が上限で、単純な再帰で約 400 段までだった。

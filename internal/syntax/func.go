@@ -2,9 +2,14 @@ package syntax
 
 import "github.com/naki0227/rista/internal/ast"
 
-// typeName reads a type: Int, Bool, String, Float, Heap[T] or Set[K]
-// (ADR 0015) or []T for an array of T.
-func (p *parser) typeName() (ast.Type, error) {
+// typeName reads a type: Int, Bool, String, Float, Heap[T], Set[K] or
+// Map[K]V (ADR 0015) or []T for an array of T.
+func (p *parser) typeName() (ast.Type, error) { return p.typeIn(false) }
+
+// typeIn reads a type; inMap is set for the value type of a map, which
+// cannot be a map in this stage. The parser then never goes deeper than one
+// map, however long the input is.
+func (p *parser) typeIn(inMap bool) (ast.Type, error) {
 	dims := 0
 	for p.isOp("[") {
 		p.next()
@@ -17,23 +22,46 @@ func (p *parser) typeName() (ast.Type, error) {
 		}
 	}
 	if p.tok.Kind != TypeName {
-		return ast.Invalid, p.unexpected("type Int, Float, Bool, String, Heap[T], Set[K] or []T")
+		return ast.Invalid, p.unexpected("type Int, Float, Bool, String, Heap[T], Set[K], Map[K]V or []T")
 	}
 	var t ast.Type
-	if name := p.tok.Text; name == "Heap" || name == "Set" {
-		h, err := p.containerType(name)
-		if err != nil {
-			return ast.Invalid, err
+	var err error
+	switch name := p.tok.Text; name {
+	case "Heap", "Set":
+		t, err = p.containerType(name)
+	case "Map":
+		if inMap {
+			return ast.Invalid, &Error{Pos: p.tok.Pos, Msg: "a map value cannot be a map yet"}
 		}
-		t = h
-	} else {
+		t, err = p.mapType()
+	default:
 		t = scalarType(name)
 		p.next()
+	}
+	if err != nil {
+		return ast.Invalid, err
 	}
 	for ; dims > 0; dims-- {
 		t = ast.ArrayOf(t)
 	}
 	return t, nil
+}
+
+// mapType reads Map[K]V from the word Map on: the key type as a set reads
+// it, then the value type.
+func (p *parser) mapType() (ast.Type, error) {
+	s, err := p.containerType("Map")
+	if err != nil {
+		return ast.Invalid, err
+	}
+	if p.tok.Kind != TypeName && !p.isOp("[") {
+		return ast.Invalid, &Error{Pos: p.tok.Pos, Msg: "Map needs a value type: Map[K]V"}
+	}
+	v, err := p.typeIn(true)
+	if err != nil {
+		return ast.Invalid, err
+	}
+	return ast.MapOf(s.SetElem(), v), nil
 }
 
 func scalarType(name string) ast.Type {
@@ -48,10 +76,11 @@ func scalarType(name string) ast.Type {
 	return ast.Int
 }
 
-// containerType reads Heap[T] or Set[K] from the word Heap or Set on. T is
-// read as one word, not as a type, so Heap[Heap[...]] stops at once however
-// deep it goes. The diagnostics are constants, which keep the WASM build
-// smaller than putting them together.
+// containerType reads Heap[T] or Set[K] from the word Heap or Set on, or
+// the [K] of Map[K]V, which it returns as Set[K]. T is read as one word,
+// not as a type, so Heap[Heap[...]] stops at once however deep it goes. The
+// diagnostics are constants, which keep the WASM build smaller than putting
+// them together.
 func (p *parser) containerType(name string) (ast.Type, error) {
 	of := ast.HeapOf
 	open, which, bad := `"[": write the element type, as in Heap[Int]`, "the element type of Heap: Int, Float or String",
@@ -61,7 +90,12 @@ func (p *parser) containerType(name string) (ast.Type, error) {
 		open, which, bad = `"[": write the key type, as in Set[Int]`, "the key type of Set: Int, Float or String",
 			"the key type of Set must be Int, Float or String, not "
 	}
-	p.next() // Heap or Set
+	if name == "Map" {
+		of = ast.SetOf
+		open, which, bad = `"[": write the key type, as in Map[Int]Int`, "the key type of Map: Int, Float or String",
+			"the key type of Map must be Int, Float or String, not "
+	}
+	p.next() // Heap, Set or Map
 	if !p.isOp("[") {
 		return ast.Invalid, p.unexpected(open)
 	}
@@ -73,6 +107,8 @@ func (p *parser) containerType(name string) (ast.Type, error) {
 		got = "a Heap"
 	case p.tok.Kind == TypeName && p.tok.Text == "Set":
 		got = "a Set"
+	case p.tok.Kind == TypeName && p.tok.Text == "Map":
+		got = "a Map"
 	case p.tok.Kind == TypeName:
 		got = p.tok.Text
 		t = of(scalarType(got)) // Invalid for Bool

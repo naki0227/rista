@@ -100,7 +100,7 @@ func TestCompileErrors(t *testing.T) {
 		{"print(1)\u3000", "1:9: unexpected character U+3000"},
 		{"print(1)\xff", "1:9: unexpected invalid UTF-8 byte 0xFF"},
 		{"x := print(1)", "1:6: print(...) cannot be used as a value"},
-		{"VAR x Flt", `1:7: unexpected "Flt", expected type Int, Float, Bool, String, Heap[T], Set[K] or []T`},
+		{"VAR x Flt", `1:7: unexpected "Flt", expected type Int, Float, Bool, String, Heap[T], Set[K], Map[K]V or []T`},
 		// Phase 2: functions.
 		{"FUNC f() Int { print(1) }", "1:1: missing RETURN at the end of f, which returns Int"},
 		{"FUNC f(x Int) Int { IF x > 0 { RETURN 1 } }", "1:1: missing RETURN at the end of f"},

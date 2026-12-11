@@ -1,9 +1,13 @@
 // Package arrays holds the runtime diagnostics of arrays (ADR 0008) and
-// of heaps and sets (ADR 0015) that the interpreter and the generated C++
-// share.
+// of heaps, sets and maps (ADR 0015) that the interpreter and the generated
+// C++ share.
 package arrays
 
-import "strconv"
+import (
+	"strconv"
+
+	"github.com/naki0227/rista/internal/floats"
+)
 
 // IndexPrefix, IndexMiddle and IndexSuffix build the out-of-range
 // diagnostic around the index and the length; the C++ helper uses the same
@@ -37,3 +41,25 @@ const HeapEmptyMessage = "the heap is empty"
 
 // SetEmptyMessage is the diagnostic for first or last of an empty set.
 const SetEmptyMessage = "the set is empty"
+
+// MapEmptyMessage is the diagnostic for first or last of an empty map.
+const MapEmptyMessage = "the map is empty"
+
+// KeyPrefix and KeySuffix build the diagnostic for m[k] of an Int or Float
+// key k that is not in the map; the C++ helper uses the same pieces.
+const (
+	KeyPrefix = "key "
+	KeySuffix = " is not in the map"
+)
+
+// MapKeyMessage is the diagnostic for m[k] of an Int key that is not there.
+func MapKeyMessage(k int64) string { return KeyPrefix + strconv.FormatInt(k, 10) + KeySuffix }
+
+// MapFloatKeyMessage is the diagnostic for m[k] of a Float key that is not
+// there; the key is written as print writes it.
+func MapFloatKeyMessage(k float64) string { return KeyPrefix + floats.Format(k) + KeySuffix }
+
+// MapKeyHidden is the diagnostic for m[k] of a String key that is not
+// there. The key is left out: it can be long, and it may be input that
+// the message should not repeat.
+const MapKeyHidden = "the key is not in the map"

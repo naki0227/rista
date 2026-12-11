@@ -118,7 +118,7 @@ func (m *machine) count(n int) string {
 	return ""
 }
 
-// deepCopy copies a and every array, heap or set inside it.
+// deepCopy copies a and every array, heap, set or map inside it.
 func (m *machine) deepCopy(a *array) (*array, string) {
 	if a.tree != nil {
 		return m.copySet(a)
@@ -148,7 +148,7 @@ func (m *machine) deepCopy(a *array) (*array, string) {
 	return c, ""
 }
 
-// fill makes an array of n copies of v; an array, a heap or a set v is copied
+// fill makes an array of n copies of v; an array, a heap, a set or a map v is copied
 // deeply for every element, so fill(h ᛫ fill(w ᛫ 0)) makes h separate rows.
 func (m *machine) fill(n int64, v value, elem ast.Type) (*array, string) {
 	if n < 0 {

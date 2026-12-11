@@ -22,10 +22,17 @@ func (p Pos) String() string {
 }
 
 // Type is a Rista value type: a base type, or an array of a type
-// (ADR 0008). The low bits hold the base type and the rest the number of
-// array dimensions, so a Type is still a comparable integer. The base types
-// include the three heap types (heap.go) and the three set types (set.go),
-// so []Heap[Int] works like []Int.
+// (ADR 0008). It is a comparable integer of three fields:
+//
+//	bits 0-3   the head: Int, Bool, String, Float, the three heap types
+//	           (heap.go), the three set types (set.go) and the three map
+//	           types (map.go), one for each key type
+//	bits 4-7   the number of array dimensions, 0 to 8 (the parser stops
+//	           at 8)
+//	bits 8-30  the value type V of a map type, itself a Type (map.go)
+//
+// So []Heap[Int] works like []Int, and an array of maps like an array of
+// any other type: ArrayOf adds one dimension to whatever t is.
 type Type int
 
 const (
@@ -45,22 +52,34 @@ const (
 	setInt // set.go
 	setFloat
 	setString
+	mapInt // map.go; Map[Int]V, whose V is in the bits from mapShift on
+	mapFloat
+	mapString
 )
 
 // arrayStep is the difference between a type and an array of it.
 const arrayStep = 16
 
+// headMask selects the head of a type, and dimsMask its array dimensions.
+const (
+	headMask = arrayStep - 1
+	dimsMask = 15 * arrayStep
+)
+
 // ArrayOf returns the type []t.
 func ArrayOf(t Type) Type { return t + arrayStep }
 
-// IsArray reports whether t is an array type.
-func (t Type) IsArray() bool { return t >= arrayStep }
+// IsArray reports whether t is an array type. The first test keeps out the
+// negative types that package check uses as placeholders, whose bits are
+// all set.
+func (t Type) IsArray() bool { return t >= arrayStep && t&dimsMask != 0 }
 
 // Elem returns the element type of an array type.
 func (t Type) Elem() Type { return t - arrayStep }
 
-// Base returns t without its array dimensions.
-func (t Type) Base() Type { return t % arrayStep }
+// Base returns t without its array dimensions; for an array of maps it is
+// the whole map type.
+func (t Type) Base() Type { return t &^ dimsMask }
 
 var typeNames = [...]string{"invalid", "Int", "Bool", "String", "Float", "Heap[Int]", "Heap[Float]", "Heap[String]",
 	"Set[Int]", "Set[Float]", "Set[String]"}
@@ -68,6 +87,9 @@ var typeNames = [...]string{"invalid", "Int", "Bool", "String", "Float", "Heap[I
 func (t Type) String() string {
 	if t.IsArray() {
 		return "[]" + t.Elem().String()
+	}
+	if t.IsMap() {
+		return "Map[" + t.MapKey().String() + "]" + t.MapVal().String()
 	}
 	if t < 0 || int(t) >= len(typeNames) {
 		return "invalid"

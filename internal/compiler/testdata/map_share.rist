@@ -1,0 +1,49 @@
+FUNC bump(m Map[String]Int᛫ k String) Map[String]Int {
+    m[k] = get(m᛫ k᛫ 0) + 1᛬
+    RETURN m
+}᛬
+FUNC total(m Map[String]Int) Int {
+    ks := keys(m)᛬
+    VAR sum Int᛬
+    VAR i Int᛬
+    FOR i < len(ks) {
+        sum = sum + m[ks[i]]᛬
+        i = i + 1
+    }᛬
+    RETURN sum
+}᛬
+VAR a Map[String]Int᛬
+b := a᛬
+c := bump(b᛫ ᚛x᚜)᛬
+bump(c᛫ ᚛y᚜)᛬
+print([len(a)᛫ total(a)])᛬
+d := copy(a)᛬
+bump(d᛫ ᚛z᚜)᛬
+print([len(a)᛫ len(d)᛫ total(d)])᛬
+VAR rows Map[Int][]Int᛬
+rows[1] = [1᛫ 2]᛬
+r := rows[1]᛬
+push(r᛫ 3)᛬
+print(rows[1])᛬
+rc := copy(rows)᛬
+push(rc[1]᛫ 4)᛬
+print(rows[1])᛬
+print(rc[1])᛬
+VAR ms []Map[Int][]Int᛬
+push(ms᛫ rows)᛬
+push(ms᛫ rc)᛬
+ms[0][2] = [9]᛬
+print(keys(rows))᛬
+cp := copy(ms)᛬
+push(cp[0][2]᛫ 8)᛬
+print(rows[2])᛬
+print(cp[0][2])᛬
+f := fill(2᛫ rows)᛬
+f[0][5] = [5]᛬
+print([len(f[0])᛫ len(f[1])᛫ len(rows)])᛬
+grid := fill(2᛫ fill(2᛫ a))᛬
+bump(grid[1][0]᛫ ᚛q᚜)᛬
+print([len(grid[0][0])᛫ len(grid[1][0])᛫ len(grid[1][1])])᛬
+rows[1] = rows[2]᛬
+push(rows[1]᛫ 0)᛬
+print(rows[2])

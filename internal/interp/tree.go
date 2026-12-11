@@ -17,6 +17,10 @@ import "github.com/naki0227/rista/internal/ast"
 // size stays the same. The emptied slot of a String key is cleared, so that
 // the collector can free the String.
 //
+// A map (map.go) is a set whose tree has one more column, vals: the value
+// of the key of slot n at index n. A slot that a delete empties clears its
+// value too, if the collector could free it.
+//
 // The functions that compare keys add to *read the bytes that the String
 // comparisons may read; the caller counts them as work (set.go).
 
@@ -27,6 +31,8 @@ type tree struct {
 	root   int32
 	free   int32 // the first free slot, or nilSlot
 	count  int
+	vals   *array // the values of a map, slot n at index n; nil for a set
+	last   int32  // the slot of the key that the last add found or made
 }
 
 // The two children of a slot are next to each other in links, so that the
@@ -79,7 +85,8 @@ func (t *tree) h(n int32) int8 {
 	return 0
 }
 
-// add inserts k and reports whether it was not there.
+// add inserts k and reports whether it was not there; either way the slot
+// of k is then in a.tree.last.
 func (a *array) add(k value, read *int) bool {
 	count := a.tree.count
 	a.tree.root = a.insert(a.tree.root, k, read)
@@ -94,6 +101,7 @@ func (a *array) insert(n int32, k value, read *int) int32 {
 	}
 	c := a.cmp(k, n, read)
 	if c == 0 {
+		a.tree.last = n
 		return n
 	}
 	t := a.tree
@@ -111,12 +119,14 @@ func (a *array) slot(k value) int32 {
 	n := t.free
 	if n < 0 {
 		n = int32(len(t.height))
+		t.last = n
 		t.links = append(t.links, nilSlot, nilSlot)
 		t.height = append(t.height, 1)
 		a.push(k)
 		return n
 	}
 	t.free = t.links[2*n]
+	t.last = n
 	t.links[2*n], t.links[2*n+1], t.height[n] = nilSlot, nilSlot, 1
 	if a.elem == ast.String {
 		a.strs[n] = k.s
@@ -132,6 +142,9 @@ func (a *array) release(n int32) {
 	t.count--
 	if a.elem == ast.String {
 		a.strs[n] = nil // let the collector free the String
+	}
+	if v := t.vals; v != nil && (v.elem == ast.String || v.elem.IsRef()) {
+		v.set(int(n), value{}) // and the value
 	}
 	t.links[2*n] = t.free
 	t.free = n

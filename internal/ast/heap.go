@@ -31,5 +31,5 @@ func (t Type) HeapElem() Type {
 }
 
 // IsRef reports whether a value of type t is a reference to an object
-// that assignment shares: an array, a heap or a set.
-func (t Type) IsRef() bool { return t.IsArray() || t.IsHeap() || t.IsSet() }
+// that assignment shares: an array, a heap, a set or a map.
+func (t Type) IsRef() bool { return t.IsArray() || t.IsHeap() || t.IsSet() || t.IsMap() }

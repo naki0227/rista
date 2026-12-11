@@ -68,6 +68,9 @@ func (g *gen) args(b *block, e *ast.Call) string {
 	}
 	switch e.Name {
 	case "len":
+		if g.info.Types[e.Args[0]].IsMap() {
+			return g.mapCall(e, args)
+		}
 		if g.info.Types[e.Args[0]].IsSet() {
 			return g.setCall(e, args)
 		}
@@ -82,8 +85,14 @@ func (g *gen) args(b *block, e *ast.Call) string {
 		}
 		return g.arrayCall(e, args)
 	case "copy", "fill":
+		if e.Name == "copy" && g.info.Types[e.Args[0]].IsMap() {
+			return g.mapCall(e, args)
+		}
 		return g.arrayCall(e, args)
-	case "add", "delete", "has", "keys", "first", "last", "atLeast", "above", "atMost", "below":
+	case "add", "delete", "has", "keys", "first", "last", "atLeast", "above", "atMost", "below", "get":
+		if g.info.Types[e.Args[0]].IsMap() {
+			return g.mapCall(e, args)
+		}
 		return g.setCall(e, args)
 	case "toFloat", "toInt", "sqrt":
 		if g.info.Types[e.Args[0]] == ast.String {

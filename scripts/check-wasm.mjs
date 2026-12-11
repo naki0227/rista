@@ -108,6 +108,8 @@ async function checkVariant(directory) {
       [`VAR q Heap[String]${sep} push(q\u16eb \u169bb\u169c)${sep} push(q\u16eb \u169ba\u169c)${sep} r := q${sep} print(pop(r) + top(q))${sep} print(len(q))${sep} pop(q)${sep} print(top(q))`, { output: "ab\n1\n", error: "1:110: the heap is empty" }],
       // Sets (ADR 0015): keys in order, no duplicates, the bounds, and a set is shared like an array.
       [`VAR s Set[String]${sep} add(s\u16eb \u169bb\u169c)${sep} add(s\u16eb \u169ba\u169c)${sep} add(s\u16eb \u169bb\u169c)${sep} t := s${sep} print(join(keys(t)\u16eb \u169b,\u169c))${sep} print(atLeast(s\u16eb \u169baa\u169c\u16eb \u169b-\u169c) + below(s\u16eb \u169ba\u169c\u16eb \u169b-\u169c))${sep} delete(t\u16eb \u169ba\u169c)${sep} delete(s\u16eb \u169bb\u169c)${sep} print(len(s))${sep} print(last(s))`, { output: "a,b\nb-\n0\n", error: "1:198: the set is empty" }],
+      // Maps (ADR 0015): get, keys in order, a map is shared like an array, and a missing key is an error.
+      [`VAR m Map[String]Int${sep} m[\u169bb\u169c] = 2${sep} m[\u169ba\u169c] = get(m\u16eb \u169ba\u169c\u16eb 0) + 1${sep} n := m${sep} n[\u169bb\u169c] = m[\u169bb\u169c] + 1${sep} print(join(keys(m)\u16eb \u169b,\u169c))${sep} print(m[\u169ba\u169c] + m[\u169bb\u169c])${sep} print(first(m))${sep} print(m[\u169bc\u169c])`, { output: "a,b\n4\na\n", error: "1:168: the key is not in the map" }],
     ];
     for (const [source, expected] of arrayCases) {
       const { runMs, ...result } = rista.run(source);

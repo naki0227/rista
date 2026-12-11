@@ -1,0 +1,17 @@
+VAR g Map[Int][][]Int᛬
+g[1] = fill(2᛫ fill(3᛫ 0))᛬
+g[1][1][2] = 7᛬
+print(g[1][1])᛬
+VAR h Map[String]Heap[Int]᛬
+VAR q Heap[Int]᛬
+h[᚛q᚜] = q᛬
+push(h[᚛q᚜]᛫ 3)᛬
+push(h[᚛q᚜]᛫ 1)᛬
+print([pop(h[᚛q᚜])᛫ len(q)])᛬
+VAR s Map[Int]Set[String]᛬
+VAR t Set[String]᛬
+s[0] = t᛬
+add(s[0]᛫ ᚛b᚜)᛬
+add(s[0]᛫ ᚛a᚜)᛬
+print(join(keys(s[0])᛫ ᚛,᚜))᛬
+g[2][0][0] = 1

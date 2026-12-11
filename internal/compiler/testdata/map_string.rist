@@ -1,0 +1,30 @@
+n := readInt()᛬
+VAR count Map[String]Int᛬
+VAR order []String᛬
+VAR i Int᛬
+FOR i < n {
+    w := readString()᛬
+    IF !has(count᛫ w) {
+        push(order᛫ w)
+    }᛬
+    count[w] = get(count᛫ w᛫ 0) + 1᛬
+    i = i + 1
+}᛬
+ks := keys(count)᛬
+i = 0᛬
+FOR i < len(ks) {
+    print(ks[i] + ᚛ ᚜ + toString(count[ks[i]]))᛬
+    i = i + 1
+}᛬
+print(join(order᛫ ᚛,᚜))᛬
+print(atLeast(count᛫ ᚛b᚜᛫ ᚛none᚜) + ᚛ ᚜ + below(count᛫ ᚛b᚜᛫ ᚛none᚜) + ᚛ ᚜ + above(count᛫ last(count)᛫ ᚛none᚜))᛬
+VAR names Map[String]String᛬
+names[᚛ᚠ᚜] = ᚛fehu᚜᛬
+names[᚛ᚢ᚜] = ᚛uruz᚜᛬
+names[᚛ᚦ᚜] = ᚛thurisaz᚜᛬
+names[᚛᚜] = ᚛empty᚜᛬
+names[᚛ᚠ᚜] = ᚛fé᚜᛬
+print(join(keys(names)᛫ ᚛|᚜))᛬
+print(names[᚛ᚠ᚜] + ᚛ ᚜ + names[᚛᚜] + ᚛ ᚜ + get(names᛫ ᚛x᚜᛫ ᚛?᚜))᛬
+delete(names᛫ ᚛᚜)᛬
+print(first(names) + ᚛ ᚜ + toString(len(names)))

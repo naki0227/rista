@@ -7,7 +7,8 @@ import (
 )
 
 // index checks x[i]: x is an array (ADR 0008) or a String (ADR 0012) and
-// i an Int. A character of a String is a String of length 1.
+// i an Int, or x is a map and i a key (map.go). A character of a String is
+// a String of length 1.
 func (c *checker) index(e *ast.Index) (ast.Type, error) {
 	x, err := c.expr(e.X)
 	if err != nil {
@@ -18,6 +19,9 @@ func (c *checker) index(e *ast.Index) (ast.Type, error) {
 	}
 	if x.IsSet() {
 		return ast.Invalid, errorf(e.Pos, "a set has no index; use has(s᛫ k) or keys(s)")
+	}
+	if x.IsMap() {
+		return c.mapIndex(e, x)
 	}
 	if !x.IsArray() && x != ast.String {
 		return ast.Invalid, errorf(e.Pos, "cannot index a %s value", x.String())

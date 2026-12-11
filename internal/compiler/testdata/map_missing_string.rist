@@ -1,0 +1,4 @@
+VAR m Map[String]Int᛬
+m[᚛secret᚜] = 1᛬
+print(m[᚛secret᚜])᛬
+print(m[᚛Secret᚜])

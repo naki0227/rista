@@ -156,7 +156,7 @@ func floatCall(e *ast.Call, args []string) string {
 // its type, so that the Float helpers are needed.
 func (g *gen) usesFloat() bool {
 	for _, t := range g.info.Types {
-		if t.Base() == ast.Float {
+		if floatIn(t) {
 			return true
 		}
 	}
