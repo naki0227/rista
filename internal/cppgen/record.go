@@ -46,7 +46,9 @@ func (g *gen) structs(prog *ast.Program) string {
 		for _, f := range d.Fields {
 			b.WriteString("    " + cppType(f.Type) + " " + fieldName(f.Name) + "{};\n")
 		}
-		b.WriteString("    bool operator==(const " + RecordName(d.Name) + "&) const = default;\n};\n\n")
+		// The defaulted <=> compares the fields in order, as the
+		// interpreter orders records (ADR 0015, stage 3), and gives ==.
+		b.WriteString("    auto operator<=>(const " + RecordName(d.Name) + "&) const = default;\n};\n\n")
 	}
 	return b.String()
 }

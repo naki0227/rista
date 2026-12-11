@@ -96,9 +96,12 @@ func (m *machine) copySet(a *array) (*array, string) {
 		return nil, msg
 	}
 	c := &array{elem: a.elem}
-	if a.elem == ast.String {
+	switch {
+	case stored(a.elem): // records
+		c.arrs = make([]*array, 0, n)
+	case a.elem == ast.String:
 		c.strs = make([]*str, 0, n)
-	} else {
+	default:
 		c.ints = make([]int64, 0, n)
 	}
 	a.walk(a.tree.root, c, vals)

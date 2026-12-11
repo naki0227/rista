@@ -52,6 +52,9 @@ func (m *machine) heapOp(op opcode) string {
 // The parents move down into the hole instead of swapping, which makes
 // less code in the WASM build.
 func (m *machine) heapPush(h *array, v value) string {
+	if stored(h.elem) {
+		return m.recordHeapPush(h, v.a)
+	}
 	if h.elem != ast.String {
 		h.ints = append(h.ints, v.i)
 		a := h.ints
@@ -88,6 +91,9 @@ func (m *machine) heapPush(h *array, v value) string {
 // The emptied slot of a String heap is cleared, so that the collector can
 // free the String (as array.truncate does).
 func (m *machine) heapPop(h *array) string {
+	if stored(h.elem) {
+		return m.recordHeapPop(h)
+	}
 	if h.elem != ast.String {
 		a := h.ints
 		n := len(a) - 1

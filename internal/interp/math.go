@@ -16,7 +16,9 @@ import (
 // returns the diagnostic when the limit is reached, or "".
 func (m *machine) sort(a *array) string {
 	m.calls += a.len() / 16
-	if a.elem != ast.String {
+	if stored(a.elem) { // records (record_order.go)
+		m.sortRecords(a)
+	} else if a.elem != ast.String {
 		slices.Sort(a.ints) // Int, and Float in its ordered form
 	} else {
 		pending := 0

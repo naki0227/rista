@@ -90,5 +90,17 @@ export async function checkCollector(loadRista, url, sep) {
     collectorMs.append = Math.round(runMs);
     assert.ok(runMs < 4000, `a million appends took ${collectorMs.append} ms`);
   }
+  // Dijkstra with records (ADR 0015, stage 3): 100,000 vertices and 200,000 edges made by a
+  // linear congruential generator, kept as arrays of Edge records, and a Heap[Item]. Every push
+  // makes a small record, which is the shape of heap that makes TinyGo's collector slow (ADR 0014),
+  // so the time is bounded here. The expected sums come from the same graph in JavaScript.
+  {
+    const lcg = `x = (x * 1103515245 + 12345) % 2147483648`;
+    const source = `STRUCT Edge { to Int\u16ec cost Int }${sep} STRUCT Item { dist Int\u16ec node Int }${sep} n := 100000${sep} m := 200000${sep} VAR g [][]Edge${sep} VAR i Int${sep} FOR i < n { VAR row []Edge${sep} push(g\u16eb row)${sep} i = i + 1 }${sep} x := 1${sep} i = 0${sep} FOR i < m { ${lcg}${sep} a := x % n${sep} ${lcg}${sep} b := x % n${sep} ${lcg}${sep} push(g[a]\u16eb Edge(b\u16eb x % 1000 + 1))${sep} i = i + 1 }${sep} dist := fill(n\u16eb -1)${sep} VAR q Heap[Item]${sep} push(q\u16eb Item(0\u16eb 0))${sep} FOR len(q) > 0 { it := pop(q)${sep} IF dist[it.node] < 0 { dist[it.node] = it.dist${sep} VAR k Int${sep} FOR k < len(g[it.node]) { e := g[it.node][k]${sep} IF dist[e.to] < 0 { push(q\u16eb Item(it.dist + e.cost\u16eb e.to)) }${sep} k = k + 1 } } }${sep} VAR t Int${sep} VAR r Int${sep} i = 0${sep} FOR i < n { IF dist[i] >= 0 { t = t + dist[i]${sep} r = r + 1 }${sep} i = i + 1 }${sep} print(r)${sep} print(t)`;
+    const { runMs, ...result } = (await loadRista(url)).run(source);
+    assert.deepEqual(result, { output: "79702\n652288736\n" }, "Dijkstra with a heap of records");
+    collectorMs.dijkstra = Math.round(runMs);
+    assert.ok(runMs < 20000, `Dijkstra with 200,000 edges took ${collectorMs.dijkstra} ms`);
+  }
   return collectorMs;
 }

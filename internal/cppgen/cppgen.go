@@ -40,6 +40,9 @@ func Generate(prog *ast.Program, info *check.Info) string {
 	if floats {
 		b.WriteString("#include <charconv>\n#include <cmath>\n")
 	}
+	if structs != "" {
+		b.WriteString("#include <compare>\n") // operator<=> of records
+	}
 	if g.heaps {
 		b.WriteString("#include <functional>\n") // std::greater
 	}
@@ -108,6 +111,9 @@ func Generate(prog *ast.Program, info *check.Info) string {
 		if g.maps {
 			if floats {
 				b.WriteString(mapFloatMissing)
+			}
+			if len(g.info.Records) > 0 {
+				b.WriteString(mapRecordMissing)
 			}
 			b.WriteString(mapHelper)
 		}

@@ -10,7 +10,7 @@ import (
 // arguments (ADR 0010):
 //
 //	min(x T ᛫ y T) T    max(x T ᛫ y T) T    abs(x T) T     (T is Int or Float)
-//	sort(a []T)                                           (T is Int, Float or String)
+//	sort(a []T)                                           (T is Int, Float, String or a record)
 //	reverse(a []T)                                        (any T, ADR 0012)
 //	write(v)                                              (like print, no line break)
 func (c *checker) mathCall(e *ast.Call) (ast.Type, error) {
@@ -32,8 +32,8 @@ func (c *checker) mathCall(e *ast.Call) (ast.Type, error) {
 		return ast.Invalid, noOutput("write", first, types[0])
 	case "sort":
 		// The element types that sort takes are those that a heap takes.
-		if t := types[0]; !t.IsArray() || ast.HeapOf(t.Elem()) == ast.Invalid {
-			return ast.Invalid, errorf(first, "argument 1 of sort must be []Int, []Float or []String, got %s", t.String())
+		if t := types[0]; !t.IsArray() || !ast.Ordered(t.Elem()) {
+			return ast.Invalid, errorf(first, "argument 1 of sort must be []Int, []Float, []String or an array of a STRUCT, got %s", t.String())
 		}
 		return ast.Invalid, nil
 	case "reverse":

@@ -117,6 +117,8 @@ async function checkVariant(directory) {
       [`VAR m Map[String]Int${sep} m[\u169bb\u169c] = 2${sep} m[\u169ba\u169c] = get(m\u16eb \u169ba\u169c\u16eb 0) + 1${sep} n := m${sep} n[\u169bb\u169c] = m[\u169bb\u169c] + 1${sep} print(join(keys(m)\u16eb \u169b,\u169c))${sep} print(m[\u169ba\u169c] + m[\u169bb\u169c])${sep} print(first(m))${sep} print(m[\u169bc\u169c])`, { output: "a,b\n4\na\n", error: "1:168: the key is not in the map" }],
       // Records (ADR 0015): a value copy on assignment, a field set, equality, and a nested field.
       [`STRUCT P { x Int\u16ec name String }${sep} p := P(3\u16eb \u169bab\u169c)${sep} q := p${sep} q.x = 10${sep} print(p.x + q.x)${sep} print(p == P(3\u16eb \u169bab\u169c))${sep} ps := [p]${sep} ps[0].name = \u169bz\u169c${sep} print(ps[0].name + p.name)`, { output: "13\ntrue\nzab\n" }],
+      // Ordered records (ADR 0015, stage 3): <, sort, a heap and a set of records.
+      [`STRUCT P { x Int\u16ec name String }${sep} a := [P(2\u16eb \u169bb\u169c)\u16eb P(1\u16eb \u169bz\u169c)\u16eb P(2\u16eb \u169ba\u169c)]${sep} sort(a)${sep} print(a[0].name + a[1].name + a[2].name)${sep} VAR h Heap[P]${sep} push(h\u16eb a[2])${sep} push(h\u16eb a[0])${sep} print(pop(h).name)${sep} VAR s Set[P]${sep} add(s\u16eb a[1])${sep} add(s\u16eb P(2\u16eb \u169bb\u169c))${sep} print(len(s))${sep} print(a[0] < a[1])`, { output: "zab\nz\n2\ntrue\n" }],
     ];
     for (const [source, expected] of arrayCases) {
       const { runMs, ...result } = rista.run(source);

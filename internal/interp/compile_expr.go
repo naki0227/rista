@@ -103,7 +103,7 @@ func (c *compiler) binary(e *ast.Binary) {
 	}
 	operand := c.info.Types[e.X] // both operands have this type
 	switch {
-	case ok && operand.IsRecord(): // only == and != (record.go)
+	case ok && operand.IsRecord(): // record.go, record_order.go
 		op += opEqRecord - opEq
 	case ok && operand == ast.String:
 		op += opEqString - opEq

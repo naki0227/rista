@@ -9,12 +9,16 @@ package ast
 
 const mapShift = 8
 
-// MapOf returns the type Map[k]v, or Invalid when k is not Int, Float or
-// String, v is not a type, or v is a map or an array of maps.
+// MapOf returns the type Map[k]v, or Invalid when k is not Int, Float,
+// String or a record, v is not a type, or v is a map or an array of maps.
+// A map whose key is a record is numbered in a table (keyed.go).
 func MapOf(k, v Type) Type {
 	s := SetOf(k)
 	if s == Invalid || v <= Invalid || v >= 1<<(31-mapShift) || v.Base().IsMap() {
 		return Invalid
+	}
+	if k.IsRecord() {
+		return keyedMapOf(k, v)
 	}
 	return s + mapInt - setInt + v<<mapShift
 }
@@ -24,11 +28,21 @@ func MapOf(k, v Type) Type {
 // Base makes of them.
 func (t Type) IsMap() bool {
 	h := t & headMask
-	return t > 0 && t&dimsMask == 0 && h >= mapInt && h <= mapString
+	return t > 0 && t&dimsMask == 0 && h >= mapInt && h <= mapString || t.isKeyed(keyedMap)
 }
 
 // MapKey returns the key type of a map type.
-func (t Type) MapKey() Type { return (t&headMask - mapInt + setInt).SetElem() }
+func (t Type) MapKey() Type {
+	if t.isKeyed(keyedMap) {
+		return t.keyedPair()[0]
+	}
+	return (t&headMask - mapInt + setInt).SetElem()
+}
 
 // MapVal returns the value type of a map type.
-func (t Type) MapVal() Type { return t >> mapShift }
+func (t Type) MapVal() Type {
+	if t.isKeyed(keyedMap) {
+		return t.keyedPair()[1]
+	}
+	return t >> mapShift
+}

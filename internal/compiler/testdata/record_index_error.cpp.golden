@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <limits>
+#include <compare>
 #include <initializer_list>
 #include <memory>
 #include <string>
@@ -130,7 +131,7 @@ template <class T>
 struct r_P {
     std::int64_t m_x{};
     std::u32string m_s{};
-    bool operator==(const r_P&) const = default;
+    auto operator<=>(const r_P&) const = default;
 };
 
 int main() {

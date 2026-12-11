@@ -59,7 +59,7 @@ func MapKeyMessage(k int64) string { return KeyPrefix + strconv.FormatInt(k, 10)
 // there; the key is written as print writes it.
 func MapFloatKeyMessage(k float64) string { return KeyPrefix + floats.Format(k) + KeySuffix }
 
-// MapKeyHidden is the diagnostic for m[k] of a String key that is not
+// MapKeyHidden is the diagnostic for m[k] of a String or record key that is not
 // there. The key is left out: it can be long, and it may be input that
 // the message should not repeat.
 const MapKeyHidden = "the key is not in the map"

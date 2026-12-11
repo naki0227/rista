@@ -9,9 +9,8 @@ import (
 )
 
 // TestRecordErrors covers the syntax and type errors of records (ADR 0015,
-// 4): the declaration, the names a STRUCT takes, fields, R(...), what a
-// record cannot do yet (order, heaps, sets, keys of maps) and what it can
-// never do (print, len, copy).
+// 4): the declaration, the names a STRUCT takes, fields, R(...), the order
+// of records (stage 3) and what a record can never do (print, len, copy).
 func TestRecordErrors(t *testing.T) {
 	const p = "STRUCT P { x Int }᛬ "
 	tests := []struct{ src, want string }{
@@ -42,17 +41,20 @@ func TestRecordErrors(t *testing.T) {
 		{p + "P(1)", "1:21: the value of P(...) is not used"},
 		{p + "print(P.x)", "1:27: P is a STRUCT; make a value of it with P(...)"},
 		{p + "P(1).x = 2", "1:25: unexpected \".\", expected ᛬ or end of input"},
-		{p + "VAR p P᛬ print(p < p)", "1:38: operator < needs two Int, two Float or two String operands, got P and P"},
 		{p + "STRUCT Q { x Int }᛬ print(P(1) == Q(1))", "1:52: operator == needs operands of the same type, got P and Q"},
-		{p + "VAR a []P᛬ sort(a)", "1:37: argument 1 of sort must be []Int, []Float or []String, got []P"},
 		{p + "VAR p P᛬ print(toString(p))", "1:45: argument 1 of toString must be Int, Float or Bool, got P"},
 		{p + "VAR p P᛬ q := copy(p)", "1:40: argument 1 of copy must be an array, a heap, a set or a map, got P"},
 		{p + "VAR p P᛬ print(len(p))", "1:40: argument 1 of len must be String, an array, a heap, a set or a map, got P"},
-		{p + "VAR h Heap[P]", "1:32: the element type of Heap must be Int, Float or String, not a STRUCT"},
-		{p + "VAR s Set[P]", "1:31: the key type of Set must be Int, Float or String, not a STRUCT"},
-		{p + "VAR m Map[P]Int", "1:31: the key type of Map must be Int, Float or String, not a STRUCT"},
 		{"STRUCT P { s String }᛬ VAR p P᛬ p.s[0] = ᚛a᚜", "1:36: cannot assign to a character of a String: a String does not change (make a new one with + or join)"},
 		{p + "VAR p P᛬ print(p.)", "1:38: unexpected \")\", expected field name"},
+		{p + "STRUCT Q { x Int }᛬ print(P(1) < Q(1))", "1:52: operator < needs two Int, two Float, two String or two values of one STRUCT, got P and Q"},
+		{p + "VAR a [][]P᛬ sort(a)", "1:39: argument 1 of sort must be []Int, []Float, []String or an array of a STRUCT, got [][]P"},
+		{p + "VAR h Heap[[]P]", "1:32: the element type of Heap must be Int, Float, String or a STRUCT, not an array"},
+		{p + "VAR s Set[Q]", "1:31: undefined type Q (declare it with STRUCT before it is used)"},
+		{p + "VAR m Map[P]Map[P]Int", "1:33: a map value cannot be a map yet"},
+		{p + "VAR s Set[P]᛬ print(first(s))", "1:41: cannot print P; print its fields, such as p.x"},
+		{p + "VAR h Heap[P]᛬ push(h᛫ 1)", "1:44: cannot push a Int value onto Heap[P]"},
+		{p + "VAR m Map[P]Int᛬ print(m[1])", "1:46: map key must be P, got Int"},
 	}
 	for _, tt := range tests {
 		_, err := Compile(tt.src)
@@ -117,5 +119,26 @@ func TestRecordLimit(t *testing.T) {
 	}
 	if out, err := c.Run(); out != "999990\n" || err != nil {
 		t.Errorf("Run = %q, %v", out, err)
+	}
+}
+
+// TestRecordOrderLimit: comparing records reads their Strings, which
+// counts against the call limit in sort, heaps, sets and <, as it does for
+// Strings.
+func TestRecordOrderLimit(t *testing.T) {
+	long := "STRUCT P { x Int᛬ s String }᛬ s := ᚛ab᚜᛬ VAR i Int᛬ FOR i < 18 { s = s + s᛬ i = i + 1 }᛬ "
+	for _, src := range []string{
+		long + "a := fill(3000᛫ P(1᛫ s))᛬ sort(a)",
+		long + "VAR h Heap[P]᛬ FOR { push(h᛫ P(1᛫ s)) }",
+		long + "VAR q Set[P]᛬ add(q᛫ P(1᛫ s))᛬ k := P(1᛫ s + ᚛᚜)᛬ FOR { b := has(q᛫ k) }",
+		long + "p := P(1᛫ s)᛬ k := P(1᛫ s + ᚛᚜)᛬ FOR { b := p < k }",
+	} {
+		c, err := Compile(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.Run(); err == nil || !strings.Contains(err.Error(), "call limit exceeded") {
+			t.Errorf("%q: error = %v, want the call limit", src, err)
+		}
 	}
 }

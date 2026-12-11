@@ -1,0 +1,6 @@
+STRUCT P { x Int᛬ s String }
+VAR m Map[P]Int᛬
+m[P(1᛫ ᚛a᚜)] = 5᛬
+print(get(m᛫ P(1᛫ ᚛b᚜)᛫ -1))᛬
+print(m[P(1᛫ ᚛a᚜)])᛬
+print(m[P(2᛫ ᚛a᚜)])

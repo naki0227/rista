@@ -1,7 +1,7 @@
 package ast
 
 // HeapOf returns the type Heap[t] (ADR 0015), or Invalid when t has no
-// order that a heap can use: only Int, Float and String do.
+// order that a heap can use: Int, Float, String and a record (keyed.go).
 func HeapOf(t Type) Type {
 	switch t {
 	case Int:
@@ -11,11 +11,14 @@ func HeapOf(t Type) Type {
 	case String:
 		return heapString
 	}
+	if t.IsRecord() {
+		return keyed(keyedHeap, t>>mapShift)
+	}
 	return Invalid
 }
 
 // IsHeap reports whether t is a heap type. An array of heaps is an array.
-func (t Type) IsHeap() bool { return t >= heapInt && t <= heapString }
+func (t Type) IsHeap() bool { return t >= heapInt && t <= heapString || t.isKeyed(keyedHeap) }
 
 // HeapElem returns the element type of a heap type.
 func (t Type) HeapElem() Type {
@@ -26,6 +29,9 @@ func (t Type) HeapElem() Type {
 		return Float
 	case heapString:
 		return String
+	}
+	if t.isKeyed(keyedHeap) {
+		return t.keyedRecord()
 	}
 	return Invalid
 }

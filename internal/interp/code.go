@@ -115,8 +115,12 @@ const (
 	opField     // replace the record by its field a
 	opWith      // pop v; replace the record by a copy with v as field a
 	opIndexWith // pop v, i and the array x; x[i] = x[i] with v as field a
-	opEqRecord  // the record comparisons, in the order of opEq and opNe
+	opEqRecord  // the record comparisons, in the order of opEq to opGe
 	opNeRecord
+	opLtRecord // record_order.go
+	opGtRecord
+	opLeRecord
+	opGeRecord
 
 	opStmt // a statement starts; only in code for the step debugger, where builtin may pause the run (debug_tables.go)
 
@@ -164,7 +168,7 @@ func effect(op opcode) int32 {
 		opEq, opNe, opLt, opGt, opLe, opGe, opIndex, opMapIndex,
 		opAppend, opPrint, opWrite, opFill, opMin, opMax, opSort, opReverse, opSetHas,
 		opConcat, opEqString, opNeString, opLtString, opGtString, opLeString, opGeString,
-		opIndexString, opJoin, opToFixed, opWith, opEqRecord, opNeRecord:
+		opIndexString, opJoin, opToFixed, opWith, opEqRecord, opNeRecord, opLtRecord, opGtRecord, opLeRecord, opGeRecord:
 		return -1
 	case opPush, opHeapPush, opSetAdd, opSetDelete, opSetBound, opMapGet, opSlice:
 		return -2
