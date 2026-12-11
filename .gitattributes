@@ -1,0 +1,6 @@
+# Keep LF in every checkout, also on Windows (core.autocrlf=true there by default). The tests compare
+# bytes: examples/*.out, the C++ goldens, the pack goldens and packs/*.tsv (docs/adr/0023-ci-browser-and-platforms.md).
+* text=auto eol=lf
+
+# This input holds a CRLF line on purpose (readLine drops a final \r, ADR 0007); never normalize it.
+internal/compiler/testdata/input.in -text

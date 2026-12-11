@@ -6,10 +6,13 @@
 
 | 環境 | 状態 |
 |---|---|
-| Linux x86-64、Ubuntu 24.04（GitHub Actions の `ubuntu-24.04`） | CI で毎回確かめている唯一の環境 |
+| Linux x86-64、Ubuntu 24.04（GitHub Actions の `ubuntu-24.04`） | CI で毎回すべての検査（`tools/check.sh`、race、生成 C++、ブラウザ）を確かめる（ブラウザの `browser` ジョブは 2026-12-08 に足した。最初の CI で通った（naki0227/rista#45 の CI、head 06620bf、2026-12-08）） |
 | Linux x86-64、Ubuntu 24.04.5 LTS（4 CPU、メモリ 15 GB） | この文書の手順を実行して確かめた |
-| macOS、Windows、Linux arm64、他のディストリビューション | **確かめていない**。Go の部分は動くと見込むが、TinyGo の導入手順（deb）と `scripts/*.sh`（POSIX sh・`sha256sum`・`cmp`）は Linux を前提にしている |
-| ブラウザ | Playwright の Chromium 158 で自動の確認をした。他のブラウザでの自動の確認は無い |
+| macOS arm64（`macos-latest`）、Windows x86-64（`windows-latest`）、Linux arm64（`ubuntu-24.04-arm`） | CI の `platforms` で Go の部分だけ（`go vet ./...`・`go test ./...`・`go build ./...`）を確かめる（2026-12-08 に足し、最初の CI で 3 つとも通った（naki0227/rista#45 の CI、head 06620bf、2026-12-08））。Linux arm64 では生成 C++ も GCC で確かめ、macOS の Apple clang は実験のジョブ（失敗してもワークフローは通る。通るまでは PR では動かさず、`main` への push と手での実行だけ）。TinyGo・WASM・ページ・`scripts/*.sh` はこれらの OS では確かめていない（POSIX sh・`sha256sum`・`cmp`・TinyGo の deb を前提にしている） |
+| 他のディストリビューション、macOS x86-64、Windows arm64 | **確かめていない** |
+| ブラウザ | CI の `browser` で、Playwright 1.63.0 の Chromium（headless shell）を使い自動で確かめる（2026-12-08 に足した。最初の CI で通った（naki0227/rista#45 の CI、head 06620bf、2026-12-08））。他のブラウザでの自動の確認は無い |
+
+CI で確かめていることは「対応」の約束ではない。どのプラットフォームとブラウザを対応とするかはオーナーの判断待ち（[ADR 0019](adr/0019-release-and-compatibility.md) の D0019-4）。CI の範囲の決め方は [ADR 0023](adr/0023-ci-browser-and-platforms.md)（提案）。
 
 ## ツールの版
 
@@ -19,9 +22,9 @@ CI の版は [.github/workflows/ci.yml](../.github/workflows/ci.yml) が正本�
 |---|---|---|---|
 | Go | `1.27.x`（最新のパッチ） | go1.27.4 linux/amd64 | `go.mod` は `go 1.23.0` だが、1.27 より前は確かめていない |
 | TinyGo | 0.45.0 | 0.45.0（LLVM 22.1.4、go1.27.4 を使う） | 公式の `tinygo_0.45.0_amd64.deb` を SHA-256 で照合する |
-| Node.js | 24 | v24.23.0 | npm のパッケージは要らない |
+| Node.js | 24 | v24.23.0 | ルートに npm のパッケージは要らない。ブラウザの確認だけ `tools/e2e` の Playwright を使う |
 | C++ | ランナーの `c++`（GCC 13）、続けて `clang++` | g++ 13.3.0、clang 18.1.3 | C++20。サニタイザに `libclang-rt-dev` が要る（clang） |
-| Playwright + Chromium | 入れていない | Chromium 158.0.8127.88 | 任意。無ければブラウザの確認は「skipped」と出る |
+| Playwright + Chromium | `browser` だけ: `tools/e2e/package-lock.json` の Playwright 1.63.0 と、その版の Chromium headless shell | Playwright 1.63.0、Chromium 158.0.8127.88 | `check` には入れない（ブラウザの確認は「skipped」と出る）。手元では任意 |
 | Python 3 | 使わない | 3.13 | ローカルで `dist/` を配信するときだけ |
 
 ## 準備（Ubuntu 24.04 x86-64）
@@ -37,7 +40,7 @@ sudo apt-get install -y g++ clang libclang-rt-dev
 go version && tinygo version && node --version
 ```
 
-## CI の3つの仕事を手元で再現する
+## CI の仕事を手元で再現する
 
 リポジトリのルートで実行する。
 
@@ -49,7 +52,7 @@ sh tools/check.sh
 
 中身は [CONTRIBUTING.md の Checks](../CONTRIBUTING.md#checks) に一覧がある。要点: `gofmt`・`go vet`・`go test ./...`・`go build ./...`、ビルドタグ `ristadebug` のテストと race、`GOOS=js GOARCH=wasm go vet`、TinyGo の WASM 上のテスト（`./internal/pace` とデバッガの一部）、ページのスクリプトの検査、2つの WASM のビルドと同じ入力での一致（重い実行の後に WASM を作り直すこと、[ADR 0021](adr/0021-page-wasm-reinstantiation.md)、を含む）、辞書、魔法陣の変換の不変性、Playwright があればブラウザでの確認。最初の失敗で 0 以外で終わる。
 
-実測: 2026-12-08 13:54:13 UTC から終了コード 0 で 140 秒、14:10:07 UTC から最終の状態で 117 秒。Playwright があったのでブラウザの確認も実行された（`{"browser":".../dist","chromium":"158.0.8127.88",...}` の行）。無い環境では `browser check: skipped (no playwright)` と出る。これは成功ではなく「実行していない」。
+実測: 2026-12-08 13:54:13 UTC から終了コード 0 で 140 秒、14:10:07 UTC から最終の状態で 117 秒。Playwright があったのでブラウザの確認も実行された（`{"browser":".../dist","chromium":"158.0.8127.88",...}` の行）。無い環境では `browser check: skipped (no playwright)` と出る。これは成功ではなく「実行していない」（CI では下の `browser` ジョブが skip を許さずに動かす）。
 
 ### 2. `race`
 
@@ -67,6 +70,36 @@ CXX=clang++ RISTA_CPP_DIFF=200 RISTA_CPP_DIFF_SEED=100000 go test -run 'TestCPP(
 ```
 
 `check-cpp.sh` は `internal/compiler/testdata/*.cpp.golden` を `-std=c++20 -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-sanitize-recover=all` でコンパイルし、`.in` を標準入力にして実行し、`.out`・`.err`・終了コードが Go のインタプリタと同じか確かめる。続けて `cmd/rista` を `go build` し、`examples/*.rist` の生成 C++（`rista cpp`）を同じフラグでコンパイルし、`<name>.in` を標準入力にして実行し、標準出力が `examples/<name>.out` と同じで、標準エラーが空、終了コードが 0 か確かめる（`go` が要る。例 10 個の分で g++ 約 +9 秒、clang++ 約 +6 秒）。`RISTA_CPP_DIFF` は乱数で作るプログラムの数（未設定なら差分テストは skip）、`RISTA_CPP_DIFF_SEED` は最初の種。`RISTA_CPP_DIFF` があるときは `TestCPPSpeed` も動き、テストの中で作った大きな入力（`[]String` の 100×10,000 の迷路、20 万回呼ぶ String の引数、2×10^6 個の Int の読み取り）で生成 C++ を `-O2` で動かし、時間の上限（遅かったころの生成 C++ が超える値）を超えたら失敗する（[atcoder-gaps.md](atcoder-gaps.md) の G-3・G-4・G-8）。`CXX` はコンパイラ（既定は `c++`）。
+
+### 4. `browser`（ページをブラウザで確かめる）
+
+`tools/check.sh` もブラウザの確認を呼ぶが、Playwright が無ければ skip する。CI の `browser` ジョブは Playwright を入れ、skip を許さない（[ADR 0023](adr/0023-ci-browser-and-platforms.md)）。CI と同じ手順（ブラウザの入手を除いて手元でも同じ）:
+
+```sh
+npm ci --prefix tools/e2e --ignore-scripts --no-audit --no-fund       # Playwright 1.63.0（lockfile の sha512 で照合）
+tools/e2e/node_modules/.bin/playwright install --with-deps --only-shell chromium   # headless shell と apt の依存（sudo を使う）
+sh scripts/build-wasm.sh && sh scripts/build-wasm.sh go
+NODE_PATH=$PWD/tools/e2e/node_modules RISTA_REQUIRE_BROWSER=1 sh scripts/check-browser.sh dist dist-go
+```
+
+- `scripts/check-browser.sh DIST...` は、DIST ごとに `node scripts/check-page-browser.mjs DIST` を動かす。DIST と相対の `NODE_PATH` は、呼んだ所のディレクトリから見たもの。Playwright を読めないと `browser check: skipped (no playwright)` と出して 0 で終わるが、`RISTA_REQUIRE_BROWSER=1` なら 1 で失敗する。`DIST/index.html` が無いときも失敗する。
+- `NODE_PATH` は、ルートの外（`tools/e2e/node_modules`）の Playwright を `check-page-browser.mjs` の `require` に見つけさせるため。リポジトリのルートには `package.json` を置かない。
+- 実測（この環境、ブラウザは入れ済み）は [作業報告](work-logs/2026-12-08-ci-platforms.md)。
+
+### 5. `platforms`（macOS・Windows・Linux arm64 の Go）
+
+各 OS で次を動かす（Windows の既定のシェルは PowerShell だが、どれもそのまま動く）。
+
+```sh
+go vet ./...
+go test ./...
+go build ./...
+```
+
+`go test ./...` は、例を同じプロセスで動かす `TestExamples` に加えて、テストのバイナリ自身を `rista` として別プロセスで動かす `TestExamplesProcess`・`TestExitStatusProcess`（`cmd/rista/process_test.go`）を含み、OS の標準入出力と終了コードを通す。Linux arm64 では続けて `sh scripts/check-cpp.sh` と、`TestCPPSpeed` を除いた差分テスト（`RISTA_CPP_DIFF=200 go test -run 'TestCPP(Input|Float|Builtin|Text|Heap|Set|Map|MapRef|Elem)?Differential' -v ./internal/compiler`）を動かす。macOS の Apple clang では同じものを `CXX=clang++`・`MallocNanoZone=0` で実験として動かす（`cpp-macos`、失敗してもワークフローは通る。通るまでは `main` への push と手での実行だけ。libc++ の `double` の `std::from_chars` が無ければ失敗する見込みで、扱いは D0023-6）。`TestCPPSpeed` の時間の上限は Linux x86-64 で測った値なので、他の CPU では動かさない。
+
+- 取り出しの改行は `.gitattributes`（`* text=auto eol=lf`）で LF に固定している。テストは `.out` やゴールデンをバイトで比べるので、Windows で `core.autocrlf=true` でも LF で取り出される必要がある。わざと CRLF を含む `internal/compiler/testdata/input.in` は `-text`。
+- macOS・Windows はこの文書の書き手の環境では動かせない。クロスコンパイル（`GOOS=windows`・`darwin`）の `go vet`・`go build`・`go test -c` が通ることだけを確かめた。実行の結果は GitHub の CI で初めてわかる。
 
 ## 2つの WASM
 

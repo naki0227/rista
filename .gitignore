@@ -2,3 +2,4 @@
 /dist-go/
 /dist-tinygo/
 /dist-stack/
+/tools/e2e/node_modules/

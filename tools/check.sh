@@ -36,6 +36,7 @@ tinygo test -target wasm -opt z -stack-size 2MB -tags ristadebug \
 
 sh -n scripts/build-wasm.sh
 sh -n scripts/check-cpp.sh
+sh -n scripts/check-browser.sh
 node --check web/app.mjs && node --check web/examples.mjs
 node --check web/wasm.mjs
 node --check web/recycle.mjs
@@ -85,14 +86,10 @@ echo "dist/rista.wasm: $(wc -c < dist/rista.wasm) bytes (TinyGo $(tinygo version
 node scripts/check-dictionary.mjs dist dist-go
 # Moving, scaling and turning a drawn circle keeps its meaning; the page geometry agrees with Go (ADR 0017).
 node scripts/check-circle-invariance.mjs dist dist-go
-# The page in a browser needs Playwright and Chromium, which the repository does not install; without
-# them the check says it was skipped and never that it ran.
-if node -e "require('playwright')" >/dev/null 2>&1; then
-    node scripts/check-page-browser.mjs dist
-    node scripts/check-page-browser.mjs dist-go
-else
-    echo 'browser check: skipped (no playwright)'
-fi
+# The page in a browser needs Playwright and Chromium, which the repository root does not install; without
+# them the check says it was skipped and never that it ran (RISTA_REQUIRE_BROWSER=1 makes it fail). CI runs
+# it in the job "Browser E2E" with the Playwright of tools/e2e (docs/adr/0023-ci-browser-and-platforms.md).
+sh scripts/check-browser.sh dist dist-go
 # The page never generates C++. TinyGo drops the generator and its helper texts from the WASM as long as
 # the tables of internal/cppgen are filled from constants; with one call in an initializer they stayed in.
 if grep -q -e 'rista_overflow' -e 'rista_set_atLeast' -e 'rista_map_at' dist/rista.wasm; then
