@@ -29,6 +29,10 @@ func TestArrayErrors(t *testing.T) {
 		{"push(1᛫ 2)", "1:6: argument 1 of push must be an array or a heap, got Int"},
 		{"print(pop(1))", "1:11: argument 1 of pop must be an array or a heap, got Int"},
 		{"a := [1]᛬ print(push(a᛫ 1))", "1:17: push(...) has no value"},
+		// A call with no value is refused wherever an expression is read, so
+		// it never becomes the element type of an array.
+		{"a := [1]᛬ b := [push(a᛫ 1)]", "1:17: push(...) has no value"},
+		{"a := [1]᛬ b := fill(3᛫ push(a᛫ 1))", "1:24: push(...) has no value"},
 		{"a := [1]᛬ copy(a)", "1:11: the value of copy(...) is not used"},
 		{"fill(1᛫ 1)", "1:1: the value of fill(...) is not used"},
 		{"a := fill(TRUE᛫ 1)", "1:11: argument 1 of fill must be Int (the length), got Bool"},
