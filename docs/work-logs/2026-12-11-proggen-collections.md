@@ -1,0 +1,39 @@
+# 作業報告: 乱択の差分テストに Heap・Set・Map を入れる（2026-12-11）
+
+- 日時: 2026-12-11T11:42Z（`date -u` で取得）
+- ブランチ: `claude/proggen-collections`（`main` から）
+
+## 目的
+
+インタプリタと生成 C++ が同じ出力・同じ誤りになることを、乱択のプログラム（`progGen`）で確かめている。レコードは入れたが、`Heap`・`Set`・`Map` はまだ入っていなかった（[2026-12-11-struct-order](2026-12-11-struct-order.md) の残り）。AtCoder で使う入れ物の二つの実装を、例と手書きの試験の外でも比べる。
+
+## 変更
+
+- `internal/compiler/proggen_collections_test.go`（新規）:
+  - 種類: `Heap[T]` と `Set[T]`（T は Int。プログラムにレコード R があれば R も）、`Map[K]Int`。
+  - 操作: `push`・`pop`・`top`・`add`・`delete`・`first`・`last`・`atLeast`・`above`・`atMost`・`below`・`keys`・`get`・`m[k] = v`・`m[k]`・`has`・`len`。
+  - 空のときの読み出しは、たいてい `IF len(c) > 0 { … }` で守る。5 回に 1 回は守らないので、「the heap is empty」「the set is empty」「key … is not in the map」の誤りも二つの実装で比べる。
+- `proggen_test.go`: フラグ `collections` と、範囲にある入れ物 `colls` を足した。関数の中では見えず、ブロックを出ると忘れる（今の変数と同じ）。
+  - 入れ物が無いときは乱数を引かない。そのため、入れ物の無いプログラムは前とまったく同じ。
+- `cppdiff_test.go`・`debug_test.go`: 番号の 4 で割った余りが 2・3 のプログラムで入れ物を使う。レコードは今のとおり奇数で使う。
+
+## 検証
+
+- `gofmt`・`go vet ./internal/compiler`: 問題なし。
+- `RISTA_CPP_DIFF=300 go test ./internal/compiler -run TestCPPDifferential -v`: 成功（g++、UBSan、`-Werror`）。300 本のうち 147 本は定数のあふれなどでコンパイル時に断られた（今までと同じ種類）。
+- 一時的な試験で数えた（コミットしていない）:
+  - 種 1〜2000 のうち、入れ物を使うプログラムは 782 本、そのうちコンパイルできたのは 444 本。
+  - 入れ物の誤りで止まったものもあった（map の鍵が無い 4、set が空 2、heap が空 1）。
+- `RISTA_CPP_DIFF=1000 RISTA_CPP_DIFF_SEED=5000 go test ./internal/compiler -run TestCPPDifferential`: 成功（1,000 本、うち 452 本はコンパイル時に断られた、282 秒）。
+- `go test -tags ristadebug ./internal/compiler`（`TestDebugMatchesRunGenerated` を含む）: 成功。`go test ./internal/compiler`: 成功。
+- `sh tools/check.sh` はこのブランチでは実行していない（変えたのは `internal/compiler` の試験だけ）。CI で確かめる。
+
+## 未確認・残り
+
+- 入れ物の誤りの割合は小さい（多くのプログラムは先に整数の誤りで止まる）。
+- `Map` の値は Int だけ。入れ物の中の入れ物は入れていない。
+- Vault: この環境では使えないため、参照も更新もしていない。
+
+## 次回の最初
+
+`internal/compiler/proggen_collections_test.go`。
