@@ -19,12 +19,13 @@ import (
 //
 // The page holds at most one session (ADR 0018, 決定 3), so no call takes
 // a handle: ristaDebugStart and ristaDebugStartCircle replace the current
-// session, ristaDebugStep advances it and ristaDebugStop drops it. Every
-// call returns a plain object, {error} for a bad call; none panics.
+// session, ristaDebugStep, ristaDebugStepOver and ristaDebugStepOut
+// (debug_over.go) advance it and ristaDebugStop drops it. Every call
+// returns a plain object, {error} for a bad call; none panics.
 
-// maxStep bounds the statements one ristaDebugStep may start. The page
-// continues 10,000 at a time (段階 3); the execution limits (ADR 0005)
-// bound the run itself.
+// maxStep bounds the statements that one ristaDebugStep, ristaDebugStepOver
+// or ristaDebugStepOut may start. The page continues 10,000 at a time
+// (段階 3); the execution limits (ADR 0005) bound the run itself.
 const maxStep = 1_000_000
 
 // frameWidth and frameMost are the arguments of Session.Frames: the
@@ -41,13 +42,15 @@ func registerDebug() {
 	js.Global().Set("ristaDebugStart", register(debugStart))
 	js.Global().Set("ristaDebugStartCircle", register(debugStartCircle))
 	js.Global().Set("ristaDebugStep", register(debugStep))
+	js.Global().Set("ristaDebugStepOver", register(debugStepOver))
+	js.Global().Set("ristaDebugStepOut", register(debugStepOut))
 	js.Global().Set("ristaDebugStop", register(debugStop))
 }
 
 // debugStart is ristaDebugStart(source[, input[, options]]), with the
 // arguments of ristaEvaluate. It pauses before the first statement.
 func debugStart(_ js.Value, args []js.Value) any {
-	session = nil
+	session, unfinished = nil, nil
 	if len(args) < 1 || len(args) > 3 || args[0].Type() != js.TypeString {
 		return failure("expected a source string, an optional input string and optional options")
 	}
@@ -69,7 +72,7 @@ func debugStart(_ js.Value, args []js.Value) any {
 // with the arguments of ristaEvaluateCircle. Positions carry segment IDs in
 // unit; the result also has the linear text of the circle.
 func debugStartCircle(_ js.Value, args []js.Value) any {
-	session = nil
+	session, unfinished = nil, nil
 	if len(args) < 1 || len(args) > 3 {
 		return failure("expected one circle object, an optional input string and optional options")
 	}
@@ -97,26 +100,37 @@ func debugStartCircle(_ js.Value, args []js.Value) any {
 // debugStep is ristaDebugStep([n]): start at most n statements (1 when
 // n is missing), then report where the run is.
 func debugStep(_ js.Value, args []js.Value) any {
-	if session == nil {
-		return failure("no debug session: call ristaDebugStart first")
+	n, msg := stepCount(args, 1)
+	if msg != "" {
+		return failure(msg)
 	}
-	n := 1
-	if len(args) > 1 {
-		return failure("expected an optional number of steps")
-	}
-	if len(args) == 1 && args[0].Type() != js.TypeUndefined {
-		if args[0].Type() != js.TypeNumber {
-			return failure("steps must be a number")
-		}
-		f := args[0].Float()
-		// NaN fails the first test; the second keeps out fractions.
-		if !(f >= 1 && f <= maxStep) || f != float64(int(f)) {
-			return failure("steps must be a whole number from 1 to 1000000")
-		}
-		n = int(f)
-	}
+	unfinished = nil
 	session.Step(n)
 	return state(session)
+}
+
+// stepCount reads the optional number of statements of ristaDebugStep,
+// ristaDebugStepOver and ristaDebugStepOut, def when it is missing, or
+// returns why the call is wrong.
+func stepCount(args []js.Value, def int) (int, string) {
+	if session == nil {
+		return 0, "no debug session: call ristaDebugStart first"
+	}
+	if len(args) > 1 {
+		return 0, "expected an optional number of steps"
+	}
+	if len(args) == 0 || args[0].Type() == js.TypeUndefined {
+		return def, ""
+	}
+	if args[0].Type() != js.TypeNumber {
+		return 0, "steps must be a number"
+	}
+	f := args[0].Float()
+	// NaN fails the first test; the second keeps out fractions.
+	if !(f >= 1 && f <= maxStep) || f != float64(int(f)) {
+		return 0, "steps must be a whole number from 1 to 1000000"
+	}
+	return int(f), ""
 }
 
 // debugStop is ristaDebugStop(): drop the session, so that its memory can
@@ -126,7 +140,7 @@ func debugStop(_ js.Value, args []js.Value) any {
 		return failure("expected no arguments")
 	}
 	had := session != nil
-	session = nil
+	session, unfinished = nil, nil
 	return map[string]any{"stopped": had}
 }
 

@@ -1,4 +1,4 @@
-// The ステップ実行 panel (ADR 0018, 段階 3): buttons, the position, the calls with their variables,
+// The ステップ実行 panel (ADR 0018, 段階 3 and step over and out of 段階 4): buttons, the position, the calls with their variables,
 // the output so far and the error. The current statement is marked on the drawn magic circle when
 // the circle is what runs (web/debug/locate.mjs); for linear source the panel tells the line and
 // column, since marking a range in the text area waits for the owner (ADR 0018, Q5). Every text
@@ -53,6 +53,8 @@ export function attachDebugger({ wasmURL, preview, source, stdin, circle, option
     start: $("#debug-start"),
     step: $("#debug-step"),
     cont: $("#debug-continue"),
+    over: $("#debug-over"),
+    out: $("#debug-out"),
     stop: $("#debug-stop"),
     status: $("#debug-status"),
     pos: $("#debug-pos"),
@@ -70,6 +72,8 @@ export function attachDebugger({ wasmURL, preview, source, stdin, circle, option
     ui.start.disabled = loading || debug.running;
     ui.target.disabled = loading || debug.running;
     ui.step.disabled = !paused;
+    ui.over.disabled = !paused;
+    ui.out.disabled = !paused;
     ui.cont.disabled = !debug.active;
     ui.cont.textContent = debug.running ? "一時停止" : "続ける";
     ui.stop.disabled = !debug.active && !loading;
@@ -95,6 +99,7 @@ export function attachDebugger({ wasmURL, preview, source, stdin, circle, option
     if (!("steps" in state)) return "開始できませんでした";
     if (state.done) return state.error ? `誤りで終わりました（${state.steps} 歩）` : `終わりました（${state.steps} 歩）`;
     if (debug.running) return `実行中（${state.steps} 歩）`;
+    if (state.reached === false) return `ステップの途中で止まっています（${state.steps} 歩）。同じボタンで続きを進めます`;
     return state.steps === 0 ? "最初の文の前で止まっています" : `止まっています（${state.steps} 歩）`;
   }
 
@@ -122,17 +127,18 @@ export function attachDebugger({ wasmURL, preview, source, stdin, circle, option
     }
   });
   ui.step.addEventListener("click", () => render(debug.step(1)));
-  ui.cont.addEventListener("click", async () => {
-    if (debug.running) {
-      debug.pause();
-      return;
-    }
+  // drive runs frame by frame (web/debug/session.mjs): 続ける to the end, ステップオーバー and
+  // ステップアウト to where they go. While it runs, 続ける is 一時停止 and pauses any of them.
+  async function drive(how) {
     const mine = turn;
-    const last = debug.continue((state) => render(state));
+    const last = debug.continue((state) => render(state), how);
     buttons();
     const state = await last;
     if (mine === turn) render(state);
-  });
+  }
+  ui.cont.addEventListener("click", () => (debug.running ? debug.pause() : drive("step")));
+  ui.over.addEventListener("click", () => drive("over"));
+  ui.out.addEventListener("click", () => drive("out"));
   const stop = (message) => {
     if (!debug.active && !loading) return;
     turn++;

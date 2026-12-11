@@ -13,6 +13,8 @@ import { serveDist } from "./serve-dist.mjs";
 // - 続ける can be paused, and 止める ends the session, takes the mark off and frees the debug instance's
 //   memory (the page's own instance stays),
 // - 一時停止 and 続ける at once leave one loop of CHUNK steps a frame,
+// - ステップオーバー and ステップアウト (段階 4) run CHUNK steps a frame, can be paused and finished by the same
+//   button, step out of one call of a recursion, run to the end at the top level, and can be stopped,
 // - drawing the JSON of 魔法陣データ stops a session of the circle (not one of the code),
 // - a change of the code, the input, the pack or the example stops the session, a syntax error is
 //   shown, and the page still runs as before,
@@ -46,7 +48,7 @@ try {
   await page.waitForFunction(() => /実行可能まで/.test(document.querySelector("#status").textContent));
   await page.waitForFunction(() => !document.querySelector("#debug-start").disabled);
   assert.equal(debugFetches, 0, "rista-debug.wasm before any session");
-  for (const id of ["#debug-step", "#debug-continue", "#debug-stop"]) assert.ok(await page.isDisabled(id), id);
+  for (const id of ["#debug-step", "#debug-continue", "#debug-over", "#debug-out", "#debug-stop"]) assert.ok(await page.isDisabled(id), id);
 
   const text = (selector) => page.textContent(selector);
   const status = () => text("#debug-status");
@@ -188,6 +190,76 @@ try {
     return alive();
   });
   assert.deepEqual(live, [true, false, false, false, false, false], "the memories of the page's instance and of the five sessions");
+
+  // ステップオーバー and ステップアウト (段階 4) on a recursion 30,000 deep: CHUNK steps a frame at most,
+  // 一時停止 keeps the step over, which the same button finishes, and step out at the top level ends.
+  const steps = async () => Number(await text("#debug-steps"));
+  const calls = () => page.$$eval("#debug-frames strong", (es) => es.filter((e) => e.textContent === "r").length);
+  await page.fill("#source", "FUNC r(n Int) Int {\nIF n == 0 { RETURN 0 }\ny := r(n - 1)᛬\nRETURN y + 1\n}\nx := r(30000)᛬\nprint(x)");
+  const restart = async () => {
+    await page.click("#debug-start");
+    await waitStatus(/最初の文の前で止まっています/);
+  };
+  await restart();
+  const overFrames = await page.evaluate(async () => {
+    document.querySelector("#debug-over").click();
+    const frame = () => new Promise((done) => requestAnimationFrame(done));
+    const steps = () => Number(document.querySelector("#debug-steps").textContent);
+    const deltas = [];
+    const paused = () => /^止まっています/.test(document.querySelector("#debug-status").textContent);
+    for (let last = steps(); !paused() && deltas.length < 300; last = steps()) {
+      await frame();
+      deltas.push(steps() - last);
+    }
+    return deltas;
+  });
+  assert.ok(overFrames.length >= 9 && overFrames.every((d) => d <= 10_000), `steps a frame: ${overFrames}`);
+  assert.equal(await steps(), 1 + 3 * 30000 + 2);
+  assert.match(await text("#debug-pos"), /^行 7・列 1 /);
+  assert.equal(await calls(), 0);
+  assert.equal(await debugOutput(), "（出力なし）");
+  await restart();
+  await page.click("#debug-over");
+  await page.waitForFunction(() => Number(document.querySelector("#debug-steps").textContent) >= 20000);
+  assert.ok(await page.isDisabled("#debug-over"), "ステップオーバー while it runs");
+  await page.click("#debug-continue"); // 一時停止
+  await waitStatus(/^ステップの途中で止まっています/);
+  const halfway = await steps();
+  await page.waitForTimeout(100);
+  assert.equal(await steps(), halfway, "no steps after a pause");
+  const hidden = Number((await text("#debug-frames")).match(/呼び出し (\d+) 個を省略/)?.[1]);
+  assert.ok(hidden > 1000 && (await calls()) === 16, `paused deep in the recursion: ${hidden}`);
+  await page.click("#debug-over");
+  await waitStatus(/^止まっています/);
+  assert.deepEqual([await steps(), await calls()], [1 + 3 * 30000 + 2, 0], "the same button finishes the step over");
+  // Into the recursion, then out of one call: the run stops at RETURN y + 1 of the caller.
+  await restart();
+  for (const [line, depth] of [[2, 1], [3, 1], [2, 2]]) {
+    await page.click("#debug-step");
+    assert.deepEqual([(await text("#debug-pos")).split("・")[0], await calls()], [`行 ${line}`, depth]);
+  }
+  // The status says 止まっています before and after: wait until 続ける is back (一時停止 while it runs).
+  const out = async () => {
+    await page.click("#debug-out");
+    await page.waitForFunction(() => document.querySelector("#debug-continue").textContent === "続ける");
+  };
+  await out();
+  assert.deepEqual([(await text("#debug-pos")).split("・")[0], await calls()], ["行 4", 1]);
+  await out();
+  assert.match(await text("#debug-pos"), /^行 7・/);
+  await page.click("#debug-out"); // at the top level: to the end
+  await waitStatus(/^終わりました/);
+  assert.equal(await debugOutput(), "30000");
+  for (const id of ["#debug-over", "#debug-out"]) assert.ok(await page.isDisabled(id), `${id} after the end`);
+  // 止める during a step over.
+  await restart();
+  await page.click("#debug-over");
+  await page.waitForFunction(() => Number(document.querySelector("#debug-steps").textContent) >= 10000);
+  await page.click("#debug-stop");
+  await waitStatus(/^止めました$/);
+  const stoppedOver = await steps();
+  await page.waitForTimeout(100);
+  assert.equal(await steps(), stoppedOver, "no steps after stop");
 
   // A change of the input, the pack or the example stops the session, as one of the code does.
   const otherPack = await page.$eval("#pack", (select) => [...select.options].find((o) => o.value !== select.value).value);
