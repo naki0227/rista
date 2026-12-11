@@ -3,7 +3,7 @@
 古フサルク: ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ
 新フサルク（長枝候補）: ᚠᚢᚦᚬᚱᚴᚼᚾᛁᛅᛋᛏᛒᛘᛚᛦ
 
-言語パックの仕組みと語彙の候補は [ADR 0016](../docs/adr/0016-language-packs.md)（提案）。段階 1 で、今の英語の予約語のパック `latin` と、新フサルクの試案 `younger-draft`（綴りは仮。採用ではない）を実装した。データは `packs/*.tsv`。段階 2 で CLI（`rista run|check|fmt|cpp [-pack ID] FILE`、`rista fmt -to ID`、`rista packs`）と WASM（`{pack}` の選択肢、`ristaConvert`、`ristaPacks`）から選べるようにした。段階 3 でページにパックの選択・変換と「辞書」の欄（`dist/packs/<id>.json`、ビルド時に生成）を足した。
+言語パックの仕組みと語彙の候補は [ADR 0016](../docs/adr/0016-language-packs.md)（提案）。段階 1 で、今の英語の予約語のパック `latin` と、新フサルクの試案 `younger-draft` を実装した。段階 4（2026-12-11）で、試案を採用した綴りのパック `younger`（型名もルーン）に置き換えた。綴りの決まりと各語の出典は ADR 0016 の「段階 4」。データは `packs/*.tsv`。段階 2 で CLI（`rista run|check|fmt|cpp [-pack ID] FILE`、`rista fmt -to ID`、`rista packs`）と WASM（`{pack}` の選択肢、`ristaConvert`、`ristaPacks`）から選べるようにした。段階 3 でページにパックの選択・変換と「辞書」の欄（`dist/packs/<id>.json`、ビルド時に生成）を足した。
 
 言語パックは alphabet, vocabulary, etymology, orthography を持つ。意味トークン、現代アイスランド語、歴史語彙、原義、時代、音価、ルーン綴り、史料状態（attested/reconstructed/coined）、出典、採用状態を記録。予約語と識別子の衝突、複数トークンの同形、禁止文字、逆変換の曖昧性をCIで検査。現代の用語から歴史を遡る。breyta はVAR候補、binda は束縛候補。正式な綴り未決定。
 

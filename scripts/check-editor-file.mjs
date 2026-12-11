@@ -65,8 +65,8 @@ refuses(() => parse(fileOf({ pack: "auto" }), packs), /"auto" is not allowed/);
 refuses(() => parse(fileOf({ pack: "klingon" }), packs), /unknown pack "klingon"/);
 // Q2 (owner, 2026-12-10): a file in another pack than the reader's is an error, not an override.
 check(() => assert.equal(parse(fileOf(), packs, "latin").pack, "latin"));
-refuses(() => parse(fileOf({ pack: "younger-draft" }), packs, "latin"), /written in pack younger-draft, but the page is in pack latin; switch to younger-draft first/);
-refuses(() => parse(fileOf(), packs, "younger-draft"), /written in pack latin, but the page is in pack younger-draft/);
+refuses(() => parse(fileOf({ pack: "younger" }), packs, "latin"), /written in pack younger, but the page is in pack latin; switch to younger first/);
+refuses(() => parse(fileOf(), packs, "younger"), /written in pack latin, but the page is in pack younger/);
 refuses(() => parse(fileOf({ pack: "klingon" }), packs, "klingon"), /unknown pack "klingon"/);
 refuses(() => parse(fileOf({ extra: 1 }), packs), /file: unknown key "extra"/);
 refuses(() => parse(JSON.stringify({ format: "rista-circle", version: 0, pack: "latin" }), packs), /missing key "circles"/);

@@ -30,7 +30,7 @@ const cases = [
   ["functions", "latin", (d) => d],
   ["hello", "latin", (d) => d],
   ["strings", "latin", (d) => d],
-  ["fizzbuzz-younger", "younger-draft", (d) => d],
+  ["fizzbuzz-younger", "younger", (d) => d],
 ];
 for (const [name, pack, change] of cases) {
   const example = name.split("-")[0];

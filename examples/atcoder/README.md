@@ -2,7 +2,7 @@
 
 AtCoder Beginner Contest（ABC）によく出る型の問題を、Rista（`latin` パック）で解いた例。問題文と入力はこのリポジトリで書いたもので、AtCoder の問題文や入力を写したものではない。Rista にはまだコメントがない（[atcoder-gaps.md](../../docs/atcoder-gaps.md) の G-14）ので、問題の説明はこの表に書く。
 
-どれも `<名前>.in` を標準入力にして `<名前>.out` を出す。`cmd/rista` の `TestExamples` がインタプリタで、`scripts/check-cpp.sh` が `rista cpp` の生成 C++（警告をエラーにし、サニタイザつき）で確かめる。`TestFmtConvertExamples` は `younger-draft` パックとの往復も確かめる。`.in` が通らない分かれ道（届かないときの -1、閉路、1 マス・1 頂点）は `cmd/rista` の `TestAtCoderEdgeCases` が確かめる。魔法陣の同値性（`internal/interp` と `scripts/check-circle-invariance.mjs`）とデバッガの試験もこの例を読む（デバッガの試験は、遅くなりすぎるので `-race` のときだけ除く）。
+どれも `<名前>.in` を標準入力にして `<名前>.out` を出す。`cmd/rista` の `TestExamples` がインタプリタで、`scripts/check-cpp.sh` が `rista cpp` の生成 C++（警告をエラーにし、サニタイザつき）で確かめる。`TestFmtConvertExamples` は `younger` パックとの往復も確かめる。`.in` が通らない分かれ道（届かないときの -1、閉路、1 マス・1 頂点）は `cmd/rista` の `TestAtCoderEdgeCases` が確かめる。魔法陣の同値性（`internal/interp` と `scripts/check-circle-invariance.mjs`）とデバッガの試験もこの例を読む（デバッガの試験は、遅くなりすぎるので `-race` のときだけ除く）。
 
 ```sh
 go run ./cmd/rista run examples/atcoder/grid_bfs.rist < examples/atcoder/grid_bfs.in

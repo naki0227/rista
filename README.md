@@ -6,7 +6,7 @@ Rista derives its name from Old Norse *rísta* (to carve or incise). Source file
 
 Rista aims to make magic circles executable programs, combining historical writing systems with programming education. Elder Futhark is the primary script; Younger Futhark is planned as an alternative. The language targets static typing, object-oriented programming and C++ code generation.
 
-**Status: early design; nothing has been released. A Go prototype implements the linear language of [Phase 1](specification/phase1.md) and [Phase 2](specification/phase2.md) (Int, Bool, Float, String, arrays, Heap, Set and Map; variables, blocks, IF/ELSE, FOR, functions and recursion; standard input and built-in functions) with a type checker, an interpreter that runs on a stack of its own ([ADR 0011](docs/adr/0011-stack-machine.md)), checked C++ generation and a CLI. Magic circles nest as blocks and lower to the same AST ([spatial-grammar.md](specification/spatial-grammar.md)); keywords can be spelled in the language packs `latin` and `younger-draft` ([ADR 0016](docs/adr/0016-language-packs.md)); a WASM page runs both. Classes are not built yet; the spatial editor, recognition and the step debugger have only their first stages (tests, evaluation tools and a core behind a build tag); see [TODO.md](TODO.md).**
+**Status: early design; nothing has been released. A Go prototype implements the linear language of [Phase 1](specification/phase1.md) and [Phase 2](specification/phase2.md) (Int, Bool, Float, String, arrays, Heap, Set and Map; variables, blocks, IF/ELSE, FOR, functions and recursion; standard input and built-in functions) with a type checker, an interpreter that runs on a stack of its own ([ADR 0011](docs/adr/0011-stack-machine.md)), checked C++ generation and a CLI. Magic circles nest as blocks and lower to the same AST ([spatial-grammar.md](specification/spatial-grammar.md)); keywords can be spelled in the language packs `latin` and `younger` ([ADR 0016](docs/adr/0016-language-packs.md)); a WASM page runs both. Classes are not built yet; the spatial editor, recognition and the step debugger have only their first stages (tests, evaluation tools and a core behind a build tag); see [TODO.md](TODO.md).**
 
 ## 開発方針
 - [開発エージェント共通規約](AGENTS.md)
@@ -53,7 +53,7 @@ go run ./cmd/rista check examples/answer.rist  # 構文と型の検査のみ
 go run ./cmd/rista fmt examples/answer.rist    # 正規の整形を出力
 go run ./cmd/rista cpp examples/answer.rist > answer.cpp && c++ -std=c++20 answer.cpp -o answer && ./answer
 go run ./cmd/rista packs                       # 言語パックの一覧（ADR 0016、提案）
-go run ./cmd/rista fmt -to younger-draft examples/answer.rist  # 新フサルクの試案の綴りに変換
+go run ./cmd/rista fmt -to younger examples/answer.rist  # 新フサルク（ADR 0016 段階 4 で採った綴り）に変換
 go run ./cmd/rista run internal/circlefile/testdata/ok/fizzbuzz.ristc       # 魔法陣のファイルを実行
 go run ./cmd/rista fmt -linear internal/circlefile/testdata/ok/hello.ristc # 魔法陣が読める線形のプログラム
 go run ./cmd/rista version                     # 版・VCS のリビジョン・Go の版（git の作業ツリーで go build したものはリビジョンも出る）
@@ -76,7 +76,7 @@ RISTA_CPP_DIFF=200 go test -run 'TestCPP(Input|Float|Builtin|Text|Heap|Set|Map|M
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
-ブラウザで `http://127.0.0.1:8000/` を開き、実行を押すとサンプルの出力 `4` と `true` が表示される。末尾に `;` を加えると位置つきの診断が表示される。下の「魔法陣」では、円1つの魔法陣データ（JSON）を SVG で確認し、同じ意味の線形表記と実行結果を表示できる。「言語パック」で予約語の綴り（`latin` と新フサルクの試案 `younger-draft`）を切り替えると、コードを変換し（レイアウトは整え直される）、下の「辞書」で綴りの由来と出典を見られる（[ADR 0016](docs/adr/0016-language-packs.md)、提案）。標準 Go 版だけをビルドするときは `sh scripts/build-wasm.sh go` を実行し、`dist-go/` を配信する。
+ブラウザで `http://127.0.0.1:8000/` を開き、実行を押すとサンプルの出力 `4` と `true` が表示される。末尾に `;` を加えると位置つきの診断が表示される。下の「魔法陣」では、円1つの魔法陣データ（JSON）を SVG で確認し、同じ意味の線形表記と実行結果を表示できる。「言語パック」で予約語の綴り（`latin` と新フサルクの試案 `younger`）を切り替えると、コードを変換し（レイアウトは整え直される）、下の「辞書」で綴りの由来と出典を見られる（[ADR 0016](docs/adr/0016-language-packs.md)、提案）。標準 Go 版だけをビルドするときは `sh scripts/build-wasm.sh go` を実行し、`dist-go/` を配信する。
 
 ### Cloudflare Workers Static Assets
 

@@ -14,9 +14,9 @@ var updatePacks = flag.Bool("update", false, "rewrite testdata/packs/<pack>/*.ri
 
 func draft(t *testing.T) *lexicon.Pack {
 	t.Helper()
-	p, ok := lexicon.Get("younger-draft")
+	p, ok := lexicon.Get("younger")
 	if !ok {
-		t.Fatal("no pack younger-draft")
+		t.Fatal("no pack younger")
 	}
 	return p
 }
@@ -43,13 +43,13 @@ func programs(t *testing.T) map[string]string {
 }
 
 func TestDraftTokens(t *testing.T) {
-	l := NewLexerIn("", "ᛒᚱᛅᚢᛏᛅ ᛒᛁᚾᛏ Int ᛁᚠ ᛋᛅᛏ ᛫ ᚱᛅᚾᚴᛏ᛬ x1 ᛒ_2 VAR", draft(t))
+	l := NewLexerIn("", "ᛒᚱᛅᚢᛏᛅ ᛒᛁᚾᛏ ᚼᛅᛁᛚᛏᛅᛚᛅ ᛁᚠ ᛋᛅᛏ ᛫ ᚢᛋᛅᛏ᛬ x1 ᛒ_2 VAR Int", draft(t))
 	want := []struct {
 		kind Kind
 		text string
 	}{
-		{KwVar, "ᛒᚱᛅᚢᛏᛅ"}, {Ident, "ᛒᛁᚾᛏ"}, {TypeName, "Int"}, {KwIf, "ᛁᚠ"}, {KwTrue, "ᛋᛅᛏ"}, {ItemSep, "᛫"},
-		{KwFalse, "ᚱᛅᚾᚴᛏ"}, {StmtEnd, "᛬"}, {Ident, "x1"}, {Ident, "ᛒ_2"}, {Ident, "VAR"}, {EOF, ""},
+		{KwVar, "ᛒᚱᛅᚢᛏᛅ"}, {Ident, "ᛒᛁᚾᛏ"}, {TypeName, "ᚼᛅᛁᛚᛏᛅᛚᛅ"}, {KwIf, "ᛁᚠ"}, {KwTrue, "ᛋᛅᛏ"}, {ItemSep, "᛫"},
+		{KwFalse, "ᚢᛋᛅᛏ"}, {StmtEnd, "᛬"}, {Ident, "x1"}, {Ident, "ᛒ_2"}, {Ident, "VAR"}, {Ident, "Int"}, {EOF, ""},
 	}
 	for i, w := range want {
 		tok := l.Next()
@@ -70,7 +70,7 @@ func TestPackErrors(t *testing.T) {
 		{"latin keyword in the draft", d, "VAR x Int", `1:5: unexpected "x"`},
 		{"latin IF in the draft", d, "IF x {}", `1:4: unexpected "x"`},
 		{"draft keyword in latin", lexicon.Latin(), "ᛒᚱᛅᚢᛏᛅ x Int", "1:1: unexpected character U+16D2"},
-		{"rune outside the alphabet", d, "ᚨᛚ := 1", "1:1: the rune ᚨ (U+16A8) is not in the alphabet of pack younger-draft"},
+		{"rune outside the alphabet", d, "ᚨᛚ := 1", "1:1: the rune ᚨ (U+16A8) is not in the alphabet of pack younger"},
 		{"later rune outside the alphabet", d, "x := ᛒᛪ", "1:6: the rune ᛪ (U+16EA) is not in the alphabet"},
 		{"reserved rune", d, "x := ᛮ", "1:6: the rune ᛮ (U+16EE) is reserved"},
 		{"reserved rune in a word", d, "ᛒᛰ := 1", "1:1: the rune ᛰ (U+16F0) is reserved"},
@@ -98,9 +98,9 @@ func TestFormatTypesInPack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "ᛒᚱᛅᚢᛏᛅ a []Int᛬\nᛒᚱᛅᚢᛏᛅ h Heap[Float]᛬\nᛒᚱᛅᚢᛏᛅ s Set[String]᛬\nᛒᚱᛅᚢᛏᛅ m Map[String][]Bool᛬\n" +
-		"ᚢᛁᚱᚴ f(x Map[Int]Heap[Int]᛫ y [][]Float) Bool {\n    ᛋᚴᛁᛚᛅ ᛋᛅᛏ᛬\n}\n" +
-		"ᛘᛁᚦᛅᚾ {\n    ᛁᚠ a[0] > 1 {\n        ᛋᛚᛁᛏᛅ᛬\n    } ᛅᚾᛅᚱᛋ ᛁᚠ ᚱᛅᚾᚴᛏ {\n        ᚠᚱᛅᛘ᛬\n    } ᛅᚾᛅᚱᛋ {}\n}\n"
+	want := "ᛒᚱᛅᚢᛏᛅ a []ᚼᛅᛁᛚᛏᛅᛚᛅ᛬\nᛒᚱᛅᚢᛏᛅ h ᚼᚱᚢᚴᛅ[ᚠᛚᛅᚢᛏᛁᛏᛅᛚᛅ]᛬\nᛒᚱᛅᚢᛏᛅ s ᛘᛁᚾᚴᛁ[ᛋᛏᚱᛁᚾᚴᛦ]᛬\nᛒᚱᛅᚢᛏᛅ m ᚢᚬᚱᛒᚢᚾ[ᛋᛏᚱᛁᚾᚴᛦ][]ᚱᚬᚴᛁᛚᛏᛁ᛬\n" +
+		"ᚢᛁᚱᚴ f(x ᚢᚬᚱᛒᚢᚾ[ᚼᛅᛁᛚᛏᛅᛚᛅ]ᚼᚱᚢᚴᛅ[ᚼᛅᛁᛚᛏᛅᛚᛅ]᛫ y [][]ᚠᛚᛅᚢᛏᛁᛏᛅᛚᛅ) ᚱᚬᚴᛁᛚᛏᛁ {\n    ᛋᚴᛁᛚᛅ ᛋᛅᛏ᛬\n}\n" +
+		"ᛘᛁᚦᛅᚾ {\n    ᛁᚠ a[0] > 1 {\n        ᛋᛚᛁᛏᛅ᛬\n    } ᛅᚾᛅᚱᛋ ᛁᚠ ᚢᛋᛅᛏ {\n        ᚠᚱᛅᛘ᛬\n    } ᛅᚾᛅᚱᛋ {}\n}\n"
 	if got := FormatIn(prog, draft(t)); got != want {
 		t.Errorf("FormatIn:\n%s\nwant:\n%s", got, want)
 	}
@@ -170,8 +170,8 @@ func TestConvertRefuses(t *testing.T) {
 		want     string
 	}{
 		{"same key as a draft word", "sat := 1᛬print(sat)", lexicon.Latin(), d,
-			`1:1: cannot convert to pack younger-draft: the identifier "sat" transliterates like the reserved word "ᛋᛅᛏ"`},
-		{"same key, later", "x := 1᛬if := x", lexicon.Latin(), d, `1:8: cannot convert to pack younger-draft: the identifier "if"`},
+			`1:1: cannot convert to pack younger: the identifier "sat" transliterates like the reserved word "ᛋᛅᛏ"`},
+		{"same key, later", "x := 1᛬if := x", lexicon.Latin(), d, `1:8: cannot convert to pack younger: the identifier "if"`},
 		{"latin reserved word", "VAR := 1᛬print(VAR)", d, lexicon.Latin(),
 			`1:1: cannot convert to pack latin: the identifier "VAR" is a reserved word there`},
 		{"runes in latin", "ᛒᛁᚾᛏ := 1", d, lexicon.Latin(), "has characters that the pack does not allow"},
@@ -198,13 +198,13 @@ func TestConvertRefuses(t *testing.T) {
 
 func TestParseStmtAndHeaderIn(t *testing.T) {
 	d := draft(t)
-	s, err := ParseStmtIn("seg", "ᛒᚱᛅᚢᛏᛅ x Int = 2᛬", d)
+	s, err := ParseStmtIn("seg", "ᛒᚱᛅᚢᛏᛅ x ᚼᛅᛁᛚᛏᛅᛚᛅ = 2᛬", d)
 	if err != nil || FormatStmt(s) != "VAR x Int = 2" {
 		t.Errorf("ParseStmtIn = %v, %v", s, err)
 	}
 	for text, kind := range map[string]HeaderKind{
 		"ᛁᚠ x > 1": HeaderIf, "ᛅᚾᛅᚱᛋ": HeaderElse, "ᛅᚾᛅᚱᛋ ᛁᚠ ᛋᛅᛏ": HeaderElseIf, "ᛘᛁᚦᛅᚾ": HeaderFor,
-		"ᚢᛁᚱᚴ f(x Int) Bool": HeaderFunc,
+		"ᚢᛁᚱᚴ f(x ᚼᛅᛁᛚᛏᛅᛚᛅ) ᚱᚬᚴᛁᛚᛏᛁ": HeaderFunc,
 	} {
 		h, ok, err := ParseHeaderIn("seg", text, d)
 		if err != nil || !ok || h.Kind != kind {

@@ -1,7 +1,7 @@
 {
   "format": "rista-circle",
   "version": 0,
-  "pack": "younger-draft",
+  "pack": "younger",
   "circles": [
     {
       "id": "c1",
@@ -19,7 +19,7 @@
           "id": "c1-1",
           "x": 689.83,
           "y": 0,
-          "text": "ᛒᚱᛅᚢᛏᛅ i Int"
+          "text": "ᛒᚱᛅᚢᛏᛅ i ᚼᛅᛁᛚᛏᛅᛚᛅ"
         },
         {
           "id": "c1-2",

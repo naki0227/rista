@@ -1,7 +1,7 @@
 n := readInt()᛬
-ᛒᚱᛅᚢᛏᛅ count Map[String]Int᛬
-ᛒᚱᛅᚢᛏᛅ lengths Set[Int]᛬
-ᛒᚱᛅᚢᛏᛅ i Int᛬
+ᛒᚱᛅᚢᛏᛅ count ᚢᚬᚱᛒᚢᚾ[ᛋᛏᚱᛁᚾᚴᛦ]ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+ᛒᚱᛅᚢᛏᛅ lengths ᛘᛁᚾᚴᛁ[ᚼᛅᛁᛚᛏᛅᛚᛅ]᛬
+ᛒᚱᛅᚢᛏᛅ i ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
 ᛘᛁᚦᛅᚾ i < n {
     w := readString()᛬
     count[w] = get(count᛫ w᛫ 0) + 1᛬

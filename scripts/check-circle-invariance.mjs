@@ -16,7 +16,7 @@ const cases = JSON.parse(await readFile(new URL("internal/spatial/testdata/relat
 const SCALES = [1e-3, 0.013, 7.5, 1e3];
 const TURNS = Array.from({ length: 10 }, (_, i) => i * 37); // 0°..333°
 const MOVES = [[1e5, -1e5], [-1e5, 1e5]];
-const PACKS = ["latin", "younger-draft"];
+const PACKS = ["latin", "younger"];
 
 // Programs besides the page examples: the examples of the CLI (examples/*.rist and examples/atcoder/*.rist,
 // with <name>.in as input), and one that fails while running, so that errors are compared too.
