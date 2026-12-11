@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/naki0227/rista/internal/ast"
+	"github.com/naki0227/rista/internal/lexicon"
 	"github.com/naki0227/rista/internal/syntax"
 )
 
@@ -26,46 +27,50 @@ type TreeItem struct {
 // FromProgram returns the magic-circle structure of prog: control headers
 // on the circumference followed by their blocks as child circles, and
 // functions as child circles with their signature at the centre.
-func FromProgram(prog *ast.Program) *Tree {
-	return fromStmts(prog.Stmts)
+func FromProgram(prog *ast.Program) *Tree { return FromProgramIn(prog, lexicon.Latin()) }
+
+// FromProgramIn is FromProgram with the texts written in pack pk.
+func FromProgramIn(prog *ast.Program, pk *lexicon.Pack) *Tree {
+	return fromStmts(prog.Stmts, pk)
 }
 
-func fromStmts(stmts []ast.Stmt) *Tree {
+func fromStmts(stmts []ast.Stmt, pk *lexicon.Pack) *Tree {
 	t := &Tree{}
 	for _, s := range stmts {
-		t.Items = append(t.Items, fromStmt(s)...)
+		t.Items = append(t.Items, fromStmt(s, pk)...)
 	}
 	return t
 }
 
-func fromStmt(s ast.Stmt) []TreeItem {
+func fromStmt(s ast.Stmt, pk *lexicon.Pack) []TreeItem {
 	switch s := s.(type) {
 	case *ast.Block:
-		return []TreeItem{{Child: fromStmts(s.Stmts)}}
+		return []TreeItem{{Child: fromStmts(s.Stmts, pk)}}
 	case *ast.If:
-		items := []TreeItem{{Text: "IF " + syntax.FormatExpr(s.Cond)}, {Child: fromStmts(s.Then.Stmts)}}
+		ifWord, elseWord := pk.Form(lexicon.MIf), pk.Form(lexicon.MElse)
+		items := []TreeItem{{Text: ifWord + " " + syntax.FormatExprIn(s.Cond, pk)}, {Child: fromStmts(s.Then.Stmts, pk)}}
 		for e := s.Else; e != nil; {
 			switch el := e.(type) {
 			case *ast.If:
-				items = append(items, TreeItem{Text: "ELSE IF " + syntax.FormatExpr(el.Cond)}, TreeItem{Child: fromStmts(el.Then.Stmts)})
+				items = append(items, TreeItem{Text: elseWord + " " + ifWord + " " + syntax.FormatExprIn(el.Cond, pk)}, TreeItem{Child: fromStmts(el.Then.Stmts, pk)})
 				e = el.Else
 			case *ast.Block:
-				items = append(items, TreeItem{Text: "ELSE"}, TreeItem{Child: fromStmts(el.Stmts)})
+				items = append(items, TreeItem{Text: elseWord}, TreeItem{Child: fromStmts(el.Stmts, pk)})
 				e = nil
 			}
 		}
 		return items
 	case *ast.For:
-		header := "FOR"
+		header := pk.Form(lexicon.MFor)
 		if s.Cond != nil {
-			header += " " + syntax.FormatExpr(s.Cond)
+			header += " " + syntax.FormatExprIn(s.Cond, pk)
 		}
-		return []TreeItem{{Text: header}, {Child: fromStmts(s.Body.Stmts)}}
+		return []TreeItem{{Text: header}, {Child: fromStmts(s.Body.Stmts, pk)}}
 	case *ast.FuncDecl:
-		body := fromStmts(s.Body.Stmts)
-		sig := syntax.FormatStmt(&ast.FuncDecl{Name: s.Name, Params: s.Params, Result: s.Result, Body: &ast.Block{}})
+		body := fromStmts(s.Body.Stmts, pk)
+		sig := syntax.FormatStmtIn(&ast.FuncDecl{Name: s.Name, Params: s.Params, Result: s.Result, Body: &ast.Block{}}, pk)
 		body.Label = strings.TrimSuffix(sig, " {}")
 		return []TreeItem{{Child: body}}
 	}
-	return []TreeItem{{Text: syntax.FormatStmt(s)}}
+	return []TreeItem{{Text: syntax.FormatStmtIn(s, pk)}}
 }

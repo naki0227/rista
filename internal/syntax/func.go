@@ -1,6 +1,9 @@
 package syntax
 
-import "github.com/naki0227/rista/internal/ast"
+import (
+	"github.com/naki0227/rista/internal/ast"
+	"github.com/naki0227/rista/internal/lexicon"
+)
 
 // typeName reads a type: Int, Bool, String, Float, Heap[T], Set[K] or
 // Map[K]V (ADR 0015) or []T for an array of T.
@@ -26,7 +29,7 @@ func (p *parser) typeIn(inMap bool) (ast.Type, error) {
 	}
 	var t ast.Type
 	var err error
-	switch name := p.tok.Text; name {
+	switch name := p.typeWord(); name {
 	case "Heap", "Set":
 		t, err = p.containerType(name)
 	case "Map":
@@ -62,6 +65,13 @@ func (p *parser) mapType() (ast.Type, error) {
 		return ast.Invalid, err
 	}
 	return ast.MapOf(s.SetElem(), v), nil
+}
+
+// typeWord returns the Latin name of the current token, a type name in the
+// pack being read; the parser and its diagnostics work with these names.
+func (p *parser) typeWord() string {
+	m, _ := p.lex.pack.Lookup(p.tok.Text)
+	return lexicon.Latin().Form(m)
 }
 
 func scalarType(name string) ast.Type {
@@ -103,14 +113,14 @@ func (p *parser) containerType(name string) (ast.Type, error) {
 	t := ast.Invalid
 	got := "an array"
 	switch {
-	case p.tok.Kind == TypeName && p.tok.Text == "Heap":
+	case p.tok.Kind == TypeName && p.typeWord() == "Heap":
 		got = "a Heap"
-	case p.tok.Kind == TypeName && p.tok.Text == "Set":
+	case p.tok.Kind == TypeName && p.typeWord() == "Set":
 		got = "a Set"
-	case p.tok.Kind == TypeName && p.tok.Text == "Map":
+	case p.tok.Kind == TypeName && p.typeWord() == "Map":
 		got = "a Map"
 	case p.tok.Kind == TypeName:
-		got = p.tok.Text
+		got = p.typeWord()
 		t = of(scalarType(got)) // Invalid for Bool
 	case !p.isOp("["):
 		return ast.Invalid, p.unexpected(which)

@@ -1,0 +1,20 @@
+# The latin pack: the English reserved words and type names Rista has always had (ADR 0016, 決定 1).
+# Columns are tab-separated. "-" marks a column that does not apply; an empty column is not filled in yet.
+meaning	form	translit	modern_is	historical	original_meaning	period	phonetic	rune_spelling	attestation	source	adoption	note
+VAR	VAR	VAR	-	-	-	-	-	-	coined	-	adopted	既存の予約語
+TRUE	TRUE	TRUE	-	-	-	-	-	-	coined	-	adopted	既存の予約語
+FALSE	FALSE	FALSE	-	-	-	-	-	-	coined	-	adopted	既存の予約語
+IF	IF	IF	-	-	-	-	-	-	coined	-	adopted	既存の予約語
+ELSE	ELSE	ELSE	-	-	-	-	-	-	coined	-	adopted	既存の予約語
+FOR	FOR	FOR	-	-	-	-	-	-	coined	-	adopted	既存の予約語
+BREAK	BREAK	BREAK	-	-	-	-	-	-	coined	-	adopted	既存の予約語
+CONTINUE	CONTINUE	CONTINUE	-	-	-	-	-	-	coined	-	adopted	既存の予約語
+FUNC	FUNC	FUNC	-	-	-	-	-	-	coined	-	adopted	既存の予約語
+RETURN	RETURN	RETURN	-	-	-	-	-	-	coined	-	adopted	既存の予約語
+TYPE_INT	Int	Int	-	-	-	-	-	-	coined	-	adopted	既存の型名
+TYPE_BOOL	Bool	Bool	-	-	-	-	-	-	coined	-	adopted	既存の型名
+TYPE_STRING	String	String	-	-	-	-	-	-	coined	-	adopted	既存の型名
+TYPE_FLOAT	Float	Float	-	-	-	-	-	-	coined	-	adopted	既存の型名
+TYPE_HEAP	Heap	Heap	-	-	-	-	-	-	coined	-	adopted	既存の型名
+TYPE_SET	Set	Set	-	-	-	-	-	-	coined	-	adopted	既存の型名
+TYPE_MAP	Map	Map	-	-	-	-	-	-	coined	-	adopted	既存の型名

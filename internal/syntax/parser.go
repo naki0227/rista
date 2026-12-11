@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/naki0227/rista/internal/ast"
+	"github.com/naki0227/rista/internal/lexicon"
 )
 
 // Error is a diagnostic at a source position.
@@ -63,8 +64,8 @@ func (p *parser) grow(e ast.Expr, pos ast.Pos, operands ...ast.Expr) error {
 
 func (p *parser) leave() { p.depth-- }
 
-func newParser(unit, src string) *parser {
-	p := &parser{lex: NewLexer(unit, src), heights: map[ast.Expr]int{}}
+func newParser(unit, src string, pack *lexicon.Pack) *parser {
+	p := &parser{lex: NewLexerIn(unit, src, pack), heights: map[ast.Expr]int{}}
 	p.next()
 	return p
 }

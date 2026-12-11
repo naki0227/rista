@@ -1,6 +1,9 @@
 package syntax
 
-import "github.com/naki0227/rista/internal/ast"
+import (
+	"github.com/naki0227/rista/internal/ast"
+	"github.com/naki0227/rista/internal/lexicon"
+)
 
 // HeaderKind is the kind of statement a Header opens.
 type HeaderKind int
@@ -28,7 +31,12 @@ type Header struct {
 // these keywords or contains a block, so the caller can read it as a
 // whole statement instead.
 func ParseHeader(unit, text string) (h *Header, ok bool, err error) {
-	p := newParser(unit, text)
+	return ParseHeaderIn(unit, text, lexicon.Latin())
+}
+
+// ParseHeaderIn is ParseHeader for text written in pack pk.
+func ParseHeaderIn(unit, text string, pk *lexicon.Pack) (h *Header, ok bool, err error) {
+	p := newParser(unit, text, pk)
 	h = &Header{Pos: p.tok.Pos}
 	switch p.tok.Kind {
 	case KwIf:
@@ -58,7 +66,7 @@ func ParseHeader(unit, text string) (h *Header, ok bool, err error) {
 	case KwFunc:
 		h.Kind = HeaderFunc
 		// Parse the signature with an empty block appended, then drop it.
-		q := newParser(unit, text+" {}")
+		q := newParser(unit, text+" {}", pk)
 		d, err := q.funcDecl()
 		if err != nil {
 			return nil, true, err
