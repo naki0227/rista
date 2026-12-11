@@ -258,14 +258,50 @@ func TestTerminatingLoop(t *testing.T) {
 	}
 }
 
-func TestDepthLimit(t *testing.T) {
-	c, err := Compile("FUNC down(n Int) Int { IF n == 0 { RETURN 0 } RETURN down(n - 1) }᛬print(down(100))᛬print(down(1000))")
-	if err != nil {
-		t.Fatal(err)
+// TestDeepRecursion: the interpreter keeps the calls in progress on a stack
+// of its own (ADR 0011), so a recursion may be far deeper than the native
+// stack would allow, whatever shape it has.
+func TestDeepRecursion(t *testing.T) {
+	tests := []struct{ src, want string }{
+		{"FUNC sum(n Int) Int { IF n == 0 { RETURN 0 } RETURN n + sum(n - 1) }᛬print(sum(100000))", "5000050000\n"},
+		{"FUNC down(n Int) Int { IF n == 0 { RETURN 0 } RETURN down(n - 1) }᛬print(down(499000))", "0\n"},
+		{"FUNC even(n Int) Bool { IF n == 0 { RETURN TRUE } RETURN odd(n - 1) }᛬FUNC odd(n Int) Bool { IF n == 0 { RETURN FALSE } RETURN even(n - 1) }᛬print(even(100001))", "false\n"},
+		// Through arguments, blocks, loops and predeclared functions.
+		{"FUNC e(x Int) Int { RETURN x }᛬FUNC d(n Int) Int { IF n == 0 { RETURN 0 } RETURN e(e(e(e(1 + d(n - 1))))) }᛬print(d(50000))", "50000\n"},
+		{"FUNC d(n Int) Int { IF n > 0 { { FOR { RETURN abs(min(0 - 1᛫ 0 - 1 - d(n - 1))) } } } RETURN 0 }᛬print(d(50000))", "50000\n"},
+		{"FUNC walk(a []Int᛫ i Int) Int { IF i == len(a) { RETURN 0 } RETURN a[i] + walk(a᛫ i + 1) }᛬print(walk(fill(100000᛫ 3)᛫ 0))", "300000\n"},
+		{"FUNC grow(a []String᛫ n Int) { IF n > 0 { push(a᛫ ᚛x᚜)᛬ grow(a᛫ n - 1) } }᛬VAR a []String᛬grow(a᛫ 100000)᛬print(len(a))", "100000\n"},
 	}
-	out, err := c.Run()
-	if out != "0\n" || err == nil || !strings.Contains(err.Error(), "evaluation depth limit exceeded (more than 1200 nested blocks and expressions; recursion too deep)") {
-		t.Errorf("got %q, %v", out, err)
+	for _, tt := range tests {
+		c, err := Compile(tt.src)
+		if err != nil {
+			t.Fatalf("%s: %v", tt.src, err)
+		}
+		if out, err := c.Run(); out != tt.want || err != nil {
+			t.Errorf("%s: got %q, %v; want %q", tt.src, out, err, tt.want)
+		}
+	}
+}
+
+// TestStackLimit: a recursion without end stops at the stack limit, with
+// the output so far and at the call that has no room. It is reached
+// before the call limit even by a function that holds nothing.
+func TestStackLimit(t *testing.T) {
+	const stack = "stack limit exceeded (the calls in progress hold more than 1000000 values; recursion too deep)"
+	tests := []struct{ src, want string }{
+		{"FUNC f(a Int᛫ b Int᛫ c Int) Int { d := a᛬ RETURN f(b᛫ c᛫ d) + d }᛬print(1)᛬print(f(1᛫ 2᛫ 3))", "1:50: " + stack},
+		{"FUNC f(a []Int) { g(a᛫ len(a)) }᛬FUNC g(a []Int᛫ n Int) { x := n᛬ y := x᛬ z := y᛬ f(a) }᛬print(1)᛬f([1])", "1:19: " + stack},
+		{"FUNC f() { f() }᛬print(1)᛬f()", "1:12: " + stack},
+		{"FUNC f(n Int) Int { RETURN f(n + 1) }᛬print(1)᛬print(f(0))", "1:28: " + stack},
+	}
+	for _, tt := range tests {
+		c, err := Compile(tt.src)
+		if err != nil {
+			t.Fatalf("%s: %v", tt.src, err)
+		}
+		if out, err := c.Run(); out != "1\n" || err == nil || err.Error() != tt.want {
+			t.Errorf("%s: got %q, %v; want %s", tt.src, out, err, tt.want)
+		}
 	}
 }
 

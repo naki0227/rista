@@ -6,18 +6,11 @@ import (
 	"github.com/naki0227/rista/internal/ast"
 )
 
-// print writes one line: the value, or an array's elements separated by
-// spaces.
-//
-//go:noinline
-func (m *machine) print(pos ast.Pos, t ast.Type, v value) error {
-	return m.output(pos, t, v, true)
-}
-
-// output writes v as print does, with a line feed if newline is set (write
-// leaves it out, ADR 0010). It stops at the output limit without building a
-// longer line.
-func (m *machine) output(pos ast.Pos, t ast.Type, v value, newline bool) error {
+// output writes v as print does: the value, or an array's elements
+// separated by spaces, and a line feed if newline is set (write leaves it
+// out, ADR 0010). It stops at the output limit without building a longer
+// line and returns the diagnostic, or "".
+func (m *machine) output(t ast.Type, v value, newline bool) string {
 	n, elem := 1, t
 	if t.IsArray() {
 		n, elem = v.a.len(), t.Elem()
@@ -30,20 +23,20 @@ func (m *machine) output(pos ast.Pos, t ast.Type, v value, newline bool) error {
 				text = " " + text
 			}
 		}
-		if err := m.write(pos, text); err != nil {
-			return err
+		if msg := m.write(text); msg != "" {
+			return msg
 		}
 	}
 	if !newline {
-		return nil
+		return ""
 	}
-	return m.write(pos, "\n")
+	return m.write("\n")
 }
 
-func (m *machine) write(pos ast.Pos, text string) error {
+func (m *machine) write(text string) string {
 	if m.out.Len()+len(text) > m.limits.Output {
-		return &RuntimeError{Pos: pos, Msg: "output limit exceeded (more than " + strconv.Itoa(m.limits.Output) + " bytes)"}
+		return "output limit exceeded (more than " + strconv.Itoa(m.limits.Output) + " bytes)"
 	}
 	m.out.WriteString(text)
-	return nil
+	return ""
 }

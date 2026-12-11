@@ -1,0 +1,121 @@
+package interp
+
+import (
+	"math"
+	"unicode/utf8"
+
+	"github.com/naki0227/rista/internal/arrays"
+	"github.com/naki0227/rista/internal/ast"
+	"github.com/naki0227/rista/internal/floats"
+	"github.com/naki0227/rista/internal/intops"
+)
+
+// builtin runs the instructions that run leaves out: making arrays,
+// output and the predeclared functions (ADR 0006 to ADR 0010). Their
+// arguments are the top values of the stack, the first one lowest. It
+// returns the diagnostic of a failure, or "".
+func (m *machine) builtin(in instr) string {
+	s, sp := m.stack, m.sp
+	switch in.op {
+	case opArray:
+		s[sp] = value{a: newArray(ast.Type(in.a))}
+		m.sp = sp + 1
+	case opAppend:
+		s[sp-2].a.push(s[sp-1])
+		m.sp = sp - 1
+	case opAlloc:
+		return m.alloc(int(in.a))
+	case opEmptyArray:
+		s[sp] = value{a: newArray(ast.Type(in.a))}
+		m.sp = sp + 1
+		return m.alloc(0)
+	case opPrint, opWrite:
+		m.sp = sp - 1
+		return m.output(ast.Type(in.a), s[sp-1], in.op == opPrint)
+	case opLen:
+		s[sp-1] = value{i: int64(s[sp-1].a.len())}
+	case opLenString:
+		s[sp-1] = value{i: int64(utf8.RuneCountInString(s[sp-1].s))}
+	case opPush:
+		m.sp = sp - 2
+		if msg := m.alloc(1 - arrayCost); msg != "" { // one more element, no new array
+			return msg
+		}
+		s[sp-2].a.push(s[sp-1])
+	case opPopArray:
+		a := s[sp-1].a
+		n := a.len()
+		if n == 0 {
+			return arrays.PopEmptyMessage
+		}
+		s[sp-1] = a.get(n - 1)
+		a.truncate()
+	case opCopy:
+		c, msg := m.deepCopy(s[sp-1].a)
+		s[sp-1] = value{a: c}
+		return msg
+	case opFill:
+		m.sp = sp - 1
+		a, msg := m.fill(s[sp-2].i, s[sp-1], ast.Type(in.a))
+		s[sp-2] = value{a: a}
+		return msg
+	case opReadInt:
+		n, msg := m.in.readInt()
+		s[sp] = value{i: n}
+		m.sp = sp + 1
+		return msg
+	case opReadString:
+		w, msg := m.in.word("readString")
+		s[sp] = value{s: w}
+		m.sp = sp + 1
+		return msg
+	case opReadLine:
+		l, msg := m.in.readLine()
+		s[sp] = value{s: l}
+		m.sp = sp + 1
+		return msg
+	case opReadFloat:
+		w, msg := m.in.word("readFloat")
+		if msg != "" {
+			return msg
+		}
+		x, msg := floats.Parse(w)
+		s[sp] = fval(x)
+		m.sp = sp + 1
+		return msg
+	case opToFloat:
+		s[sp-1] = fval(float64(s[sp-1].i))
+	case opToInt:
+		n, ok := floats.ToInt(s[sp-1].float())
+		if !ok {
+			return floats.IntRangeMessage
+		}
+		s[sp-1] = value{i: n}
+	case opSqrt:
+		x := s[sp-1].float()
+		if x < 0 {
+			return floats.SqrtMessage
+		}
+		s[sp-1] = fval(math.Sqrt(x))
+	case opMin, opMax:
+		// A Float is stored so that its int64 orders it (float.go).
+		m.sp = sp - 1
+		if (s[sp-2].i <= s[sp-1].i) != (in.op == opMin) {
+			s[sp-2] = s[sp-1]
+		}
+	case opAbs:
+		v, ok := intops.Abs(s[sp-1].i)
+		if !ok {
+			return intops.OverflowMessage
+		}
+		s[sp-1] = value{i: v}
+	case opAbsFloat:
+		s[sp-1] = fval(math.Abs(s[sp-1].float()))
+	case opSort:
+		m.sp = sp - 1
+		return m.sort(s[sp-1].a)
+	default:
+		panic("interp: unknown instruction")
+	}
+	return ""
+}

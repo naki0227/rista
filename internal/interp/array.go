@@ -93,39 +93,30 @@ func (a *array) truncate() {
 // the size of 8 Ints, even when it is empty (ADR 0008).
 const arrayCost = 8
 
-// alloc counts a new array of n elements against the run's budget.
-func (m *machine) alloc(pos ast.Pos, n int) error {
+// alloc counts a new array of n elements against the run's budget and
+// returns the diagnostic when the budget is spent, or "".
+func (m *machine) alloc(n int) string {
 	m.elements += n + arrayCost
 	if m.elements > m.limits.Elements {
-		return &RuntimeError{Pos: pos, Msg: "array limit exceeded (more than " + strconv.Itoa(m.limits.Elements) + " elements made in one run)"}
+		return "array limit exceeded (more than " + strconv.Itoa(m.limits.Elements) + " elements made in one run)"
 	}
-	return nil
-}
-
-// grow counts one element pushed onto an array.
-func (m *machine) grow(pos ast.Pos) error { return m.alloc(pos, 1-arrayCost) }
-
-// emptyArray is the zero value of an array type: a new array each time.
-//
-//go:noinline
-func (m *machine) emptyArray(pos ast.Pos, elem ast.Type) (value, error) {
-	return value{a: newArray(elem)}, m.alloc(pos, 0)
+	return ""
 }
 
 // deepCopy copies a and every array inside it.
-func (m *machine) deepCopy(pos ast.Pos, a *array) (*array, error) {
+func (m *machine) deepCopy(a *array) (*array, string) {
 	n := a.len()
-	if err := m.alloc(pos, n); err != nil {
-		return nil, err
+	if msg := m.alloc(n); msg != "" {
+		return nil, msg
 	}
 	c := &array{elem: a.elem}
 	switch {
 	case a.elem.IsArray():
 		c.arrs = make([]*array, n)
 		for i, x := range a.arrs {
-			y, err := m.deepCopy(pos, x)
-			if err != nil {
-				return nil, err
+			y, msg := m.deepCopy(x)
+			if msg != "" {
+				return nil, msg
 			}
 			c.arrs[i] = y
 		}
@@ -136,29 +127,29 @@ func (m *machine) deepCopy(pos ast.Pos, a *array) (*array, error) {
 	default:
 		c.ints = append([]int64(nil), a.ints...)
 	}
-	return c, nil
+	return c, ""
 }
 
 // fill makes an array of n copies of v; an array v is copied deeply for
 // every element, so fill(h ᛫ fill(w ᛫ 0)) makes h separate rows.
-func (m *machine) fill(pos ast.Pos, n int64, v value, elem ast.Type) (value, error) {
+func (m *machine) fill(n int64, v value, elem ast.Type) (*array, string) {
 	if n < 0 {
-		return value{}, &RuntimeError{Pos: pos, Msg: arrays.FillMessage(n)}
+		return nil, arrays.FillMessage(n)
 	}
 	if n > int64(m.limits.Elements) {
-		return value{}, m.alloc(pos, m.limits.Elements+1)
+		return nil, m.alloc(m.limits.Elements + 1)
 	}
-	if err := m.alloc(pos, int(n)); err != nil {
-		return value{}, err
+	if msg := m.alloc(int(n)); msg != "" {
+		return nil, msg
 	}
 	a := &array{elem: elem}
 	switch {
 	case elem.IsArray():
 		a.arrs = make([]*array, n)
 		for i := range a.arrs {
-			c, err := m.deepCopy(pos, v.a)
-			if err != nil {
-				return value{}, err
+			c, msg := m.deepCopy(v.a)
+			if msg != "" {
+				return nil, msg
 			}
 			a.arrs[i] = c
 		}
@@ -178,17 +169,10 @@ func (m *machine) fill(pos ast.Pos, n int64, v value, elem ast.Type) (value, err
 			a.ints[i] = v.i
 		}
 	}
-	return value{a: a}, nil
+	return a, ""
 }
 
-// index checks i against the length of a.
-func index(pos ast.Pos, a *array, i int64) (int, error) {
-	if n := a.len(); i < 0 || i >= int64(n) {
-		return 0, &RuntimeError{Pos: pos, Msg: arrays.IndexMessage(i, n)}
-	}
-	return int(i), nil
-}
-
+// scalar returns the printed form of a value that is not an array.
 func scalar(t ast.Type, v value) string {
 	switch t {
 	case ast.Bool:
@@ -199,62 +183,4 @@ func scalar(t ast.Type, v value) string {
 		return floats.Format(v.float())
 	}
 	return strconv.FormatInt(v.i, 10)
-}
-
-// index reads x[i]. It is kept out of eval so that eval's stack frame, on
-// the path of every recursion, stays small (TinyGo's stack is fixed).
-//
-//go:noinline
-func (m *machine) index(e *ast.Index) (value, error) {
-	x, err := m.expr(e.X)
-	if err != nil {
-		return value{}, err
-	}
-	i, err := m.expr(e.Index)
-	if err != nil {
-		return value{}, err
-	}
-	k, err := index(e.Pos, x.a, i.i)
-	if err != nil {
-		return value{}, err
-	}
-	return x.a.get(k), nil
-}
-
-//go:noinline
-func (m *machine) arrayLit(e *ast.ArrayLit) (value, error) {
-	a := newArray(m.info.Types[e].Elem())
-	for _, x := range e.Elems {
-		v, err := m.expr(x)
-		if err != nil {
-			return value{}, err
-		}
-		a.push(v)
-	}
-	return value{a: a}, m.alloc(e.Pos, len(e.Elems))
-}
-
-// setIndex runs `a[i]... = v`: the array and the index are evaluated, then
-// the value, and the index is checked when the element is stored.
-//
-//go:noinline
-func (m *machine) setIndex(s *ast.SetIndex) error {
-	x, err := m.expr(s.Target.X)
-	if err != nil {
-		return err
-	}
-	i, err := m.expr(s.Target.Index)
-	if err != nil {
-		return err
-	}
-	v, err := m.expr(s.Value)
-	if err != nil {
-		return err
-	}
-	k, err := index(s.Target.Pos, x.a, i.i)
-	if err != nil {
-		return err
-	}
-	x.a.set(k, v)
-	return nil
 }

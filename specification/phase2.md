@@ -140,11 +140,11 @@ Go インタプリタ（WASM 版・CLI の `run`）は、ページや端末が�
 | `FOR` の反復回数（実行全体の合計） | 1,000,000 | `iteration limit exceeded (more than 1000000 FOR iterations)`（`FOR` の位置） |
 | 関数の呼び出し回数（実行全体の合計。自分で定義した関数の呼び出しと、`sort`。`sort` は要素16個ごとに1回、文字列の配列ではさらに、比較で読みうる 2,048 バイトごとに1回と数える） | 1,000,000 | `call limit exceeded (more than 1000000 function calls; a sort counts as several calls)`（呼び出しの位置） |
 | 標準出力 | 1 MiB | `output limit exceeded (more than 1048576 bytes)`（`print` の位置） |
-| 評価中のブロック・式の入れ子（関数呼び出しをまたいで合計） | 1,200 | `evaluation depth limit exceeded (more than 1200 nested blocks and expressions; recursion too deep)` |
+| スタックの上の値（実行中の呼び出しが持つ引数・変数・計算途中の値と、呼び出し1つにつき1個の合計） | 1,000,000 | `stack limit exceeded (the calls in progress hold more than 1000000 values; recursion too deep)`（入りきらなかった呼び出しの位置） |
 | 作る配列の要素（実行全体の合計。`fill`・`push`・`copy`・リテラル・`VAR`。配列を1つ作るごとに、要素とは別に8と数える） | 16,777,216 | `array limit exceeded (more than 16777216 elements made in one run)` |
 | `+` が作る文字列（実行全体の合計、UTF-8 のバイト数） | 16 MiB | `string limit exceeded (strings made by + total more than 16777216 bytes in one run)`（`+` の位置） |
 
-評価の深さの上限は再帰の深さの上限でもある。`fact(n)` のような単純な再帰でおよそ400段まで（1段で3つ数える）。TinyGo 版は、Node 24（V8 の Liftoff）で、入れ子の呼び出しを重ねる再帰が約1900段、単純な再帰が約2500段で、V8 のネイティブスタックがあふれた（配列の追加後の実測。追加前は約3000段）。そのため上限を1500から1200に下げ、約1.6倍の余裕を残した（[作業報告](../docs/work-logs/2026-12-07-arrays.md)）。Float の追加後は、入れ子の呼び出しで約1,790段（余裕約1.5倍）、単純な再帰で約2,390段（約2.0倍）だった（[作業報告](../docs/work-logs/2026-12-07-float.md)）。
+スタックの上限は再帰の深さの上限でもある。深さは、呼び出し1つがスタックに置く値の数で決まる。実測では、引数1個の関数が自分を呼ぶだけ（`RETURN f(n - 1)`）なら 499,997 段、`RETURN n + f(n - 1)` の形で 333,331 段、引数4個・変数3個の深さ優先探索で 111,110 段まで動く。終わらない再帰は、呼び出し回数の上限より先に必ずこの上限で止まる。インタプリタは、実行中の呼び出しを自前のスタックに置き、TinyGo やブラウザのスタックを使わない。そのため、再帰の形（引数の中の呼び出し、ブロックや `FOR` の中の呼び出し）によって深さが変わることはない。値は使うメモリで決めた（上限まで使うと 24 MB）。経緯と実測は [ADR 0011](../docs/adr/0011-stack-machine.md) にある。2026-12-07 より前は「評価中のブロック・式の入れ子 1,200」が上限で、単純な再帰で約 400 段までだった。
 
 生成 C++ にはこの上限がない。上限に達するプログラムでは、Go と C++ の結果が一致しない（差分テストは停止するプログラムだけを生成する）。値は試作の値で、`specification/runtime.md` の資源制限の設計時に見直す。
 

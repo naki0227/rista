@@ -7,7 +7,9 @@ import "github.com/naki0227/rista/internal/ast"
 // text parser enforces it while parsing (and also counts parentheses), but
 // other front ends such as the magic circle build trees from many pieces,
 // so Check measures every tree before the recursive passes run. This keeps
-// the checker, interpreter and C++ generator within the TinyGo stack.
+// the checker, the compiler of package interp and the C++ generator within
+// the stack of the TinyGo build (a running program does not recurse there:
+// docs/adr/0011-stack-machine.md).
 const MaxDepth = 200
 
 const tooDeep = "nesting is too deep (more than 200 levels of blocks, parentheses or operators)"
