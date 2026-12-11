@@ -45,6 +45,12 @@ func debugPrograms(t *testing.T) []struct{ name, src, input string } {
 		{"readInt without input", "print(1)᛬ print(readInt())"},
 		{"overflow in a call", "FUNC f(n Int) Int { RETURN n * n }᛬ x := 3᛬ FOR { x = f(x)᛬ print(x) }"},
 		{"no statements", "FUNC f() {}"},
+		// Calls of one function at the same depth (ADR 0018, Q2): from two
+		// places, from the condition of a FOR with an empty body, the same
+		// call each time, and one as the argument of the next.
+		{"siblings", "FUNC g(n Int) Int {\nRETURN n\n}\nFUNC f() Int {\nRETURN g(1) + g(2)\n}\nx := f()᛬\nprint(x)"},
+		{"calls in an empty FOR", "FUNC g(a []Int) Int {\nRETURN pop(a)\n}\nFUNC f() Int {\na := [0᛫ 1᛫ 2]᛬\nFOR g(a) > 0 { }\nRETURN len(a)\n}\nprint(f())"},
+		{"a call in a call", "FUNC g(n Int) Int {\nm := n + 1᛬\nRETURN m\n}\nFUNC f() Int {\nRETURN g(g(1))\n}\nprint(f())"},
 	} {
 		ps = append(ps, struct{ name, src, input string }{p[0], p[1], ""})
 	}

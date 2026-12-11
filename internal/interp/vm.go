@@ -123,6 +123,9 @@ func (m *machine) run() error {
 			}
 			stack[callee-1].i = int64(pc)<<32 | int64(base)
 			pc, base, sp = int(f.entry), callee, callee+int(f.locals)
+			if debugBuild {
+				m.callIDs.enter()
+			}
 		case opReturn, opReturnValue:
 			// The frame is cleared so that it keeps nothing alive.
 			var v value
@@ -137,6 +140,9 @@ func (m *machine) run() error {
 				sp++
 			}
 			pc, base = int(caller>>32), int(int32(caller))
+			if debugBuild {
+				m.callIDs.leave()
+			}
 		case opNoReturn:
 			panic("interp: a function ended without RETURN")
 

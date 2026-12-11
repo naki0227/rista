@@ -51,7 +51,7 @@ async function instantiate(module) {
 
 // debugger makes the page's one debugging session (ADR 0018, 決定 3) for the WASM at wasmURL.
 // Every method returns the last state of ristaDebugStep: {steps, output, done, error?, pos?, depth?,
-// frames?, linear?, reached?}, or {error} when a session could not start. reached is there after a
+// call?, frames?, linear?, reached?}, or {error} when a session could not start. reached is there after a
 // step over or out: false when it ran out of statements before it got there (ADR 0018, 段階 4).
 export function createDebugger(wasmURL) {
   let module = null; // the compiled WASM, kept between sessions

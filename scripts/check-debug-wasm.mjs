@@ -8,7 +8,8 @@ import { fileURLToPath } from "node:url";
 // process of its own (the TinyGo and the Go shims both set globalThis.Go): its page build must not have
 // ristaDebug*, and its debug build (rista-debug.wasm) steps the programs below one statement at a time,
 // in chunks of 7, and must end with the output and error of ristaEvaluate; its step over and step out
-// (段階 4) must pause exactly at the single steps whose depth is low enough. The parent compares the
+// (段階 4) must pause exactly at the single steps in the call they started in or one of its callers
+// (the calls told apart by their numbers, call in the state). The parent compares the
 // states of every step between the two builds, with the keys of every object sorted (Go maps have no
 // order), and prints the sizes and the times of one step and of 10,000 steps.
 //
@@ -53,6 +54,7 @@ async function child(dir) {
   metrics.debugBytes = await instantiate(new URL("rista-debug.wasm", base));
   for (const name of debugNames) assert.equal(typeof globalThis[name], "function", `${dir}/rista-debug.wasm registers ${name}`);
 
+  const siblings = "FUNC g(n Int) Int {\nRETURN n\n}\nFUNC f() Int {\nRETURN g(1) + g(2)\n}\nx := f()" + sep + "\nprint(x)";
   const linear = {
     basic: [examples.basic, ""],
     control: [examples.control, ""],
@@ -62,8 +64,14 @@ async function child(dir) {
     // An error in the middle of a loop, and readInt with no input left.
     index: [`VAR a []Int${sep} push(a᛫ 1)${sep} VAR i Int${sep} FOR i < 3 { print(a[i])${sep} i = i + 1 }`, ""],
     noInput: [`x := readInt()${sep} print(x)`, ""],
+    // Two calls of g at the same depth: a step over in g(1) does not pause in g(2) (ADR 0018, Q2).
+    siblings: [siblings, ""],
   };
   const circles = { sampleCircle, sampleNested };
+  call("ristaDebugStart", siblings, "");
+  const inG1 = call("ristaDebugStep", 2); // into f, then into g(1)
+  const past = call("ristaDebugStepOver");
+  assert.deepEqual([inG1.depth, past.reached, past.depth, past.pos?.line], [2, true, 0, 8], "step over g(1) goes past g(2)");
   const traces = {};
   const limit = 5000;
   const walk = (name, start, want, chunk) => {
@@ -99,22 +107,32 @@ async function child(dir) {
 }
 
 // checkOver steps over (or out) from every pause in turn, with room and one statement at a time, and
-// checks that it pauses at the next single step whose depth is at most (less than) the depth before.
+// checks that it pauses at the next single step in the call before or one of its callers (in one of
+// its callers). Between two pauses only the innermost call can be new, so the numbers of the calls in
+// progress at each single step follow from the depth and the number of the innermost (chains).
 function checkOver(name, src, input, singles, out) {
   const fn = out ? "ristaDebugStepOut" : "ristaDebugStepOver";
-  const key = (s) => JSON.stringify([s.steps, s.done, s.pos, s.depth, s.output, s.error]);
+  const key = (s) => JSON.stringify([s.steps, s.done, s.pos, s.depth, s.call, s.output, s.error]);
+  const chains = [];
+  for (const s of singles) {
+    const before = chains.at(-1) ?? [];
+    chains.push(s.done || s.depth === 0 ? [] : [...before.slice(0, s.depth - 1), s.call]);
+  }
+  // inGoal: the pause with the calls now is in one of the first d calls of from.
+  const inGoal = (now, from, d) => d >= 0 && now.length <= d && (now.length === 0 || now.at(-1) === from[now.length - 1]);
   const states = [call("ristaDebugStart", src, input)];
   let at = 0;
   while (!states.at(-1).done) {
     let next = at + 1;
-    while (!singles[next].done && (singles[next].depth > singles[at].depth || (out && singles[next].depth === singles[at].depth))) next++;
+    const d = singles[at].depth - (out ? 1 : 0);
+    while (!singles[next].done && !inGoal(chains[next], chains[at], d)) next++;
     const got = call(fn, 1_000_000);
     assert.equal(got.reached, true, `${name}: ${fn} reached`);
     assert.equal(key(got), key(singles[next]), `${name}: ${fn} from step ${singles[at].steps}`);
     states.push(got);
     at = next;
   }
-  // In parts of one statement: the calls that run out keep going to the same depth.
+  // In parts of one statement: the calls that run out keep going to the same calls.
   call("ristaDebugStart", src, input);
   for (const want of states.slice(1)) {
     let got;

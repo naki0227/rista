@@ -257,6 +257,11 @@ func (c *compiler) stmt(s ast.Stmt) {
 
 // loop compiles a FOR: the condition, the count of the iteration (the
 // iteration limit is reported at the FOR), the body and the jump back.
+// The jump back and CONTINUE go to l.start, which in the code of the step
+// debugger is the FOR's opStmt: every jump back in a function pauses
+// before the condition is evaluated again, so no call is made twice from
+// the same place without a pause between (debug_over_test.go,
+// singlePauses, checks the numbers of the calls against this).
 func (c *compiler) loop(s *ast.For) {
 	l := &loop{start: c.here()}
 	at := -1

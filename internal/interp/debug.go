@@ -117,15 +117,23 @@ func (s *Session) Frames(width, most int) []Frame {
 	return frames
 }
 
+// Call is the number of the innermost call in progress: 0 at the top
+// level and when the run has ended; otherwise a number that no other call
+// of the run has (callIDs, debug_on.go).
+func (s *Session) Call() uint64 {
+	if ids := s.m.callIDs.ids; !s.done && len(ids) > 0 {
+		return ids[len(ids)-1]
+	}
+	return 0
+}
+
 // Depth is the number of calls in progress, 0 at the top level and when
 // the run has ended.
 func (s *Session) Depth() int {
 	if s.done {
 		return 0
 	}
-	n := -1
-	s.walk(func(int32, int, int, ast.Pos) { n++ })
-	return n
+	return len(s.m.callIDs.ids) // the frames that walk visits, but the top level (TestDebugStepOverFilters)
 }
 
 // walk calls visit for each frame of the paused run, innermost first, the
