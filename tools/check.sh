@@ -11,9 +11,20 @@ fi
 go vet ./...
 go test ./...
 go build ./...
+# The core of the step debugger (ADR 0018) is built only with the tag ristadebug.
+# A run that never pauses again hangs inside one Step, so these tests have a deadline of their own.
+go vet -tags ristadebug ./...
+go test -timeout 5m -tags ristadebug ./internal/...
+CGO_ENABLED=1 go test -timeout 5m -race -tags ristadebug ./internal/interp/...
 GOOS=js GOARCH=wasm go vet ./...
-# The pacer of the TinyGo build (ADR 0014) is tested in the runtime that it is for.
+GOOS=js GOARCH=wasm go vet -tags ristadebug ./...
+# The pacer of the TinyGo build (ADR 0014) is tested in the runtime that it is for; so are the
+# sessions of the step debugger, which restart its count at every Step (ADR 0018). The tests that
+# read the examples cannot run there: the WASM has no files.
 tinygo test -target wasm -opt z -stack-size 2MB ./internal/pace
+tinygo test -target wasm -opt z -stack-size 2MB -tags ristadebug \
+    -run 'TestDebugPausesDoNotPace|TestDebugStepAfterDone|TestDebugFramesDepth|TestDebugScopes|TestDebugStackInvariant|TestDebugLimitsMidStep|TestDebugRestartDeterminism|TestDebugTraceGolden|TestShow' \
+    ./internal/interp
 
 sh -n scripts/build-wasm.sh
 sh -n scripts/check-cpp.sh
@@ -36,6 +47,10 @@ node --check scripts/check-circle-invariance.mjs
 sh scripts/build-wasm.sh
 sh scripts/build-wasm.sh go
 node scripts/check-wasm.mjs
+# The size of the main TinyGo WASM is reported, not checked: the owner has not set a budget (ADR 0018,
+# questions 1 and 8), and a fixed number would fail every PR when Go (GO_VERSION floats over patch
+# releases) or another merged change moves it. Work logs record the size before and after a change.
+echo "dist/rista.wasm: $(wc -c < dist/rista.wasm) bytes (TinyGo $(tinygo version | cut -d' ' -f3), $(go env GOVERSION))"
 node scripts/check-dictionary.mjs dist dist-go
 # Moving, scaling and turning a drawn circle keeps its meaning; the page geometry agrees with Go (ADR 0017).
 node scripts/check-circle-invariance.mjs dist dist-go
