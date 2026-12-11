@@ -5,6 +5,7 @@
 #include <limits>
 #include <charconv>
 #include <cmath>
+#include <compare>
 #include <initializer_list>
 #include <memory>
 #include <string>
@@ -205,7 +206,7 @@ struct r_Edge {
     std::int64_t m_from{};
     std::int64_t m_to{};
     double m_w{};
-    bool operator==(const r_Edge&) const = default;
+    auto operator<=>(const r_Edge&) const = default;
 };
 
 bool f_heavier(const r_Edge& v_a, const r_Edge& v_b);

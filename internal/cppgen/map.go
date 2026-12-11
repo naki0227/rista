@@ -38,6 +38,16 @@ const mapFloatMissing = `[[maybe_unused]] std::string rista_map_missing(double k
 
 `
 
+// mapRecordMissing is the diagnostic of a record key, emitted when the
+// program has records. A key that is an Int, a Float or a String matches
+// one of the other overloads exactly, which C++ prefers to a template.
+const mapRecordMissing = `template <class K>
+std::string rista_map_missing(const K&) {
+    return "` + arrays.MapKeyHidden + `";
+}
+
+`
+
 // mapHelper is emitted after the helpers of arrays and sets, whose
 // rista_array, rista_array_error and rista_deep it uses.
 const mapHelper = `[[maybe_unused]] std::string rista_map_missing(std::int64_t k) {

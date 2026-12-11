@@ -29,7 +29,7 @@ func TestStringErrors(t *testing.T) {
 		{"print(᚛a᚜ ᚛b᚜)", `1:11: unexpected string literal, expected ")"`},
 		{"print(᚛a᚜ + 1)", "1:11: operator + needs two Int, two Float or two String operands, got String and Int"},
 		{"print(1 + ᚛a᚜)", "1:9: operator + needs two Int, two Float or two String operands, got Int and String"},
-		{"print(᚛a᚜ < 1)", "1:11: operator < needs two Int, two Float or two String operands, got String and Int"},
+		{"print(᚛a᚜ < 1)", "1:11: operator < needs two Int, two Float, two String or two values of one STRUCT, got String and Int"},
 		{"print(᚛a᚜ * 2)", "1:11: operator * needs two Int or two Float operands, got String and Int"},
 		{"print(-᚛a᚜)", "1:7: operator - needs an Int or Float operand, got String"},
 		{"print(!᚛a᚜)", "1:7: operator ! needs a Bool operand, got String"},

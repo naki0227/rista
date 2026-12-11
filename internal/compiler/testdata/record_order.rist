@@ -1,0 +1,13 @@
+STRUCT E { cost Int᛬ to Int᛬ name String }
+VAR h Heap[E]᛬
+push(h᛫ E(5᛫ 1᛫ ᚛b᚜))᛬ push(h᛫ E(2᛫ 9᛫ ᚛z᚜))᛬ push(h᛫ E(5᛫ 1᛫ ᚛a᚜))᛬ push(h᛫ E(1᛫ 3᛫ ᚛q᚜))᛬
+FOR len(h) > 0 { e := pop(h)᛬ print(toString(e.cost) + ᚛ ᚜ + e.name) }
+a := [E(3᛫ 0᛫ ᚛x᚜)᛫ E(1᛫ 0᛫ ᚛y᚜)᛫ E(3᛫ 0᛫ ᚛a᚜)]᛬ sort(a)᛬
+print(a[0].name + a[1].name + a[2].name)᛬
+print(E(1᛫ 2᛫ ᚛a᚜) < E(1᛫ 2᛫ ᚛b᚜))᛬ print(E(2᛫ 0᛫ ᚛a᚜) <= E(1᛫ 9᛫ ᚛b᚜))᛬
+VAR s Set[E]᛬ add(s᛫ E(1᛫ 1᛫ ᚛a᚜))᛬ add(s᛫ E(1᛫ 1᛫ ᚛a᚜))᛬ add(s᛫ E(0᛫ 1᛫ ᚛a᚜))᛬
+print(len(s))᛬ print(first(s).cost)᛬ print(has(s᛫ E(1᛫ 1᛫ ᚛a᚜)))᛬
+delete(s᛫ E(0᛫ 1᛫ ᚛a᚜))᛬ print(first(s).cost)᛬
+VAR m Map[E]Int᛬ m[E(1᛫ 1᛫ ᚛a᚜)] = 4᛬ m[E(1᛫ 1᛫ ᚛a᚜)] = m[E(1᛫ 1᛫ ᚛a᚜)] + 1᛬ print(m[E(1᛫ 1᛫ ᚛a᚜)])᛬ print(len(m))᛬
+ks := keys(s)᛬ print(len(ks))᛬ c := copy(s)᛬ print(len(c))᛬
+print(atLeast(s᛫ E(0᛫ 0᛫ ᚛᚜)᛫ E(9᛫ 9᛫ ᚛none᚜)).name)

@@ -11,8 +11,9 @@ import (
 // by the whole definition (the name and every field's name and type), so
 // the same STRUCT in two programs, or in two runs of one page, is one
 // entry, and a Type stays an integer that == compares. A record type in
-// the value of a map must stay below 1<<23 (map.go), which bounds the
-// table to MaxRecords definitions.
+// the value of a map must stay below 1<<23 (map.go), and so must a heap or
+// a set of records (keyed.go), which bounds the table to MaxRecords
+// definitions.
 //
 // A field is a scalar (Int, Bool, String, Float) or a record: a record is
 // "plain data" and holds no array, heap, set or map, so copying it never
@@ -21,7 +22,7 @@ import (
 const recordHead = 14
 
 // MaxRecords is the number of record definitions the table can hold.
-const MaxRecords = 1<<(23-mapShift) - 1
+const MaxRecords = 1<<(23-kindShift) - 1
 
 // Field is a field of a record.
 type Field struct {
@@ -35,12 +36,19 @@ type Record struct {
 	Fields []Field
 	Ints   int // its Int, Bool and Float leaves, nested records included
 	Strs   int // its String leaves
+	// Leaves has a byte for every leaf in the order of the fields, a
+	// field that is a record flattened in place: 's' for a String and
+	// 'i' for the others. Records are ordered by their leaves in this
+	// order (ADR 0015, stage 3).
+	Leaves string
 }
 
 var records struct {
 	lock  recordLock // record_lock.go
 	byKey map[string]Type
 	list  []*Record // list[n-1] is record n
+	maps  map[[2]Type]Type
+	pairs [][2]Type // pairs[n-1] is the key and value of keyed map n (keyed.go)
 }
 
 // RecordOf returns the type of the record with this name and these fields,
@@ -60,10 +68,13 @@ func RecordOf(name string, fields []Field) Type {
 			x := f.Type.Record()
 			r.Ints += x.Ints
 			r.Strs += x.Strs
+			r.Leaves += x.Leaves
 		case f.Type == String:
 			r.Strs++
+			r.Leaves += "s"
 		default:
 			r.Ints++
+			r.Leaves += "i"
 		}
 	}
 	records.lock.lock()

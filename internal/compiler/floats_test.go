@@ -20,7 +20,7 @@ func TestFloatErrors(t *testing.T) {
 		{"print(1.0 + 1)", "1:11: operator + needs two Int, two Float or two String operands, got Float and Int"},
 		{"print(1 * 2.0)", "1:9: operator * needs two Int or two Float operands, got Int and Float"},
 		{"print(5.0 % 2.0)", "1:11: operator % needs Int operands, got Float and Float"},
-		{"print(1.0 < 2)", "1:11: operator < needs two Int, two Float or two String operands, got Float and Int"},
+		{"print(1.0 < 2)", "1:11: operator < needs two Int, two Float, two String or two values of one STRUCT, got Float and Int"},
 		{"print(1.0 == 1)", "1:11: operator == needs operands of the same type, got Float and Int"},
 		{"print(-᚛a᚜)", "1:7: operator - needs an Int or Float operand, got String"},
 		{"VAR x Float = 1", "1:15: cannot initialize x (Float) with a Int value"},

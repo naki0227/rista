@@ -100,3 +100,19 @@ ps=[P{x: 3 s: ᚛a᚜} P{x: 0 s: ᚛᚜}]`
 		t.Errorf("cut: got\n%s", got)
 	}
 }
+
+// TestShowOrderedRecords: heaps, sets and maps of records (ADR 0015,
+// stage 3) show their records like an array does.
+func TestShowOrderedRecords(t *testing.T) {
+	src := `STRUCT P { x Int᛬ s String }᛬
+VAR h Heap[P]᛬ push(h᛫ P(2᛫ ᚛b᚜))᛬ push(h᛫ P(1᛫ ᚛a᚜))᛬
+VAR q Set[P]᛬ add(q᛫ P(2᛫ ᚛b᚜))᛬ add(q᛫ P(1᛫ ᚛a᚜))᛬
+VAR m Map[P]Int᛬ m[P(1᛫ ᚛a᚜)] = 7᛬
+print(0)`
+	got := lastVars(t, src, 200)
+	for _, want := range []string{"P{x: 1 s: ᚛a᚜}", "P{x: 2 s: ᚛b᚜}", "7"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("got\n%s\nwant it to contain %s", got, want)
+		}
+	}
+}

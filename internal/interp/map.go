@@ -83,10 +83,10 @@ func (m *machine) mapOp(in instr, read *int) string {
 // missingKey is the diagnostic for m[k] of a key k of type t that is not
 // in the map.
 func missingKey(t ast.Type, k value) string {
-	switch t {
-	case ast.String:
+	switch {
+	case t == ast.String || t.IsRecord():
 		return arrays.MapKeyHidden
-	case ast.Float:
+	case t == ast.Float:
 		return arrays.MapFloatKeyMessage(k.float())
 	}
 	return arrays.MapKeyMessage(k.i)

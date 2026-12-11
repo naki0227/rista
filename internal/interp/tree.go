@@ -49,6 +49,9 @@ func newSet(k ast.Type) *array { return &array{elem: k, tree: &tree{root: nilSlo
 // cmp compares k with the key of slot n: negative if k comes first, zero if
 // they are equal.
 func (a *array) cmp(k value, n int32, read *int) int {
+	if stored(a.elem) { // records (record_order.go)
+		return compareRecord(k.a, a.arrs[n], read)
+	}
 	if a.elem == ast.String {
 		x, y := k.s.get(), a.strs[n].get()
 		*read += min(len(x), len(y))
@@ -128,11 +131,7 @@ func (a *array) slot(k value) int32 {
 	t.free = t.links[2*n]
 	t.last = n
 	t.links[2*n], t.links[2*n+1], t.height[n] = nilSlot, nilSlot, 1
-	if a.elem == ast.String {
-		a.strs[n] = k.s
-	} else {
-		a.ints[n] = k.i
-	}
+	a.set(int(n), k)
 	return n
 }
 
@@ -140,8 +139,8 @@ func (a *array) slot(k value) int32 {
 func (a *array) release(n int32) {
 	t := a.tree
 	t.count--
-	if a.elem == ast.String {
-		a.strs[n] = nil // let the collector free the String
+	if a.elem == ast.String || stored(a.elem) {
+		a.set(int(n), value{}) // let the collector free the String or record
 	}
 	if v := t.vals; v != nil && (v.elem == ast.String || stored(v.elem)) {
 		v.set(int(n), value{}) // and the value

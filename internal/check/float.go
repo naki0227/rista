@@ -67,8 +67,9 @@ func arith(e *ast.Binary, x, y ast.Type) (ast.Type, error) {
 	}
 	switch e.Op {
 	case "<", ">", "<=", ">=":
-		if x != y || !numeric(x) && x != ast.String {
-			return ast.Invalid, errorf(e.Pos, "operator %s needs two Int, two Float or two String operands, got %s and %s", e.Op, x.String(), y.String())
+		// Records compare by their fields in order (ADR 0015, stage 3).
+		if x != y || !ast.Ordered(x) {
+			return ast.Invalid, errorf(e.Pos, "operator %s needs two Int, two Float, two String or two values of one STRUCT, got %s and %s", e.Op, x.String(), y.String())
 		}
 		return ast.Bool, nil
 	}

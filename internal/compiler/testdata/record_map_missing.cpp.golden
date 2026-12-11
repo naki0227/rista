@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <limits>
+#include <compare>
 #include <map>
 #include <initializer_list>
 #include <memory>
@@ -169,6 +170,11 @@ template <class T>
     std::cout << '\n';
 }
 
+template <class K>
+std::string rista_map_missing(const K&) {
+    return "the key is not in the map";
+}
+
 [[maybe_unused]] std::string rista_map_missing(std::int64_t k) {
     return "key " + std::to_string(k) + " is not in the map";
 }
@@ -288,7 +294,7 @@ V& rista_map_ref(const rista_map_ptr<K, V>& m, const K& k, const char* pos) {
 struct r_P {
     std::int64_t m_x{};
     std::u32string m_s{};
-    bool operator==(const r_P&) const = default;
+    auto operator<=>(const r_P&) const = default;
 };
 
 int main() {

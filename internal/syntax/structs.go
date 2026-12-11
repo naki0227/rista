@@ -61,7 +61,7 @@ func (p *parser) structDecl() (*ast.StructDecl, error) {
 	p.next() // "}"
 	d.Type = ast.RecordOf(d.Name, fields)
 	if d.Type == ast.Invalid {
-		return nil, &Error{Pos: d.NamePos, Msg: "too many different STRUCTs have been compiled; reload to start again"}
+		return nil, &Error{Pos: d.NamePos, Msg: tooManyStructs}
 	}
 	p.records[d.Name] = d.Type
 	return d, nil
@@ -82,3 +82,8 @@ func (p *parser) isRecordName() bool {
 	_, ok := p.records[p.tok.Text]
 	return p.tok.Kind == Ident && ok
 }
+
+// tooManyStructs is the diagnostic when the shared tables of records
+// (package ast) are full, which only a page that compiles very many
+// different programs reaches.
+const tooManyStructs = "too many different STRUCTs have been compiled; reload to start again"

@@ -71,7 +71,11 @@ func (p *parser) mapType() (ast.Type, error) {
 	if err != nil {
 		return ast.Invalid, err
 	}
-	return ast.MapOf(s.SetElem(), v), nil
+	t := ast.MapOf(s.SetElem(), v)
+	if t == ast.Invalid { // the table of maps of records is full
+		return t, &Error{Pos: p.tok.Pos, Msg: tooManyStructs}
+	}
+	return t, nil
 }
 
 // typeWord returns the Latin name of the current token, a type name in the
@@ -100,17 +104,17 @@ func scalarType(name string) ast.Type {
 // them together.
 func (p *parser) containerType(name string) (ast.Type, error) {
 	of := ast.HeapOf
-	open, which, bad := `"[": write the element type, as in Heap[Int]`, "the element type of Heap: Int, Float or String",
-		"the element type of Heap must be Int, Float or String, not "
+	open, which, bad := `"[": write the element type, as in Heap[Int]`, "the element type of Heap: Int, Float, String or a STRUCT",
+		"the element type of Heap must be Int, Float, String or a STRUCT, not "
 	if name == "Set" {
 		of = ast.SetOf
-		open, which, bad = `"[": write the key type, as in Set[Int]`, "the key type of Set: Int, Float or String",
-			"the key type of Set must be Int, Float or String, not "
+		open, which, bad = `"[": write the key type, as in Set[Int]`, "the key type of Set: Int, Float, String or a STRUCT",
+			"the key type of Set must be Int, Float, String or a STRUCT, not "
 	}
 	if name == "Map" {
 		of = ast.SetOf
-		open, which, bad = `"[": write the key type, as in Map[Int]Int`, "the key type of Map: Int, Float or String",
-			"the key type of Map must be Int, Float or String, not "
+		open, which, bad = `"[": write the key type, as in Map[Int]Int`, "the key type of Map: Int, Float, String or a STRUCT",
+			"the key type of Map must be Int, Float, String or a STRUCT, not "
 	}
 	p.next() // Heap, Set or Map
 	if !p.isOp("[") {
@@ -126,11 +130,17 @@ func (p *parser) containerType(name string) (ast.Type, error) {
 		got = "a Set"
 	case p.tok.Kind == TypeName && p.typeWord() == "Map":
 		got = "a Map"
-	case p.isRecordName(): // ordered records come in stage 3 of ADR 0015
-		got = "a STRUCT"
+	case p.isRecordName(): // ordered by its fields (ADR 0015, stage 3)
+		t = of(p.records[p.tok.Text])
+		if t == ast.Invalid {
+			return t, &Error{Pos: p.tok.Pos, Msg: tooManyStructs}
+		}
 	case p.tok.Kind == TypeName:
 		got = p.typeWord()
 		t = of(scalarType(got)) // Invalid for Bool
+	case p.tok.Kind == Ident: // not a STRUCT that is declared
+		_, err := p.recordType()
+		return ast.Invalid, err
 	case !p.isOp("["):
 		return ast.Invalid, p.unexpected(which)
 	}
