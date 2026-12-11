@@ -2,6 +2,8 @@ import { loadRista } from "./wasm.mjs";
 import { focus, renderCircle, sampleCircle, sampleNested } from "./circle.mjs";
 import { layout } from "./layout.mjs";
 import { close, examples, inputs, item, open, sep } from "./examples.mjs";
+import { DEFAULT_PACK, exampleIn, headerPattern, packLabel, switchPack } from "./packs.mjs";
+import { loadDictionary, renderDictionary } from "./dictionary.mjs";
 
 const $ = (selector) => document.querySelector(selector);
 const form = $("#program");
@@ -20,6 +22,17 @@ const circleButton = circleForm.querySelector("button[type=submit]");
 const circleSource = $("#circle-source");
 const circleLinear = $("#circle-linear");
 const circleResult = $("#circle-result");
+
+// The language pack of the editor (ADR 0016, 決定 8). Running, the circle
+// tree and its labels follow it; examples are written in latin.
+const packSelect = $("#pack");
+const packStatus = $("#pack-status"); // the last switch; #pack-note keeps the warning before any switch
+const packDraft = $("#pack-draft");
+const dictionary = $("#dictionary");
+let pack = DEFAULT_PACK;
+let packs = [];
+let header; // the IF/ELSE/FOR pattern of the pack for the circle; latin by default
+const withPack = () => ({ pack });
 
 function show(target, run, label) {
   const lines = [];
@@ -65,14 +78,14 @@ zoomOut.addEventListener("click", () => zoom(null));
 // drawing and says why.
 function draw() {
   if (!rista) return;
-  const tree = rista.tree(source.value);
+  const tree = rista.tree(source.value, withPack());
   if (tree.error) {
     note.textContent = `描けません — ${tree.error}`;
     runCircleButton.disabled = true;
     return;
   }
   diagram = layout(tree.tree);
-  renderCircle(preview, diagram);
+  renderCircle(preview, diagram, header);
   zoom(zoomed);
   note.textContent = `円 ${diagram.circles.length} 個、文 ${diagram.circles.reduce((n, c) => n + c.segments.length, 0)} 個 — 円をクリックすると拡大します`;
   runCircleButton.disabled = false;
@@ -84,9 +97,66 @@ source.addEventListener("input", () => {
   timer = setTimeout(draw, 150);
 });
 $("#example").addEventListener("change", (event) => {
-  source.value = examples[event.target.value];
+  const got = exampleIn(rista?.convert, examples[event.target.value], pack);
+  if (got.error) {
+    tellPack(got.error, true);
+    return;
+  }
+  source.value = got.text;
   stdin.value = inputs[event.target.value] ?? "";
   draw();
+});
+
+function tellPack(text, error = false) {
+  packStatus.textContent = text;
+  packStatus.classList.toggle("error", error);
+}
+
+// showDictionary fills the 辞書 panel with the current pack while it is open.
+async function showDictionary() {
+  if (!dictionary.open) return;
+  const caption = $("#dictionary-caption");
+  const id = pack;
+  try {
+    const dict = await loadDictionary(id);
+    if (id === pack) renderDictionary($("#dictionary-table"), caption, dict);
+  } catch (error) {
+    if (id === pack) caption.textContent = `辞書 — ${error.message}`;
+  }
+}
+dictionary.addEventListener("toggle", showDictionary);
+
+// usePack makes id the pack of the page after the text is in it.
+async function usePack(id) {
+  pack = id;
+  packSelect.value = id;
+  packDraft.hidden = !packs.find((p) => p.id === id)?.draft;
+  header = undefined;
+  draw();
+  showDictionary();
+  if (id === DEFAULT_PACK) return;
+  try {
+    const pattern = headerPattern(await loadDictionary(id));
+    if (id === pack) {
+      header = pattern;
+      draw();
+    }
+  } catch {
+    // Without the dictionary the circle still draws; only the IF/ELSE/FOR marks stay latin.
+  }
+}
+
+packSelect.addEventListener("change", () => {
+  if (packSelect.value === pack) return; // nothing to convert, and the last message stays
+  const got = switchPack(rista.convert, source.value, pack, packSelect.value);
+  if (got.error) {
+    packSelect.value = pack;
+    tellPack(got.error, true);
+    return;
+  }
+  source.value = got.text;
+  tellPack(got.note);
+  usePack(got.pack);
 });
 $("#insert-sep").addEventListener("click", () => insert(sep));
 $("#insert-item").addEventListener("click", () => insert(item));
@@ -111,10 +181,10 @@ try {
   status.textContent = `実行可能まで ${rista.readyMs.toFixed(2)} ms（WASM ${rista.wasmBytes} bytes）`;
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    show(result, rista.run(source.value, stdin.value), "コードの実行");
+    show(result, rista.run(source.value, stdin.value, withPack()), "コードの実行");
   });
   runCircleButton.addEventListener("click", () => {
-    if (diagram) show(result, rista.runCircle(diagram, stdin.value), "魔法陣の実行");
+    if (diagram) show(result, rista.runCircle(diagram, stdin.value, withPack()), "魔法陣の実行");
   });
   circleForm.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -131,6 +201,17 @@ try {
     circleLinear.textContent = run.linear ?? "";
     show(circleResult, run, "魔法陣データの実行");
   });
+  packs = rista.packs();
+  packSelect.replaceChildren(
+    ...packs.map((p) => {
+      const option = document.createElement("option");
+      option.value = p.id;
+      option.textContent = packLabel(p);
+      return option;
+    }),
+  );
+  packSelect.value = pack;
+  packSelect.disabled = false;
   runButton.disabled = false;
   circleButton.disabled = false;
   draw();

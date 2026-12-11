@@ -64,7 +64,7 @@ RISTA_CPP_DIFF=200 go test -run 'TestCPP(Input|Float|Builtin)?Differential' ./in
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
-ブラウザで `http://127.0.0.1:8000/` を開き、実行を押すとサンプルの出力 `4` と `true` が表示される。末尾に `;` を加えると位置つきの診断が表示される。下の「魔法陣」では、円1つの魔法陣データ（JSON）を SVG で確認し、同じ意味の線形表記と実行結果を表示できる。標準 Go 版だけをビルドするときは `sh scripts/build-wasm.sh go` を実行し、`dist-go/` を配信する。
+ブラウザで `http://127.0.0.1:8000/` を開き、実行を押すとサンプルの出力 `4` と `true` が表示される。末尾に `;` を加えると位置つきの診断が表示される。下の「魔法陣」では、円1つの魔法陣データ（JSON）を SVG で確認し、同じ意味の線形表記と実行結果を表示できる。「言語パック」で予約語の綴り（`latin` と新フサルクの試案 `younger-draft`）を切り替えると、コードを変換し（レイアウトは整え直される）、下の「辞書」で綴りの由来と出典を見られる（[ADR 0016](docs/adr/0016-language-packs.md)、提案）。標準 Go 版だけをビルドするときは `sh scripts/build-wasm.sh go` を実行し、`dist-go/` を配信する。
 
 ### Cloudflare Workers Static Assets
 
