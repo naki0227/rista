@@ -27,6 +27,7 @@ AtCoder の問題は標準入力から数と文字列を読む。生成した C+
   - 読むものが残っていない: `readInt: no more input`（`readString`・`readLine` も同様）。空白だけが残っている場合も同じ。
   - 整数でない: `readInt: the input is not an integer (an optional sign and decimal digits)`
   - 範囲外: `readInt: the input integer is outside the Int range`
+  - 語の形を範囲より先に見る。`99999999999999999999x` は桁があふれる長さでも「整数でない」。先頭の 0 は何個あっても範囲に数えない（`000…0001` は 1）。インタプリタと生成 C++ で同じ（`internal/stdin` の `TestParseInt` と `TestCPPInputDifferential`）。
   - 入力が不正な UTF-8: `standard input is not valid UTF-8`。入力全体を最初の読み取りのときに検査する（読まないプログラムは検査しない）。`String` は常に正しい UTF-8 なので、`len` の数え方（ADR 0006）がインタプリタと C++ で一致する。
 - 入力の終わりを調べる関数はまだない。AtCoder の入力は最初に個数が書かれているので、当面は要らない。
 - 値を使わない呼び出しの文（`readInt()᛬`）は書ける。1語を読み飛ばす意味がある（`len(...)` だけの文はエラーのまま）。

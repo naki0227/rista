@@ -136,6 +136,7 @@ go build -o "$t/rista" ./cmd/rista   # またはそのまま go run ./cmd/rista 
 "$t/rista" fmt examples/answer.rist                      # 正規の整形を出す
 "$t/rista" fmt -to younger examples/answer.rist > "$t/a.rist"  # 言語パックを変えて出す（新フサルク）
 "$t/rista" run -pack younger "$t/a.rist"                 # パックを指定して読む
+# 生成 C++ はふつうのネイティブのプログラム。隔離も実行の上限も無いので、信頼できないプログラムはインタプリタ（run）で動かす（SECURITY.md）
 "$t/rista" cpp examples/answer.rist > "$t/answer.cpp" && c++ -std=c++20 "$t/answer.cpp" -o "$t/answer" && "$t/answer"
 "$t/rista" packs                                         # 言語パックの一覧
 "$t/rista" version                                       # 版・リビジョン・Go の版
