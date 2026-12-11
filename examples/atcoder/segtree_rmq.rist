@@ -1,0 +1,57 @@
+FUNC update(t []Int᛫ size Int᛫ i Int᛫ x Int) {
+    i = i + size᛬
+    t[i] = x᛬
+    FOR i > 1 {
+        i = i >> 1᛬
+        t[i] = min(t[2 * i]᛫ t[2 * i + 1])᛬
+    }
+}
+FUNC query(t []Int᛫ size Int᛫ l Int᛫ r Int) Int {
+    res := 9223372036854775807᛬
+    l = l + size᛬
+    r = r + size᛬
+    FOR l < r {
+        IF l & 1 == 1 {
+            res = min(res᛫ t[l])᛬
+            l = l + 1᛬
+        }
+        IF r & 1 == 1 {
+            r = r - 1᛬
+            res = min(res᛫ t[r])᛬
+        }
+        l = l >> 1᛬
+        r = r >> 1᛬
+    }
+    RETURN res᛬
+}
+n := readInt()᛬
+q := readInt()᛬
+size := 1᛬
+FOR size < n {
+    size = size * 2᛬
+}
+t := fill(2 * size᛫ 9223372036854775807)᛬
+VAR i Int᛬
+FOR i < n {
+    t[size + i] = readInt()᛬
+    i = i + 1᛬
+}
+i = size - 1᛬
+FOR i >= 1 {
+    t[i] = min(t[2 * i]᛫ t[2 * i + 1])᛬
+    i = i - 1᛬
+}
+VAR out []String᛬
+i = 0᛬
+FOR i < q {
+    k := readInt()᛬
+    a := readInt()᛬
+    b := readInt()᛬
+    IF k == 1 {
+        update(t᛫ size᛫ a᛫ b)᛬
+    } ELSE {
+        push(out᛫ toString(query(t᛫ size᛫ a᛫ b)))᛬
+    }
+    i = i + 1᛬
+}
+print(join(out᛫ ᚛\n᚜))᛬

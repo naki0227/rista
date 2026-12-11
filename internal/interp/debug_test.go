@@ -5,7 +5,6 @@ package interp
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -20,15 +19,12 @@ var batches = []int{1, 7, 10_000}
 // allFrames is a number of frames that Frames never cuts in these tests.
 const allFrames = 1 << 30
 
-// debugPrograms are the examples (with their .in files), the programs of
+// debugPrograms are the examples in debugExampleDirs (with their .in files), the programs of
 // TestStackBalance, and runs that fail in the middle of a loop or read
 // what is not there.
 func debugPrograms(t *testing.T) []struct{ name, src, input string } {
 	t.Helper()
-	files, err := filepath.Glob("../../examples/*.rist")
-	if err != nil || len(files) == 0 {
-		t.Fatalf("no examples: %v", err)
-	}
+	files := examplePaths(t, debugExampleDirs)
 	var ps []struct{ name, src, input string }
 	for _, f := range files {
 		src, err := os.ReadFile(f)
@@ -36,7 +32,7 @@ func debugPrograms(t *testing.T) []struct{ name, src, input string } {
 			t.Fatal(err)
 		}
 		in, _ := os.ReadFile(strings.TrimSuffix(f, ".rist") + ".in")
-		ps = append(ps, struct{ name, src, input string }{filepath.Base(f), string(src), string(in)})
+		ps = append(ps, struct{ name, src, input string }{exampleName(f), string(src), string(in)})
 	}
 	for i, b := range balancePrograms {
 		ps = append(ps, struct{ name, src, input string }{fmt.Sprint("balance ", i), b.src, b.input})
@@ -240,7 +236,7 @@ func TestDebugRestartDeterminism(t *testing.T) {
 // stops, with the same variables and values; only the positions differ,
 // and each is a segment or circle of the diagram.
 func TestDebugCircleEqualsLinear(t *testing.T) {
-	for name, src := range circlePrograms(t) {
+	for name, src := range circlePrograms(t, debugExampleDirs) {
 		lin, cir, li, ci, d := lowerBoth(t, name, src)
 		ids := diagramIDs(d)
 		input := "3 4 5 6\n"

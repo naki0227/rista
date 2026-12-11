@@ -1,0 +1,23 @@
+n := readInt()᛬
+VAR tails []Int᛬
+VAR i Int᛬
+FOR i < n {
+    x := readInt()᛬
+    lo := -1᛬
+    hi := len(tails)᛬
+    FOR hi - lo > 1 {
+        mid := (lo + hi) / 2᛬
+        IF tails[mid] >= x {
+            hi = mid᛬
+        } ELSE {
+            lo = mid᛬
+        }
+    }
+    IF hi == len(tails) {
+        push(tails᛫ x)᛬
+    } ELSE {
+        tails[hi] = x᛬
+    }
+    i = i + 1᛬
+}
+print(len(tails))᛬

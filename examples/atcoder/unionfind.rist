@@ -1,0 +1,49 @@
+FUNC find(par []Int᛫ x Int) Int {
+    r := x᛬
+    FOR par[r] >= 0 {
+        r = par[r]᛬
+    }
+    FOR par[x] >= 0 {
+        nx := par[x]᛬
+        par[x] = r᛬
+        x = nx᛬
+    }
+    RETURN r᛬
+}
+FUNC unite(par []Int᛫ a Int᛫ b Int) {
+    a = find(par᛫ a)᛬
+    b = find(par᛫ b)᛬
+    IF a == b {
+        RETURN᛬
+    }
+    IF par[a] > par[b] {
+        t := a᛬
+        a = b᛬
+        b = t᛬
+    }
+    par[a] = par[a] + par[b]᛬
+    par[b] = a᛬
+}
+n := readInt()᛬
+q := readInt()᛬
+par := fill(n᛫ -1)᛬
+VAR out []String᛬
+VAR i Int᛬
+FOR i < q {
+    t := readInt()᛬
+    u := readInt()᛬
+    v := readInt()᛬
+    IF t == 0 {
+        unite(par᛫ u᛫ v)᛬
+    } ELSE {
+        IF find(par᛫ u) == find(par᛫ v) {
+            push(out᛫ ᚛Yes᚜)᛬
+        } ELSE {
+            push(out᛫ ᚛No᚜)᛬
+        }
+    }
+    i = i + 1᛬
+}
+IF len(out) > 0 {
+    print(join(out᛫ ᚛\n᚜))᛬
+}

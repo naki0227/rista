@@ -1,0 +1,37 @@
+FUNC lowerBound(a []Int᛫ x Int) Int {
+    lo := -1᛬
+    hi := len(a)᛬
+    FOR hi - lo > 1 {
+        mid := (lo + hi) / 2᛬
+        IF a[mid] >= x {
+            hi = mid᛬
+        } ELSE {
+            lo = mid᛬
+        }
+    }
+    RETURN hi᛬
+}
+n := readInt()᛬
+VAR a []Int᛬
+VAR i Int᛬
+FOR i < n {
+    push(a᛫ readInt())᛬
+    i = i + 1᛬
+}
+b := copy(a)᛬
+sort(b)᛬
+VAR u []Int᛬
+i = 0᛬
+FOR i < n {
+    IF i == 0 || b[i] != b[i - 1] {
+        push(u᛫ b[i])᛬
+    }
+    i = i + 1᛬
+}
+res := fill(n᛫ 0)᛬
+i = 0᛬
+FOR i < n {
+    res[i] = lowerBound(u᛫ a[i])᛬
+    i = i + 1᛬
+}
+print(res)᛬

@@ -1,0 +1,40 @@
+FUNC powMod(a Int᛫ e Int᛫ m Int) Int {
+    r := 1᛬
+    a = a % m᛬
+    FOR e > 0 {
+        IF e & 1 == 1 {
+            r = r * a % m᛬
+        }
+        a = a * a % m᛬
+        e = e >> 1᛬
+    }
+    RETURN r᛬
+}
+md := 1000000007᛬
+mx := 200000᛬
+fact := fill(mx + 1᛫ 1)᛬
+VAR i Int᛬
+i = 1᛬
+FOR i <= mx {
+    fact[i] = fact[i - 1] * i % md᛬
+    i = i + 1᛬
+}
+inv := fill(mx + 1᛫ 1)᛬
+inv[mx] = powMod(fact[mx]᛫ md - 2᛫ md)᛬
+i = mx᛬
+FOR i > 0 {
+    inv[i - 1] = inv[i] * i % md᛬
+    i = i - 1᛬
+}
+q := readInt()᛬
+i = 0᛬
+FOR i < q {
+    n := readInt()᛬
+    r := readInt()᛬
+    IF r < 0 || r > n {
+        print(0)᛬
+    } ELSE {
+        print(fact[n] * inv[r] % md * inv[n - r] % md)᛬
+    }
+    i = i + 1᛬
+}
