@@ -1,9 +1,10 @@
 import { loadRista } from "./wasm.mjs";
-import { focus, renderCircle, sampleCircle, sampleNested } from "./circle.mjs";
+import { focus, parseCircle, renderCircle, sampleCircle, sampleNested } from "./circle.mjs";
 import { layout } from "./layout.mjs";
-import { close, examples, inputs, item, open, sep } from "./examples.mjs";
+import { close, examples, inputAt, inputs, item, open, sep } from "./examples.mjs";
 import { DEFAULT_PACK, exampleIn, headerPattern, packLabel, switchPack } from "./packs.mjs";
 import { loadDictionary, renderDictionary } from "./dictionary.mjs";
+import { attachDebugger } from "./debug/view.mjs";
 
 const $ = (selector) => document.querySelector(selector);
 const form = $("#program");
@@ -50,17 +51,8 @@ function show(target, run, label) {
   });
 }
 
-// insert puts text at the cursor; with after, the cursor ends up between
-// text and after (for a string literal's marks).
-function insert(text, after = "") {
-  const { selectionStart: a, selectionEnd: b, value } = source;
-  source.value = value.slice(0, a) + text + after + value.slice(b);
-  source.selectionStart = source.selectionEnd = a + text.length;
-  source.focus();
-  source.dispatchEvent(new Event("input"));
-}
-
 let rista;
+let debugPanel; // the ステップ実行 panel, once the page's WASM is ready
 let diagram = null;
 let zoomed = null; // id of the circle shown close up, or null for all
 const zoomOut = $("#zoom-out");
@@ -164,17 +156,9 @@ packSelect.addEventListener("change", () => {
   tellPack(got.note);
   usePack(got.pack);
 });
-$("#insert-sep").addEventListener("click", () => insert(sep));
-$("#insert-item").addEventListener("click", () => insert(item));
-$("#insert-string").addEventListener("click", () => insert(open, close));
-
-function parseCircle() {
-  try {
-    return { circle: JSON.parse(circleSource.value) };
-  } catch (error) {
-    return { error: `JSON — ${error.message}` };
-  }
-}
+$("#insert-sep").addEventListener("click", () => inputAt(source, sep));
+$("#insert-item").addEventListener("click", () => inputAt(source, item));
+$("#insert-string").addEventListener("click", () => inputAt(source, open, close));
 function loadSample(sample) {
   circleSource.value = JSON.stringify(sample, null, 2);
 }
@@ -194,12 +178,13 @@ try {
   });
   circleForm.addEventListener("submit", (event) => {
     event.preventDefault();
-    const { circle, error } = parseCircle();
+    const { circle, error } = parseCircle(circleSource.value);
     if (error) {
       circleLinear.textContent = "";
       circleResult.textContent = `診断 — ${error}`;
       return;
     }
+    debugPanel?.redrawn();
     renderCircle(preview, circle);
     zoom(null);
     note.textContent = "JSON の魔法陣を表示しています";
@@ -221,6 +206,9 @@ try {
   runButton.disabled = false;
   circleButton.disabled = false;
   draw();
+  // The step debugger (ADR 0018) loads its own WASM only when a session starts.
+  debugPanel = attachDebugger({ wasmURL: new URL("./rista-debug.wasm", import.meta.url), preview, source, stdin, options: withPack,
+    circle: () => (draw(), runCircleButton.disabled ? null : diagram), watch: [source, stdin, packSelect, $("#example")] });
 } catch (error) {
   status.textContent = `起動エラー — ${error.message}`;
 }

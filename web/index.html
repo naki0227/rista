@@ -91,6 +91,40 @@ print(len(᚛ᚱᛁᛊᛏᚨ᚜))</textarea>
       </div>
       <pre><output id="result" for="source"></output></pre>
     </section>
+
+    <section class="panel debug" aria-labelledby="debug-title">
+      <div class="panel-head">
+        <h2 id="debug-title">ステップ実行</h2>
+        <label class="examples">対象
+          <select id="debug-target">
+            <option value="source">コード</option>
+            <option value="circle">魔法陣</option>
+          </select>
+        </label>
+      </div>
+      <div class="actions">
+        <button type="button" id="debug-start" disabled title="デバッグ用の WASM を読み込み、最初の文の前で止めます">デバッグ開始</button>
+        <button type="button" id="debug-step" disabled title="文を1つ進めます">1歩</button>
+        <button type="button" id="debug-continue" disabled title="終わるか一時停止するまで進めます">続ける</button>
+        <button type="button" id="debug-stop" disabled title="セッションを捨てます">止める</button>
+      </div>
+      <p id="debug-status" class="note" role="status">文ごとに止めながら実行します。魔法陣を対象にすると、今の文を図の上で示します。</p>
+      <dl class="debug-where">
+        <dt>位置</dt><dd id="debug-pos">—</dd>
+        <dt>歩数</dt><dd id="debug-steps">—</dd>
+      </dl>
+      <div class="debug-body">
+        <div>
+          <h3>呼び出しと変数</h3>
+          <ol id="debug-frames" class="frames"></ol>
+        </div>
+        <div>
+          <h3>ここまでの出力</h3>
+          <pre><output id="debug-output"></output></pre>
+          <p id="debug-error" class="error" hidden></p>
+        </div>
+      </div>
+    </section>
   </main>
 
   <details class="advanced dictionary" id="dictionary">

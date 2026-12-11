@@ -14,6 +14,15 @@ export const sampleCircle = {
   ],
 };
 
+// parseCircle reads the JSON of magic-circle data: {circle} or {error}.
+export function parseCircle(text) {
+  try {
+    return { circle: JSON.parse(text) };
+  } catch (error) {
+    return { error: `JSON — ${error.message}` };
+  }
+}
+
 const round = (v) => Math.round(v * 100) / 100;
 const polar = (cx, cy, r, degrees) => {
   const a = ((degrees - 90) * Math.PI) / 180;
@@ -103,7 +112,9 @@ export function renderCircle(svg, data, header = HEADER) {
       if (!item.s) return;
       const { s } = item;
       const isHeader = header.test(String(s.text));
-      g.append(element("circle", { class: isHeader ? "anchor header" : "anchor", cx: s.x, cy: s.y, r: size * 0.28 }));
+      // The segment's ID, which the step debugger gets back as pos.unit (web/debug/locate.mjs).
+      const seg = { "data-id": String(s.id ?? "") };
+      g.append(element("circle", { class: isHeader ? "anchor header" : "anchor", cx: s.x, cy: s.y, r: size * 0.28, ...seg }));
       // Text sits just outside the anchor, on the side away from the centre.
       const dx = s.x - circle.center.x;
       const dy = s.y - circle.center.y;
@@ -111,7 +122,7 @@ export function renderCircle(svg, data, header = HEADER) {
       const tx = s.x + (dx / len) * size * 0.9;
       const ty = s.y + (dy / len) * size * 0.9;
       const anchor = Math.abs(dx / len) < 0.3 ? "middle" : dx > 0 ? "start" : "end";
-      g.append(element("text", { class: isHeader ? "text header" : "text", x: tx, y: ty, "font-size": size, "text-anchor": anchor }, String(s.text)));
+      g.append(element("text", { class: isHeader ? "text header" : "text", x: tx, y: ty, "font-size": size, "text-anchor": anchor, ...seg }, String(s.text)));
       const next = items[i + 1];
       if (isHeader && next?.c) {
         // Stop the line at the child's ring.

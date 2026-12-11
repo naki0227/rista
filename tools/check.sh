@@ -45,6 +45,9 @@ node --check web/geometry.mjs
 node --check web/layout.mjs
 node --check web/packs.mjs
 node --check web/dictionary.mjs
+node --check web/debug/session.mjs
+node --check web/debug/view.mjs
+node --check web/debug/locate.mjs
 node --check scripts/check-page.mjs
 node --check scripts/check-page-recycle.mjs
 node scripts/check-page.mjs
@@ -54,6 +57,8 @@ node --check scripts/check-wasm-packs.mjs
 node --check scripts/check-wasm-recycle.mjs
 node --check scripts/check-dictionary.mjs
 node --check scripts/check-page-browser.mjs
+node --check scripts/check-debug-browser.mjs
+node --check scripts/serve-dist.mjs
 node --check scripts/check-circle-invariance.mjs
 node --check scripts/check-recog-layout.mjs
 # internal/recogeval lays trees out with a Go copy of web/layout.mjs; both must give the coordinates of its golden file.
@@ -124,3 +129,10 @@ grep -qF '<svg id="circle-preview"' dist/index.html
 test -f dist/style.css && test -f dist/layout.mjs && test -f dist/geometry.mjs && test -f dist-go/geometry.mjs
 test -f dist/recycle.mjs && test -f dist-go/recycle.mjs
 test -f dist/packs.mjs && test -f dist/dictionary.mjs && test -f dist-go/packs.mjs && test -f dist-go/dictionary.mjs
+# The step debugger's page (ADR 0018, 段階 3) and the WASM it loads, in both builds.
+for d in dist dist-go; do
+    for f in debug/session.mjs debug/view.mjs debug/locate.mjs rista-debug.wasm; do
+        test -f "$d/$f" || { echo "$d/$f is missing" >&2; exit 1; }
+    done
+done
+grep -qF '<section class="panel debug"' dist/index.html

@@ -42,7 +42,8 @@ jobs:
       - run: sh tools/check.sh
 
   browser:
-    # The page in Chromium (scripts/check-page-browser.mjs) on both WASM builds, with the Playwright
+    # The page in Chromium (scripts/check-page-browser.mjs, and the step debugger's panel in
+    # scripts/check-debug-browser.mjs) on both WASM builds, with the Playwright
     # pinned in tools/e2e/package-lock.json (docs/adr/0023-ci-browser-and-platforms.md).
     name: Browser E2E (Playwright, Chromium)
     runs-on: ubuntu-24.04

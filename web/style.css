@@ -52,10 +52,10 @@ svg text, .runic { font-family: system-ui, var(--runic), serif; }
 .workspace {
   display: grid; gap: 1rem; padding: 1rem 1.5rem;
   grid-template-columns: minmax(300px, 1fr) minmax(340px, 1.3fr);
-  grid-template-areas: "code circle" "output circle";
+  grid-template-areas: "code circle" "output circle" "debug debug";
 }
 @media (max-width: 860px) {
-  .workspace { grid-template-columns: 1fr; grid-template-areas: "code" "circle" "output"; }
+  .workspace { grid-template-columns: 1fr; grid-template-areas: "code" "circle" "output" "debug"; }
 }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0.9rem 1rem; min-width: 0; }
 .code { grid-area: code; }
@@ -133,3 +133,24 @@ svg .link { stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 4 3; opa
 .dictionary .source { max-width: 22rem; overflow-wrap: anywhere; }
 .dictionary .source a { color: var(--accent); }
 .dictionary .adoption.candidate { color: var(--reconstructed); }
+
+/* Step debugger (ADR 0018) */
+.debug { grid-area: debug; }
+.debug h3 { font-size: 0.9rem; margin: 0.8rem 0 0.3rem; }
+.debug-where { display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 0.8rem; margin: 0.6rem 0 0; font-size: 0.9rem; }
+.debug-where dt { color: var(--muted); }
+.debug-where dd { margin: 0; overflow-wrap: anywhere; }
+.debug-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0 1.5rem; }
+.debug pre { margin: 0; min-height: 3rem; max-height: 16rem; overflow: auto; white-space: pre-wrap; background: var(--bg); padding: 0.5rem; border-radius: 6px; }
+.debug .error { color: #c0392b; margin: 0.4rem 0 0; }
+.frames { list-style: none; padding: 0; margin: 0; max-height: 20rem; overflow: auto; }
+.frames .frame { border-left: 3px solid var(--line); padding: 0.1rem 0 0.3rem 0.6rem; margin-bottom: 0.4rem; }
+.frames .frame:first-child { border-left-color: var(--accent); }
+.frame-head { margin: 0; font-size: 0.85rem; overflow-wrap: anywhere; }
+.frame-head .here { color: var(--accent); }
+.vars { border-collapse: collapse; font-size: 0.85rem; margin-top: 0.2rem; }
+.vars th, .vars td { padding: 0.1rem 0.6rem 0.1rem 0; text-align: left; vertical-align: top; font-family: ui-monospace, "SFMono-Regular", Menlo, var(--runic), monospace; }
+.vars .type { color: var(--muted); }
+.vars .value { white-space: pre-wrap; overflow-wrap: anywhere; }
+svg .anchor.current { fill: var(--accent); stroke: var(--accent); stroke-width: 6; stroke-opacity: 0.35; vector-effect: non-scaling-stroke; }
+svg .text.current { fill: var(--accent); font-weight: bold; text-decoration: underline; }
