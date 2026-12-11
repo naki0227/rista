@@ -123,15 +123,20 @@ var readerHelpers = map[string]string{
     }
     constexpr std::int64_t min = std::numeric_limits<std::int64_t>::min();
     std::int64_t n = 0;  // accumulated as a negative number
+    bool over = false;   // the form of the whole word comes before its range
     for (; i < w.size(); ++i) {
         if (w[i] < '0' || w[i] > '9') {
             return 1;
         }
         const std::int64_t d = w[i] - '0';
-        if (n < (min + d) / 10) {
-            return 2;
+        if (over || n < (min + d) / 10) {
+            over = true;
+            continue;
         }
         n = n * 10 - d;
+    }
+    if (over) {
+        return 2;
     }
     if (!neg) {
         if (n == min) {
