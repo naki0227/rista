@@ -1,4 +1,5 @@
-// Command rista runs, checks, formats and compiles linear Rista programs.
+// Command rista runs, checks, formats and compiles linear Rista programs and
+// magic-circle files.
 //
 //	rista run   [-pack ID] FILE  run with the interpreter; standard input is
 //	                             the program's input (ADR 0007) unless FILE
@@ -8,12 +9,15 @@
 //	rista fmt   [-pack ID] -to ID FILE
 //	                             print the program in another language pack
 //	rista cpp   [-pack ID] FILE  print the generated C++20 program
+//	rista fmt -linear FILE.ristc print the linear program of a magic circle
 //	rista packs                  list the language packs (ADR 0016)
 //	rista version                print the module version, the VCS
 //	                             revision and the Go version of the build
 //
 // -pack names the language pack FILE is written in; the default is latin,
 // the English reserved words. FILE may be "-" for standard input.
+// A FILE ending in .ristc is a magic-circle file (ADR 0017, circle.go): it is
+// read in the pack it names, and a -pack that differs is a usage error.
 // Diagnostics go to standard error; the exit status is 1 for compile or
 // runtime errors and 2 for usage errors, an unknown pack among them.
 package main
@@ -52,6 +56,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 0
 	}
 	path := c.path
+	if isCircle(path) {
+		return runCircle(c, stdin, stdout, stderr)
+	}
 
 	src, err := readSource(path, stdin)
 	if err != nil {
@@ -81,6 +88,14 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "%s:%v\n", name, err)
 		return 1
 	}
+	return execute(c, program, name+":", stdin, stdout, stderr)
+}
+
+// execute runs, checks or prints the C++ of a compiled program. Its messages
+// start with prefix: "FILE:" before a linear position, "FILE: " before the ID
+// of a segment.
+func execute(c command, program *compiler.Compiled, prefix string, stdin io.Reader, stdout, stderr io.Writer) int {
+	path := c.path
 	switch c.name {
 	case "cpp":
 		fmt.Fprint(stdout, program.CPP())
@@ -101,7 +116,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		out, err := program.RunInput(input)
 		fmt.Fprint(stdout, out)
 		if err != nil {
-			fmt.Fprintf(stderr, "%s:%v\n", name, err)
+			fmt.Fprintf(stderr, "%s%v\n", prefix, err)
 			return 1
 		}
 	}

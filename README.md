@@ -45,7 +45,7 @@ ADR の状態: 採用は [0003](docs/adr/0003-tinygo-wasm-distribution.md)（WAS
 
 ## CLI（試作）
 
-線形表記の `.rist` を扱う。魔法陣データの保存形式は未決定のため、CLI はまだ読まない。
+線形表記の `.rist` と、魔法陣のファイル `.ristc`（[ADR 0017](docs/adr/0017-spatial-editor.md)。形式は試案で、version 0 は互換を約束しない）を扱う。`.ristc` はファイルに書かれたパックで読み、`-pack` を付けるならファイルと同じパックにする（違えば終了コード 2）。
 
 ```sh
 go run ./cmd/rista run examples/answer.rist    # インタプリタで実行
@@ -55,6 +55,8 @@ go run ./cmd/rista fmt examples/answer.rist    # 正規の整形を出力
 go run ./cmd/rista cpp examples/answer.rist > answer.cpp && c++ -std=c++20 answer.cpp -o answer && ./answer
 go run ./cmd/rista packs                       # 言語パックの一覧（ADR 0016、提案）
 go run ./cmd/rista fmt -to younger-draft examples/answer.rist  # 新フサルクの試案の綴りに変換
+go run ./cmd/rista run internal/circlefile/testdata/ok/fizzbuzz.ristc       # 魔法陣のファイルを実行
+go run ./cmd/rista fmt -linear internal/circlefile/testdata/ok/hello.ristc # 魔法陣が読める線形のプログラム
 go run ./cmd/rista version                     # 版・VCS のリビジョン・Go の版（git の作業ツリーで go build したものはリビジョンも出る）
 ```
 
