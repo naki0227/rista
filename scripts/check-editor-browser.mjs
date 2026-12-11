@@ -21,6 +21,7 @@ import { serveDist } from "./serve-dist.mjs";
 //   scaling, saving it again gives the same bytes, and a file of a newer version is refused; a refused save keeps the drawing,
 //   its undo and the way out to the JSON field,
 // - the rune buttons write ᛫ and ᚛᚜ into the field, text that looks like markup stays text, and the JSON field gets the edited drawing back,
+// - a field of a STRUCT rectangle is rewritten and moved up, a field is added to the rectangle and undone, the run following each,
 // - there are no page or console errors.
 // Usage: node scripts/check-editor-browser.mjs [DIST]   (scripts/check-browser.sh runs it with Playwright)
 const dist = resolve(process.argv[2] ?? "dist");
@@ -58,6 +59,7 @@ try {
     await page.mouse.move(to.x, to.y, { steps });
     await page.mouse.up();
   };
+  const write = async (value, button = "#edit-set-text") => (await page.fill("#edit-text", value), page.click(button));
   const run = async () => {
     await page.click("#edit-run");
     return text("#edit-result");
@@ -89,8 +91,7 @@ try {
   assert.equal(await page.inputValue("#edit-text"), "print(᚛hi᚜)");
   await page.click("#edit-insert-item");
   assert.equal(await page.inputValue("#edit-text"), "print(᚛hi᛫᚜)");
-  await page.fill("#edit-text", "print(x * 10)");
-  await page.click("#edit-set-text");
+  await write("print(x * 10)");
   assert.equal(await run(), "40\ntrue");
   // The widest gap of c1 is between s1 (30°) and s2 (120°): the new statement is read second.
   const ring = await page.evaluate(() => {
@@ -99,8 +100,7 @@ try {
   });
   await page.mouse.click(...Object.values(await at(ring.x, ring.y)));
   assert.equal(await text("#edit-chosen"), "円 c1");
-  await page.fill("#edit-text", "print(1)");
-  await page.click("#edit-add-segment");
+  await write("print(1)", "#edit-add-segment");
   assert.equal(await text("#edit-chosen"), "文 c1-1", "the new statement is chosen");
   assert.equal(await run(), "1\n40\ntrue");
 
@@ -169,8 +169,7 @@ try {
 
   // Markup is text.
   await page.click('#edit-canvas text[data-id="c1-1"]');
-  await page.fill("#edit-text", '<img src=x onerror="window.hacked=1">');
-  await page.click("#edit-set-text");
+  await write('<img src=x onerror="window.hacked=1">');
   assert.equal(await page.locator("#edit-canvas img, img[src=x]").count(), 0);
   assert.equal(await page.evaluate(() => window.hacked), undefined);
   // The JSON field runs what was written back.
@@ -262,8 +261,7 @@ try {
   await page.fill("#circle-source", JSON.stringify(unit(near)));
   await page.click("#edit-from-json");
   await page.click('#edit-canvas text[data-id="b"]');
-  await page.fill("#edit-text", "print(3)");
-  await page.click("#edit-set-text");
+  await write("print(3)");
   await page.click("#edit-to-json");
   const written = await page.inputValue("#circle-source");
   const canvas = await page.innerHTML("#edit-canvas");
@@ -278,6 +276,22 @@ try {
   await page.click("#edit-to-json");
   assert.equal(await page.inputValue("#circle-source"), written, "the JSON field takes the same drawing");
   assert.equal(await run(), "1\n3");
+  // A STRUCT rectangle (試案 2026-12-11): the heap orders Edge by its fields from the top down.
+  await page.fill("#source", "STRUCT Edge { to Int᛬ cost Int }᛬ FUNC w(e Edge) Int { RETURN e.cost }᛬ VAR h Heap[Edge]᛬ push(h᛫ Edge(2᛫ 5))᛬ push(h᛫ Edge(1᛫ 9))᛬ print(w(top(h)))");
+  await page.click("#edit-from-code");
+  await page.click('#edit-canvas text[data-id="c2-1"]');
+  assert.equal(await text("#edit-chosen"), "欄 c2-1（四角形 c2）");
+  await write("dest Int");
+  assert.equal(await run(), "9");
+  await page.click('#edit-canvas text[data-id="c2-2"]');
+  await page.click("#edit-field-up");
+  assert.equal(await run(), "1", "cost comes first now");
+  await page.click('#edit-canvas g.rect[data-id="c2"] text.label'); // the label chooses the rectangle
+  assert.equal(await text("#edit-chosen"), "四角形 c2（STRUCT Edge）");
+  await write("w Int", "#edit-add-field");
+  assert.match(await run(), /診断 — .*Edge has 3 field/);
+  await page.click("#edit-undo");
+  assert.equal(await run(), "1");
   assert.equal(failures.length, 0, failures.join("\n"));
   console.log(JSON.stringify({ editor: "ok", dist }));
 } finally {

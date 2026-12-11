@@ -20,8 +20,9 @@ function angles(n) {
   return Array.from({ length: n }, (_, i) => ((i + 1) * 360) / (n + 1));
 }
 
-// box sizes a STRUCT rectangle; half its diagonal places it like a child circle.
-function box(struct) {
+// box sizes a STRUCT rectangle; half its diagonal places it like a child circle. The editor
+// (web/editor/rects.mjs) draws a new rectangle with box and placeBox too.
+export function box(struct) {
   const units = Math.max(struct.label.length, ...struct.fields.map((f) => f.length));
   const w = Math.max(BOX_MIN_WIDTH, BOX_CHAR * units + 16);
   const h = BOX_LINE * (struct.fields.length + 1) + BOX_PAD;
@@ -60,7 +61,7 @@ function polar(center, r, degrees) {
 
 // placeBox draws a STRUCT rectangle upright: corners clockwise from the top
 // left, each field anchored at the left of its line.
-function placeBox(sized, center, id, depth) {
+export function placeBox(sized, center, id, depth) {
   const left = round(center.x - sized.w / 2);
   const top = round(center.y - sized.h / 2);
   const right = round(center.x + sized.w / 2);

@@ -8,12 +8,16 @@
 // holds; the drawing follows the pointer as long as the operation is accepted, and a refusal is shown while
 // the last accepted place stays. Letting go makes one step of undo. With the drawing focused, ← and → turn
 // the chosen statement by 5°, and Delete removes what is chosen; Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y)
-// undo and redo anywhere in the panel but in a text field.
+// undo and redo anywhere in the panel but in a text field. The rectangle of a STRUCT and its fields are
+// chosen, rewritten, removed and scaled with the same buttons, and a drag moves the rectangle; chosen.mjs
+// has their operations and the buttons that only they have (add a rectangle or a field, move a field).
 import { renderCircle } from "../circle.mjs";
 import { close, inputAt, item, open } from "../examples.mjs";
 import { clockwiseDeg } from "../geometry.mjs";
 import { History } from "./history.mjs";
 import * as ops from "./ops.mjs";
+import { moveRect } from "./rects.mjs";
+import { attachRectButtons, describe, edits, textOf } from "./chosen.mjs";
 import { EditError, structure } from "./structure.mjs";
 import { added, asDiagram, find, freeAngle } from "./place.mjs";
 import { EXTENSION, MAX_BYTES, parseCircleFile, serializeCircleFile } from "./file.mjs";
@@ -51,7 +55,7 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
     else view = svg.getAttribute("viewBox");
     if (!chosen) return;
     const it = find(d, chosen);
-    const marks = it?.segment ? svg.querySelectorAll(`[data-id="${CSS.escape(chosen)}"]:not(g)`) : svg.querySelectorAll(`g.circle[data-id="${CSS.escape(chosen)}"]`);
+    const marks = svg.querySelectorAll(`[data-id="${CSS.escape(chosen)}"]${it?.segment || it?.field ? ":not(g)" : ":is(g.circle, g.rect)"}`);
     for (const m of marks) m.classList.add("chosen");
   }
 
@@ -61,11 +65,12 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
     if (d) paint(d);
     else svg.replaceChildren();
     const it = d && chosen ? find(d, chosen) : null;
-    $("chosen").textContent = !it ? "（何も選んでいません）" : it.segment ? `文 ${chosen}` : `円 ${chosen}${it.circle.label ? `（関数 ${it.circle.label}）` : ""}`;
+    $("chosen").textContent = describe(it, chosen);
+    const whole = it && !it.segment && !it.field;
     const on = {
       undo: history?.canUndo, redo: history?.canRedo, "to-json": d, save: d, run: d, fit: d, "turn-left": d, "turn-right": d,
-      "zoom-in": d, "zoom-out": d, "add-root": d, "add-segment": it, "add-child": it, "set-text": it, remove: it,
-      grow: it && !it.segment, shrink: it && !it.segment,
+      "zoom-in": d, "zoom-out": d, "add-root": d, "add-segment": it?.circle, "add-child": it?.circle, "set-text": it, remove: it,
+      grow: whole, shrink: whole, "add-rect": it?.circle, "add-field": it?.rect, "field-up": it?.field, "field-down": it?.field,
     };
     for (const [id, enabled] of Object.entries(on)) $(id).disabled = !enabled;
   }
@@ -74,7 +79,7 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
   function choose(id) {
     chosen = id;
     const it = find(history?.present, id);
-    if (it) text.value = (it.segment ? it.segment.text : it.circle.label) ?? "";
+    if (it) text.value = textOf(it);
     render();
   }
 
@@ -177,8 +182,8 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
   $("turn-right").addEventListener("click", () => apply((d) => ops.rotateAll(d, TURN_DEG), `全体を右に ${TURN_DEG}° 回`));
   $("zoom-in").addEventListener("click", () => apply((d) => ops.scaleAll(d, SCALE), "全体を拡大"));
   $("zoom-out").addEventListener("click", () => apply((d) => ops.scaleAll(d, 1 / SCALE), "全体を縮小"));
-  $("grow").addEventListener("click", () => apply((d) => ops.resizeCircle(d, chosen, SCALE), "円を大きく"));
-  $("shrink").addEventListener("click", () => apply((d) => ops.resizeCircle(d, chosen, 1 / SCALE), "円を小さく"));
+  $("grow").addEventListener("click", () => apply(...edits(find(history.present, chosen), chosen).resize(SCALE)));
+  $("shrink").addEventListener("click", () => apply(...edits(find(history.present, chosen), chosen).resize(1 / SCALE)));
   $("add-segment").addEventListener("click", () => {
     const id = circleOfChosen();
     apply((d) => ops.addSegment(d, id, freeAngle(d, id), text.value), "文を足");
@@ -196,15 +201,12 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
     const y = cs.length ? cs[0].center.y : 0;
     if (apply((d) => ops.addRoot(d, { x, y }, r), "外側の円を足")) (view = null), render();
   });
-  $("set-text").addEventListener("click", () => {
-    const it = find(history.present, chosen);
-    if (it.segment) apply((d) => ops.setText(d, chosen, text.value), "文を書き換え");
-    else apply((d) => ops.setLabel(d, chosen, text.value), text.value ? "関数の署名を書き換え" : "署名を消");
-  });
+  $("set-text").addEventListener("click", () => apply(...edits(find(history.present, chosen), chosen, text.value).write));
   const remove = () => {
     const it = find(history.present, chosen);
-    if (it) apply((d) => (it.segment ? ops.removeSegment(d, chosen) : ops.removeCircle(d, chosen)), it.segment ? "文を消" : "円を消");
+    if (it) apply(...edits(it, chosen).remove);
   };
+  attachRectButtons($, apply, () => ({ it: find(history.present, chosen), id: chosen, text: text.value }));
   $("remove").addEventListener("click", remove);
   $("run").addEventListener("click", () => {
     const run = rista.runCircle(history.present, stdin.value, options);
@@ -240,11 +242,12 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
   const point = (event) => new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse());
   svg.addEventListener("pointerdown", (event) => {
     if (!history || event.button !== 0) return;
-    const g = event.target.closest?.("g.circle");
-    if (!g && event.target.closest?.("g.rect")) tell("四角形（STRUCT）はまだ編集できません。入っている円と一緒に動きます");
+    const g = event.target.closest?.("g.circle, g.rect");
     if (!g) return choose(null);
     const own = event.target.getAttribute("data-id");
-    const kind = own ? "segment" : event.target.classList.contains("start") ? "start" : "circle";
+    const rect = g.matches("g.rect");
+    if (rect && own) return choose(own), svg.focus({ preventScroll: true }); // a field is chosen, not dragged
+    const kind = rect ? "rect" : own ? "segment" : event.target.classList.contains("start") ? "start" : "circle";
     const id = own ?? g.dataset.id;
     choose(kind === "segment" ? id : g.dataset.id);
     drag = { kind, id, base: history.present, from: point(event), x: event.clientX, y: event.clientY, next: null };
@@ -256,7 +259,7 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
     const p = point(event);
     const { kind, id, base } = drag;
     try {
-      if (kind === "circle") drag.next = ops.moveCircle(base, id, p.x - drag.from.x, p.y - drag.from.y);
+      if (kind === "circle" || kind === "rect") drag.next = (kind === "rect" ? moveRect : ops.moveCircle)(base, id, p.x - drag.from.x, p.y - drag.from.y);
       else {
         const c = find(base, id).circle;
         const deg = clockwiseDeg(c.center, c.start, p);
@@ -277,7 +280,7 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
     if (keep && next && history.present === base) {
       history.commit(next, { label: "動かす" });
       loads++;
-      tell(kind === "segment" ? "文を動かしました" : kind === "start" ? "᛭ を動かしました" : "円を動かしました");
+      tell(`${{ segment: "文", start: "᛭ ", rect: "四角形" }[kind] ?? "円"}を動かしました`);
     }
     render();
   };
