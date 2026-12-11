@@ -17,7 +17,7 @@ tinygo test -target wasm -opt z -stack-size 2MB ./internal/pace
 
 sh -n scripts/build-wasm.sh
 sh -n scripts/check-cpp.sh
-node --check web/app.mjs
+node --check web/app.mjs && node --check web/examples.mjs
 node --check web/wasm.mjs
 node --check web/circle.mjs
 node --check web/layout.mjs
