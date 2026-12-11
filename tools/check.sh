@@ -11,6 +11,13 @@ fi
 go vet ./...
 go test ./...
 go build ./...
+# The evaluation of misrecognition and its gate are host-only (ADR 0020, 段階 1): the page's WASM never imports them.
+# The list is taken first, so that a failing go list stops the check (sh has no pipefail).
+wasm_deps=$(GOOS=js GOARCH=wasm go list -deps ./cmd/rista-wasm)
+if printf '%s\n' "$wasm_deps" | grep -q 'internal/recogeval'; then
+    echo 'cmd/rista-wasm imports internal/recogeval' >&2
+    exit 1
+fi
 # The core of the step debugger (ADR 0018) is built only with the tag ristadebug.
 # A run that never pauses again hangs inside one Step, so these tests have a deadline of their own.
 go vet -tags ristadebug ./...
@@ -43,6 +50,9 @@ node --check scripts/check-wasm-packs.mjs
 node --check scripts/check-dictionary.mjs
 node --check scripts/check-page-browser.mjs
 node --check scripts/check-circle-invariance.mjs
+node --check scripts/check-recog-layout.mjs
+# internal/recogeval lays trees out with a Go copy of web/layout.mjs; both must give the coordinates of its golden file.
+node scripts/check-recog-layout.mjs
 
 sh scripts/build-wasm.sh
 sh scripts/build-wasm.sh go

@@ -1,0 +1,103 @@
+// Package recogeval measures misrecognition of magic circles and holds the
+// reference gate that stands between a recognizer and a run
+// (docs/adr/0020-recognition.md, 段階 1). It is host-only: the WASM of the
+// page never imports it (tools/check.sh), and it uses only the standard
+// library and the packages of this module.
+//
+// A recognizer reports a Reading: its best diagram, how far each point may
+// be from where it was really drawn, and other texts it could have read.
+// Gate says whether that reading lowers to one program whatever the truth
+// within those bounds is. Noise makes readings from a diagram whose program
+// is known, and Evaluate counts what the gate lets through.
+package recogeval
+
+import (
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/naki0227/rista/internal/spatial"
+)
+
+// Reading is what a recognizer reports for one picture.
+type Reading struct {
+	// Diagram is the recognizer's best reading. The IDs are the
+	// recognizer's own.
+	Diagram spatial.Diagram
+	// Sigma bounds the position error: every point (a centre, a start
+	// marker, an anchor) and every radius is within Sigma × the observed
+	// radius of its circle of where it was really drawn.
+	Sigma float64
+	// Alternatives maps a segment ID to other texts the recognizer could
+	// have read there, or a circle ID to other centre texts (labels).
+	Alternatives map[string][]string
+}
+
+// Kind is the verdict of the gate.
+type Kind int
+
+const (
+	// Accept means that the automatic checks found nothing to doubt. It
+	// is not a permission to run: ADR 0020 proposes that a person still
+	// confirm the reading (Q1, not decided yet).
+	Accept Kind = iota
+	// Confirm means that the reading lowers to a program, but the listed
+	// elements could change it within the reported uncertainty.
+	Confirm
+	// Reject means that the reading does not lower to a valid program.
+	Reject
+)
+
+func (k Kind) String() string {
+	switch k {
+	case Accept:
+		return "accept"
+	case Confirm:
+		return "confirm"
+	}
+	return "reject"
+}
+
+// Verdict is the result of Gate.
+type Verdict struct {
+	Kind Kind
+	// Program is the lowered program in the pack of the reading, as
+	// syntax.FormatIn writes it, for Accept and Confirm.
+	Program string
+	// IDs are the elements that need a person's look (Confirm) or that
+	// the error names (Reject), sorted and without duplicates.
+	IDs []string
+	// Reason says why, in words for a person. It never holds image data
+	// or file names; texts from the reading are cleaned by clean.
+	Reason string
+}
+
+// maxReason bounds the reason in runes, since it may quote recognized text.
+const maxReason = 300
+
+// clean replaces control characters, which could reorder or hide what a
+// person sees, and bounds the length. Showing the reason safely (HTML
+// escaping) is the page's job (ADR 0020, 段階 2).
+func clean(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) || r == utf8.RuneError {
+			return '�'
+		}
+		return r
+	}, s)
+	if utf8.RuneCountInString(s) > maxReason {
+		s = string([]rune(s)[:maxReason]) + "…"
+	}
+	return s
+}
+
+// clone copies a diagram deeply, so that changing the copy leaves the
+// recognizer's reading as it was.
+func clone(d spatial.Diagram) spatial.Diagram {
+	c := spatial.Diagram{Circles: make([]spatial.Circle, len(d.Circles))}
+	for i, ci := range d.Circles {
+		ci.Segments = append([]spatial.Segment(nil), ci.Segments...)
+		c.Circles[i] = ci
+	}
+	return c
+}

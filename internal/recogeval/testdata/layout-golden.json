@@ -1,0 +1,2641 @@
+{
+ "comment": "Circle trees (spatial.FromProgramIn) and their diagrams from web/layout.mjs. Go (TestLayoutGolden) and the page (scripts/check-recog-layout.mjs) must both give these coordinates exactly; rewrite the diagrams with node scripts/check-recog-layout.mjs --write. The page rounds to 0.01 after Math.sin and Math.cos, which may differ from Go by an ulp on another platform; checked on amd64.",
+ "cases": [
+  {
+   "name": "one statement",
+   "tree": {
+    "items": [
+     {
+      "text": "print(1)"
+     }
+    ],
+    "label": ""
+   },
+   "diagram": {
+    "circles": [
+     {
+      "id": "c1",
+      "depth": 0,
+      "center": {
+       "x": 0,
+       "y": 0
+      },
+      "radius": 46,
+      "start": {
+       "x": 0,
+       "y": -46
+      },
+      "segments": [
+       {
+        "id": "c1-1",
+        "x": 0,
+        "y": 46,
+        "text": "print(1)"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "if and else",
+   "tree": {
+    "items": [
+     {
+      "text": "x := 3"
+     },
+     {
+      "text": "IF x > 2"
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "print(x)"
+        }
+       ],
+       "label": ""
+      }
+     },
+     {
+      "text": "ELSE"
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "print(0)"
+        }
+       ],
+       "label": ""
+      }
+     }
+    ],
+    "label": ""
+   },
+   "diagram": {
+    "circles": [
+     {
+      "id": "c1",
+      "depth": 0,
+      "center": {
+       "x": 0,
+       "y": 0
+      },
+      "radius": 163.23,
+      "start": {
+       "x": 0,
+       "y": -163.23
+      },
+      "segments": [
+       {
+        "id": "c1-1",
+        "x": 141.37,
+        "y": -81.62,
+        "text": "x := 3"
+       },
+       {
+        "id": "c1-2",
+        "x": 141.37,
+        "y": 81.62,
+        "text": "IF x > 2"
+       },
+       {
+        "id": "c1-4",
+        "x": -141.37,
+        "y": 81.62,
+        "text": "ELSE"
+       }
+      ]
+     },
+     {
+      "id": "c2",
+      "depth": 1,
+      "center": {
+       "x": 0,
+       "y": 81.62
+      },
+      "radius": 46,
+      "start": {
+       "x": 0,
+       "y": 35.62
+      },
+      "segments": [
+       {
+        "id": "c2-1",
+        "x": 0,
+        "y": 127.62,
+        "text": "print(x)"
+       }
+      ]
+     },
+     {
+      "id": "c3",
+      "depth": 1,
+      "center": {
+       "x": -70.68,
+       "y": -40.81
+      },
+      "radius": 46,
+      "start": {
+       "x": -70.68,
+       "y": -86.81
+      },
+      "segments": [
+       {
+        "id": "c3-1",
+        "x": -70.68,
+        "y": 5.19,
+        "text": "print(0)"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "function, younger-draft",
+   "tree": {
+    "items": [
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "ᛋᚴᛁᛚᛅ ᛅ * 2"
+        }
+       ],
+       "label": "ᚢᛁᚱᚴ ᚠ(ᛅ Int) Int"
+      }
+     },
+     {
+      "text": "print(ᚠ(21))"
+     }
+    ],
+    "label": ""
+   },
+   "diagram": {
+    "circles": [
+     {
+      "id": "c1",
+      "depth": 0,
+      "center": {
+       "x": 0,
+       "y": 0
+      },
+      "radius": 542.93,
+      "start": {
+       "x": 0,
+       "y": -542.93
+      },
+      "segments": [
+       {
+        "id": "c1-2",
+        "x": -470.19,
+        "y": 271.47,
+        "text": "print(ᚠ(21))"
+       }
+      ]
+     },
+     {
+      "id": "c2",
+      "depth": 1,
+      "center": {
+       "x": 235.1,
+       "y": 135.73
+      },
+      "radius": 153,
+      "start": {
+       "x": 235.1,
+       "y": -17.27
+      },
+      "segments": [
+       {
+        "id": "c2-1",
+        "x": 235.1,
+        "y": 288.73,
+        "text": "ᛋᚴᛁᛚᛅ ᛅ * 2"
+       }
+      ],
+      "label": "ᚢᛁᚱᚴ ᚠ(ᛅ Int) Int"
+     }
+    ]
+   }
+  },
+  {
+   "name": "examples/answer.rist",
+   "tree": {
+    "items": [
+     {
+      "text": "VAR total Int"
+     },
+     {
+      "text": "total = total + 40"
+     },
+     {
+      "text": "answer := total + 2"
+     },
+     {
+      "text": "print(answer)"
+     },
+     {
+      "text": "print(answer == 42 && !(total < 0))"
+     }
+    ],
+    "label": ""
+   },
+   "diagram": {
+    "circles": [
+     {
+      "id": "c1",
+      "depth": 0,
+      "center": {
+       "x": 0,
+       "y": 0
+      },
+      "radius": 70,
+      "start": {
+       "x": 0,
+       "y": -70
+      },
+      "segments": [
+       {
+        "id": "c1-1",
+        "x": 60.62,
+        "y": -35,
+        "text": "VAR total Int"
+       },
+       {
+        "id": "c1-2",
+        "x": 60.62,
+        "y": 35,
+        "text": "total = total + 40"
+       },
+       {
+        "id": "c1-3",
+        "x": 0,
+        "y": 70,
+        "text": "answer := total + 2"
+       },
+       {
+        "id": "c1-4",
+        "x": -60.62,
+        "y": 35,
+        "text": "print(answer)"
+       },
+       {
+        "id": "c1-5",
+        "x": -60.62,
+        "y": -35,
+        "text": "print(answer == 42 && !(total < 0))"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "examples/arrays.rist",
+   "tree": {
+    "items": [
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "sums := fill(len(xs) + 1᛫ 0)"
+        },
+        {
+         "text": "VAR i Int"
+        },
+        {
+         "text": "FOR i < len(xs)"
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "sums[i + 1] = sums[i] + xs[i]"
+           },
+           {
+            "text": "i = i + 1"
+           }
+          ],
+          "label": ""
+         }
+        },
+        {
+         "text": "RETURN sums"
+        }
+       ],
+       "label": "FUNC prefixSums(xs []Int) []Int"
+      }
+     },
+     {
+      "text": "scores := [70᛫ 85᛫ 62᛫ 91᛫ 78]"
+     },
+     {
+      "text": "sums := prefixSums(scores)"
+     },
+     {
+      "text": "print(sums)"
+     },
+     {
+      "text": "print(sums[4] - sums[1])"
+     },
+     {
+      "text": "sorted := copy(scores)"
+     },
+     {
+      "text": "sort(sorted)"
+     },
+     {
+      "text": "print(sorted)"
+     },
+     {
+      "text": "print(scores)"
+     },
+     {
+      "text": "print(max(sorted[0]᛫ 65))"
+     },
+     {
+      "text": "VAR best []Int"
+     },
+     {
+      "text": "push(best᛫ pop(sorted))"
+     },
+     {
+      "text": "push(best᛫ pop(sorted))"
+     },
+     {
+      "text": "print(best)"
+     },
+     {
+      "text": "print(len(sorted))"
+     },
+     {
+      "text": "grid := fill(3᛫ fill(4᛫ 0))"
+     },
+     {
+      "text": "VAR r Int"
+     },
+     {
+      "text": "FOR r < 3"
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "VAR c Int"
+        },
+        {
+         "text": "FOR c < 4"
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "grid[r][c] = r * 4 + c"
+           },
+           {
+            "text": "c = c + 1"
+           }
+          ],
+          "label": ""
+         }
+        },
+        {
+         "text": "r = r + 1"
+        }
+       ],
+       "label": ""
+      }
+     },
+     {
+      "text": "print(grid[2])"
+     },
+     {
+      "text": "alias := grid[1]"
+     },
+     {
+      "text": "alias[0] = -1"
+     },
+     {
+      "text": "print(grid[1])"
+     }
+    ],
+    "label": ""
+   },
+   "diagram": {
+    "circles": [
+     {
+      "id": "c1",
+      "depth": 0,
+      "center": {
+       "x": 0,
+       "y": 0
+      },
+      "radius": 990.05,
+      "start": {
+       "x": 0,
+       "y": -990.05
+      },
+      "segments": [
+       {
+        "id": "c1-2",
+        "x": 495.03,
+        "y": -857.41,
+        "text": "scores := [70᛫ 85᛫ 62᛫ 91᛫ 78]"
+       },
+       {
+        "id": "c1-3",
+        "x": 700.07,
+        "y": -700.07,
+        "text": "sums := prefixSums(scores)"
+       },
+       {
+        "id": "c1-4",
+        "x": 857.41,
+        "y": -495.03,
+        "text": "print(sums)"
+       },
+       {
+        "id": "c1-5",
+        "x": 956.32,
+        "y": -256.24,
+        "text": "print(sums[4] - sums[1])"
+       },
+       {
+        "id": "c1-6",
+        "x": 990.05,
+        "y": 0,
+        "text": "sorted := copy(scores)"
+       },
+       {
+        "id": "c1-7",
+        "x": 956.32,
+        "y": 256.24,
+        "text": "sort(sorted)"
+       },
+       {
+        "id": "c1-8",
+        "x": 857.41,
+        "y": 495.03,
+        "text": "print(sorted)"
+       },
+       {
+        "id": "c1-9",
+        "x": 700.07,
+        "y": 700.07,
+        "text": "print(scores)"
+       },
+       {
+        "id": "c1-10",
+        "x": 495.03,
+        "y": 857.41,
+        "text": "print(max(sorted[0]᛫ 65))"
+       },
+       {
+        "id": "c1-11",
+        "x": 256.24,
+        "y": 956.32,
+        "text": "VAR best []Int"
+       },
+       {
+        "id": "c1-12",
+        "x": 0,
+        "y": 990.05,
+        "text": "push(best᛫ pop(sorted))"
+       },
+       {
+        "id": "c1-13",
+        "x": -256.24,
+        "y": 956.32,
+        "text": "push(best᛫ pop(sorted))"
+       },
+       {
+        "id": "c1-14",
+        "x": -495.03,
+        "y": 857.41,
+        "text": "print(best)"
+       },
+       {
+        "id": "c1-15",
+        "x": -700.07,
+        "y": 700.07,
+        "text": "print(len(sorted))"
+       },
+       {
+        "id": "c1-16",
+        "x": -857.41,
+        "y": 495.03,
+        "text": "grid := fill(3᛫ fill(4᛫ 0))"
+       },
+       {
+        "id": "c1-17",
+        "x": -956.32,
+        "y": 256.24,
+        "text": "VAR r Int"
+       },
+       {
+        "id": "c1-18",
+        "x": -990.05,
+        "y": 0,
+        "text": "FOR r < 3"
+       },
+       {
+        "id": "c1-20",
+        "x": -857.41,
+        "y": -495.03,
+        "text": "print(grid[2])"
+       },
+       {
+        "id": "c1-21",
+        "x": -700.07,
+        "y": -700.07,
+        "text": "alias := grid[1]"
+       },
+       {
+        "id": "c1-22",
+        "x": -495.03,
+        "y": -857.41,
+        "text": "alias[0] = -1"
+       },
+       {
+        "id": "c1-23",
+        "x": -256.24,
+        "y": -956.32,
+        "text": "print(grid[1])"
+       }
+      ]
+     },
+     {
+      "id": "c2",
+      "depth": 1,
+      "center": {
+       "x": 128.12,
+       "y": -478.16
+      },
+      "radius": 279,
+      "start": {
+       "x": 128.12,
+       "y": -757.16
+      },
+      "segments": [
+       {
+        "id": "c2-1",
+        "x": 369.74,
+        "y": -617.66,
+        "text": "sums := fill(len(xs) + 1᛫ 0)"
+       },
+       {
+        "id": "c2-2",
+        "x": 369.74,
+        "y": -338.66,
+        "text": "VAR i Int"
+       },
+       {
+        "id": "c2-3",
+        "x": 128.12,
+        "y": -199.16,
+        "text": "FOR i < len(xs)"
+       },
+       {
+        "id": "c2-5",
+        "x": -113.5,
+        "y": -617.66,
+        "text": "RETURN sums"
+       }
+      ],
+      "label": "FUNC prefixSums(xs []Int) []Int"
+     },
+     {
+      "id": "c3",
+      "depth": 2,
+      "center": {
+       "x": 7.31,
+       "y": -408.41
+      },
+      "radius": 46,
+      "start": {
+       "x": 7.31,
+       "y": -454.41
+      },
+      "segments": [
+       {
+        "id": "c3-1",
+        "x": 47.15,
+        "y": -385.41,
+        "text": "sums[i + 1] = sums[i] + xs[i]"
+       },
+       {
+        "id": "c3-2",
+        "x": -32.53,
+        "y": -385.41,
+        "text": "i = i + 1"
+       }
+      ]
+     },
+     {
+      "id": "c4",
+      "depth": 1,
+      "center": {
+       "x": -478.16,
+       "y": -128.12
+      },
+      "radius": 163.23,
+      "start": {
+       "x": -478.16,
+       "y": -291.35
+      },
+      "segments": [
+       {
+        "id": "c4-1",
+        "x": -322.91,
+        "y": -178.56,
+        "text": "VAR c Int"
+       },
+       {
+        "id": "c4-2",
+        "x": -382.21,
+        "y": 3.94,
+        "text": "FOR c < 4"
+       },
+       {
+        "id": "c4-4",
+        "x": -633.41,
+        "y": -178.56,
+        "text": "r = r + 1"
+       }
+      ]
+     },
+     {
+      "id": "c5",
+      "depth": 2,
+      "center": {
+       "x": -526.13,
+       "y": -62.09
+      },
+      "radius": 46,
+      "start": {
+       "x": -526.13,
+       "y": -108.09
+      },
+      "segments": [
+       {
+        "id": "c5-1",
+        "x": -486.29,
+        "y": -39.09,
+        "text": "grid[r][c] = r * 4 + c"
+       },
+       {
+        "id": "c5-2",
+        "x": -565.97,
+        "y": -39.09,
+        "text": "c = c + 1"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "examples/dijkstra.rist",
+   "tree": {
+    "items": [
+     {
+      "text": "n := readInt()"
+     },
+     {
+      "text": "m := readInt()"
+     },
+     {
+      "text": "VAR none []Int"
+     },
+     {
+      "text": "to := fill(n᛫ none)"
+     },
+     {
+      "text": "cost := fill(n᛫ none)"
+     },
+     {
+      "text": "VAR i Int"
+     },
+     {
+      "text": "FOR i < m"
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "a := readInt()"
+        },
+        {
+         "text": "b := readInt()"
+        },
+        {
+         "text": "c := readInt()"
+        },
+        {
+         "text": "push(to[a]᛫ b)"
+        },
+        {
+         "text": "push(cost[a]᛫ c)"
+        },
+        {
+         "text": "push(to[b]᛫ a)"
+        },
+        {
+         "text": "push(cost[b]᛫ c)"
+        },
+        {
+         "text": "i = i + 1"
+        }
+       ],
+       "label": ""
+      }
+     },
+     {
+      "text": "inf := 9223372036854775807"
+     },
+     {
+      "text": "dist := fill(n᛫ inf)"
+     },
+     {
+      "text": "dist[0] = 0"
+     },
+     {
+      "text": "VAR q Heap[Int]"
+     },
+     {
+      "text": "push(q᛫ 0)"
+     },
+     {
+      "text": "FOR len(q) > 0"
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "x := pop(q)"
+        },
+        {
+         "text": "d := x / n"
+        },
+        {
+         "text": "v := x % n"
+        },
+        {
+         "text": "IF d > dist[v]"
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "CONTINUE"
+           }
+          ],
+          "label": ""
+         }
+        },
+        {
+         "text": "VAR e Int"
+        },
+        {
+         "text": "FOR e < len(to[v])"
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "w := to[v][e]"
+           },
+           {
+            "text": "nd := d + cost[v][e]"
+           },
+           {
+            "text": "IF nd < dist[w]"
+           },
+           {
+            "circle": {
+             "items": [
+              {
+               "text": "dist[w] = nd"
+              },
+              {
+               "text": "push(q᛫ nd * n + w)"
+              }
+             ],
+             "label": ""
+            }
+           },
+           {
+            "text": "e = e + 1"
+           }
+          ],
+          "label": ""
+         }
+        }
+       ],
+       "label": ""
+      }
+     },
+     {
+      "text": "i = 0"
+     },
+     {
+      "text": "FOR i < n"
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "IF dist[i] == inf"
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "print(toString(i) + ᚛: unreachable᚜)"
+           }
+          ],
+          "label": ""
+         }
+        },
+        {
+         "text": "ELSE"
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "print(toString(i) + ᚛: ᚜ + toString(dist[i]))"
+           }
+          ],
+          "label": ""
+         }
+        },
+        {
+         "text": "i = i + 1"
+        }
+       ],
+       "label": ""
+      }
+     }
+    ],
+    "label": ""
+   },
+   "diagram": {
+    "circles": [
+     {
+      "id": "c1",
+      "depth": 0,
+      "center": {
+       "x": 0,
+       "y": 0
+      },
+      "radius": 2055.5,
+      "start": {
+       "x": 0,
+       "y": -2055.5
+      },
+      "segments": [
+       {
+        "id": "c1-1",
+        "x": 667.42,
+        "y": -1944.13,
+        "text": "n := readInt()"
+       },
+       {
+        "id": "c1-2",
+        "x": 1262.52,
+        "y": -1622.08,
+        "text": "m := readInt()"
+       },
+       {
+        "id": "c1-3",
+        "x": 1720.8,
+        "y": -1124.25,
+        "text": "VAR none []Int"
+       },
+       {
+        "id": "c1-4",
+        "x": 1992.61,
+        "y": -504.6,
+        "text": "to := fill(n᛫ none)"
+       },
+       {
+        "id": "c1-5",
+        "x": 2048.48,
+        "y": 169.74,
+        "text": "cost := fill(n᛫ none)"
+       },
+       {
+        "id": "c1-6",
+        "x": 1882.38,
+        "y": 825.69,
+        "text": "VAR i Int"
+       },
+       {
+        "id": "c1-7",
+        "x": 1512.28,
+        "y": 1392.16,
+        "text": "FOR i < m"
+       },
+       {
+        "id": "c1-9",
+        "x": 338.32,
+        "y": 2027.47,
+        "text": "inf := 9223372036854775807"
+       },
+       {
+        "id": "c1-10",
+        "x": -338.32,
+        "y": 2027.47,
+        "text": "dist := fill(n᛫ inf)"
+       },
+       {
+        "id": "c1-11",
+        "x": -978.31,
+        "y": 1807.76,
+        "text": "dist[0] = 0"
+       },
+       {
+        "id": "c1-12",
+        "x": -1512.28,
+        "y": 1392.16,
+        "text": "VAR q Heap[Int]"
+       },
+       {
+        "id": "c1-13",
+        "x": -1882.38,
+        "y": 825.69,
+        "text": "push(q᛫ 0)"
+       },
+       {
+        "id": "c1-14",
+        "x": -2048.48,
+        "y": 169.74,
+        "text": "FOR len(q) > 0"
+       },
+       {
+        "id": "c1-16",
+        "x": -1720.8,
+        "y": -1124.25,
+        "text": "i = 0"
+       },
+       {
+        "id": "c1-17",
+        "x": -1262.52,
+        "y": -1622.08,
+        "text": "FOR i < n"
+       }
+      ]
+     },
+     {
+      "id": "c2",
+      "depth": 1,
+      "center": {
+       "x": 489.16,
+       "y": 903.88
+      },
+      "radius": 112,
+      "start": {
+       "x": 489.16,
+       "y": 791.88
+      },
+      "segments": [
+       {
+        "id": "c2-1",
+        "x": 561.15,
+        "y": 818.08,
+        "text": "a := readInt()"
+       },
+       {
+        "id": "c2-2",
+        "x": 599.46,
+        "y": 884.43,
+        "text": "b := readInt()"
+       },
+       {
+        "id": "c2-3",
+        "x": 586.15,
+        "y": 959.88,
+        "text": "c := readInt()"
+       },
+       {
+        "id": "c2-4",
+        "x": 527.47,
+        "y": 1009.13,
+        "text": "push(to[a]᛫ b)"
+       },
+       {
+        "id": "c2-5",
+        "x": 450.85,
+        "y": 1009.13,
+        "text": "push(cost[a]᛫ c)"
+       },
+       {
+        "id": "c2-6",
+        "x": 392.17,
+        "y": 959.88,
+        "text": "push(to[b]᛫ a)"
+       },
+       {
+        "id": "c2-7",
+        "x": 378.86,
+        "y": 884.43,
+        "text": "push(cost[b]᛫ c)"
+       },
+       {
+        "id": "c2-8",
+        "x": 417.17,
+        "y": 818.08,
+        "text": "i = i + 1"
+       }
+      ]
+     },
+     {
+      "id": "c3",
+      "depth": 1,
+      "center": {
+       "x": -996.3,
+       "y": -252.3
+      },
+      "radius": 579.25,
+      "start": {
+       "x": -996.3,
+       "y": -831.55
+      },
+      "segments": [
+       {
+        "id": "c3-1",
+        "x": -623.97,
+        "y": -696.03,
+        "text": "x := pop(q)"
+       },
+       {
+        "id": "c3-2",
+        "x": -425.85,
+        "y": -352.89,
+        "text": "d := x / n"
+       },
+       {
+        "id": "c3-3",
+        "x": -494.66,
+        "y": 37.32,
+        "text": "v := x % n"
+       },
+       {
+        "id": "c3-4",
+        "x": -798.19,
+        "y": 292.02,
+        "text": "IF d > dist[v]"
+       },
+       {
+        "id": "c3-6",
+        "x": -1497.94,
+        "y": 37.32,
+        "text": "VAR e Int"
+       },
+       {
+        "id": "c3-7",
+        "x": -1566.75,
+        "y": -352.89,
+        "text": "FOR e < len(to[v])"
+       }
+      ]
+     },
+     {
+      "id": "c4",
+      "depth": 2,
+      "center": {
+       "x": -1095.36,
+       "y": 19.86
+      },
+      "radius": 46,
+      "start": {
+       "x": -1095.36,
+       "y": -26.14
+      },
+      "segments": [
+       {
+        "id": "c4-1",
+        "x": -1095.36,
+        "y": 65.86,
+        "text": "CONTINUE"
+       }
+      ]
+     },
+     {
+      "id": "c5",
+      "depth": 2,
+      "center": {
+       "x": -1182.47,
+       "y": -474.17
+      },
+      "radius": 163.23,
+      "start": {
+       "x": -1182.47,
+       "y": -637.4
+      },
+      "segments": [
+       {
+        "id": "c5-1",
+        "x": -1041.1,
+        "y": -555.79,
+        "text": "w := to[v][e]"
+       },
+       {
+        "id": "c5-2",
+        "x": -1041.1,
+        "y": -392.55,
+        "text": "nd := d + cost[v][e]"
+       },
+       {
+        "id": "c5-3",
+        "x": -1182.47,
+        "y": -310.94,
+        "text": "IF nd < dist[w]"
+       },
+       {
+        "id": "c5-5",
+        "x": -1323.84,
+        "y": -555.79,
+        "text": "e = e + 1"
+       }
+      ]
+     },
+     {
+      "id": "c6",
+      "depth": 3,
+      "center": {
+       "x": -1253.15,
+       "y": -433.36
+      },
+      "radius": 46,
+      "start": {
+       "x": -1253.15,
+       "y": -479.36
+      },
+      "segments": [
+       {
+        "id": "c6-1",
+        "x": -1213.31,
+        "y": -410.36,
+        "text": "dist[w] = nd"
+       },
+       {
+        "id": "c6-2",
+        "x": -1292.99,
+        "y": -410.36,
+        "text": "push(q᛫ nd * n + w)"
+       }
+      ]
+     },
+     {
+      "id": "c7",
+      "depth": 1,
+      "center": {
+       "x": -333.71,
+       "y": -972.07
+      },
+      "radius": 163.23,
+      "start": {
+       "x": -333.71,
+       "y": -1135.3
+      },
+      "segments": [
+       {
+        "id": "c7-1",
+        "x": -192.34,
+        "y": -1053.69,
+        "text": "IF dist[i] == inf"
+       },
+       {
+        "id": "c7-3",
+        "x": -333.71,
+        "y": -808.84,
+        "text": "ELSE"
+       },
+       {
+        "id": "c7-5",
+        "x": -475.08,
+        "y": -1053.69,
+        "text": "i = i + 1"
+       }
+      ]
+     },
+     {
+      "id": "c8",
+      "depth": 2,
+      "center": {
+       "x": -263.03,
+       "y": -931.26
+      },
+      "radius": 46,
+      "start": {
+       "x": -263.03,
+       "y": -977.26
+      },
+      "segments": [
+       {
+        "id": "c8-1",
+        "x": -263.03,
+        "y": -885.26,
+        "text": "print(toString(i) + ᚛: unreachable᚜)"
+       }
+      ]
+     },
+     {
+      "id": "c9",
+      "depth": 2,
+      "center": {
+       "x": -404.39,
+       "y": -931.26
+      },
+      "radius": 46,
+      "start": {
+       "x": -404.39,
+       "y": -977.26
+      },
+      "segments": [
+       {
+        "id": "c9-1",
+        "x": -404.39,
+        "y": -885.26,
+        "text": "print(toString(i) + ᚛: ᚜ + toString(dist[i]))"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "examples/factorial.rist",
+   "tree": {
+    "items": [
+     {
+      "text": "n := 1"
+     },
+     {
+      "text": "f := 1"
+     },
+     {
+      "text": "FOR n <= 20"
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "f = f * n"
+        },
+        {
+         "text": "print(f)"
+        },
+        {
+         "text": "n = n + 1"
+        }
+       ],
+       "label": ""
+      }
+     }
+    ],
+    "label": ""
+   },
+   "diagram": {
+    "circles": [
+     {
+      "id": "c1",
+      "depth": 0,
+      "center": {
+       "x": 0,
+       "y": 0
+      },
+      "radius": 163.23,
+      "start": {
+       "x": 0,
+       "y": -163.23
+      },
+      "segments": [
+       {
+        "id": "c1-1",
+        "x": 155.25,
+        "y": -50.44,
+        "text": "n := 1"
+       },
+       {
+        "id": "c1-2",
+        "x": 95.95,
+        "y": 132.06,
+        "text": "f := 1"
+       },
+       {
+        "id": "c1-3",
+        "x": -95.95,
+        "y": 132.06,
+        "text": "FOR n <= 20"
+       }
+      ]
+     },
+     {
+      "id": "c2",
+      "depth": 1,
+      "center": {
+       "x": -77.62,
+       "y": -25.22
+      },
+      "radius": 46,
+      "start": {
+       "x": -77.62,
+       "y": -71.22
+      },
+      "segments": [
+       {
+        "id": "c2-1",
+        "x": -31.62,
+        "y": -25.22,
+        "text": "f = f * n"
+       },
+       {
+        "id": "c2-2",
+        "x": -77.62,
+        "y": 20.78,
+        "text": "print(f)"
+       },
+       {
+        "id": "c2-3",
+        "x": -123.62,
+        "y": -25.22,
+        "text": "n = n + 1"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "examples/fizzbuzz.rist",
+   "tree": {
+    "items": [
+     {
+      "text": "VAR i Int"
+     },
+     {
+      "text": "FOR i < 30"
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "i = i + 1"
+        },
+        {
+         "text": "fizz := i % 3 == 0"
+        },
+        {
+         "text": "buzz := i % 5 == 0"
+        },
+        {
+         "text": "IF fizz && buzz"
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "print(᚛FizzBuzz᚜)"
+           }
+          ],
+          "label": ""
+         }
+        },
+        {
+         "text": "ELSE IF fizz"
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "print(᚛Fizz᚜)"
+           }
+          ],
+          "label": ""
+         }
+        },
+        {
+         "text": "ELSE IF buzz"
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "print(᚛Buzz᚜)"
+           }
+          ],
+          "label": ""
+         }
+        },
+        {
+         "text": "ELSE"
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "print(i)"
+           }
+          ],
+          "label": ""
+         }
+        }
+       ],
+       "label": ""
+      }
+     }
+    ],
+    "label": ""
+   },
+   "diagram": {
+    "circles": [
+     {
+      "id": "c1",
+      "depth": 0,
+      "center": {
+       "x": 0,
+       "y": 0
+      },
+      "radius": 810.95,
+      "start": {
+       "x": 0,
+       "y": -810.95
+      },
+      "segments": [
+       {
+        "id": "c1-1",
+        "x": 810.95,
+        "y": 0,
+        "text": "VAR i Int"
+       },
+       {
+        "id": "c1-2",
+        "x": 0,
+        "y": 810.95,
+        "text": "FOR i < 30"
+       }
+      ]
+     },
+     {
+      "id": "c2",
+      "depth": 1,
+      "center": {
+       "x": -405.47,
+       "y": 0
+      },
+      "radius": 228.53,
+      "start": {
+       "x": -405.47,
+       "y": -228.53
+      },
+      "segments": [
+       {
+        "id": "c2-1",
+        "x": -291.21,
+        "y": -197.91,
+        "text": "i = i + 1"
+       },
+       {
+        "id": "c2-2",
+        "x": -207.56,
+        "y": -114.26,
+        "text": "fizz := i % 3 == 0"
+       },
+       {
+        "id": "c2-3",
+        "x": -176.94,
+        "y": 0,
+        "text": "buzz := i % 5 == 0"
+       },
+       {
+        "id": "c2-4",
+        "x": -207.56,
+        "y": 114.26,
+        "text": "IF fizz && buzz"
+       },
+       {
+        "id": "c2-6",
+        "x": -405.47,
+        "y": 228.53,
+        "text": "ELSE IF fizz"
+       },
+       {
+        "id": "c2-8",
+        "x": -603.38,
+        "y": 114.26,
+        "text": "ELSE IF buzz"
+       },
+       {
+        "id": "c2-10",
+        "x": -603.38,
+        "y": -114.26,
+        "text": "ELSE"
+       }
+      ]
+     },
+     {
+      "id": "c3",
+      "depth": 2,
+      "center": {
+       "x": -348.34,
+       "y": 98.96
+      },
+      "radius": 46,
+      "start": {
+       "x": -348.34,
+       "y": 52.96
+      },
+      "segments": [
+       {
+        "id": "c3-1",
+        "x": -348.34,
+        "y": 144.96,
+        "text": "print(᚛FizzBuzz᚜)"
+       }
+      ]
+     },
+     {
+      "id": "c4",
+      "depth": 2,
+      "center": {
+       "x": -462.6,
+       "y": 98.96
+      },
+      "radius": 46,
+      "start": {
+       "x": -462.6,
+       "y": 52.96
+      },
+      "segments": [
+       {
+        "id": "c4-1",
+        "x": -462.6,
+        "y": 144.96,
+        "text": "print(᚛Fizz᚜)"
+       }
+      ]
+     },
+     {
+      "id": "c5",
+      "depth": 2,
+      "center": {
+       "x": -519.73,
+       "y": 0
+      },
+      "radius": 46,
+      "start": {
+       "x": -519.73,
+       "y": -46
+      },
+      "segments": [
+       {
+        "id": "c5-1",
+        "x": -519.73,
+        "y": 46,
+        "text": "print(᚛Buzz᚜)"
+       }
+      ]
+     },
+     {
+      "id": "c6",
+      "depth": 2,
+      "center": {
+       "x": -462.6,
+       "y": -98.96
+      },
+      "radius": 46,
+      "start": {
+       "x": -462.6,
+       "y": -144.96
+      },
+      "segments": [
+       {
+        "id": "c6-1",
+        "x": -462.6,
+        "y": -52.96,
+        "text": "print(i)"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "examples/hello.rist",
+   "tree": {
+    "items": [
+     {
+      "text": "print(᚛Hello, world᚜)"
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "RETURN ᚛ᚺᚨᛚ ᚜ + name + ᚛!᚜"
+        }
+       ],
+       "label": "FUNC greet(name String) String"
+      }
+     },
+     {
+      "text": "print(greet(᚛ᚱᛁᛊᛏᚨ᚜))"
+     },
+     {
+      "text": "print(len(᚛ᚱᛁᛊᛏᚨ᚜))"
+     }
+    ],
+    "label": ""
+   },
+   "diagram": {
+    "circles": [
+     {
+      "id": "c1",
+      "depth": 0,
+      "center": {
+       "x": 0,
+       "y": 0
+      },
+      "radius": 958.11,
+      "start": {
+       "x": 0,
+       "y": -958.11
+      },
+      "segments": [
+       {
+        "id": "c1-1",
+        "x": 911.22,
+        "y": -296.07,
+        "text": "print(᚛Hello, world᚜)"
+       },
+       {
+        "id": "c1-3",
+        "x": -563.17,
+        "y": 775.13,
+        "text": "print(greet(᚛ᚱᛁᛊᛏᚨ᚜))"
+       },
+       {
+        "id": "c1-4",
+        "x": -911.22,
+        "y": -296.07,
+        "text": "print(len(᚛ᚱᛁᛊᛏᚨ᚜))"
+       }
+      ]
+     },
+     {
+      "id": "c2",
+      "depth": 1,
+      "center": {
+       "x": 281.58,
+       "y": 387.57
+      },
+      "radius": 270,
+      "start": {
+       "x": 281.58,
+       "y": 117.57
+      },
+      "segments": [
+       {
+        "id": "c2-1",
+        "x": 281.58,
+        "y": 657.57,
+        "text": "RETURN ᚛ᚺᚨᛚ ᚜ + name + ᚛!᚜"
+       }
+      ],
+      "label": "FUNC greet(name String) String"
+     }
+    ]
+   }
+  },
+  {
+   "name": "examples/recursion.rist",
+   "tree": {
+    "items": [
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "IF n < 2"
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "RETURN n"
+           }
+          ],
+          "label": ""
+         }
+        },
+        {
+         "text": "RETURN fib(n - 1) + fib(n - 2)"
+        }
+       ],
+       "label": "FUNC fib(n Int) Int"
+      }
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "FOR b != 0"
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "t := a % b"
+           },
+           {
+            "text": "a = b"
+           },
+           {
+            "text": "b = t"
+           }
+          ],
+          "label": ""
+         }
+        },
+        {
+         "text": "RETURN a"
+        }
+       ],
+       "label": "FUNC gcd(a Int᛫ b Int) Int"
+      }
+     },
+     {
+      "text": "print(fib(20))"
+     },
+     {
+      "text": "print(gcd(1071᛫ 462))"
+     }
+    ],
+    "label": ""
+   },
+   "diagram": {
+    "circles": [
+     {
+      "id": "c1",
+      "depth": 0,
+      "center": {
+       "x": 0,
+       "y": 0
+      },
+      "radius": 855.77,
+      "start": {
+       "x": 0,
+       "y": -855.77
+      },
+      "segments": [
+       {
+        "id": "c1-3",
+        "x": -503.01,
+        "y": 692.33,
+        "text": "print(fib(20))"
+       },
+       {
+        "id": "c1-4",
+        "x": -813.89,
+        "y": -264.45,
+        "text": "print(gcd(1071᛫ 462))"
+       }
+      ]
+     },
+     {
+      "id": "c2",
+      "depth": 1,
+      "center": {
+       "x": 406.94,
+       "y": -132.22
+      },
+      "radius": 171,
+      "start": {
+       "x": 406.94,
+       "y": -303.22
+      },
+      "segments": [
+       {
+        "id": "c2-1",
+        "x": 577.94,
+        "y": -132.22,
+        "text": "IF n < 2"
+       },
+       {
+        "id": "c2-3",
+        "x": 235.94,
+        "y": -132.22,
+        "text": "RETURN fib(n - 1) + fib(n - 2)"
+       }
+      ],
+      "label": "FUNC fib(n Int) Int"
+     },
+     {
+      "id": "c3",
+      "depth": 2,
+      "center": {
+       "x": 406.94,
+       "y": -46.72
+      },
+      "radius": 46,
+      "start": {
+       "x": 406.94,
+       "y": -92.72
+      },
+      "segments": [
+       {
+        "id": "c3-1",
+        "x": 406.94,
+        "y": -0.72,
+        "text": "RETURN n"
+       }
+      ]
+     },
+     {
+      "id": "c4",
+      "depth": 1,
+      "center": {
+       "x": 251.51,
+       "y": 346.17
+      },
+      "radius": 234,
+      "start": {
+       "x": 251.51,
+       "y": 112.17
+      },
+      "segments": [
+       {
+        "id": "c4-1",
+        "x": 485.51,
+        "y": 346.17,
+        "text": "FOR b != 0"
+       },
+       {
+        "id": "c4-3",
+        "x": 17.51,
+        "y": 346.17,
+        "text": "RETURN a"
+       }
+      ],
+      "label": "FUNC gcd(a Int᛫ b Int) Int"
+     },
+     {
+      "id": "c5",
+      "depth": 2,
+      "center": {
+       "x": 251.51,
+       "y": 463.17
+      },
+      "radius": 46,
+      "start": {
+       "x": 251.51,
+       "y": 417.17
+      },
+      "segments": [
+       {
+        "id": "c5-1",
+        "x": 297.51,
+        "y": 463.17,
+        "text": "t := a % b"
+       },
+       {
+        "id": "c5-2",
+        "x": 251.51,
+        "y": 509.17,
+        "text": "a = b"
+       },
+       {
+        "id": "c5-3",
+        "x": 205.51,
+        "y": 463.17,
+        "text": "b = t"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "examples/strings.rist",
+   "tree": {
+    "items": [
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "cs := chars(s)"
+        },
+        {
+         "text": "reverse(cs)"
+        },
+        {
+         "text": "RETURN join(cs᛫ ᚛᚜) == s"
+        }
+       ],
+       "label": "FUNC isPalindrome(s String) Bool"
+      }
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "VAR out []String"
+        },
+        {
+         "text": "VAR i Int"
+        },
+        {
+         "text": "FOR i < len(s)"
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "c := s[i]"
+           },
+           {
+            "text": "IF c >= ᚛a᚜ && c <= ᚛z᚜"
+           },
+           {
+            "circle": {
+             "items": [
+              {
+               "text": "push(out᛫ chr((ord(c) - ord(᚛a᚜) + k) % 26 + ord(᚛a᚜)))"
+              }
+             ],
+             "label": ""
+            }
+           },
+           {
+            "text": "ELSE"
+           },
+           {
+            "circle": {
+             "items": [
+              {
+               "text": "push(out᛫ c)"
+              }
+             ],
+             "label": ""
+            }
+           },
+           {
+            "text": "i = i + 1"
+           }
+          ],
+          "label": ""
+         }
+        },
+        {
+         "text": "RETURN join(out᛫ ᚛᚜)"
+        }
+       ],
+       "label": "FUNC shift(s String᛫ k Int) String"
+      }
+     },
+     {
+      "text": "word := ᚛ᚱᚢᚾᛖ᚜"
+     },
+     {
+      "text": "print(len(word))"
+     },
+     {
+      "text": "print(word[0] + ᚛ ᚜ + slice(word᛫ 1᛫ 3))"
+     },
+     {
+      "text": "print(ord(word[0]))"
+     },
+     {
+      "text": "print(isPalindrome(᚛level᚜))"
+     },
+     {
+      "text": "print(isPalindrome(word))"
+     },
+     {
+      "text": "secret := shift(᚛carve the rune᚜᛫ 3)"
+     },
+     {
+      "text": "print(secret)"
+     },
+     {
+      "text": "print(shift(secret᛫ 23))"
+     },
+     {
+      "text": "print(toString(42) + ᚛ / ᚜ + toFixed(3.14159᛫ 2))"
+     },
+     {
+      "text": "print(toInt(᚛-17᚜) * 2)"
+     },
+     {
+      "text": "print(᚛apple᚜ < ᚛apricot᚜)"
+     }
+    ],
+    "label": ""
+   },
+   "diagram": {
+    "circles": [
+     {
+      "id": "c1",
+      "depth": 0,
+      "center": {
+       "x": 0,
+       "y": 0
+      },
+      "radius": 5180.67,
+      "start": {
+       "x": 0,
+       "y": -5180.67
+      },
+      "segments": [
+       {
+        "id": "c1-3",
+        "x": 4927.11,
+        "y": -1600.92,
+        "text": "word := ᚛ᚱᚢᚾᛖ᚜"
+       },
+       {
+        "id": "c1-4",
+        "x": 5152.29,
+        "y": 541.53,
+        "text": "print(len(word))"
+       },
+       {
+        "id": "c1-5",
+        "x": 4486.6,
+        "y": 2590.34,
+        "text": "print(word[0] + ᚛ ᚜ + slice(word᛫ 1᛫ 3))"
+       },
+       {
+        "id": "c1-6",
+        "x": 3045.12,
+        "y": 4191.25,
+        "text": "print(ord(word[0]))"
+       },
+       {
+        "id": "c1-7",
+        "x": 1077.12,
+        "y": 5067.46,
+        "text": "print(isPalindrome(᚛level᚜))"
+       },
+       {
+        "id": "c1-8",
+        "x": -1077.12,
+        "y": 5067.46,
+        "text": "print(isPalindrome(word))"
+       },
+       {
+        "id": "c1-9",
+        "x": -3045.12,
+        "y": 4191.25,
+        "text": "secret := shift(᚛carve the rune᚜᛫ 3)"
+       },
+       {
+        "id": "c1-10",
+        "x": -4486.6,
+        "y": 2590.34,
+        "text": "print(secret)"
+       },
+       {
+        "id": "c1-11",
+        "x": -5152.29,
+        "y": 541.53,
+        "text": "print(shift(secret᛫ 23))"
+       },
+       {
+        "id": "c1-12",
+        "x": -4927.11,
+        "y": -1600.92,
+        "text": "print(toString(42) + ᚛ / ᚜ + toFixed(3.14159᛫ 2))"
+       },
+       {
+        "id": "c1-13",
+        "x": -3849.99,
+        "y": -3466.55,
+        "text": "print(toInt(᚛-17᚜) * 2)"
+       },
+       {
+        "id": "c1-14",
+        "x": -2107.17,
+        "y": -4732.78,
+        "text": "print(᚛apple᚜ < ᚛apricot᚜)"
+       }
+      ]
+     },
+     {
+      "id": "c2",
+      "depth": 1,
+      "center": {
+       "x": 1053.58,
+       "y": -2366.39
+      },
+      "radius": 288,
+      "start": {
+       "x": 1053.58,
+       "y": -2654.39
+      },
+      "segments": [
+       {
+        "id": "c2-1",
+        "x": 1341.58,
+        "y": -2366.39,
+        "text": "cs := chars(s)"
+       },
+       {
+        "id": "c2-2",
+        "x": 1053.58,
+        "y": -2078.39,
+        "text": "reverse(cs)"
+       },
+       {
+        "id": "c2-3",
+        "x": 765.58,
+        "y": -2366.39,
+        "text": "RETURN join(cs᛫ ᚛᚜) == s"
+       }
+      ],
+      "label": "FUNC isPalindrome(s String) Bool"
+     },
+     {
+      "id": "c3",
+      "depth": 1,
+      "center": {
+       "x": 1925,
+       "y": -1733.27
+      },
+      "radius": 579.25,
+      "start": {
+       "x": 1925,
+       "y": -2312.52
+      },
+      "segments": [
+       {
+        "id": "c3-1",
+        "x": 2426.64,
+        "y": -2022.89,
+        "text": "VAR out []String"
+       },
+       {
+        "id": "c3-2",
+        "x": 2426.64,
+        "y": -1443.65,
+        "text": "VAR i Int"
+       },
+       {
+        "id": "c3-3",
+        "x": 1925,
+        "y": -1154.02,
+        "text": "FOR i < len(s)"
+       },
+       {
+        "id": "c3-5",
+        "x": 1423.36,
+        "y": -2022.89,
+        "text": "RETURN join(out᛫ ᚛᚜)"
+       }
+      ],
+      "label": "FUNC shift(s String᛫ k Int) String"
+     },
+     {
+      "id": "c4",
+      "depth": 2,
+      "center": {
+       "x": 1674.18,
+       "y": -1588.46
+      },
+      "radius": 163.23,
+      "start": {
+       "x": 1674.18,
+       "y": -1751.69
+      },
+      "segments": [
+       {
+        "id": "c4-1",
+        "x": 1801.8,
+        "y": -1690.23,
+        "text": "c := s[i]"
+       },
+       {
+        "id": "c4-2",
+        "x": 1833.32,
+        "y": -1552.14,
+        "text": "IF c >= ᚛a᚜ && c <= ᚛z᚜"
+       },
+       {
+        "id": "c4-4",
+        "x": 1603.36,
+        "y": -1441.39,
+        "text": "ELSE"
+       },
+       {
+        "id": "c4-6",
+        "x": 1546.56,
+        "y": -1690.23,
+        "text": "i = i + 1"
+       }
+      ]
+     },
+     {
+      "id": "c5",
+      "depth": 3,
+      "center": {
+       "x": 1709.59,
+       "y": -1514.93
+      },
+      "radius": 46,
+      "start": {
+       "x": 1709.59,
+       "y": -1560.93
+      },
+      "segments": [
+       {
+        "id": "c5-1",
+        "x": 1709.59,
+        "y": -1468.93,
+        "text": "push(out᛫ chr((ord(c) - ord(᚛a᚜) + k) % 26 + ord(᚛a᚜)))"
+       }
+      ]
+     },
+     {
+      "id": "c6",
+      "depth": 3,
+      "center": {
+       "x": 1594.61,
+       "y": -1570.3
+      },
+      "radius": 46,
+      "start": {
+       "x": 1594.61,
+       "y": -1616.3
+      },
+      "segments": [
+       {
+        "id": "c6-1",
+        "x": 1594.61,
+        "y": -1524.3,
+        "text": "push(out᛫ c)"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "examples/sum.rist",
+   "tree": {
+    "items": [
+     {
+      "text": "n := readInt()"
+     },
+     {
+      "text": "VAR sum Int"
+     },
+     {
+      "text": "VAR i Int"
+     },
+     {
+      "text": "FOR i < n"
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "sum = sum + readInt()"
+        },
+        {
+         "text": "i = i + 1"
+        }
+       ],
+       "label": ""
+      }
+     },
+     {
+      "text": "print(sum)"
+     }
+    ],
+    "label": ""
+   },
+   "diagram": {
+    "circles": [
+     {
+      "id": "c1",
+      "depth": 0,
+      "center": {
+       "x": 0,
+       "y": 0
+      },
+      "radius": 163.23,
+      "start": {
+       "x": 0,
+       "y": -163.23
+      },
+      "segments": [
+       {
+        "id": "c1-1",
+        "x": 127.62,
+        "y": -101.77,
+        "text": "n := readInt()"
+       },
+       {
+        "id": "c1-2",
+        "x": 159.14,
+        "y": 36.32,
+        "text": "VAR sum Int"
+       },
+       {
+        "id": "c1-3",
+        "x": 70.82,
+        "y": 147.07,
+        "text": "VAR i Int"
+       },
+       {
+        "id": "c1-4",
+        "x": -70.82,
+        "y": 147.07,
+        "text": "FOR i < n"
+       },
+       {
+        "id": "c1-6",
+        "x": -127.62,
+        "y": -101.77,
+        "text": "print(sum)"
+       }
+      ]
+     },
+     {
+      "id": "c2",
+      "depth": 1,
+      "center": {
+       "x": -79.57,
+       "y": 18.16
+      },
+      "radius": 46,
+      "start": {
+       "x": -79.57,
+       "y": -27.84
+      },
+      "segments": [
+       {
+        "id": "c2-1",
+        "x": -39.73,
+        "y": 41.16,
+        "text": "sum = sum + readInt()"
+       },
+       {
+        "id": "c2-2",
+        "x": -119.41,
+        "y": 41.16,
+        "text": "i = i + 1"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "examples/wordcount.rist",
+   "tree": {
+    "items": [
+     {
+      "text": "n := readInt()"
+     },
+     {
+      "text": "VAR count Map[String]Int"
+     },
+     {
+      "text": "VAR lengths Set[Int]"
+     },
+     {
+      "text": "VAR i Int"
+     },
+     {
+      "text": "FOR i < n"
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "w := readString()"
+        },
+        {
+         "text": "count[w] = get(count᛫ w᛫ 0) + 1"
+        },
+        {
+         "text": "add(lengths᛫ len(w))"
+        },
+        {
+         "text": "i = i + 1"
+        }
+       ],
+       "label": ""
+      }
+     },
+     {
+      "text": "words := keys(count)"
+     },
+     {
+      "text": "i = 0"
+     },
+     {
+      "text": "FOR i < len(words)"
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "print(words[i] + ᚛ ᚜ + toString(count[words[i]]))"
+        },
+        {
+         "text": "i = i + 1"
+        }
+       ],
+       "label": ""
+      }
+     },
+     {
+      "text": "print(len(count))"
+     },
+     {
+      "text": "print(keys(lengths))"
+     },
+     {
+      "text": "print(has(lengths᛫ 4))"
+     },
+     {
+      "text": "print(atLeast(lengths᛫ 4᛫ -1))"
+     },
+     {
+      "text": "print(first(count) + ᚛ ᚜ + last(count))"
+     }
+    ],
+    "label": ""
+   },
+   "diagram": {
+    "circles": [
+     {
+      "id": "c1",
+      "depth": 0,
+      "center": {
+       "x": 0,
+       "y": 0
+      },
+      "radius": 210,
+      "start": {
+       "x": 0,
+       "y": -210
+      },
+      "segments": [
+       {
+        "id": "c1-1",
+        "x": 80.36,
+        "y": -194.01,
+        "text": "n := readInt()"
+       },
+       {
+        "id": "c1-2",
+        "x": 148.49,
+        "y": -148.49,
+        "text": "VAR count Map[String]Int"
+       },
+       {
+        "id": "c1-3",
+        "x": 194.01,
+        "y": -80.36,
+        "text": "VAR lengths Set[Int]"
+       },
+       {
+        "id": "c1-4",
+        "x": 210,
+        "y": 0,
+        "text": "VAR i Int"
+       },
+       {
+        "id": "c1-5",
+        "x": 194.01,
+        "y": 80.36,
+        "text": "FOR i < n"
+       },
+       {
+        "id": "c1-7",
+        "x": 80.36,
+        "y": 194.01,
+        "text": "words := keys(count)"
+       },
+       {
+        "id": "c1-8",
+        "x": 0,
+        "y": 210,
+        "text": "i = 0"
+       },
+       {
+        "id": "c1-9",
+        "x": -80.36,
+        "y": 194.01,
+        "text": "FOR i < len(words)"
+       },
+       {
+        "id": "c1-11",
+        "x": -194.01,
+        "y": 80.36,
+        "text": "print(len(count))"
+       },
+       {
+        "id": "c1-12",
+        "x": -210,
+        "y": 0,
+        "text": "print(keys(lengths))"
+       },
+       {
+        "id": "c1-13",
+        "x": -194.01,
+        "y": -80.36,
+        "text": "print(has(lengths᛫ 4))"
+       },
+       {
+        "id": "c1-14",
+        "x": -148.49,
+        "y": -148.49,
+        "text": "print(atLeast(lengths᛫ 4᛫ -1))"
+       },
+       {
+        "id": "c1-15",
+        "x": -80.36,
+        "y": -194.01,
+        "text": "print(first(count) + ᚛ ᚜ + last(count))"
+       }
+      ]
+     },
+     {
+      "id": "c2",
+      "depth": 1,
+      "center": {
+       "x": 74.25,
+       "y": 74.25
+      },
+      "radius": 56,
+      "start": {
+       "x": 74.25,
+       "y": 18.25
+      },
+      "segments": [
+       {
+        "id": "c2-1",
+        "x": 127.51,
+        "y": 56.95,
+        "text": "w := readString()"
+       },
+       {
+        "id": "c2-2",
+        "x": 107.17,
+        "y": 119.55,
+        "text": "count[w] = get(count᛫ w᛫ 0) + 1"
+       },
+       {
+        "id": "c2-3",
+        "x": 41.33,
+        "y": 119.55,
+        "text": "add(lengths᛫ len(w))"
+       },
+       {
+        "id": "c2-4",
+        "x": 20.99,
+        "y": 56.95,
+        "text": "i = i + 1"
+       }
+      ]
+     },
+     {
+      "id": "c3",
+      "depth": 1,
+      "center": {
+       "x": -74.25,
+       "y": 74.25
+      },
+      "radius": 46,
+      "start": {
+       "x": -74.25,
+       "y": 28.25
+      },
+      "segments": [
+       {
+        "id": "c3-1",
+        "x": -34.41,
+        "y": 97.25,
+        "text": "print(words[i] + ᚛ ᚜ + toString(count[words[i]]))"
+       },
+       {
+        "id": "c3-2",
+        "x": -114.09,
+        "y": 97.25,
+        "text": "i = i + 1"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}
