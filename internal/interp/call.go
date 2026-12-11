@@ -41,6 +41,9 @@ func (m *machine) call(e *ast.Call) (value, error) {
 	if !ok { // predeclared; no function can take these names
 		return m.builtin(e)
 	}
+	if m.calls++; m.calls > m.limits.Calls {
+		return value{}, m.callLimit(e.Pos)
+	}
 	base := len(m.vars)
 	for _, a := range e.Args {
 		v, err := m.expr(a)
@@ -92,6 +95,17 @@ func (m *machine) builtin(e *ast.Call) (value, error) {
 		return m.floatCall(e)
 	}
 	return m.mathCall(e)
+}
+
+// callLimit is the error for a run that makes too many calls. Without it
+// a recursion that needs no FOR, such as f(n - 1) + f(n - 1), would run for
+// days within the depth limit. sort is the one predeclared function whose
+// time is not bounded by what it makes or prints, so it counts as several
+// calls (see sort).
+//
+//go:noinline
+func (m *machine) callLimit(pos ast.Pos) error {
+	return &RuntimeError{Pos: pos, Msg: "call limit exceeded (more than " + strconv.Itoa(m.limits.Calls) + " function calls; a sort counts as several calls)"}
 }
 
 // enter counts one level of the interpreter's recursion (a block or an

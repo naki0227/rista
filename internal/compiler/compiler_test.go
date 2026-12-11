@@ -217,6 +217,40 @@ func TestRunLimits(t *testing.T) {
 	}
 }
 
+// TestCallLimit: a recursion that needs no FOR, and sort in a loop, stop at
+// the call limit instead of running for days.
+func TestCallLimit(t *testing.T) {
+	const msg = "call limit exceeded (more than 1000000 function calls; a sort counts as several calls)"
+	for _, tt := range []struct{ src, out, want string }{
+		{"FUNC f(n Int) Int { IF n == 0 { RETURN 1 }᛬ RETURN f(n - 1) + f(n - 1) }᛬ print(f(10))᛬ print(f(40))", "1024\n", "1:63: " + msg},
+		// Exactly the limit is allowed; one more call is not.
+		{"FUNC g() { }᛬ VAR i Int᛬ FOR i < 500000 { g()᛬ g()᛬ i = i + 1 }᛬ print(i)", "500000\n", ""},
+		{"FUNC g() { }᛬ VAR i Int᛬ FOR i < 500000 { g()᛬ g()᛬ i = i + 1 }᛬ print(i)᛬ g()", "500000\n", "1:76: " + msg},
+		// 16 sorts of a million elements are allowed, the next is not.
+		{"a := fill(1000000᛫ 0)᛬ VAR i Int᛬ FOR i < 16 { sort(a)᛬ i = i + 1 }᛬ print(i)", "16\n", ""},
+		{"a := fill(1000000᛫ 0)᛬ FOR { sort(a) }", "", "1:30: " + msg},
+		// Long equal strings: the bytes that the comparisons read count too.
+		// The array is cheap to build because its elements share one string.
+		{"s := ᚛x᚜᛬ VAR i Int᛬ FOR i < 12 { s = s + s᛬ i = i + 1 }᛬ a := fill(400000᛫ s)᛬ sort(a)᛬ print(len(a))᛬ sort(a)", "400000\n", "1:105: " + msg},
+		{"a := [᚛b᚜ ᛫ ᚛a᚜ ᛫ ᚛c᚜]᛬ VAR i Int᛬ FOR i < 100000 { sort(a)᛬ i = i + 1 }᛬ print(a)", "a b c\n", ""},
+		// Predeclared functions other than sort are not counted.
+		{"VAR i Int᛬ VAR s Int᛬ FOR i < 1000000 { s = s + min(i᛫ abs(3))᛬ i = i + 1 }᛬ print(s)", "2999994\n", ""},
+	} {
+		c, err := Compile(tt.src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := c.Run()
+		got := ""
+		if err != nil {
+			got = err.Error()
+		}
+		if out != tt.out || got != tt.want {
+			t.Errorf("%q: got %q, %q; want %q, %q", tt.src, out, got, tt.out, tt.want)
+		}
+	}
+}
+
 // An inner BREAK does not end the outer loop, so f never falls off its end.
 func TestTerminatingLoop(t *testing.T) {
 	if _, err := Compile("FUNC f() Int { FOR { FOR { BREAK } } }᛬print(1)"); err != nil {

@@ -138,6 +138,7 @@ Go インタプリタ（WASM 版・CLI の `run`）は、ページや端末が�
 | 上限 | 値 | 診断 |
 |---|---|---|
 | `FOR` の反復回数（実行全体の合計） | 1,000,000 | `iteration limit exceeded (more than 1000000 FOR iterations)`（`FOR` の位置） |
+| 関数の呼び出し回数（実行全体の合計。自分で定義した関数の呼び出しと、`sort`。`sort` は要素16個ごとに1回、文字列の配列ではさらに、比較で読みうる 2,048 バイトごとに1回と数える） | 1,000,000 | `call limit exceeded (more than 1000000 function calls; a sort counts as several calls)`（呼び出しの位置） |
 | 標準出力 | 1 MiB | `output limit exceeded (more than 1048576 bytes)`（`print` の位置） |
 | 評価中のブロック・式の入れ子（関数呼び出しをまたいで合計） | 1,200 | `evaluation depth limit exceeded (more than 1200 nested blocks and expressions; recursion too deep)` |
 | 作る配列の要素（実行全体の合計。`fill`・`push`・`copy`・リテラル・`VAR`。配列を1つ作るごとに、要素とは別に8と数える） | 16,777,216 | `array limit exceeded (more than 16777216 elements made in one run)` |

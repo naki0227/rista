@@ -25,6 +25,7 @@ func (e *RuntimeError) Error() string { return e.Pos.String() + ": " + e.Msg }
 // environment, not part of the language (the generated C++ has none).
 type Limits struct {
 	Iterations int // FOR iterations in the whole run
+	Calls      int // calls of declared functions in the whole run; sort counts too (machine.sort)
 	Output     int // bytes of standard output
 	Depth      int // nested blocks and expressions being evaluated, across calls
 	Strings    int // bytes of strings made by + in the whole run (ADR 0006)
@@ -37,7 +38,7 @@ type Limits struct {
 // a recursion through nested calls and about 2500 for a simple one; the 2
 // MB goroutine stack (scripts/build-wasm.sh) holds more. 1200 leaves a
 // margin of about 1.6. See docs/work-logs/2026-12-07-arrays.md.
-var DefaultLimits = Limits{Iterations: 1_000_000, Output: 1 << 20, Depth: 1200, Strings: 16 << 20, Elements: 1 << 24}
+var DefaultLimits = Limits{Iterations: 1_000_000, Calls: 1_000_000, Output: 1 << 20, Depth: 1200, Strings: 16 << 20, Elements: 1 << 24}
 
 // Run executes prog with DefaultLimits and the given standard input.
 func Run(prog *ast.Program, info *check.Info, input string) (string, error) {
@@ -86,6 +87,7 @@ type machine struct {
 	in         reader
 	limits     Limits
 	iterations int
+	calls      int   // calls counted against limits.Calls
 	strings    int   // bytes made by string +, against limits.Strings
 	elements   int   // array elements made, against limits.Elements
 	depth      int   // current block and expression depth
