@@ -64,11 +64,12 @@ std::string rista_fmt(double x) {
 
 `
 
-// readFloatHelper follows floats.Parse: the grammar is checked first, then
+// scanFloatHelper follows floats.Scan: the grammar is checked first, then
 // std::from_chars reads the number and reports a value too large or too
-// small to tell from zero, as floats.Parse does.
-const readFloatHelper = `double rista_read_float(const char* pos) {
-    const std::string w = rista_read_word(pos, "readFloat");
+// small to tell from zero. It returns 0 for a number, 1 for a word that is
+// not one and 2 for one outside the Float range; readFloat and toFloat of
+// a String share it.
+const scanFloatHelper = `int rista_scan_float(const std::string& w, double& out) {
     std::size_t i = 0;
     const auto digits = [&]() {
         const std::size_t start = i;
@@ -93,13 +94,21 @@ const readFloatHelper = `double rista_read_float(const char* pos) {
         ok = digits();
     }
     if (!ok || i != w.size()) {
-        rista_input_error(pos, "` + floats.NotFloatMessage + `");
+        return 1;
     }
     const std::size_t from = w[0] == '+' ? 1 : 0;
+    const std::from_chars_result r = std::from_chars(w.data() + from, w.data() + w.size(), out, std::chars_format::general);
+    return r.ec != std::errc() || r.ptr != w.data() + w.size() ? 2 : 0;
+}
+
+`
+
+const readFloatHelper = `double rista_read_float(const char* pos) {
+    const std::string w = rista_read_word(pos, "readFloat");
     double v = 0;
-    const std::from_chars_result r = std::from_chars(w.data() + from, w.data() + w.size(), v, std::chars_format::general);
-    if (r.ec != std::errc() || r.ptr != w.data() + w.size()) {
-        rista_input_error(pos, "` + floats.RangeMessage + `");
+    const int fault = rista_scan_float(w, v);
+    if (fault != 0) {
+        rista_input_error(pos, fault == 1 ? "` + floats.NotFloatMessage + `" : "` + floats.RangeMessage + `");
     }
     return v;
 }
@@ -109,6 +118,7 @@ const readFloatHelper = `double rista_read_float(const char* pos) {
 func init() {
 	readers["readFloat"] = "rista_read_float"
 	helpers["rista_read_float"] = readFloatHelper
+	helpers["rista_scan_float"] = scanFloatHelper
 }
 
 // floatLit returns the literal's value as a C++ hexadecimal literal.

@@ -14,11 +14,11 @@ type builtin struct {
 	reads  bool // reads standard input
 }
 
-// builtins are the predeclared functions (ADR 0006 to ADR 0010). Their
+// builtins are the predeclared functions (ADR 0006 to ADR 0010, ADR 0012). Their
 // names cannot be declared, so the interpreter and the C++ generator can
 // recognise a call by its name alone.
-// The array functions, len, min, max, abs, sort and write take several
-// types; arrayCall and mathCall check them.
+// The entries without params take several types; arrayCall, mathCall and
+// convCall check them.
 var builtins = map[string]builtin{
 	"len":        {result: ast.Int, pure: true},
 	"push":       {},
@@ -29,14 +29,22 @@ var builtins = map[string]builtin{
 	"readString": {result: ast.String, reads: true},
 	"readLine":   {result: ast.String, reads: true},
 	"readFloat":  {result: ast.Float, reads: true},
-	"toFloat":    {params: []ast.Type{ast.Int}, result: ast.Float, pure: true},
-	"toInt":      {params: []ast.Type{ast.Float}, result: ast.Int, pure: true},
+	"toFloat":    {pure: true},
+	"toInt":      {pure: true},
+	"toString":   {pure: true},
 	"sqrt":       {params: []ast.Type{ast.Float}, result: ast.Float, pure: true},
 	"min":        {pure: true},
 	"max":        {pure: true},
 	"abs":        {pure: true},
 	"sort":       {},
+	"reverse":    {},
 	"write":      {},
+	"slice":      {params: []ast.Type{ast.String, ast.Int, ast.Int}, result: ast.String, pure: true},
+	"chars":      {params: []ast.Type{ast.String}, result: ast.ArrayOf(ast.String), pure: true},
+	"join":       {params: []ast.Type{ast.ArrayOf(ast.String), ast.String}, result: ast.String, pure: true},
+	"ord":        {params: []ast.Type{ast.String}, result: ast.Int, pure: true},
+	"chr":        {params: []ast.Type{ast.Int}, result: ast.String, pure: true},
+	"toFixed":    {params: []ast.Type{ast.Float, ast.Int}, result: ast.String, pure: true},
 }
 
 // IsBuiltin reports whether name is a predeclared function.
@@ -54,8 +62,10 @@ func (c *checker) builtinCall(e *ast.Call, b builtin) (ast.Type, error) {
 	switch e.Name {
 	case "len", "push", "pop", "copy", "fill":
 		return c.arrayCall(e)
-	case "min", "max", "abs", "sort", "write":
+	case "min", "max", "abs", "sort", "reverse", "write":
 		return c.mathCall(e)
+	case "toInt", "toFloat", "toString":
+		return c.convCall(e)
 	}
 	if len(e.Args) != len(b.params) {
 		return ast.Invalid, errorf(e.Pos, "%s takes %s argument(s), got %s", e.Name, strconv.Itoa(len(b.params)), strconv.Itoa(len(e.Args)))

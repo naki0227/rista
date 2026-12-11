@@ -15,6 +15,31 @@
 
 namespace {
 
+std::string rista_utf8(const std::u32string& s) {
+    std::string out;
+    out.reserve(s.size());
+    for (const char32_t c : s) {
+        if (c < 0x80) {
+            out += static_cast<char>(c);
+        } else if (c < 0x800) {
+            out += static_cast<char>(0xC0 | (c >> 6));
+            out += static_cast<char>(0x80 | (c & 0x3F));
+        } else if (c < 0x10000) {
+            out += static_cast<char>(0xE0 | (c >> 12));
+            out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+            out += static_cast<char>(0x80 | (c & 0x3F));
+        } else {
+            out += static_cast<char>(0xF0 | (c >> 18));
+            out += static_cast<char>(0x80 | ((c >> 12) & 0x3F));
+            out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+            out += static_cast<char>(0x80 | (c & 0x3F));
+        }
+    }
+    return out;
+}
+
+[[maybe_unused]] void rista_put(const std::u32string& v) { std::cout << rista_utf8(v); }
+
 template <class T>
 using rista_array = std::shared_ptr<std::vector<T>>;
 
@@ -108,7 +133,6 @@ rista_array<T> rista_fill(std::int64_t n, const T& v, const char* pos) {
 
 [[maybe_unused]] void rista_put(std::int64_t v) { std::cout << v; }
 [[maybe_unused]] void rista_put(bool v) { std::cout << (v ? "true" : "false"); }
-[[maybe_unused]] void rista_put(const std::string& v) { std::cout << v; }
 
 template <class T>
 void rista_write(const rista_array<T>& a) {
@@ -138,16 +162,6 @@ std::int64_t rista_add(std::int64_t x, std::int64_t y, const char* pos) {
         rista_overflow(pos);
     }
     return x + y;
-}
-
-std::int64_t rista_len(const std::string& s) {
-    std::int64_t n = 0;
-    for (unsigned char c : s) {
-        if ((c & 0xC0) != 0x80) {
-            ++n;
-        }
-    }
-    return n;
 }
 
 std::int64_t rista_mul(std::int64_t x, std::int64_t y, const char* pos) {
@@ -238,12 +252,12 @@ int main() {
     const std::int64_t t17 = rista_pop<std::int64_t>(v_a, "16:7");
     std::cout << t17 << '\n';
     rista_print<std::int64_t>(v_a);
-    const rista_array<std::string> t18 = rista_make<std::string>({std::string("\341\232\240"), std::string("\341\232\242"), std::string("\341\232\246")});
-    [[maybe_unused]] rista_array<std::string> v_names = t18;
-    rista_print<std::string>(v_names);
-    const std::string t19 = rista_get<std::string>(v_names, 2LL, "20:16");
-    const std::int64_t t20 = rista_len(t19);
-    const std::int64_t t21 = rista_size<std::string>(v_names);
+    const rista_array<std::u32string> t18 = rista_make<std::u32string>({std::u32string(U"\U000016A0"), std::u32string(U"\U000016A2"), std::u32string(U"\U000016A6")});
+    [[maybe_unused]] rista_array<std::u32string> v_names = t18;
+    rista_print<std::u32string>(v_names);
+    const std::u32string t19 = rista_get<std::u32string>(v_names, 2LL, "20:16");
+    const std::int64_t t20 = static_cast<std::int64_t>(t19.size());
+    const std::int64_t t21 = rista_size<std::u32string>(v_names);
     const std::int64_t t22 = rista_add(t20, t21, "20:21");
     std::cout << t22 << '\n';
     const rista_array<bool> t23 = rista_fill<bool>(3LL, false, "21:10");
@@ -273,9 +287,9 @@ int main() {
     std::cout << t34 << '\n';
     const rista_array<std::int64_t> t35 = f_squares(4LL);
     rista_print<std::int64_t>(t35);
-    [[maybe_unused]] rista_array<std::string> v_empty = rista_new<std::string>();
-    rista_print<std::string>(v_empty);
-    const std::int64_t t36 = rista_size<std::string>(v_empty);
+    [[maybe_unused]] rista_array<std::u32string> v_empty = rista_new<std::u32string>();
+    rista_print<std::u32string>(v_empty);
+    const std::int64_t t36 = rista_size<std::u32string>(v_empty);
     std::cout << t36 << '\n';
     return 0;
 }

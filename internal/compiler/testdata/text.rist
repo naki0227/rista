@@ -1,0 +1,93 @@
+FUNC twice(x String) String {
+    x = x + x᛬
+    x = x + ᚛.᚜᛬
+    RETURN x
+}᛬
+s := readLine()᛬
+print(len(s))᛬
+print(s[0])᛬
+print(s[6] + s[len(s) - 1])᛬
+print(slice(s ᛫ 6 ᛫ 9))᛬
+print(slice(s ᛫ 3 ᛫ 3) == ᚛᚜)᛬
+print(slice(s ᛫ 0 ᛫ len(s)) == s)᛬
+c := chars(slice(s ᛫ 0 ᛫ 5))᛬
+print(c)᛬
+reverse(c)᛬
+print(join(c ᛫ ᚛᚜))᛬
+print(join(c ᛫ ᚛, ᚜))᛬
+VAR none []String᛬
+print(len(join(none ᛫ ᚛x᚜)))᛬
+print(len(chars(᚛᚜)))᛬
+print(ord(᚛a᚜))᛬
+print(ord(s[6]))᛬
+print(chr(97) + chr(5792) + chr(128512))᛬
+print([ord(chr(0)) ᛫ ord(chr(127)) ᛫ ord(chr(128)) ᛫ ord(chr(55295)) ᛫ ord(chr(57344)) ᛫ ord(chr(1114111))])᛬
+edge := ᚛ ߿ࠀ﻿￿𐀀􏿿᚜᛬
+print(edge)᛬
+print(len(edge))᛬
+print([ord(edge[0]) ᛫ ord(edge[3]) ᛫ ord(edge[4]) ᛫ ord(edge[5]) ᛫ ord(edge[6])])᛬
+print(edge == chr(160) + chr(2047) + chr(2048) + chr(65279) + chr(65535) + chr(65536) + chr(1114111))᛬
+print(toString(42) + toString(-1.5) + toString(TRUE) + toString(1e20) + toString(-9223372036854775807 - 1))᛬
+print(toInt(᚛-123᚜) + 1)᛬
+print(toInt(readString()))᛬
+print(toFloat(᚛2.5e1᚜) * 2.0)᛬
+print(toFloat(readString()))᛬
+print(toFixed(3.14159 ᛫ 2))᛬
+print(toFixed(2.5 ᛫ 0))᛬
+print(toFixed(3.5 ᛫ 0))᛬
+print(toFixed(-0.001 ᛫ 2))᛬
+print(toFixed(-0.0 ᛫ 1))᛬
+print(toFixed(1e22 ᛫ 1))᛬
+print(toFixed(0.1 ᛫ 30))᛬
+print(toFixed(1.0 / 3.0 ᛫ 100))᛬
+print(len(toFixed(-1.7976931348623157e308 ᛫ 100)))᛬
+print([᚛abc᚜ < ᚛abd᚜ ᛫ ᚛abc᚜ < ᚛ab᚜ ᛫ ᚛Z᚜ < ᚛a᚜ ᛫ ᚛a᚜ <= ᚛a᚜ ᛫ ᚛ᚠ᚜ > ᚛z᚜ ᛫ ᚛b᚜ >= ᚛a᚜ ᛫ ᚛᚜ < ᚛a᚜ ᛫ edge[5] > edge[4]])᛬
+VAR i Int᛬
+VAR digits Int᛬
+t := ᚛a1b22c333᚜᛬
+FOR i < len(t) {
+    IF t[i] >= ᚛0᚜ && t[i] <= ᚛9᚜ {
+        digits = digits * 10 + ord(t[i]) - ord(᚛0᚜)
+    }᛬
+    i = i + 1
+}᛬
+print(digits)᛬
+a := [᚛b᚜ ᛫ ᚛a᚜ ᛫ ᚛ᚠ᚜ ᛫ ᚛ab᚜]᛬
+sort(a)᛬
+print(a)᛬
+reverse(a)᛬
+write(a)᛬
+write(᚛\n᚜)᛬
+print(a[3][0] + a[2][1])᛬
+n := [1 ᛫ 2 ᛫ 3]᛬
+reverse(n)᛬
+print(n)᛬
+g := [[1] ᛫ [2 ᛫ 3]]᛬
+reverse(g)᛬
+print(g[0])᛬
+flags := [TRUE ᛫ FALSE ᛫ FALSE]᛬
+reverse(flags)᛬
+print(flags)᛬
+reverse(none)᛬
+print(len(none))᛬
+u := ᚛a᚜᛬
+v := ᚛b᚜᛬
+u = u + v᛬
+u = u + v + ᚛-᚜ + toString(len(v))᛬
+print(u)᛬
+u = u + v + toString(len(u))᛬
+print(u)᛬
+u = u + u᛬
+u = u + (v + ᚛!᚜)᛬
+u = v + u᛬
+u = u + ᚛᚜᛬
+u = u + s[0] + ᚛ᚠ᚜᛬
+print(u)᛬
+print(twice(᚛ab᚜))᛬
+write(s)᛬
+write(᚛ / ᚜)᛬
+write(len(s))᛬
+print(᚛᚜)᛬
+IF s[0] == ᚛h᚜ && ᚛hello᚜[1] == ᚛e᚜ {
+    print(twice(s[1])[2])
+}

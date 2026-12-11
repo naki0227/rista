@@ -26,10 +26,10 @@ func (e *RuntimeError) Error() string { return e.Pos.String() + ": " + e.Msg }
 // C++ has none).
 type Limits struct {
 	Iterations int // FOR iterations in the whole run
-	Calls      int // calls of declared functions in the whole run; sort counts too (machine.sort)
+	Calls      int // calls of declared functions in the whole run; long work on arrays and Strings counts too (machine.work)
 	Output     int // bytes of standard output
 	Stack      int // values on the stack: what the calls in progress hold (see DefaultLimits)
-	Strings    int // bytes of strings made by + in the whole run (ADR 0006)
+	Strings    int // characters of Strings made in the whole run (ADR 0006, ADR 0012)
 	Elements   int // array elements made in the whole run (ADR 0008)
 }
 
@@ -76,9 +76,10 @@ type machine struct {
 	in         reader
 	limits     Limits
 	iterations int
-	calls      int // calls counted against limits.Calls
-	strings    int // bytes made by string +, against limits.Strings
-	elements   int // array elements made, against limits.Elements
+	calls      int   // calls counted against limits.Calls
+	strings    int   // characters of Strings made, against limits.Strings
+	elements   int   // array elements made, against limits.Elements
+	pages      pages // the one-character Strings of this run
 
 	pacer pace.Pacer // keeps the collector of the TinyGo build from running too often
 }

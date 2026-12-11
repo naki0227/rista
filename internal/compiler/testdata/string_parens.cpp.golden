@@ -10,21 +10,48 @@
 #pragma clang diagnostic ignored "-Wself-assign"
 #endif
 
+namespace {
+
+std::string rista_utf8(const std::u32string& s) {
+    std::string out;
+    out.reserve(s.size());
+    for (const char32_t c : s) {
+        if (c < 0x80) {
+            out += static_cast<char>(c);
+        } else if (c < 0x800) {
+            out += static_cast<char>(0xC0 | (c >> 6));
+            out += static_cast<char>(0x80 | (c & 0x3F));
+        } else if (c < 0x10000) {
+            out += static_cast<char>(0xE0 | (c >> 12));
+            out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+            out += static_cast<char>(0x80 | (c & 0x3F));
+        } else {
+            out += static_cast<char>(0xF0 | (c >> 18));
+            out += static_cast<char>(0x80 | ((c >> 12) & 0x3F));
+            out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+            out += static_cast<char>(0x80 | (c & 0x3F));
+        }
+    }
+    return out;
+}
+
+}  // namespace
+
 int main() {
-    [[maybe_unused]] std::string v_s = std::string("(x)");
+    [[maybe_unused]] std::u32string v_s = std::u32string(U"(x)");
     [[maybe_unused]] bool v_b = false;
-    if (v_b == (v_s == std::string(")"))) {
+    if (v_b == (v_s == std::u32string(U")"))) {
         std::cout << 1LL << '\n';
     }
-    if ((v_s == std::string("(x)")) == true) {
-        std::cout << std::string(")(") << '\n';
+    if ((v_s == std::u32string(U"(x)")) == true) {
+        std::cout << ")(" << '\n';
     }
     for (;;) {
-        if (!(v_s != std::string(")"))) {
+        if (!(v_s != std::u32string(U")"))) {
             break;
         }
-        v_s = std::string(")");
+        v_s = std::u32string(U")");
     }
-    std::cout << v_s << '\n';
+    std::cout << rista_utf8(v_s) << '\n';
     return 0;
 }

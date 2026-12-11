@@ -16,7 +16,7 @@ func (c *compiler) expr(e ast.Expr) {
 	case *ast.BoolLit:
 		c.emit(opInt, int32(boolean(e.Value).i), e.Pos)
 	case *ast.StringLit:
-		c.constant(value{s: box(e.Value)}, e.Pos)
+		c.constant(value{s: box(c.info.Strs[e])}, e.Pos)
 	case *ast.Ident:
 		c.emit(opLoad, c.slot(e.Name), e.Pos)
 	case *ast.Unary:
@@ -40,7 +40,11 @@ func (c *compiler) expr(e ast.Expr) {
 	case *ast.Index:
 		c.expr(e.X)
 		c.expr(e.Index)
-		c.emit(opIndex, 0, e.Pos)
+		if c.info.Types[e.X] == ast.String {
+			c.emit(opIndexString, 0, e.Pos)
+		} else {
+			c.emit(opIndex, 0, e.Pos)
+		}
 	case *ast.ArrayLit:
 		// The elements are put into the array one by one, so a long
 		// literal needs no room on the stack; it is counted once they
@@ -89,10 +93,7 @@ func (c *compiler) binary(e *ast.Binary) {
 	op, ok := compareOps[e.Op]
 	switch {
 	case ok && operand == ast.String:
-		op = opEqString
-		if e.Op == "!=" {
-			op = opNeString
-		}
+		op += opEqString - opEq
 	case ok: // Int, Bool and Float compare as stored
 	case operand == ast.String:
 		op, ok = opConcat, e.Op == "+"
@@ -135,8 +136,8 @@ func (c *compiler) call(e *ast.Call) bool {
 var builtins = map[string]opcode{
 	"push": opPush, "pop": opPopArray, "copy": opCopy,
 	"readInt": opReadInt, "readString": opReadString, "readLine": opReadLine, "readFloat": opReadFloat,
-	"toFloat": opToFloat, "toInt": opToInt, "sqrt": opSqrt,
-	"min": opMin, "max": opMax, "sort": opSort,
+	"sqrt": opSqrt, "min": opMin, "max": opMax, "sort": opSort, "reverse": opReverse,
+	"slice": opSlice, "chars": opChars, "join": opJoin, "ord": opOrd, "chr": opChr, "toFixed": opToFixed,
 }
 
 // builtin compiles a call of a predeclared function: the arguments left
@@ -163,6 +164,18 @@ func (c *compiler) builtin(e *ast.Call) bool {
 		if first == ast.Float {
 			op = opAbsFloat
 		}
+	case "toInt":
+		op = opToInt
+		if first == ast.String {
+			op = opParseInt
+		}
+	case "toFloat":
+		op = opToFloat
+		if first == ast.String {
+			op = opParseFloat
+		}
+	case "toString":
+		op, operand = opToString, int32(first)
 	case "write":
 		op, operand = opWrite, int32(first)
 	default:
@@ -171,5 +184,5 @@ func (c *compiler) builtin(e *ast.Call) bool {
 		}
 	}
 	c.emit(op, operand, e.Pos)
-	return op != opPush && op != opSort && op != opWrite
+	return op != opPush && op != opSort && op != opReverse && op != opWrite
 }

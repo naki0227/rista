@@ -156,16 +156,44 @@ std::string rista_read_word(const char* pos, const char* fn) {
     return in.src.substr(start, in.off - start);
 }
 
-std::int64_t rista_add(std::int64_t x, std::int64_t y, const char* pos) {
-    if ((y > 0 && x > std::numeric_limits<std::int64_t>::max() - y) ||
-        (y < 0 && x < std::numeric_limits<std::int64_t>::min() - y)) {
-        rista_overflow(pos);
+int rista_scan_int(const std::string& w, std::int64_t& out) {
+    std::size_t i = 0;
+    bool neg = false;
+    if (!w.empty() && (w[0] == '+' || w[0] == '-')) {
+        neg = w[0] == '-';
+        i = 1;
     }
-    return x + y;
+    if (i == w.size()) {
+        return 1;
+    }
+    constexpr std::int64_t min = std::numeric_limits<std::int64_t>::min();
+    std::int64_t n = 0;  // accumulated as a negative number
+    bool over = false;   // the form of the whole word comes before its range
+    for (; i < w.size(); ++i) {
+        if (w[i] < '0' || w[i] > '9') {
+            return 1;
+        }
+        const std::int64_t d = w[i] - '0';
+        if (over || n < (min + d) / 10) {
+            over = true;
+            continue;
+        }
+        n = n * 10 - d;
+    }
+    if (over) {
+        return 2;
+    }
+    if (!neg) {
+        if (n == min) {
+            return 2;
+        }
+        n = -n;
+    }
+    out = n;
+    return 0;
 }
 
-double rista_read_float(const char* pos) {
-    const std::string w = rista_read_word(pos, "readFloat");
+int rista_scan_float(const std::string& w, double& out) {
     std::size_t i = 0;
     const auto digits = [&]() {
         const std::size_t start = i;
@@ -190,45 +218,37 @@ double rista_read_float(const char* pos) {
         ok = digits();
     }
     if (!ok || i != w.size()) {
-        rista_input_error(pos, "readFloat: the input is not a number (an optional sign, digits, an optional fraction and exponent)");
+        return 1;
     }
     const std::size_t from = w[0] == '+' ? 1 : 0;
+    const std::from_chars_result r = std::from_chars(w.data() + from, w.data() + w.size(), out, std::chars_format::general);
+    return r.ec != std::errc() || r.ptr != w.data() + w.size() ? 2 : 0;
+}
+
+std::int64_t rista_add(std::int64_t x, std::int64_t y, const char* pos) {
+    if ((y > 0 && x > std::numeric_limits<std::int64_t>::max() - y) ||
+        (y < 0 && x < std::numeric_limits<std::int64_t>::min() - y)) {
+        rista_overflow(pos);
+    }
+    return x + y;
+}
+
+double rista_read_float(const char* pos) {
+    const std::string w = rista_read_word(pos, "readFloat");
     double v = 0;
-    const std::from_chars_result r = std::from_chars(w.data() + from, w.data() + w.size(), v, std::chars_format::general);
-    if (r.ec != std::errc() || r.ptr != w.data() + w.size()) {
-        rista_input_error(pos, "readFloat: the input number is outside the Float range");
+    const int fault = rista_scan_float(w, v);
+    if (fault != 0) {
+        rista_input_error(pos, fault == 1 ? "readFloat: the input is not a number (an optional sign, digits, an optional fraction and exponent)" : "readFloat: the input number is outside the Float range");
     }
     return v;
 }
 
 std::int64_t rista_read_int(const char* pos) {
     const std::string w = rista_read_word(pos, "readInt");
-    std::size_t i = 0;
-    bool neg = false;
-    if (!w.empty() && (w[0] == '+' || w[0] == '-')) {
-        neg = w[0] == '-';
-        i = 1;
-    }
-    if (i == w.size()) {
-        rista_input_error(pos, "readInt: the input is not an integer (an optional sign and decimal digits)");
-    }
-    constexpr std::int64_t min = std::numeric_limits<std::int64_t>::min();
-    std::int64_t n = 0;  // accumulated as a negative number
-    for (; i < w.size(); ++i) {
-        if (w[i] < '0' || w[i] > '9') {
-            rista_input_error(pos, "readInt: the input is not an integer (an optional sign and decimal digits)");
-        }
-        const std::int64_t d = w[i] - '0';
-        if (n < (min + d) / 10) {
-            rista_input_error(pos, "readInt: the input integer is outside the Int range");
-        }
-        n = n * 10 - d;
-    }
-    if (!neg) {
-        if (n == min) {
-            rista_input_error(pos, "readInt: the input integer is outside the Int range");
-        }
-        n = -n;
+    std::int64_t n = 0;
+    const int fault = rista_scan_int(w, n);
+    if (fault != 0) {
+        rista_input_error(pos, fault == 1 ? "readInt: the input is not an integer (an optional sign and decimal digits)" : "readInt: the input integer is outside the Int range");
     }
     return n;
 }

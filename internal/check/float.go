@@ -50,9 +50,10 @@ func unary(e *ast.Unary, x ast.Type) (ast.Type, error) {
 	return x, nil
 }
 
-// arith checks - * / and the ordering operators (two Ints or two Floats)
-// and %, the bit operators and the shifts (two Ints, ADR 0010). Nothing is
-// converted; toFloat(n) and toInt(x) convert.
+// arith checks - * / (two Ints or two Floats), the ordering operators
+// (also two Strings, by code point, ADR 0012) and %, the bit operators
+// and the shifts (two Ints, ADR 0010). Nothing is converted; toFloat(n)
+// and toInt(x) convert.
 func arith(e *ast.Binary, x, y ast.Type) (ast.Type, error) {
 	switch e.Op {
 	case "%", "&", "|", "^", "<<", ">>":
@@ -64,12 +65,15 @@ func arith(e *ast.Binary, x, y ast.Type) (ast.Type, error) {
 		}
 		return ast.Int, nil
 	}
-	if x != y || !numeric(x) {
-		return ast.Invalid, errorf(e.Pos, "operator %s needs two Int or two Float operands, got %s and %s", e.Op, x.String(), y.String())
-	}
 	switch e.Op {
 	case "<", ">", "<=", ">=":
+		if x != y || !numeric(x) && x != ast.String {
+			return ast.Invalid, errorf(e.Pos, "operator %s needs two Int, two Float or two String operands, got %s and %s", e.Op, x.String(), y.String())
+		}
 		return ast.Bool, nil
+	}
+	if x != y || !numeric(x) {
+		return ast.Invalid, errorf(e.Pos, "operator %s needs two Int or two Float operands, got %s and %s", e.Op, x.String(), y.String())
 	}
 	return x, nil
 }

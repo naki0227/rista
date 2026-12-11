@@ -15,11 +15,12 @@ const examples = {
   arrays: `n := readInt()${sep}\nVAR a []Int${sep}\nVAR i Int${sep}\nFOR i < n {\n    push(a${item} readInt())${sep}\n    i = i + 1\n}\nb := a${sep}\nb[0] = 100${sep}\nprint(a)${sep}\ngrid := fill(2${item} fill(3${item} 0))${sep}\ngrid[1][2] = len(a)${sep}\nprint(grid[0])${sep}\nprint(grid[1])`,
   float: `n := readInt()${sep}\nVAR sum Float${sep}\nVAR i Int${sep}\nFOR i < n {\n    sum = sum + readFloat()${sep}\n    i = i + 1\n}\nprint(sum / toFloat(n))${sep}\nprint(sqrt(2.0))${sep}\nprint(toInt(-7.9))${sep}\nprint(0.1 + 0.2)`,
   builtins: `n := readInt()${sep}\nVAR a []Int${sep}\nVAR i Int${sep}\nFOR i < n {\n    push(a${item} readInt())${sep}\n    i = i + 1\n}\nsort(a)${sep}\nprint(a)${sep}\nwrite(min(a[0]${item} 10))${sep}\nwrite(${open} ${close})${sep}\nprint(max(abs(-3)${item} 2))${sep}\nVAR mask Int${sep}\nFOR mask < 1 << 3 {\n    IF mask & 1 == 1 {\n        write(mask)${sep}\n        write(${open} ${close})\n    }${sep}\n    mask = mask + 1\n}\nprint(${open}${close})`,
+  strings: `s := readLine()${sep}\nprint(len(s))${sep}\nprint(s[0] + s[len(s) - 1])${sep}\nc := chars(s)${sep}\nreverse(c)${sep}\nprint(join(c${item} ${open}${close}))${sep}\nVAR i Int${sep}\nVAR digits Int${sep}\nFOR i < len(s) {\n    IF s[i] >= ${open}0${close} && s[i] <= ${open}9${close} {\n        digits = digits + ord(s[i]) - ord(${open}0${close})\n    }${sep}\n    i = i + 1\n}\nprint(digits)${sep}\nprint(toString(digits) + ${open} / 3 = ${close} + toFixed(toFloat(digits) / 3.0${item} 2))${sep}\nprint(toInt(slice(s${item} 6${item} 10)) + 1)`,
   functions: `FUNC fact(n Int) Int {\n    IF n <= 1 {\n        RETURN 1\n    }\n    RETURN n * fact(n - 1)\n}\nFUNC gcd(a Int${item} b Int) Int {\n    FOR b != 0 {\n        t := a % b${sep}\n        a = b${sep}\n        b = t\n    }\n    RETURN a\n}\nprint(fact(10))${sep}\nprint(gcd(1071${item} 462))`,
 };
 
 // inputs is the standard input each example starts with.
-const inputs = { input: "3\n10 20 30\nᚱᛁᛊᛏᚨ\nrunes and spaces\n", arrays: "4\n3 1 4 1\n", float: "3\n1.5 2.25 -0.5\n", builtins: "5\n3 1 4 1 5\n" };
+const inputs = { input: "3\n10 20 30\nᚱᛁᛊᛏᚨ\nrunes and spaces\n", arrays: "4\n3 1 4 1\n", float: "3\n1.5 2.25 -0.5\n", builtins: "5\n3 1 4 1 5\n", strings: "ᚱᛁᛊᛏᚨ 2026\n" };
 
 const $ = (selector) => document.querySelector(selector);
 const form = $("#program");

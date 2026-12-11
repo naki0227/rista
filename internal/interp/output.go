@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	"github.com/naki0227/rista/internal/ast"
+	"github.com/naki0227/rista/internal/text"
 )
 
 // output writes v as print does: the value, or an array's elements
@@ -16,14 +17,20 @@ func (m *machine) output(t ast.Type, v value, newline bool) string {
 		n, elem = v.a.len(), t.Elem()
 	}
 	for k := 0; k < n; k++ {
-		text := scalar(elem, v)
+		x := v
 		if t.IsArray() {
-			text = scalar(elem, v.a.get(k))
-			if k > 0 {
-				text = " " + text
-			}
+			x = v.a.get(k)
 		}
-		if msg := m.write(text); msg != "" {
+		// A character is at least one byte of output, so a String with more
+		// characters than the output has room for is not converted at all.
+		if text.Len(x.s.get()) > m.limits.Output-m.out.Len() {
+			return m.outputLimit()
+		}
+		line := scalar(elem, x)
+		if k > 0 {
+			line = " " + line
+		}
+		if msg := m.write(line); msg != "" {
 			return msg
 		}
 	}
@@ -33,10 +40,14 @@ func (m *machine) output(t ast.Type, v value, newline bool) string {
 	return m.write("\n")
 }
 
-func (m *machine) write(text string) string {
-	if m.out.Len()+len(text) > m.limits.Output {
-		return "output limit exceeded (more than " + strconv.Itoa(m.limits.Output) + " bytes)"
+func (m *machine) write(line string) string {
+	if m.out.Len()+len(line) > m.limits.Output {
+		return m.outputLimit()
 	}
-	m.out.WriteString(text)
+	m.out.WriteString(line)
 	return ""
+}
+
+func (m *machine) outputLimit() string {
+	return "output limit exceeded (more than " + strconv.Itoa(m.limits.Output) + " bytes)"
 }

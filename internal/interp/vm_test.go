@@ -37,6 +37,8 @@ var balancePrograms = []struct{ src, input, want string }{
 	{"FUNC f(a Int᛫ b []Int) Int { IF a == 0 { RETURN len(b) } push(b᛫ a)᛬ RETURN f(a - 1᛫ b) + a }᛬ FUNC p(s String) { IF s == ᚛᚜ { RETURN } print(s) }᛬ VAR l []Int᛬ print(f(4᛫ l))᛬ p(᚛᚜)᛬ p(᚛z᚜)᛬ f(1᛫ l)᛬ pop(l)᛬ readInt()", "5", "14\nz\n"},
 	{"i := 0᛬ FOR i < 9 { i = i + 1᛬ IF i == 2 { CONTINUE } ELSE IF i > 4 { { BREAK } } ELSE { j := i * 2᛬ print(j) } }᛬ FOR { { x := [i]᛬ IF x[0] > 0 { BREAK } } }᛬ { k := ᚛k᚜᛬ print(k) }᛬ { k := 1.5᛬ print(k) }", "", "2\n6\n8\nk\n1.5\n"},
 	{"FUNC loop(n Int) Int { i := 0᛬ FOR { i = i + 1᛬ IF i > n { { RETURN i * 2 } } } }᛬ print(loop(3) + loop(loop(1)))", "", "18\n"},
+	{"s := ᚛héllo᚜᛬ print(s[1])᛬ print(slice(s᛫ 1᛫ 3))᛬ c := chars(s)᛬ reverse(c)᛬ print(join(c᛫ ᚛-᚜))᛬ print(ord(s[0]))᛬ print(chr(5792))᛬ print(toString(12) + toString(1.5) + toString(TRUE))᛬ print(toFixed(2.0 / 3.0᛫ 3))᛬ print(toInt(᚛-42᚜) + 1)᛬ print(toFloat(᚛2.5᚜))", "", "é\nél\no-l-l-é-h\n104\nᚠ\n121.5true\n0.667\n-41\n2.5\n"},
+	{"s := ᚛héllo᚜᛬ print(s < ᚛i᚜)᛬ print(s > ᚛i᚜)᛬ print(s <= s)᛬ print(s >= ᚛z᚜)", "", "true\nfalse\ntrue\nfalse\n"},
 }
 
 // TestStackBalance runs programs that use every instruction and checks what
@@ -75,7 +77,7 @@ func TestStackBalance(t *testing.T) {
 			}
 		}
 	}
-	for op := opHalt; op <= opSort; op++ {
+	for op := opHalt; op <= lastOp; op++ {
 		if !used[op] {
 			t.Errorf("no program uses instruction %d", op)
 		}

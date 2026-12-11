@@ -6,18 +6,25 @@ import (
 	"github.com/naki0227/rista/internal/ast"
 )
 
-// index checks x[i] (ADR 0008): x is an array and i an Int.
+// index checks x[i]: x is an array (ADR 0008) or a String (ADR 0012) and
+// i an Int. A character of a String is a String of length 1.
 func (c *checker) index(e *ast.Index) (ast.Type, error) {
 	x, err := c.expr(e.X)
 	if err != nil {
 		return ast.Invalid, err
 	}
-	if !x.IsArray() {
+	if !x.IsArray() && x != ast.String {
 		return ast.Invalid, errorf(e.Pos, "cannot index a %s value", x.String())
 	}
 	i, err := c.expr(e.Index)
 	if err != nil {
 		return ast.Invalid, err
+	}
+	if x == ast.String {
+		if i != ast.Int {
+			return ast.Invalid, errorf(e.Index.ExprPos(), "string index must be Int, got %s", i.String())
+		}
+		return ast.String, nil
 	}
 	if i != ast.Int {
 		return ast.Invalid, errorf(e.Index.ExprPos(), "array index must be Int, got %s", i.String())

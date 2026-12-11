@@ -4,6 +4,8 @@ import { readFile } from "node:fs/promises";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 
+import { checkCollector } from "./check-wasm-collector.mjs";
+
 const [variant, ...extraArgs] = process.argv.slice(2);
 if (extraArgs.length || (variant !== undefined && !["go", "tinygo"].includes(variant))) {
   console.error("Usage: node scripts/check-wasm.mjs [go|tinygo]");
@@ -64,7 +66,7 @@ async function checkVariant(directory) {
       // A recursion that needs no FOR stops at the call limit instead of running for days.
       [`FUNC f(n Int) Int { IF n == 0 { RETURN 1 }${sep} RETURN f(n - 1) + f(n - 1) }${sep} print(f(8))${sep} print(f(40))`, {
         output: "256\n",
-        error: "1:52: call limit exceeded (more than 1000000 function calls; a sort counts as several calls)",
+        error: "1:52: call limit exceeded (more than 1000000 function calls; sorting or reversing a long array and comparing long strings count as calls)",
       }],
       // The interpreter keeps the calls in progress on a stack of its own (ADR 0011): a recursion of
       // any shape is as deep as the stack limit allows and never overflows the TinyGo or V8 stack.
@@ -92,7 +94,7 @@ async function checkVariant(directory) {
       [`print(\u169bHello, world\u169c)${sep} s := \u169bᚱᛁᛊᛏᚨ\u169c + \u169b\\n!\u169c${sep} print(s)${sep} print(len(s))`, { output: "Hello, world\nᚱᛁᛊᛏᚨ\n!\n7\n" }],
       ["print(\u169babc)", { error: "1:7: unterminated string literal: expected \u169c" }],
       ["print(\u169ba\u202eb\u169c)", { error: "1:9: bidirectional control character U+202E in string literal" }],
-      [`s := \u169bab\u169c${sep} FOR { s = s + s }`, { output: "", error: "1:24: string limit exceeded (strings made by + total more than 16777216 bytes in one run)" }],
+      [`s := \u169bab\u169c${sep} FOR { s = s + s }`, { output: "", error: "1:24: string limit exceeded (more than 16777216 characters of strings made in one run)" }],
     ];
     // Arrays (ADR 0008): shared on assignment, copy() for a deep copy, checked indexes.
     const arrayCases = [
@@ -132,6 +134,30 @@ async function checkVariant(directory) {
     for (const [source, expected] of builtinCases) {
       const { runMs, ...result } = rista.run(source);
       assert.deepEqual(result, expected, JSON.stringify(source));
+    }
+
+    // Characters, parts and conversions of Strings (ADR 0012).
+    const long = `s := \u169b0\u169c${sep} VAR i Int${sep} FOR i < 20 { s = s + s${sep} i = i + 1 }${sep} `;
+    const textCases = [
+      [`s := \u169bᚱᛁᛊᛏᚨ\u169c${sep} print(s[1])${sep} print(slice(s \u16eb 1 \u16eb 3))${sep} c := chars(s)${sep} reverse(c)${sep} print(join(c \u16eb \u169b-\u169c))${sep} print(ord(s[0]))${sep} print(chr(5825) + toString(42) + toFixed(3.14159 \u16eb 2))${sep} print(toInt(\u169b-12\u169c) + 1)${sep} print(toFloat(\u169b2.5\u169c) * 2.0)${sep} print(\u169bab\u169c < \u169bb\u169c)`, "",
+        { output: "ᛁ\nᛁᛊ\nᚨ-ᛏ-ᛊ-ᛁ-ᚱ\n5809\nᛁ423.14\n-11\n5\ntrue\n" }],
+      [`s := \u169babc\u169c${sep} print(s[3])`, "", { output: "", error: "1:20: index 3 is out of range for a string of length 3" }],
+      [`s := \u169babc\u169c${sep} s[0] = \u169bx\u169c`, "", { error: "1:14: cannot assign to a character of a String: a String does not change (make a new one with + or join)" }],
+      ["print(toInt(readLine()))", "12x\n", { output: "", error: "1:7: toInt: the string is not an integer (an optional sign and decimal digits)" }],
+      ["print(slice(\u169babc\u169c \u16eb 2 \u16eb 1))", "", { output: "", error: "1:7: slice: the range 2 to 1 is out of range for a string of length 3" }],
+      ["print(chr(55296))", "", { output: "", error: "1:7: chr: 55296 is not a Unicode code point (0 to 1114111, except 55296 to 57343)" }],
+      ["print(ord(\u169bab\u169c))", "", { output: "", error: "1:7: ord: the string has 2 characters, not one" }],
+      ["print(toFixed(1.5 \u16eb 101))", "", { output: "", error: "1:7: toFixed: the number of digits 101 is outside 0 to 100" }],
+      // join counts an element as a character; comparing long Strings counts as calls.
+      [`a := fill(1000000 \u16eb \u169b\u169c)${sep} FOR { s := join(a \u16eb \u169b\u169c) }`, "", { output: "", error: "1:37: string limit exceeded (more than 16777216 characters of strings made in one run)" }],
+      [long + `t := s + \u169b1\u169c${sep} u := s + \u169b1\u169c${sep} VAR n Int${sep} FOR t == u { n = n + 1 }`, "", {
+        output: "",
+        error: "1:104: call limit exceeded (more than 1000000 function calls; sorting or reversing a long array and comparing long strings count as calls)",
+      }],
+    ];
+    for (const [source, input, expected] of textCases) {
+      const { runMs, ...result } = rista.run(source, input);
+      assert.deepEqual(result, expected, JSON.stringify([source, input]));
     }
 
     // Standard input (ADR 0007): the second argument of run and runCircle.
@@ -229,67 +255,7 @@ async function checkVariant(directory) {
     }
     const meanRunMs = (performance.now() - start) / iterations;
 
-    // The garbage collector (ADR 0013). How often the collector runs during a program depends on
-    // the size of the heap that the program finds. The instance above has run all the cases and its
-    // heap has grown, so each program below starts in a new instance, whose heap is 16 MB.
-    const collectorMs = {}; // how long each program that has a bound took, for the log of the run
-    // What is alive stays intact while the collector runs. Each of these two programs drops more
-    // than fits in the heap that it finds, so the collector runs while the data that is checked at
-    // the end is alive.
-    {
-      const small = await loadRista(url);
-      // 2,000 Strings are kept; 2,000 other Strings (4 MB) and 2,000 arrays (16 MB) are dropped.
-      // Then every kept String is compared with one that is built again.
-      const strings = `VAR a []String${sep} VAR s String${sep} VAR i Int${sep} FOR i < 2000 { s = s + \u169bab\u169c${sep} push(a\u16eb s)${sep} t := s + \u169bx\u169c${sep} b := fill(1000\u16eb 0)${sep} i = i + 1 }${sep} VAR n Int${sep} VAR r String${sep} VAR same Int${sep} i = 0${sep} FOR i < 2000 { n = n + len(a[i])${sep} r = r + \u169bab\u169c${sep} IF a[i] == r { same = same + 1 }${sep} i = i + 1 }${sep} print(n)${sep} print(same)`;
-      assert.equal(small.run(strings).output, "4002000\n2000\n", "Strings kept while others are collected");
-      // 100,000 arrays are kept and grow; 300,000 other arrays and the storage that the kept ones
-      // outgrow are dropped: 60 MB in all.
-      const arrays = `VAR g [][]Int${sep} VAR i Int${sep} FOR i < 100000 { push(g\u16eb [i])${sep} i = i + 1 }${sep} i = 0${sep} FOR i < 300000 { x := [i]${sep} push(g[i % 100000]\u16eb i)${sep} i = i + 1 }${sep} VAR t Int${sep} i = 0${sep} FOR i < 100000 { t = t + g[i][0] + g[i][len(g[i]) - 1]${sep} i = i + 1 }${sep} print(t)`;
-      assert.equal(small.run(arrays).output, "29999900000\n", "arrays kept while others are collected");
-    }
-    // A million references to one String of a megabyte, then 16,000 short-lived arrays. TinyGo's
-    // collector takes time in proportion to the size of an object for every reference to its
-    // start: while a value held the bytes of a String directly, this run took 100 seconds in a new
-    // instance (27 in the instance above, where the collector ran less often). With a small object
-    // in between (internal/interp/str.go) it takes a fifth of a second, a third in the Go build.
-    {
-      const source = `s := \u169b0\u169c${sep} VAR i Int${sep} FOR i < 20 { s = s + s${sep} i = i + 1 }${sep} a := fill(1000000\u16eb s)${sep} FOR { b := fill(1000\u16eb 0) }`;
-      const { runMs, ...result } = (await loadRista(url)).run(source);
-      assert.deepEqual(result, { output: "", error: "1:93: array limit exceeded (more than 16777216 elements made in one run)" }, "references to a long string");
-      collectorMs.longString = Math.round(runMs);
-      assert.ok(runMs < 20000, `a million references to a long String took ${collectorMs.longString} ms`);
-    }
-    // 400,000 words of the standard input kept in an array, read in turn by readString and by
-    // readLine, then 15,000 short-lived arrays. A String that pointed into the input cost the
-    // collector the distance from the word to the end of the input, at every collection. A String
-    // now has its own copy of the word (boxCopy in internal/interp/str.go): the run takes 0.4
-    // seconds, one second in the Go build, and 20 seconds as soon as one of the two functions
-    // does not copy (30 seconds when neither does).
-    {
-      const words = 400000;
-      const input = `${words}\n` + "abcdefghi\n".repeat(words);
-      const source = `n := readInt()${sep} VAR a []String${sep} VAR i Int${sep} FOR i < n { push(a\u16eb readString())${sep} push(a\u16eb readLine())${sep} i = i + 2 }${sep} VAR k Int${sep} FOR k < 15000 { b := fill(1000\u16eb 0)${sep} k = k + 1 }${sep} VAR same Int${sep} i = 0${sep} FOR i < n { IF a[i] == \u169babcdefghi\u169c { same = same + 1 }${sep} i = i + 1 }${sep} print(len(a))${sep} print(same)`;
-      const { runMs, ...result } = (await loadRista(url)).run(source, input);
-      assert.deepEqual(result, { output: `${words}\n${words}\n` }, "words of the input kept while arrays are collected");
-      collectorMs.inputWords = Math.round(runMs);
-      assert.ok(runMs < 4000, `400,000 words of the input kept in an array took ${collectorMs.inputWords} ms`);
-    }
-    // Free memory in small pieces (ADR 0014). 200,000 Strings stay alive, each between seven that are
-    // dropped, so most of the heap is free and no free piece is as long as an array of 100 elements.
-    // Then 20,000 such arrays are made and dropped. TinyGo's collector found room for one or two of
-    // them after every collection and so never made the heap larger: it ran 20,000 times, each time
-    // over all the Strings, and the run took six minutes and more. The pacer (internal/pace) sees
-    // collections that come too often and makes the heap larger: a third of a second. The test of
-    // internal/pace builds such a heap itself and checks that the collector alone still does that.
-    {
-      const kept = 200000;
-      const { runMs, ...result } = (await loadRista(url)).run(
-        `tmp := [fill(100\u16eb 0)\u16eb fill(100\u16eb 0)\u16eb fill(100\u16eb 0)]${sep} a := fill(${kept}\u16eb \u169b\u169c)${sep} s := \u169bx\u169c${sep} VAR i Int${sep} FOR i < ${kept} { u := s + s${sep} u = s + s${sep} u = s + s${sep} u = s + s${sep} u = s + s${sep} u = s + s${sep} u = s + s${sep} a[i] = s + s${sep} i = i + 1 }${sep} pop(tmp)${sep} pop(tmp)${sep} pop(tmp)${sep} VAR k Int${sep} FOR k < 20000 { b := fill(100\u16eb 0)${sep} k = k + 1 }${sep} print(len(a))${sep} print(a[0] == a[${kept} - 1] && a[0] == \u169bxx\u169c)`,
-      );
-      assert.deepEqual(result, { output: `${kept}\ntrue\n` }, "arrays made between small Strings");
-      collectorMs.smallPieces = Math.round(runMs);
-      assert.ok(runMs < 20000, `20,000 arrays made between small Strings took ${collectorMs.smallPieces} ms`);
-    }
+    const collectorMs = await checkCollector(loadRista, url, sep);
     return {
       results,
       metrics: { wasmBytes: rista.wasmBytes, readyMs: rista.readyMs, firstRunMs, meanRunMs, iterations, collectorMs },
