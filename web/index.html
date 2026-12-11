@@ -143,6 +143,44 @@ print(len(᚛ᚱᛁᛊᛏᚨ᚜))</textarea>
     </div>
   </details>
 
+  <details class="advanced" id="circle-editor">
+    <summary>魔法陣を図のまま編集する（試案）</summary>
+    <p>コードの魔法陣か、下の魔法陣データ（JSON）を読み込んで、図のまま編集します。文と ᛭ はドラッグで円周に沿って動き、円はドラッグで中身ごと動きます。重なる・近すぎるなど、ページが読めなくなる操作は断り、理由と外れた量を示します。図を選んで ← → で文を 5° ずつ動かし、Delete で消せます。ファイルへの保存は形式が決まっていないので、JSON 欄へ書き出します。</p>
+    <div class="actions">
+      <button type="button" id="edit-from-code" disabled>コードの魔法陣を読み込む</button>
+      <button type="button" id="edit-from-json" disabled>JSON 欄から読み込む</button>
+      <button type="button" id="edit-to-json" disabled>JSON 欄へ書き出す</button>
+      <button type="button" id="edit-undo" disabled title="Ctrl+Z">元に戻す</button>
+      <button type="button" id="edit-redo" disabled title="Ctrl+Shift+Z または Ctrl+Y">やり直す</button>
+      <button type="button" id="edit-run" class="primary" disabled>▶ 編集した魔法陣を実行</button>
+    </div>
+    <svg id="edit-canvas" tabindex="0" role="img" aria-label="編集中の魔法陣"></svg>
+    <p id="edit-message" class="note" role="status"></p>
+    <p class="note">選んでいるもの: <output id="edit-chosen"></output></p>
+    <div class="actions">
+      <input id="edit-text" aria-label="文、または関数の円の署名" placeholder="print(1)" spellcheck="false">
+      <button type="button" id="edit-insert-item" title="引数の区切り ᛫ を欄に入れる">᛫</button>
+      <button type="button" id="edit-insert-string" title="文字列の印 ᚛ ᚜ を欄に入れる（カーソルは間に）">᚛᚜</button>
+      <button type="button" id="edit-set-text" disabled title="選んだ文、または選んだ円の関数の署名を書き換えます（空にすると普通のブロック）">書き換える</button>
+      <button type="button" id="edit-add-segment" disabled title="選んだ円のいちばん広い隙間に、左の欄の文を足します">文を足す</button>
+      <button type="button" id="edit-add-child" disabled title="選んだ円のいちばん広い隙間に、子の円（ブロック）を足します">子の円を足す</button>
+      <button type="button" id="edit-remove" disabled>消す</button>
+      <button type="button" id="edit-grow" disabled>円を大きく</button>
+      <button type="button" id="edit-shrink" disabled>円を小さく</button>
+    </div>
+    <div class="actions">
+      <button type="button" id="edit-add-root" disabled title="いちばん外側に、もう1つ円を描きます（下書き。実行には外側の円が1つだけ要ります）">外側に円を足す</button>
+      <button type="button" id="edit-turn-left" disabled>全体を左に 15°</button>
+      <button type="button" id="edit-turn-right" disabled>全体を右に 15°</button>
+      <button type="button" id="edit-zoom-in" disabled>全体を拡大</button>
+      <button type="button" id="edit-zoom-out" disabled>全体を縮小</button>
+      <button type="button" id="edit-fit" disabled>表示を合わせる</button>
+    </div>
+    <p>同じ意味の線形表記</p>
+    <pre id="edit-linear"></pre>
+    <pre><output id="edit-result" for="edit-canvas"></output></pre>
+  </details>
+
   <details class="advanced">
     <summary>魔法陣データ（JSON）を直接編集する</summary>
     <form id="circle-program">

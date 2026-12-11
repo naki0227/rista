@@ -8,7 +8,7 @@
 // several outermost circles, an empty circle) is kept as a draft (ADR 0017, 決定 2; structure.mjs).
 // IDs never change; a new one is the largest c<n> + 1, or <circle>-<k> with the largest k + 1. No DOM.
 import { MIN_GAP_DEG, clockwiseDeg, parents, relation, transform } from "../geometry.mjs";
-import { EditError, sameStructure, structure } from "./structure.mjs";
+import { EditError, measured, sameStructure, structure } from "./structure.mjs";
 
 export { EditError };
 
@@ -74,7 +74,7 @@ function commit(before, after, keep) {
 function roomAt(after, c, id, point) {
   const deg = clockwiseDeg(c.center, c.start, point); // of the rounded point
   const gap = MIN_GAP_DEG * GAP_MARGIN;
-  if (deg < gap || deg > 360 - gap) throw new EditError(`too close to the start marker of circle ${c.id}`);
+  if (deg < gap || deg > 360 - gap) throw new EditError(`too close to the start marker of circle ${c.id}`, measured("angle", Math.min(deg, 360 - deg), gap));
   const parentOf = parents(after.circles);
   const others = [
     ...(c.segments ?? []).filter((s) => s.id !== id).map((s) => ({ id: s.id, p: s })),
@@ -82,7 +82,7 @@ function roomAt(after, c, id, point) {
   ];
   for (const o of others) {
     const diff = Math.abs(clockwiseDeg(c.center, c.start, o.p) - deg);
-    if (Math.min(diff, 360 - diff) < gap) throw new EditError(`too close to ${o.id}`);
+    if (Math.min(diff, 360 - diff) < gap) throw new EditError(`too close to ${o.id}`, measured("angle", Math.min(diff, 360 - diff), gap));
   }
 }
 

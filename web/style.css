@@ -154,3 +154,14 @@ svg .link { stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 4 3; opa
 .vars .value { white-space: pre-wrap; overflow-wrap: anywhere; }
 svg .anchor.current { fill: var(--accent); stroke: var(--accent); stroke-width: 6; stroke-opacity: 0.35; vector-effect: non-scaling-stroke; }
 svg .text.current { fill: var(--accent); font-weight: bold; text-decoration: underline; }
+
+/* The editor screen (web/editor/view.mjs, ADR 0017 段階 6) */
+#edit-canvas { display: block; width: 100%; max-width: 640px; aspect-ratio: 1; margin-top: 0.6rem; background: var(--panel); border-radius: 6px; touch-action: none; }
+#edit-canvas:focus { outline: none; }
+#edit-canvas:focus-visible { outline: 2px solid var(--accent); }
+#edit-canvas .ring { cursor: move; }
+#edit-canvas .anchor, #edit-canvas .text, #edit-canvas .start { cursor: grab; }
+#edit-canvas .chosen > .ring:not(.inner), #edit-canvas .anchor.chosen { stroke: var(--accent); stroke-width: 3; }
+#edit-canvas .text.chosen { fill: var(--accent); font-weight: bold; }
+#edit-message.error { color: #c0392b; }
+#edit-text { flex: 1 1 16rem; font: inherit; padding: 0.2rem 0.4rem; }

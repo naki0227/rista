@@ -5,6 +5,7 @@ import { close, examples, inputAt, inputs, item, open, sep } from "./examples.mj
 import { DEFAULT_PACK, exampleIn, headerPattern, packLabel, switchPack } from "./packs.mjs";
 import { loadDictionary, renderDictionary } from "./dictionary.mjs";
 import { attachDebugger } from "./debug/view.mjs";
+import { attachEditor } from "./editor/view.mjs";
 
 const $ = (selector) => document.querySelector(selector);
 const form = $("#program");
@@ -207,8 +208,10 @@ try {
   circleButton.disabled = false;
   draw();
   // The step debugger (ADR 0018) loads its own WASM only when a session starts.
+  const codeDiagram = () => (draw(), runCircleButton.disabled ? null : diagram);
+  attachEditor({ root: $("#circle-editor"), rista, stdin, codeDiagram, codeOptions: withPack, codeHeader: () => header, circleSource, show });
   debugPanel = attachDebugger({ wasmURL: new URL("./rista-debug.wasm", import.meta.url), preview, source, stdin, options: withPack,
-    circle: () => (draw(), runCircleButton.disabled ? null : diagram), watch: [source, stdin, packSelect, $("#example")] });
+    circle: codeDiagram, watch: [source, stdin, packSelect, $("#example")] });
 } catch (error) {
   status.textContent = `起動エラー — ${error.message}`;
 }
