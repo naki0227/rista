@@ -13,7 +13,7 @@ import (
 )
 
 func main() {
-	js.Global().Set("ristaEvaluate", js.FuncOf(func(_ js.Value, args []js.Value) any {
+	js.Global().Set("ristaEvaluate", register(func(_ js.Value, args []js.Value) any {
 		if len(args) < 1 || len(args) > 3 || args[0].Type() != js.TypeString {
 			return failure("expected a source string, an optional input string and optional options")
 		}
@@ -24,7 +24,7 @@ func main() {
 		program, err := compiler.CompileIn(args[0].String(), pk)
 		return result(program, err, nil, pk, input(args))
 	}))
-	js.Global().Set("ristaEvaluateCircle", js.FuncOf(func(_ js.Value, args []js.Value) any {
+	js.Global().Set("ristaEvaluateCircle", register(func(_ js.Value, args []js.Value) any {
 		if len(args) < 1 || len(args) > 3 {
 			return failure("expected one circle object, an optional input string and optional options")
 		}
@@ -44,7 +44,7 @@ func main() {
 	}))
 	// ristaCircleTree returns the magic-circle structure of linear source,
 	// which the page lays out and draws. Its labels are in the pack.
-	js.Global().Set("ristaCircleTree", js.FuncOf(func(_ js.Value, args []js.Value) any {
+	js.Global().Set("ristaCircleTree", register(func(_ js.Value, args []js.Value) any {
 		if len(args) < 1 || len(args) > 2 || args[0].Type() != js.TypeString {
 			return failure("expected a source string and optional options")
 		}
@@ -59,8 +59,8 @@ func main() {
 		return map[string]any{"tree": treeToJS(spatial.FromProgramIn(prog, pk))}
 	}))
 	// Language packs (ADR 0016): convert between them and list them.
-	js.Global().Set("ristaConvert", js.FuncOf(convert))
-	js.Global().Set("ristaPacks", js.FuncOf(packs))
+	js.Global().Set("ristaConvert", register(convert))
+	js.Global().Set("ristaPacks", register(packs))
 	select {}
 }
 

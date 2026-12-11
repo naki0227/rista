@@ -6,7 +6,7 @@ Rista derives its name from Old Norse *rísta* (to carve or incise). Source file
 
 Rista aims to make magic circles executable programs, combining historical writing systems with programming education. Elder Futhark is the primary script; Younger Futhark is planned as an alternative. The language targets static typing, object-oriented programming and C++ code generation.
 
-**Status: early design. A Go prototype implements the Phase 1 linear slice (Int/Bool, variables, + and -, comparisons, logic, print) and Phase 2a control flow (blocks, IF/ELSE, FOR, BREAK/CONTINUE, block scopes) with a type checker, an interpreter and checked C++ generation. See [specification/phase1.md](specification/phase1.md) and [specification/phase2.md](specification/phase2.md).**
+**Status: early design; nothing has been released. A Go prototype implements the linear language of [Phase 1](specification/phase1.md) and [Phase 2](specification/phase2.md) (Int, Bool, Float, String, arrays, Heap, Set and Map; variables, blocks, IF/ELSE, FOR, functions and recursion; standard input and built-in functions) with a type checker, an interpreter that runs on a stack of its own ([ADR 0011](docs/adr/0011-stack-machine.md)), checked C++ generation and a CLI. Magic circles nest as blocks and lower to the same AST ([spatial-grammar.md](specification/spatial-grammar.md)); keywords can be spelled in the language packs `latin` and `younger-draft` ([ADR 0016](docs/adr/0016-language-packs.md)); a WASM page runs both. Classes are not built yet; the spatial editor, recognition and the step debugger have only their first stages (tests, evaluation tools and a core behind a build tag); see [TODO.md](TODO.md).**
 
 ## 開発方針
 - [開発エージェント共通規約](AGENTS.md)
@@ -23,11 +23,11 @@ Rista aims to make magic circles executable programs, combining historical writi
 - [字句規則草案](specification/lexical.regex)
 - [線形構文の検証用草案](specification/syntax.ebnf)
 - [Phase 1 実装済みの言語（試作）](specification/phase1.md)
-- [Phase 2a 実装済みの制御構文（試作）](specification/phase2.md)
+- [Phase 2 実装済みの範囲（試作）](specification/phase2.md)
 - [空間文法・レイアウト](specification/spatial-grammar.md)
 - [歴史語彙・数詞・記号](specification/language-packs.md)
 - [型・実行・デバッグ](specification/runtime.md)
-- [ADR候補](docs/adr/0001-frontend-semantics.md)
+- [ADR候補 0001（提案）](docs/adr/0001-frontend-semantics.md)
 - [整数の意味](docs/adr/0004-integer-semantics.md)
 - [実行の上限と生成 C++](docs/adr/0005-execution-limits.md)
 - [文字列型（一部提案）](docs/adr/0006-strings.md)
@@ -36,9 +36,12 @@ Rista aims to make magic circles executable programs, combining historical writi
 - [Float（一部提案）](docs/adr/0009-float.md)
 - [組み込み関数（提案）](docs/adr/0010-builtin-functions.md)
 - [Todo](TODO.md)
-- [作業報告](docs/work-logs/2026-12-05-design-capture.md)
+- [ADR の一覧](docs/adr/)
+- [作業報告](docs/work-logs/)
 
-実装言語・既存コードの再利用・ライセンスは未決定。
+ADR の状態: 採用は [0003](docs/adr/0003-tinygo-wasm-distribution.md)（WASM 配信の既定を TinyGo に）・[0004](docs/adr/0004-integer-semantics.md)・[0005](docs/adr/0005-execution-limits.md)。[0002](docs/adr/0002-minimal-compiler-prototype.md) は試作に採用、0006〜0009 は一部採用。0001 と 0010〜0021 は提案（実装済みのものを含む。多くはオーナーの確認待ち。[判断待ちの一覧](docs/owner-decisions.md)）。
+
+試作は Go、WASM は TinyGo で書いているが、全体の実装言語の正式決定と既存コードの再利用は未決定（[TODO](TODO.md)、判断待ちの一覧の T-1・T-2）。ライセンスは未決定で、LICENSE ファイルはまだない（[D0019-1](docs/owner-decisions.md)）。
 
 ## CLI（試作）
 

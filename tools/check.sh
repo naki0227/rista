@@ -60,6 +60,23 @@ node scripts/check-recog-layout.mjs
 sh scripts/build-wasm.sh
 sh scripts/build-wasm.sh go
 node scripts/check-wasm.mjs
+node --check scripts/check-wasm-stack.mjs
+# TinyGo does not catch an overflow of the goroutine stack in time, so its size (stack_size in
+# scripts/build-wasm.sh) is checked by measurement: a build with the tag ristastack reports how
+# much stack each call used, and the deepest programs at the nesting limit must use at most half
+# (docs/adr/0011-stack-machine.md, 「スタックの大きさの見直し」).
+stack_size=$(sed -n 's/^stack_size=\([0-9][0-9]*[KM]B\)$/\1/p' scripts/build-wasm.sh)
+case "$stack_size" in
+    *KB) stack_bytes=$((${stack_size%KB} * 1024)) ;;
+    *MB) stack_bytes=$((${stack_size%MB} * 1024 * 1024)) ;;
+    *)
+        echo 'cannot read stack_size (a whole number of KB or MB) from scripts/build-wasm.sh' >&2
+        exit 1
+        ;;
+esac
+rm -rf dist-stack
+sh scripts/build-wasm.sh stack
+node scripts/check-wasm-stack.mjs dist-stack "$stack_bytes"
 # The size of the main TinyGo WASM is reported, not checked: the owner has not set a budget (ADR 0018,
 # questions 1 and 8), and a fixed number would fail every PR when Go (GO_VERSION floats over patch
 # releases) or another merged change moves it. Work logs record the size before and after a change.
