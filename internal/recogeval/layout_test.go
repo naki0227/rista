@@ -216,9 +216,10 @@ func TestLayoutGoldenTrees(t *testing.T) {
 // TestLayoutRecords lays out programs with STRUCTs, in both packs, and
 // lowers them back, in every pack: each STRUCT is a rectangle.
 func TestLayoutRecords(t *testing.T) {
-	src := `STRUCT Edge { to Int᛬ cost Int᛬ name String }᛬ STRUCT P { e Edge᛬ ok Bool }᛬
+	// A field much wider than the label puts the corners farthest out.
+	src := `STRUCT Edge { to Int᛬ cost Int᛬ name String }᛬ STRUCT P { e Edge᛬ ok Bool᛬ aVeryLongFieldNameThatMakesTheRectangleMuchWiderThanItsLabel Int }᛬
 FUNC f(p P) Int { RETURN p.e.cost }᛬
-VAR h Heap[Edge]᛬ push(h᛫ Edge(1᛫ 2᛫ ᚛a᚜))᛬ p := P(top(h)᛫ TRUE)᛬ IF p.ok { print(f(p)) }`
+VAR h Heap[Edge]᛬ push(h᛫ Edge(1᛫ 2᛫ ᚛a᚜))᛬ p := P(top(h)᛫ TRUE᛫ 7)᛬ IF p.ok { print(f(p)) }`
 	for _, pk := range lexicon.All() {
 		prog, err := syntax.Parse(src)
 		if err != nil {
