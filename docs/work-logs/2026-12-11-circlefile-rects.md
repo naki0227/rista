@@ -2,6 +2,7 @@
 
 - 日時: 2026-12-11T11:09Z（`date -u` で取得）
 - ブランチ: `claude/circlefile-rects`（`claude/circle-struct-layout` の上に積む）
+- 追記: 2026-12-11T11:21Z（`date -u`）。`claude/circle-struct-layout`（#61 の欄の誤りの直しを含む）をマージし、`rect.go` の衝突を解いた。
 
 ## 目的
 
@@ -15,6 +16,7 @@
 - `web/geometry.mjs`: `rectCircle`・`rectProblem`・`rectFields`（Go の `Rect.circle`・`check`・`fieldOrder` の写し）。`transform` は `rects` の角と欄も動かす。
 - `web/editor/structure.mjs`・`file.mjs`: Go と同じ規則で `rects` を確かめ、読み、書く。
 - `web/editor/ops.mjs`・`place.mjs`・`view.mjs`: 円を動かす・大きさを変える・消すと、中の四角形も一緒に動く・消える。全体の回転・拡大縮小も四角形を動かす。新しい ID は四角形と欄の名前を避け、足す文・円は四角形から余白を取る。四角形と欄そのものの編集は `EditError`（「… rectangles cannot be edited yet」）で断る。画面で四角形を押すと、まだ編集できないと伝える。`web/app.mjs` は変えていない（218 行）。
+- `internal/recogeval/reading.go`: 曖昧さの関門が作る写し（`clone`）が四角形を落としていた。四角形も深く写すように直した（関門はまだ四角形を揺らさない）。試験 `TestCloneKeepsRects`。
 - 試験: `internal/circlefile/rects_test.go`（往復と正準のバイト、四角形のないファイルは鍵なし、読み込みの誤り 23 件、書き出しの誤り、丸めの境界）、`internal/spatial/structure_test.go`（`TestStructureRects`）。ゴールデン `testdata/ok/records.ristc`・`records-turned.ristc` はページの書き手が作ったもの（`scripts/make-circlefile-golden.mjs`。それまでの 6 本はバイトが変わらなかった）。Go の `TestGolden`・`TestTurnedRoundTrip`・`cmd/rista` の `TestCircleFile`・`scripts/check-cpp.sh` がこれも読む。`scripts/check-editor-file.mjs`（同じ誤り、丸めの境界で Go と同じ数 45 件を断り 55 件を保存）、`scripts/check-editor-screen.mjs`（`structure` の四角形の誤り、`freeAngle`）、`scripts/check-editor-rects.mjs`（新規。操作ごとの四角形）、`scripts/check-editor.mjs`（乱択の操作の図に四角形のある図を足し、WASM の四角形の幾何の誤りも見張る）。
 
 ## 理由と、選ばなかった案
@@ -37,10 +39,10 @@
 ## 未確認・残り
 
 - エディタでの四角形そのものの編集（見出し・欄の書き換え、四角形を足す・単独で動かす・消す）。
-- 認識の評価（`internal/recogeval`）は四角形を扱わない（`reading.go` などは円だけを写す）。
+- 認識の評価（`internal/recogeval`）の関門は四角形を写すが、角や欄を揺らして曖昧さを確かめることはまだしない。
 - ブラウザの E2E は四角形を含む図を扱わない。四角形を含む図のドラッグと見た目は目で見ていない。
 - Vault: この環境では使えないため、参照も更新もしていない。
 
 ## 次回の最初
 
-`web/editor/ops.mjs` に四角形の操作（欄の書き換え・四角形の移動）を足すか、`internal/recogeval/reading.go` で四角形を写す。
+`web/editor/ops.mjs` に四角形の操作（欄の書き換え・四角形の移動）を足すか、`internal/recogeval/perturb.go` で四角形の角と欄を揺らす。
