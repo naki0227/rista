@@ -41,3 +41,9 @@ AtCoder の G-2（組・レコードがない）を閉じる。段階 2 で入�
 
 - `internal/compiler/proggen_test.go` を読み、レコードを生成に足す。
 - `go test ./internal/compiler -run 'TestRecord'`
+
+## 追記: 乱択プログラムにレコード（10:40 UTC ごろ、ブランチ `claude/proggen-records`）
+
+- `progGen` に `records` を足し、半分の乱択プログラム（`TestCPPDifferential`・`TestDebugMatchesRunGenerated`）で `STRUCT R { a Int᛬ b Bool }` を使う。宣言（`VAR r R`・`r := R(…)`）、欄の書き込み、まるごとの代入（写しなので共有しない）、`r.a`・`r.b` の読み、`==`・`!=`・`<`〜`>=`、`R(…).a`。
+- 確かめたこと: 種 0〜1999 で、レコードありの 1,114 本が通り（定数のあふれなどで落ちるのは今までと同じ種類だけ）、うち 928 本がレコードを使う。`RISTA_CPP_DIFF=300 go test ./internal/compiler -run TestCPPDifferential` 通過（g++ 13.3、UBSan）。`go test -tags ristadebug ./internal/compiler` 通過。
+- 残り: `Heap`・`Set`・`Map` を乱択プログラムに入れること。
