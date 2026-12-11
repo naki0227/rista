@@ -154,4 +154,4 @@ go build -o "$t/rista" ./cmd/rista   # またはそのまま go run ./cmd/rista 
 - **生成 C++**: C++20 の処理系が要る。サンドボックスではない（[SECURITY.md](../SECURITY.md)）。
 - **魔法陣**: CLI は線形の `.rist` だけを読む。魔法陣の保存形式は未決定（[ADR 0017](adr/0017-spatial-editor.md)、提案）。
 - **言語パック**: `latin` 以外の綴りは試案（[ADR 0016](adr/0016-language-packs.md)、提案）。
-- ライセンスは未決定で、LICENSE ファイルは無い（[ADR 0019](adr/0019-release-and-compatibility.md) のオーナーへの問い）。
+- ライセンス: コードは MIT（`LICENSE`）、文書・仕様・言語パックのデータは CC BY 4.0（`LICENSE-docs`）。範囲は [LICENSING.md](../LICENSING.md)（オーナーの決定 2026-12-11）。
