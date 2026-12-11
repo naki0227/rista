@@ -29,10 +29,12 @@ type Rect struct {
 // angle by up to RectAngleTolerance (the cosine of its angle), two
 // opposite sides in length by RadiusTolerance, and a field anchor may lie
 // outside the rectangle by RadiusTolerance of its smaller side. Two fields
-// closer together than MinFieldGap of the height are ambiguous.
+// closer together than MinFieldGap of the even spacing (the height divided
+// by the number of fields) are ambiguous, so a STRUCT of any size can be
+// drawn with evenly spaced lines.
 const (
 	RectAngleTolerance = 0.15
-	MinFieldGap        = 0.04
+	MinFieldGap        = 0.25
 )
 
 // frame is the rectangle in its own axes: from Corners[0], across to
@@ -158,7 +160,7 @@ func (r Rect) source(seen map[string]bool) (string, error) {
 	sort.SliceStable(fields, func(i, j int) bool { return fields[i].down < fields[j].down })
 	parts := make([]string, len(fields))
 	for i, p := range fields {
-		if i > 0 && p.down-fields[i-1].down < MinFieldGap*f.height {
+		if i > 0 && p.down-fields[i-1].down < MinFieldGap*f.height/float64(len(fields)) {
 			return "", &Error{ID: p.s.ID, Msg: "is too close to the line of " + fields[i-1].s.ID + ", so the order of the fields is ambiguous"}
 		}
 		parts[i] = p.s.Text

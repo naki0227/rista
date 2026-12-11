@@ -1,6 +1,7 @@
 package spatial
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -15,7 +16,7 @@ func box(id, label string, c Point, w, h float64, fields ...string) Rect {
 	}}
 	for i, f := range fields {
 		y := c.Y - h/2 + h*float64(i+1)/float64(len(fields)+1)
-		r.Fields = append(r.Fields, Segment{ID: id + "f" + string(rune('1'+i)), At: Point{c.X - w/2 + 2, y}, Text: f})
+		r.Fields = append(r.Fields, Segment{ID: id + "f" + strconv.Itoa(i+1), At: Point{c.X - w/2 + 2, y}, Text: f})
 	}
 	return r
 }
@@ -127,5 +128,24 @@ func TestRecordRectErrors(t *testing.T) {
 				t.Errorf("got %v, want an error with %q", err, tc.want)
 			}
 		})
+	}
+}
+
+func TestRecordRectManyFields(t *testing.T) {
+	var fields []string
+	for i := 0; i < 60; i++ {
+		fields = append(fields, "f"+strconv.Itoa(i)+" Int")
+	}
+	d := records()
+	d.Rects[0] = box("rec", "STRUCT P", inside(d.Circles[0], 70, 0.5), 40, 24, fields...)
+	d.Circles[0].Segments[0].Text = "VAR p P"
+	d.Circles[1].Segments[0].Text = "print(p.f59)"
+	d.Circles[0].Segments[1].Text = "IF p.f0 == 0"
+	prog, err := LowerDiagram(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := syntax.Format(prog); strings.Index(got, "f0 Int") > strings.Index(got, "f59 Int") {
+		t.Errorf("fields out of order:\n%s", got)
 	}
 }
