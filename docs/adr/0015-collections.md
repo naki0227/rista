@@ -160,7 +160,7 @@ AtCoder では「(距離, 頂点) をヒープに入れる」「(終わり, 始�
 5. `Set[K]`（Int・Float・String の鍵）と、境界の操作（`atLeast` など）。4 とあわせて実装した。
 6. `Map[K]V`。実装した（型の表は足さず、整数の上位ビットに値の型を入れた）。
 7. （5 に含めた）
-8. ページの例、仕様、差分テストの乱択プログラムへの追加。ページの例（ダイクストラ・`Set` の境界・`Map` で数える）と説明は入れた。例はすべて WASM の検査（`scripts/check-wasm.mjs`）で動かす。乱択プログラムへの追加は残り。
+8. ページの例、仕様、差分テストの乱択プログラムへの追加。ページの例（ダイクストラ・`Set` の境界・`Map` で数える）と説明は入れた。例はすべて WASM の検査（`scripts/check-wasm.mjs`）で動かす。乱択プログラムには、レコード（`STRUCT R { a Int᛬ b Bool }` の宣言・欄の読み書き・まるごとの代入・`==` と順序）を入れた（2026-12-11。半分の乱択プログラムに入る。`proggen_records_test.go`）。`Heap`・`Set`・`Map` の乱択はまだ。
 
 各段で、gofmt・vet・test・race・TinyGo の WASM・`tools/check.sh`・`scripts/check-cpp.sh`（g++ と clang）・インタプリタと C++ の差分テストを通し、WASM の大きさの増分を測って書く。
 
