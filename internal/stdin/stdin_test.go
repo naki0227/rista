@@ -19,6 +19,15 @@ func TestParseInt(t *testing.T) {
 		{"9223372036854775808", 0, RangeMessage},
 		{"-9223372036854775809", 0, RangeMessage},
 		{"99999999999999999999999", 0, RangeMessage},
+		// The form of the whole word comes before its range (ADR 0007): a
+		// word with a non-digit is not an integer however long it is.
+		{"99999999999999999999x", 0, NotIntMessage},
+		{"-99999999999999999999x", 0, NotIntMessage},
+		{"x99999999999999999999", 0, NotIntMessage},
+		// Leading zeros, however many, do not count towards the range.
+		{"000000000000000000000000000001", 1, ""},
+		{"-00000000000000000000009223372036854775808", -9223372036854775808, ""},
+		{"+00000000000000000000009223372036854775808", 0, RangeMessage},
 		{"", 0, NotIntMessage},
 		{"-", 0, NotIntMessage},
 		{"+", 0, NotIntMessage},
