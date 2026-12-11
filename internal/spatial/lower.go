@@ -29,11 +29,14 @@ func LowerDiagramIn(d Diagram, pk *lexicon.Pack) (*ast.Program, error) {
 	if len(root.circle.Segments) == 0 && len(root.children) == 0 {
 		return nil, &Error{Circle: root.circle.ID, Msg: "no statements on the circumference"}
 	}
-	l := &lowerer{seen: map[string]bool{}, pack: pk}
+	l := &lowerer{seen: map[string]bool{}, pack: pk, records: map[string]ast.Type{}}
 	for _, c := range d.Circles {
 		if c.ID != "" {
 			l.seen[c.ID] = true
 		}
+	}
+	for _, r := range d.Rects {
+		l.seen[r.ID] = true
 	}
 	if root.circle.Label != "" {
 		return nil, &Error{Circle: root.circle.ID, Msg: "the outermost circle has no centre text yet; write a function in a circle inside it"}
@@ -46,8 +49,9 @@ func LowerDiagramIn(d Diagram, pk *lexicon.Pack) (*ast.Program, error) {
 }
 
 type lowerer struct {
-	seen map[string]bool // segment and circle IDs, which must be unique
-	pack *lexicon.Pack   // of the texts
+	seen    map[string]bool     // segment, circle and rectangle IDs, which must be unique
+	pack    *lexicon.Pack       // of the texts
+	records map[string]ast.Type // the STRUCTs declared so far, by rectangles
 }
 
 func (l *lowerer) circle(n *node) ([]ast.Stmt, error) {
@@ -58,6 +62,14 @@ func (l *lowerer) circle(n *node) ([]ast.Stmt, error) {
 	var stmts []ast.Stmt
 	for i := 0; i < len(items); i++ {
 		it := items[i]
+		if it.child != nil && it.child.rect != nil {
+			d, err := l.record(it.child.rect, n.depth)
+			if err != nil {
+				return nil, err
+			}
+			stmts = append(stmts, d)
+			continue
+		}
 		if it.child != nil && it.child.circle.Label != "" {
 			fn, err := l.function(it.child, n.depth)
 			if err != nil {
@@ -75,17 +87,17 @@ func (l *lowerer) circle(n *node) ([]ast.Stmt, error) {
 			continue
 		}
 		seg := it.seg
-		h, isHeader, err := syntax.ParseHeaderIn(seg.ID, seg.Text, l.pack)
+		h, isHeader, err := syntax.ParseHeaderWith(seg.ID, seg.Text, l.pack, l.records)
 		if err != nil {
 			return nil, err
 		}
 		if !isHeader {
-			s, err := syntax.ParseStmtIn(seg.ID, seg.Text, l.pack)
+			s, err := syntax.ParseStmtWith(seg.ID, seg.Text, l.pack, l.records)
 			if err != nil {
 				return nil, err
 			}
 			if _, ok := s.(*ast.StructDecl); ok {
-				return nil, &Error{ID: seg.ID, Msg: "a magic circle cannot hold a STRUCT yet; write the program in the linear notation (ADR 0015)"}
+				return nil, &Error{ID: seg.ID, Msg: "draw a STRUCT as a rectangle inside the outermost circle, with its name inside and one field per line"}
 			}
 			if _, ok := s.(*ast.FuncDecl); ok && n.depth > 0 {
 				return nil, &Error{ID: seg.ID, Msg: "FUNC is only allowed in the outermost circle"}
@@ -96,7 +108,7 @@ func (l *lowerer) circle(n *node) ([]ast.Stmt, error) {
 		if h.Kind == syntax.HeaderFunc {
 			return nil, &Error{ID: seg.ID, Msg: "write a FUNC signature at the centre of a circle inside this one; that circle is its body"}
 		}
-		if i+1 == len(items) || items[i+1].child == nil || items[i+1].child.circle.Label != "" {
+		if i+1 == len(items) || items[i+1].child == nil || items[i+1].child.rect != nil || items[i+1].child.circle.Label != "" {
 			return nil, &Error{ID: seg.ID, Msg: "this header needs a child circle right after it, which holds its block"}
 		}
 		i++
@@ -114,7 +126,7 @@ func (l *lowerer) circle(n *node) ([]ast.Stmt, error) {
 // function lowers a circle whose centre holds a FUNC signature. Its unit in
 // positions is the circle ID.
 func (l *lowerer) function(n *node, parentDepth int) (*ast.FuncDecl, error) {
-	h, isHeader, err := syntax.ParseHeaderIn(n.circle.ID, n.circle.Label, l.pack)
+	h, isHeader, err := syntax.ParseHeaderWith(n.circle.ID, n.circle.Label, l.pack, l.records)
 	if err != nil {
 		return nil, err
 	}
@@ -172,4 +184,25 @@ func attach(stmts []ast.Stmt, h *syntax.Header, blk *ast.Block, id string) ([]as
 		last.Else = &ast.If{Pos: h.Pos, Cond: h.Cond, Then: blk}
 	}
 	return stmts, nil
+}
+
+// record lowers a rectangle to its STRUCT declaration, which later texts can use.
+func (l *lowerer) record(r *Rect, parentDepth int) (*ast.StructDecl, error) {
+	if parentDepth > 0 {
+		return nil, &Error{Circle: r.ID, Msg: "a STRUCT rectangle must be directly inside the outermost circle"}
+	}
+	text, err := r.source(l.seen)
+	if err != nil {
+		return nil, err
+	}
+	s, err := syntax.ParseStmtWith(r.ID, text, l.pack, l.records)
+	if err != nil {
+		return nil, err
+	}
+	d, ok := s.(*ast.StructDecl)
+	if !ok {
+		return nil, &Error{Circle: r.ID, Msg: "the text inside a rectangle must be STRUCT and the name of the record"}
+	}
+	l.records[d.Name] = d.Type
+	return d, nil
 }

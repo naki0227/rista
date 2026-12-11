@@ -156,7 +156,11 @@ func (n *node) order(seen map[string]bool) ([]item, error) {
 		if math.Hypot(ch.circle.Center.X-c.Center.X, ch.circle.Center.Y-c.Center.Y) < RadiusTolerance*c.Radius {
 			return nil, &Error{Circle: ch.circle.ID, Msg: "centre is too close to the centre of circle " + c.ID + ", so its place in the order is ambiguous"}
 		}
-		items = append(items, item{child: ch, angle: clockwise(c.Center, c.Start, ch.circle.Center), name: "circle " + ch.circle.ID})
+		name := "circle " + ch.circle.ID
+		if ch.rect != nil {
+			name = "rectangle " + ch.circle.ID
+		}
+		items = append(items, item{child: ch, angle: clockwise(c.Center, c.Start, ch.circle.Center), name: name})
 	}
 	sort.SliceStable(items, func(i, j int) bool { return items[i].angle < items[j].angle })
 	for i, it := range items {
