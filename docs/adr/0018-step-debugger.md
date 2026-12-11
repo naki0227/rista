@@ -1,6 +1,6 @@
 # ADR 0018 — ステップ実行のデバッガ（Phase 6）
 
-- 状態: 提案（2026-12-08。日時は作業環境の `date -u` から取得したもので、計測した時刻ではない）。**オーナーの確認待ち**。段階 0・1 を実装した（2026-12-08、ビルドタグ `ristadebug` の内側。主の TinyGo の WASM は 432,851 → 432,821 バイト。下の「段階 1 で実装したこと」）。段階 2 以降は未着手。下の「段階」の順に、1段ずつ別の PR にする。
+- 状態: 提案（2026-12-08。日時は作業環境の `date -u` から取得したもので、計測した時刻ではない）。**オーナーの確認待ち**。段階 0・1 を実装した（2026-12-08、ビルドタグ `ristadebug` の内側。主の TinyGo の WASM は 432,851 → 432,821 バイト。下の「段階 1 で実装したこと」）。段階 2（WASM の入口と `rista-debug.wasm`）を実装した（2026-12-09。主の TinyGo の WASM は 441,347 バイトのまま、+0。下の「段階 2 で実装したこと」）。段階 3 以降は未着手。下の「段階」の順に、1段ずつ別の PR にする。
   - オーナーが決めていること: Phase 6 は「認識・デバッグ」。範囲は紙の写真・手書き認識、曖昧さの修正、ソース ID、ステップ実行、値の可視化。終了条件は「認識データセットと誤認識評価、誤った入力を黙って実行しない」（[roadmap.md](../roadmap.md)）。
   - この ADR が提案すること: ステップ実行の単位、VM を止めて再開する方法、セッションの形、値の表示、WASM の分け方、試験、実装の段階。
   - この ADR は決めないこと: WASM の大きさの予算、実行の再現性を言語の約束にするか、最初に対象にする表示（図か線形のコードか）、テキスト欄での強調、コレクションの表示順。下に「オーナーに決めてほしいこと」として挙げる。認識（写真・手書き）はこの ADR の範囲外。
@@ -187,6 +187,31 @@ type Var struct{ Name, Type, Value string }
 - `scripts/build-wasm.sh` が TinyGo と標準 Go の両方で `dist/rista-debug.wasm` を出す。
 - CI で主の WASM の増分を確かめ、node の検査で2つのビルドの歩みを（鍵を並べて）比べる。
 
+### 段階 2 で実装したこと（2026-12-09）
+
+作業報告は [2026-12-09-debug-wasm.md](../work-logs/2026-12-09-debug-wasm.md)。
+
+- **入口**: `cmd/rista-wasm/debug.go`（`js && wasm && ristadebug`）が4つの関数を登録する。`main.go` は `registerDebug()` を呼ぶだけで、タグの外の `debug_off.go` は何も登録しない空の関数。主の TinyGo の WASM はバイト単位で同じになった（`cmp` で確認）。
+  - `ristaDebugStart(source[, input[, options]])`・`ristaDebugStartCircle(circle[, input[, options]])`: 引数は `ristaEvaluate`・`ristaEvaluateCircle` と同じ（`options` は `{pack}`）。`input` は文字列か、省略・`undefined`・`null`（入力なし）。それ以外（数など）は `{error}`。最初の文の前で止まる。魔法陣では `linear`（線形の文）も返す。
+  - `ristaDebugStep([n])`: 文を最大 n 個進める。n は 1〜1,000,000 の整数（省くと 1）。それ以外（0・負・小数・NaN・Infinity・文字列・null・物）は `{error}`。実行そのものは ADR 0005 の上限で止まる。
+  - `ristaDebugStop()`: セッションを捨てる。`{stopped}` は捨てるものがあったか。
+  - 結果は `{steps, output, done, error?, pos?, depth?, frames?, linear?}`。`pos` は `{unit, line, col}`（魔法陣では `unit` が区切りの ID、線形では ""）。`frames` は `Session.Frames(80, 16)`（内側の 16 個と最上位。値は 80 文字まで）で、`{func, pos, vars: [{name, type, value}]}`。`depth` は呼び出しの数。止まっている間だけ `pos`・`depth`・`frames` があり、終わると無い。
+- **セッションは1つ**（決定 3）: 開始のたびに前のセッションを捨てる。開始に失敗したとき（構文・型の誤り、引数の誤り）もセッションは残らない。セッションが無いときの `ristaDebugStep` は `{error}`。どの誤った呼び出しも panic しない（TinyGo では panic でインスタンスが止まる）。
+- **ビルド**: `scripts/build-wasm.sh` が `dist/rista-debug.wasm`（TinyGo、主と同じフラグ + `-tags ristadebug`）と `dist-go/rista-debug.wasm`（標準 Go、`-tags ristadebug`）も作る。`dist` を公開すると、まだ使われない `rista-debug.wasm` も一緒に上がる。
+- **検査**: `scripts/check-debug-wasm.mjs` を `tools/check.sh` で動かす。ビルドごとに別のプロセスで、主の WASM が `ristaDebug*` を登録しないこと、デバッグの WASM が 9 本のプログラム（ページの例 5 本、ループの途中の添字の誤り、入力なしの readInt、魔法陣 2 つ）を 1 歩ずつと 7 歩ずつ進めて `ristaEvaluate` と同じ出力・誤りで終わること、誤った呼び出しへの答えを確かめる。親が 2 つのビルドのすべての状態を、物の鍵を並べて比べる（Go の map には順が無い）。大きさと時間は出すだけで検査しない（段階 1 と同じ理由）。
+- **計画との違い**: 計画の「CI で主の WASM の増分を確かめる」は、段階 1 のレビューの判断（予算はオーナーが決める。Q1・Q8）に合わせて、大きさを出すだけにした。増分 +0 は作業報告で確かめた。
+
+計測（2026-12-09、TinyGo 0.45.0、Go 1.27.4、Node 24.23.0）:
+
+| | 前（`claude/ci-platforms` の 1939e74） | 後 |
+|---|---|---|
+| `dist/rista.wasm`（TinyGo、タグなし） | 441,347 | 441,347（+0、バイト単位で同じ） |
+| 標準 Go の WASM（`-trimpath -buildvcs=false`、タグなし） | 3,081,359 | 3,081,359（+0） |
+| `dist/rista-debug.wasm`（TinyGo） | — | 468,627（主の +27,280） |
+| `dist-go/rista-debug.wasm`（標準 Go、既定のビルド） | — | 3,165,867（主の 3,095,080 の +70,787） |
+
+node での `ristaDebugStep` 1 回の時間（足し算のループ、7 回の最良、ms）は作業報告に書いた。TinyGo では 1 歩が約 0.45 ms、10,000 歩が約 0.96 ms。1 歩の時間のほとんどは呼び出しそのものの費用で、何もしない `ristaDebugStop` でも約 0.18 ms かかる（標準 Go は 0.013 ms）。
+
 ### 段階 3 — ページ（主の WASM 0 バイト）
 
 - `web/debug/session.mjs`: 遅延読み込み。「続ける」は 1 フレームに 10k 歩ずつ。
@@ -262,7 +287,7 @@ type Var struct{ Name, Type, Value string }
 
 - ブラウザでの動き（段階 3 の画面はまだ無い）。
 - 最初からやり直す戻りが、大きいプログラムでどれくらい遅いか。
-- 段階 1 のコアの大きさと速さは測った（「段階 1 で実装したこと」）。デバッグ用の WASM の大きさと、ブラウザでの 1 歩・10,000 歩の速さは段階 2 まで分からない。
+- 段階 1 のコアの大きさと速さ、段階 2 のデバッグ用の WASM の大きさと node での 1 歩・10,000 歩の速さは測った。ブラウザでの速さは段階 3 まで分からない。デバッグ用の TinyGo の WASM のスタックの使い方は測っていない（`ristastack` との組み合わせのビルドが無い。解析は主と同じで、実行は再帰しない）。
 - TinyGo のビルドでのデバッグの試験は、ファイルを読まないものだけを動かす（`tools/check.sh`）。例を読む試験は WASM にファイルが無いので動かない。
 - 命令ごとに戻る案の速さ。
 - 認識（写真・手書き）との ID の対応。

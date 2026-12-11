@@ -83,6 +83,12 @@ node scripts/check-wasm-stack.mjs dist-stack "$stack_bytes"
 # questions 1 and 8), and a fixed number would fail every PR when Go (GO_VERSION floats over patch
 # releases) or another merged change moves it. Work logs record the size before and after a change.
 echo "dist/rista.wasm: $(wc -c < dist/rista.wasm) bytes (TinyGo $(tinygo version | cut -d' ' -f3), $(go env GOVERSION))"
+# The step debugger (ADR 0018, 段階 2) is a separate WASM in each build. The page's builds must not register its
+# functions, and both debug builds must step the same programs through the same states. Its sizes and the
+# times of one step and of 10,000 steps are reported, not checked.
+echo "dist/rista-debug.wasm: $(wc -c < dist/rista-debug.wasm) bytes; dist-go/rista-debug.wasm: $(wc -c < dist-go/rista-debug.wasm) bytes"
+node --check scripts/check-debug-wasm.mjs
+node scripts/check-debug-wasm.mjs dist dist-go
 node scripts/check-dictionary.mjs dist dist-go
 # Moving, scaling and turning a drawn circle keeps its meaning; the page geometry agrees with Go (ADR 0017).
 node scripts/check-circle-invariance.mjs dist dist-go
