@@ -128,6 +128,8 @@ template <class T>
 }  // namespace
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     [[maybe_unused]] rista_array<std::int64_t> v_row = rista_new<std::int64_t>();
     rista_push<std::int64_t>(v_row, 1LL);
     [[maybe_unused]] rista_array<rista_array<std::int64_t>> v_g = rista_new<rista_array<std::int64_t>>();
@@ -138,16 +140,16 @@ int main() {
     v_h = t1;
     const rista_array<std::int64_t> t2 = rista_get<rista_array<std::int64_t>>(v_h, 0LL, "8:2");
     rista_set<std::int64_t>(t2, 0LL, 9LL, "8:5");
-    const rista_array<std::int64_t> t3 = rista_get<rista_array<std::int64_t>>(v_h, 0LL, "9:8");
-    const std::int64_t t4 = rista_get<std::int64_t>(t3, 0LL, "9:11");
-    std::cout << t4 << '\n';
-    const rista_array<std::int64_t> t5 = rista_get<rista_array<std::int64_t>>(v_h, 1LL, "10:8");
-    const std::int64_t t6 = rista_get<std::int64_t>(t5, 0LL, "10:11");
-    std::cout << t6 << '\n';
+    const std::size_t t3 = rista_index<rista_array<std::int64_t>>(v_h, 0LL, "9:8");
+    const std::size_t t4 = rista_index<std::int64_t>((*v_h)[t3], 0LL, "9:11");
+    std::cout << (*(*v_h)[t3])[t4] << '\n';
+    const std::size_t t5 = rista_index<rista_array<std::int64_t>>(v_h, 1LL, "10:8");
+    const std::size_t t6 = rista_index<std::int64_t>((*v_h)[t5], 0LL, "10:11");
+    std::cout << (*(*v_h)[t5])[t6] << '\n';
     const rista_array<std::int64_t> t7 = rista_get<rista_array<std::int64_t>>(v_g, 0LL, "11:2");
     rista_set<std::int64_t>(t7, 0LL, 5LL, "11:5");
-    const rista_array<std::int64_t> t8 = rista_get<rista_array<std::int64_t>>(v_g, 1LL, "12:8");
-    const std::int64_t t9 = rista_get<std::int64_t>(t8, 0LL, "12:11");
-    std::cout << t9 << '\n';
+    const std::size_t t8 = rista_index<rista_array<std::int64_t>>(v_g, 1LL, "12:8");
+    const std::size_t t9 = rista_index<std::int64_t>((*v_g)[t8], 0LL, "12:11");
+    std::cout << (*(*v_g)[t8])[t9] << '\n';
     return 0;
 }
