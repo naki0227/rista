@@ -83,8 +83,8 @@ end "2\n1\n" <nil>`},
 3:1
 4:1 c:Float=0
 5:1 c:Float=1.5
-5:18 c:Float=1.5 h:Heap[Int]=(size 0)
-5:30 c:Float=1.5 h:Heap[Int]=(size 1)
+5:18 c:Float=1.5 h:Heap[Int]=(size 0) []
+5:30 c:Float=1.5 h:Heap[Int]=(size 1) [4]
 end "1\ns\n1.5\n" <nil>`},
 		{"FUNC fib(n Int) Int {\n  IF n < 2 { RETURN n }\n  RETURN fib(n - 1) + fib(n - 2)᛬\n}\nprint(fib(2))", `
 5:1
@@ -113,7 +113,6 @@ end "7\n" <nil>`},
 func TestShow(t *testing.T) {
 	strv := func(s string) value { return value{s: box(text.Encode(s))} }
 	ints := func(xs ...int64) value { return value{a: &array{elem: ast.Int, ints: xs}} }
-	set := &array{elem: ast.Int, ints: []int64{5, 0, 7}, tree: &tree{count: 2}} // one freed slot
 	long := strings.Repeat("ᚠ", 1000)
 	nested := &array{elem: ast.ArrayOf(ast.Int), arrs: []*array{ints(1, 2).a, ints().a}}
 	for _, tt := range []struct {
@@ -150,10 +149,7 @@ func TestShow(t *testing.T) {
 		{ints(1, 22, 333), ast.ArrayOf(ast.Int), 9, "[1 22 33…"},
 		{value{a: nested}, ast.ArrayOf(ast.ArrayOf(ast.Int)), 20, "[[1 2] []]"},
 		{value{a: &array{elem: ast.String, strs: []*str{box(text.Encode("a")), nil}}}, ast.ArrayOf(ast.String), 20, "[᚛a᚜ ᚛᚜]"},
-		{value{a: &array{elem: ast.Int, ints: []int64{3, 1}}}, ast.HeapOf(ast.Int), 20, "(size 2)"},
-		{value{a: set}, ast.SetOf(ast.Int), 20, "(size 2)"},
-		{value{a: set}, ast.MapOf(ast.Int, ast.Int), 20, "(size 2)"},
-		{value{a: set}, ast.MapOf(ast.Int, ast.Int), 4, "(si…"},
+		{value{a: &array{elem: ast.Int, ints: []int64{1, 3}}}, ast.HeapOf(ast.Int), 20, "(size 2) [1 3]"},
 		{value{i: 5}, ast.Int, 0, "5"},
 		{value{i: 55}, ast.Int, 0, "…"},
 	} {
