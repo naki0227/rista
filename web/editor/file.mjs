@@ -5,7 +5,8 @@
 // compatibility yet (Q3 is open).
 //
 // A file holds only what the geometry needs (決定 1): format, version, pack, and the circles with their
-// segments in the order they were saved. Parents, reading order and the linear text are derived each
+// segments in the order they were saved; and, only when there are any, the rectangles of STRUCTs with their
+// fields under the key "rects" (試案, 2026-12-11; internal/circlefile/rects.go). Parents, reading order and the linear text are derived each
 // time. A file is valid apart from the program (決定 2): a draft that does not lower can be saved and
 // opened. Saving rounds to 0.01 and refuses, naming the element, when that rounding would change what
 // the geometry says (決定 3). No DOM.
@@ -16,7 +17,7 @@
 // empty circle) are files. Whether to keep ambiguous drawings in files is the owner's question 6.
 import { parents } from "../geometry.mjs";
 import { checkText } from "./ops.mjs";
-import { EditError, structure } from "./structure.mjs";
+import { EditError, shapes, structure } from "./structure.mjs";
 
 export const FORMAT = "rista-circle";
 export const VERSION = 0;
@@ -24,9 +25,10 @@ export const EXTENSION = ".ristc";
 export const MAX_BYTES = 1 << 20; // as Decode in the Go plan
 export const MAX_DEPTH = 50; // internal/spatial maxNesting
 
-const KEYS = { file: ["format", "version", "pack", "circles"], circle: ["id", "center", "radius", "start", "label", "segments"],
-  point: ["x", "y"], segment: ["id", "x", "y", "text"] };
-const REQUIRED = { file: KEYS.file, circle: ["id", "center", "radius", "start", "segments"], point: KEYS.point, segment: KEYS.segment };
+const KEYS = { file: ["format", "version", "pack", "circles", "rects"], circle: ["id", "center", "radius", "start", "label", "segments"],
+  rect: ["id", "label", "corners", "fields"], point: ["x", "y"], segment: ["id", "x", "y", "text"] };
+const REQUIRED = { file: ["format", "version", "pack", "circles"], circle: ["id", "center", "radius", "start", "segments"], rect: KEYS.rect,
+  point: KEYS.point, segment: KEYS.segment };
 
 function keys(v, kind, where) {
   if (v === null || typeof v !== "object" || Array.isArray(v)) throw new EditError(`${where}: must be an object`);
@@ -66,15 +68,34 @@ export function parseCircleFile(text, packs, expected) {
     return c;
   });
   const diagram = { circles };
+  if ("rects" in data) diagram.rects = parseRects(data.rects);
   structure(diagram); // IDs, numbers, limits, and geometry that is clear
-  checkDepth(circles);
+  checkDepth(diagram);
   return { pack: data.pack, diagram };
 }
 
-// checkDepth refuses circles nested deeper than MAX_DEPTH, as internal/spatial does.
-function checkDepth(circles) {
-  const of = parents(circles);
-  for (const c of circles) {
+// parseRects reads the rectangles of a file with the same rules as its circles.
+function parseRects(rects) {
+  if (!Array.isArray(rects)) throw new EditError("rects must be an array");
+  return rects.map((r, i) => {
+    keys(r, "rect", `rect ${i + 1}`);
+    if (typeof r.id !== "string") throw new EditError(`rect ${i + 1}: the id must be a string`);
+    if (typeof r.label !== "string") throw new EditError(`rect ${r.id}: the label must be a string`);
+    checkText(r.label);
+    if (!Array.isArray(r.corners) || r.corners.length !== 4) throw new EditError(`rect ${r.id}: corners must be an array of 4 points`);
+    r.corners.forEach((p, k) => keys(p, "point", `rect ${r.id}: corner ${k + 1}`));
+    if (!Array.isArray(r.fields)) throw new EditError(`rect ${r.id}: fields must be an array`);
+    r.fields.forEach((f, k) => keys(f, "segment", `rect ${r.id}: field ${k + 1}`));
+    for (const f of r.fields) checkText(f.text);
+    return r;
+  });
+}
+
+// checkDepth refuses circles and rectangles nested deeper than MAX_DEPTH, as internal/spatial does.
+function checkDepth(diagram) {
+  const all = shapes(diagram);
+  const of = parents(all);
+  for (const c of all) {
     let depth = 1;
     for (let p = of.get(c); p; p = of.get(p)) {
       if (++depth > MAX_DEPTH) throw new EditError(`circle ${c.id}: circles are nested more than ${MAX_DEPTH} deep`);
@@ -100,17 +121,26 @@ function canonical(pack, diagram) {
       ...(c.label !== undefined && c.label !== "" ? { label: c.label } : {}),
       segments: (c.segments ?? []).map((s) => ({ id: s.id, ...point(s), text: s.text })),
     })),
+    ...(diagram.rects?.length ? { rects: diagram.rects.map((r) => ({
+      id: r.id,
+      label: r.label,
+      corners: r.corners.map(point),
+      fields: r.fields.map((f) => ({ id: f.id, ...point(f), text: f.text })),
+    })) } : {}),
   };
 }
 
-// changedCircles names the circles whose parent or reading order differ between two structures.
-function changedCircles(a, b) {
-  const ids = new Set([...a.parent.keys(), ...b.parent.keys()]);
-  return [...ids].filter((id) => a.parent.get(id) !== b.parent.get(id) || JSON.stringify(a.order.get(id)) !== JSON.stringify(b.order.get(id)));
+// changed names the circles, then the rectangles, whose parent or order differ between two structures:
+// "circle a, b and rectangle r", as Quantize in internal/circlefile.
+function changed(diagram, a, b) {
+  const differs = (id) => a.parent.get(id) !== b.parent.get(id) || JSON.stringify(a.order.get(id)) !== JSON.stringify(b.order.get(id));
+  const circles = diagram.circles.map((c) => c.id).filter(differs);
+  const rects = (diagram.rects ?? []).map((r) => r.id).filter(differs);
+  return [...(circles.length ? [`circle ${circles.join(", ")}`] : []), ...(rects.length ? [`rectangle ${rects.join(", ")}`] : [])].join(" and ");
 }
 
 // serializeCircleFile writes the file of a diagram in pack: canonical JSON, two spaces, LF, a final newline.
-// The diagram must have clear geometry (what the editor keeps). Saving refuses, naming what changes, when
+// The diagram must have clear geometry (what the editor keeps); its rectangles are written after the circles. Saving refuses, naming what changes, when
 // rounding to 0.01 would change the structure the geometry gives or make it refuse (決定 3); and what it
 // writes must open again (review, 2026-12-09).
 export function serializeCircleFile(diagram, pack) {
@@ -124,10 +154,8 @@ export function serializeCircleFile(diagram, pack) {
     if (!(error instanceof EditError)) throw error;
     throw new EditError(`rounding to 0.01 would refuse the drawing (${error.message}); move that item before saving`);
   }
-  const changed = changedCircles(before, after);
-  if (changed.length > 0) {
-    throw new EditError(`rounding to 0.01 would change how circle ${changed.join(", ")} reads; move its items before saving`);
-  }
+  const what = changed(diagram, before, after);
+  if (what !== "") throw new EditError(`rounding to 0.01 would change how ${what} reads; move its items before saving`);
   const text = `${JSON.stringify(file, null, 2)}\n`;
   parseCircleFile(text, [pack]);
   return text;

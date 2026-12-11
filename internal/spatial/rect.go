@@ -130,12 +130,7 @@ func (r Rect) source(seen map[string]bool) (string, error) {
 		return "", &Error{Circle: r.ID, Msg: "a STRUCT needs at least one field: write each field (name Type) inside the rectangle"}
 	}
 	f := r.frame()
-	margin := RadiusTolerance * math.Min(f.width, f.height)
-	type placed struct {
-		s    *Segment
-		down float64
-	}
-	fields := make([]placed, 0, len(r.Fields))
+	fields := make([]placedField, 0, len(r.Fields))
 	for i := range r.Fields {
 		s := &r.Fields[i]
 		if !validID(s.ID) {
@@ -145,25 +140,75 @@ func (r Rect) source(seen map[string]bool) (string, error) {
 			return "", &Error{ID: s.ID, Msg: "duplicate segment or circle ID"}
 		}
 		seen[s.ID] = true
-		if !finite(s.At.X, s.At.Y) {
-			return "", &Error{ID: s.ID, Msg: "anchor must be finite"}
-		}
-		a, b := f.local(s.At)
-		if a < -margin || a > f.width+margin || b < -margin || b > f.height+margin {
-			return "", &Error{ID: s.ID, Msg: "anchor is not inside rectangle " + r.ID}
+		down, err := f.field(s, r.ID)
+		if err != nil {
+			return "", err
 		}
 		if strings.Contains(s.Text, "\n") || strings.ContainsAny(s.Text, "{}᛬") {
 			return "", &Error{ID: s.ID, Msg: "a field is one name and its type, such as cost Int"}
 		}
-		fields = append(fields, placed{s, b})
+		fields = append(fields, placedField{s, down})
 	}
-	sort.SliceStable(fields, func(i, j int) bool { return fields[i].down < fields[j].down })
+	if err := f.inOrder(fields); err != nil {
+		return "", err
+	}
 	parts := make([]string, len(fields))
 	for i, p := range fields {
-		if i > 0 && p.down-fields[i-1].down < MinFieldGap*f.height/float64(len(fields)) {
-			return "", &Error{ID: p.s.ID, Msg: "is too close to the line of " + fields[i-1].s.ID + ", so the order of the fields is ambiguous"}
-		}
 		parts[i] = p.s.Text
 	}
 	return r.Label + " { " + strings.Join(parts, "᛬ ") + " }", nil
+}
+
+// placedField is a field with how far down the rectangle its anchor is.
+type placedField struct {
+	s    *Segment
+	down float64
+}
+
+// field returns how far down the rectangle id the anchor of s is, or an
+// error when the anchor is not finite or not inside it.
+func (f frame) field(s *Segment, id string) (float64, error) {
+	if !finite(s.At.X, s.At.Y) {
+		return 0, &Error{ID: s.ID, Msg: "anchor must be finite"}
+	}
+	margin := RadiusTolerance * math.Min(f.width, f.height)
+	a, b := f.local(s.At)
+	if a < -margin || a > f.width+margin || b < -margin || b > f.height+margin {
+		return 0, &Error{ID: s.ID, Msg: "anchor is not inside rectangle " + id}
+	}
+	return b, nil
+}
+
+// inOrder sorts fields from the top down and refuses two whose lines are
+// closer than MinFieldGap of the even spacing.
+func (f frame) inOrder(fields []placedField) error {
+	sort.SliceStable(fields, func(i, j int) bool { return fields[i].down < fields[j].down })
+	for i := 1; i < len(fields); i++ {
+		if fields[i].down-fields[i-1].down < MinFieldGap*f.height/float64(len(fields)) {
+			return &Error{ID: fields[i].s.ID, Msg: "is too close to the line of " + fields[i-1].s.ID + ", so the order of the fields is ambiguous"}
+		}
+	}
+	return nil
+}
+
+// fieldOrder returns the IDs of the fields from the top down, or an error
+// when an anchor is not inside the rectangle or the order is ambiguous.
+func (r Rect) fieldOrder() ([]string, error) {
+	f := r.frame()
+	fields := make([]placedField, 0, len(r.Fields))
+	for i := range r.Fields {
+		down, err := f.field(&r.Fields[i], r.ID)
+		if err != nil {
+			return nil, err
+		}
+		fields = append(fields, placedField{&r.Fields[i], down})
+	}
+	if err := f.inOrder(fields); err != nil {
+		return nil, err
+	}
+	ids := make([]string, len(fields))
+	for i, p := range fields {
+		ids[i] = p.s.ID
+	}
+	return ids, nil
 }

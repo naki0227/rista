@@ -5,7 +5,8 @@
 // is "experimental": no promise of compatibility yet (Q3 is open).
 //
 // A file holds only what the geometry needs (決定 1): the circles and their segments in the order they
-// were saved. A file is valid apart from the program (決定 2): a drawing with clear geometry that does
+// were saved, and, when there are any, the rectangles of STRUCTs with their fields (rects.go; 試案,
+// 2026-12-11). A file is valid apart from the program (決定 2): a drawing with clear geometry that does
 // not lower is a file. Like the page (web/editor/file.mjs), it refuses geometry that is not clear
 // (touching circles, items closer than 3°) until the owner answers Q6. Saving rounds to 0.01 and
 // refuses, naming the circle, when that would change what the geometry says (決定 3).
@@ -102,6 +103,11 @@ func Decode(r io.Reader) (File, error) {
 		}
 		f.Diagram.Circles = append(f.Diagram.Circles, c)
 	}
+	if raw, ok := file["rects"]; ok {
+		if f.Diagram.Rects, err = decodeRects(raw); err != nil {
+			return File{}, err
+		}
+	}
 	if _, err := spatial.Structure(f.Diagram); err != nil {
 		return File{}, err
 	}
@@ -118,15 +124,17 @@ func checkPack(pack string) error {
 	return nil
 }
 
-// Keys of the objects in a file; required ones are all but a circle's label.
+// Keys of the objects in a file; required ones are all but a circle's label and the rects of a file.
 var keys = map[string][]string{
-	"file":    {"format", "version", "pack", "circles"},
+	"file":    {"format", "version", "pack", "circles", "rects"},
+	"rect":    {"id", "label", "corners", "fields"},
 	"circle":  {"id", "center", "radius", "start", "label", "segments"},
 	"point":   {"x", "y"},
 	"segment": {"id", "x", "y", "text"},
 }
 
-// object reads raw as an object with exactly the keys of kind (a circle's label may be missing).
+// object reads raw as an object with exactly the keys of kind (a circle's label and a file's rects may be
+// missing).
 func object(raw json.RawMessage, kind, where string) (map[string]json.RawMessage, error) {
 	var m map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &m); err != nil || m == nil {
@@ -138,7 +146,7 @@ func object(raw json.RawMessage, kind, where string) (map[string]json.RawMessage
 		}
 	}
 	for _, k := range keys[kind] {
-		if _, ok := m[k]; !ok && !(kind == "circle" && k == "label") {
+		if _, ok := m[k]; !ok && !(kind == "circle" && k == "label") && !(kind == "file" && k == "rects") {
 			return nil, fail(where + ": missing key " + strconv.Quote(k))
 		}
 	}
@@ -193,31 +201,40 @@ func decodeCircle(raw json.RawMessage, n int) (spatial.Circle, error) {
 	if err := value(m["segments"], &segs, where+": segments must be an array"); err != nil || segs == nil {
 		return c, fail(where + ": segments must be an array")
 	}
+	if c.Segments, err = decodeSegments(segs, where+": segment "); err != nil {
+		return c, err
+	}
+	return c, nil
+}
+
+// decodeSegments reads the segments of a circle or the fields of a rectangle; at is where they are.
+func decodeSegments(segs []json.RawMessage, at string) ([]spatial.Segment, error) {
+	var out []spatial.Segment
 	for k, raw := range segs {
-		at := where + ": segment " + strconv.Itoa(k+1)
+		at := at + strconv.Itoa(k+1)
 		sm, err := object(raw, "segment", at)
 		if err != nil {
-			return c, err
+			return nil, err
 		}
 		var s spatial.Segment
 		if err := value(sm["id"], &s.ID, at+": the id must be a string"); err != nil {
-			return c, err
+			return nil, err
 		}
 		if err := value(sm["x"], &s.At.X, at+": x must be a number"); err != nil {
-			return c, err
+			return nil, err
 		}
 		if err := value(sm["y"], &s.At.Y, at+": y must be a number"); err != nil {
-			return c, err
+			return nil, err
 		}
 		if err := value(sm["text"], &s.Text, at+": the text must be a string"); err != nil {
-			return c, err
+			return nil, err
 		}
 		if err := checkText(s.Text); err != nil {
-			return c, err
+			return nil, err
 		}
-		c.Segments = append(c.Segments, s)
+		out = append(out, s)
 	}
-	return c, nil
+	return out, nil
 }
 
 func decodePoint(raw json.RawMessage, where string) (spatial.Point, error) {

@@ -6,7 +6,9 @@ import { readFile } from "node:fs/promises";
 // error and linear text in the WASM; saving again gives the same bytes; a drawing turned, scaled and
 // resized, saved and opened, still runs the same ("回転/拡大縮小・再保存で意味が保たれる"). Every rule of
 // 決定 2 refuses with its message. Saving refuses exactly when rounding to 0.01 changes how the drawing
-// reads (決定 3), checked on small circles where it does.
+// reads (決定 3), checked on small circles where it does. Rectangles of STRUCTs (the key "rects", 試案
+// 2026-12-11) are read and written with the same rules as internal/circlefile/rects.go; a file without them
+// has no key "rects".
 // Usage: node scripts/check-editor-file.mjs [dir]   (default: dist)
 const dir = process.argv[2] ?? "dist";
 const base = new URL(`../${dir}/`, import.meta.url);
@@ -29,8 +31,9 @@ const run = (d, name) => {
 };
 const refuses = (fn, re, what) => check(() => assert.throws(fn, (e) => e instanceof EditError && re.test(e.message), what));
 
-// Round trips on every example, before and after turning, scaling and resizing.
-for (const [name, code] of Object.entries(examples)) {
+// Round trips on every example, before and after turning, scaling and resizing; records draws a STRUCT.
+const records = "STRUCT Edge { to Int᛬ cost Int }᛬ FUNC w(e Edge) Int { RETURN e.cost }᛬ VAR h Heap[Edge]᛬ push(h᛫ Edge(2᛫ 5))᛬ push(h᛫ Edge(1᛫ 9))᛬ print(w(top(h)))";
+for (const [name, code] of Object.entries({ ...examples, records })) {
   const { tree, error } = rista.tree(code);
   assert.equal(error, undefined, name);
   const drawing = layout(tree);
@@ -49,6 +52,7 @@ for (const [name, code] of Object.entries(examples)) {
     check(() => assert.deepEqual(run(opened.diagram, name), want, `${name} ${how}: the opened file runs the same`));
     check(() => assert.equal(save(opened.diagram, "latin"), text, `${name} ${how}: saving again gives the same bytes`));
     check(() => assert.ok(text.endsWith("}\n") && !text.includes("\r"), `${name} ${how}: LF and a final newline`));
+    check(() => assert.equal(text.includes('"rects"'), name === "records", `${name} ${how}: "rects" only with a rectangle`));
   }
 }
 
@@ -102,6 +106,67 @@ refuses(() => save({ circles: [{ ...one, label: "f\u202e" }] }, "latin"), /U\+20
 // An empty label is not written.
 check(() => assert.ok(!save({ circles: [{ ...one, label: "" }] }, "latin").includes("label")));
 
+// Rectangles: the same keys, texts and geometry as internal/circlefile (rects_test.go).
+const rect = { id: "r1", label: "STRUCT P", corners: [{ x: -55, y: -12 }, { x: -25, y: -12 }, { x: -25, y: 12 }, { x: -55, y: 12 }],
+  fields: [{ id: "f1", x: -53, y: -4, text: "a Int" }, { id: "f2", x: -53, y: 4, text: "b Bool" }] };
+const withRect = (r = {}, top = {}) => fileOf({ rects: [{ ...rect, ...r }], ...top });
+{
+  const opened = parse(withRect(), packs).diagram;
+  check(() => assert.deepEqual(opened.rects, [rect]));
+  check(() => assert.equal(run(opened, "").output, "1\n"));
+  const text = save(opened, "latin");
+  check(() => assert.equal(save(parse(text, packs).diagram, "latin"), text, "rects: saving again gives the same bytes"));
+  check(() => assert.ok(text.indexOf('"rects"') > text.indexOf('"circles"') && text.includes('"label": "STRUCT P",\n      "corners": [\n        {\n          "x": -55,')));
+  check(() => assert.ok(!save(parse(fileOf({ rects: [] }), packs).diagram, "latin").includes("rects"), "an empty list is left out"));
+  check(() => assert.ok(!save({ circles: [one], rects: [] }, "latin").includes("rects")));
+  // A draft: an empty rectangle without a label is a file.
+  check(() => assert.equal(parse(withRect({ label: "", fields: [] }), packs).diagram.rects[0].fields.length, 0));
+}
+refuses(() => parse(fileOf({ rects: {} }), packs), /^rects must be an array$/);
+refuses(() => parse(fileOf({ rects: null }), packs), /^rects must be an array$/);
+refuses(() => parse(fileOf({ rects: [1] }), packs), /^rect 1: must be an object$/);
+refuses(() => parse(withRect({ colour: "red" }), packs), /^rect 1: unknown key "colour"$/);
+refuses(() => parse(withRect({ label: undefined }), packs), /^rect 1: missing key "label"$/);
+refuses(() => parse(withRect({ id: 1 }), packs), /^rect 1: the id must be a string$/);
+refuses(() => parse(withRect({ label: null }), packs), /^rect r1: the label must be a string$/);
+refuses(() => parse(withRect({ label: "STRUCT ‮P" }), packs), /U\+202E/);
+refuses(() => parse(withRect({ corners: [...rect.corners, { x: 0, y: 0 }] }), packs), /^rect r1: corners must be an array of 4 points$/);
+refuses(() => parse(withRect({ corners: 5 }), packs), /^rect r1: corners must be an array of 4 points$/);
+refuses(() => parse(withRect({ corners: [rect.corners[0], rect.corners[1], { x: -25 }, rect.corners[3]] }), packs), /^rect r1: corner 3: missing key "y"$/);
+refuses(() => parse(withRect({ fields: "a Int" }), packs), /^rect r1: fields must be an array$/);
+refuses(() => parse(withRect({ fields: [rect.fields[0], { ...rect.fields[1], w: 1 }] }), packs), /^rect r1: field 2: unknown key "w"$/);
+refuses(() => parse(withRect({ fields: [rect.fields[0], { ...rect.fields[1], text: "b\u0007" }] }), packs), /U\+0007/);
+refuses(() => parse(withRect({ id: "c1" }), packs), /duplicate ID c1/);
+refuses(() => parse(withRect({ fields: [rect.fields[0], { ...rect.fields[1], id: "s1" }] }), packs), /duplicate ID s1/);
+refuses(() => parse(withRect({ corners: [rect.corners[0], rect.corners[1], { x: -15, y: 12 }, rect.corners[3]] }), packs), /rectangle r1: is not a rectangle: a corner/);
+refuses(() => parse(withRect({ corners: [rect.corners[0], rect.corners[3], rect.corners[2], rect.corners[1]] }), packs), /rectangle r1: corners must go clockwise/);
+refuses(() => parse(withRect({ fields: [rect.fields[0], { ...rect.fields[1], y: 40 }] }), packs), /segment f2 is not inside rectangle r1/);
+refuses(() => parse(withRect({ fields: [rect.fields[0], { ...rect.fields[1], y: -3 }] }), packs), /segment f2 is too close to the line of f1, so the order of the fields is ambiguous/);
+refuses(() => parse(withRect({ corners: [rect.corners[0], rect.corners[1], { x: -25, y: 1e7 }, rect.corners[3]] }), packs), /rectangle r1: corners must be finite/);
+refuses(() => parse(withRect({}, { circles: [] }), packs), /rectangle r1: the outermost shape must be a circle/);
+refuses(() => save({ circles: [one], rects: [{ ...rect, label: "STRUCT\tP" }] }, "latin"), /U\+0009/);
+refuses(() => save({ circles: [one], rects: [{ ...rect, fields: [{ ...rect.fields[0], text: "a\u2066" }] }] }, "latin"), /U\+2066/);
+// 決定 3 for rectangles: rounding that brings two fields of a small rectangle too close is refused, naming them.
+let rectRefused = 0;
+let rectSaved = 0;
+for (let k = 0; k < 100; k++) {
+  const y = 0.4705 + k * 0.0001;
+  const d = { circles: [{ id: "c1", center: { x: 0, y: 0 }, radius: 1, start: { x: 0, y: -1 }, segments: [{ id: "s1", x: 1, y: 0, text: "print(1)" }] }],
+    rects: [{ id: "r1", label: "STRUCT P", corners: [{ x: -0.1, y: 0.4 }, { x: 0.1, y: 0.4 }, { x: 0.1, y: 0.6 }, { x: -0.1, y: 0.6 }],
+      fields: [{ id: "f1", x: -0.08, y: 0.4451, text: "a Int" }, { id: "f2", x: -0.08, y, text: "b Int" }] }] };
+  structure(d);
+  try {
+    const text = save(d, "latin");
+    check(() => assert.deepEqual([...structure(parse(text, packs).diagram).order], [...structure(d).order]));
+    rectSaved++;
+  } catch (e) {
+    check(() => assert.ok(e instanceof EditError && /^rounding to 0\.01 would refuse the drawing \(segment f2 is too close to the line of f1/.test(e.message), e.message));
+    rectRefused++;
+  }
+}
+// internal/circlefile TestQuantizeRects counts the same on the same drawings.
+assert.ok(rectRefused === 45 && rectSaved === 55, `rects rounding: ${rectRefused} refused, ${rectSaved} saved, want 45 and 55 as Go`);
+
 // 決定 3: on a circle of radius 1, rounding to 0.01 moves an anchor by up to 0.4°. Saving refuses exactly
 // when the rounded drawing reads differently from the drawing.
 let refusedByRounding = 0;
@@ -151,5 +216,5 @@ for (const name of (await readdir(golden)).filter((n) => n.endsWith(".ristc"))) 
   check(() => assert.equal(got.output, want.output, `${name}: the same output`));
   goldens++;
 }
-assert.ok(goldens >= 6, `goldens: ${goldens}`);
-console.log(JSON.stringify({ editorFile: dir, checks, refusedByRounding, saved, goldens }));
+assert.ok(goldens >= 8, `goldens: ${goldens}`);
+console.log(JSON.stringify({ editorFile: dir, checks, refusedByRounding, saved, rectRefused, rectSaved, goldens }));

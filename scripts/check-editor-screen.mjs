@@ -96,4 +96,35 @@ for (const bad of shapes) check(() => assert.ok(refusedWith(() => structure(asDi
 // A circle of {circles} without segments gets an empty list, so that it is drawn and can be chosen.
 check(() => assert.deepEqual(asDiagram({ circles: [one] }).circles[0].segments, []));
 check(() => assert.doesNotThrow(() => structure(asDiagram({ circles: [one] }))));
+
+// Rectangles of STRUCTs (試案 2026-12-11): JSON of the wrong shape and unclear geometry are refused with
+// EditError, as for circles; a rectangle counts as an item for freeAngle and keeps its place in asDiagram.
+const box = (id, x, y, w, h, fields = []) => ({ id, label: "STRUCT P", corners: [{ x: x - w / 2, y: y - h / 2 }, { x: x + w / 2, y: y - h / 2 }, { x: x + w / 2, y: y + h / 2 }, { x: x - w / 2, y: y + h / 2 }], fields });
+const outer = circle("c1", 0, 0, 100, [on(circle("c1", 0, 0, 100), "a", 90)]);
+const withBox = { circles: [outer], rects: [box("r", -40, 0, 30, 20, [{ id: "f", x: -52, y: 0, text: "a Int" }])] };
+check(() => assert.deepEqual(asDiagram(withBox), withBox));
+check(() => assert.deepEqual(structure(withBox).order.get("c1"), ["a", "r"]));
+check(() => assert.deepEqual(structure(withBox).order.get("r"), ["f"]));
+check(() => assert.equal(structure(withBox).parent.get("r"), "c1"));
+check(() => assert.ok(Math.abs(freeAngle(withBox, "c1") - 180) < 0.01, `freeAngle ${freeAngle(withBox, "c1")}: the rectangle counts`));
+const boxes = [
+  [{ ...withBox, rects: 1 }, /^rects must be an array$/],
+  [{ ...withBox, rects: [null] }, /each rectangle must be an object/],
+  [{ ...withBox, rects: [{ ...withBox.rects[0], label: 3 }] }, /the label must be a string/],
+  [{ ...withBox, rects: [{ ...withBox.rects[0], corners: [] }] }, /corners must be an array of 4 points/],
+  [{ ...withBox, rects: [{ ...withBox.rects[0], corners: [null, null, null, null] }] }, /corners must be an array of 4 points/],
+  [{ ...withBox, rects: [{ ...withBox.rects[0], fields: [{ id: "f" }] }] }, /each field must be an object with a text/],
+  [{ ...withBox, rects: [{ ...withBox.rects[0], fields: null }] }, /fields must be an array/],
+  [{ ...withBox, rects: [{ ...withBox.rects[0], id: "a" }] }, /duplicate ID a/],
+  [{ ...withBox, rects: [{ ...withBox.rects[0], id: "r 1" }] }, /rectangle IDs must be/],
+  [{ ...withBox, rects: [box("r", -40, 0, 0, 20)] }, /two corners are at the same place/],
+  [{ ...withBox, rects: [{ ...box("r", -40, 0, 30, 20), corners: box("r", -40, 0, 30, 20).corners.toReversed() }] }, /corners must go clockwise/],
+  [{ ...withBox, rects: [{ ...box("r", -40, 0, 30, 20), corners: box("r", -40, 0, 30, 20).corners.with(2, { x: -15, y: 20 }) }] }, /is not a rectangle/],
+  [{ circles: [], rects: [box("r", 0, 0, 30, 20)] }, /rectangle r: the outermost shape must be a circle/],
+  [{ circles: [outer, circle("in", -40, 0, 2)], rects: [box("r", -40, 0, 30, 30)] }, /circle in is inside rectangle r/],
+  [{ ...withBox, rects: [box("r", 0, 5, 20, 12)] }, /rectangle r is too close to the centre of circle c1/],
+  [{ ...withBox, rects: [box("r", 90, 0, 30, 20)] }, /touch or cross/],
+  [{ ...withBox, rects: [box("r", -40, 0, 30, 20, [{ id: "f", x: -52, y: 50, text: "" }])] }, /segment f is not inside rectangle r/],
+];
+for (const [bad, re] of boxes) check(() => assert.match(refusedWith(() => structure(asDiagram(bad))).message, re, JSON.stringify(bad)));
 console.log(JSON.stringify({ editorScreen: dir, checks }));
