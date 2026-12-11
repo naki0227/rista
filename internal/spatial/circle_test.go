@@ -23,17 +23,6 @@ func sample(texts []string, degrees []float64) Circle {
 	return c
 }
 
-func transform(c Circle, f func(Point) Point) Circle {
-	out := Circle{Center: f(c.Center), Start: f(c.Start)}
-	edge := f(Point{c.Center.X + c.Radius, c.Center.Y})
-	out.Radius = math.Hypot(edge.X-out.Center.X, edge.Y-out.Center.Y)
-	for _, s := range c.Segments {
-		s.At = f(s.At)
-		out.Segments = append(out.Segments, s)
-	}
-	return out
-}
-
 const linear = "x := 7 - 3᛬VAR big Bool = x > 3᛬print(x)᛬print(big)"
 
 func lowered(t *testing.T, c Circle) string {

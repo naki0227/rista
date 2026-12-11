@@ -65,16 +65,6 @@ func TestNestedMatchesLinear(t *testing.T) {
 	}
 }
 
-func transformDiagram(d Diagram, f func(Point) Point) Diagram {
-	var out Diagram
-	for _, c := range d.Circles {
-		t := transform(c, f)
-		t.ID = c.ID
-		out.Circles = append(out.Circles, t)
-	}
-	return out
-}
-
 func TestNestedInvariance(t *testing.T) {
 	want := lowerDiagram(t, nested())
 	for name, f := range map[string]func(Point) Point{

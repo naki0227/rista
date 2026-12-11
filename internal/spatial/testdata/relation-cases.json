@@ -1,0 +1,36 @@
+{
+ "comment": "Shared cases for internal/spatial (TestRelationCases) and web/geometry.mjs (scripts/check-circle-invariance.mjs). Tolerances: RadiusTolerance 0.15, MinAngleGap 3 degrees. Gaps are on a circle of radius 100 at the origin with the start marker at (0, -100); at is the index of the first point, in reading order, that is too close (Go: the segment ID s<at+1> in the error), or -1. A parents case with goError is drawn by the page with the given parents, while Go refuses it with that error. Go may fuse a*b+c into one FMA on arm64, ppc64 and s390x, where JS never does, so exact agreement at a threshold is pinned only on amd64 and WASM; these cases are 1e-9 away, far more than an ulp.",
+ "relations": [
+  {"name": "contains, 1e-9 inside the margin", "a": {"center": {"x": 0, "y": 0}, "radius": 100}, "b": {"center": {"x": 73.499999999, "y": 0}, "radius": 10}, "want": "contains"},
+  {"name": "ambiguous, 1e-9 past the containment margin", "a": {"center": {"x": 0, "y": 0}, "radius": 100}, "b": {"center": {"x": 73.500000001, "y": 0}, "radius": 10}, "want": "ambiguous"},
+  {"name": "inside, 1e-9 inside the margin", "a": {"center": {"x": 73.499999999, "y": 0}, "radius": 10}, "b": {"center": {"x": 0, "y": 0}, "radius": 100}, "want": "inside"},
+  {"name": "ambiguous from the small side", "a": {"center": {"x": 73.500000001, "y": 0}, "radius": 10}, "b": {"center": {"x": 0, "y": 0}, "radius": 100}, "want": "ambiguous"},
+  {"name": "apart, 1e-9 past the separation margin", "a": {"center": {"x": 0, "y": 0}, "radius": 100}, "b": {"center": {"x": 0, "y": 126.50000000099999}, "radius": 10}, "want": "apart"},
+  {"name": "ambiguous, 1e-9 short of the separation margin", "a": {"center": {"x": 0, "y": 0}, "radius": 100}, "b": {"center": {"x": 0, "y": 126.49999999899998}, "radius": 10}, "want": "ambiguous"},
+  {"name": "contains, 1e-9 inside the margin far", "a": {"center": {"x": 100000.0, "y": -100000.0}, "radius": 100}, "b": {"center": {"x": 100073.499999999, "y": -100000.0}, "radius": 10}, "want": "contains"},
+  {"name": "ambiguous, 1e-9 past the containment margin far", "a": {"center": {"x": 100000.0, "y": -100000.0}, "radius": 100}, "b": {"center": {"x": 100073.500000001, "y": -100000.0}, "radius": 10}, "want": "ambiguous"},
+  {"name": "inside, 1e-9 inside the margin far", "a": {"center": {"x": 100073.499999999, "y": -100000.0}, "radius": 10}, "b": {"center": {"x": 100000.0, "y": -100000.0}, "radius": 100}, "want": "inside"},
+  {"name": "ambiguous from the small side far", "a": {"center": {"x": 100073.500000001, "y": -100000.0}, "radius": 10}, "b": {"center": {"x": 100000.0, "y": -100000.0}, "radius": 100}, "want": "ambiguous"},
+  {"name": "apart, 1e-9 past the separation margin far", "a": {"center": {"x": 100000.0, "y": -100000.0}, "radius": 100}, "b": {"center": {"x": 100000.0, "y": -99873.499999999}, "radius": 10}, "want": "apart"},
+  {"name": "ambiguous, 1e-9 short of the separation margin far", "a": {"center": {"x": 100000.0, "y": -100000.0}, "radius": 100}, "b": {"center": {"x": 100000.0, "y": -99873.500000001}, "radius": 10}, "want": "ambiguous"},
+  {"name": "diagonal contains", "a": {"center": {"x": 0, "y": 0}, "radius": 100}, "b": {"center": {"x": 44.0999999994, "y": -58.7999999992}, "radius": 10}, "want": "contains"},
+  {"name": "diagonal ambiguous", "a": {"center": {"x": 0, "y": 0}, "radius": 100}, "b": {"center": {"x": 44.100000000600005, "y": -58.800000000800004}, "radius": 10}, "want": "ambiguous"},
+  {"name": "concentric equal circles", "a": {"center": {"x": 5, "y": 5}, "radius": 20}, "b": {"center": {"x": 5, "y": 5}, "radius": 20}, "want": "ambiguous"},
+  {"name": "concentric small circle", "a": {"center": {"x": 0, "y": 0}, "radius": 20}, "b": {"center": {"x": 0, "y": 0}, "radius": 1}, "want": "contains"},
+  {"name": "crossing circles", "a": {"center": {"x": 0, "y": 0}, "radius": 20}, "b": {"center": {"x": 25, "y": 0}, "radius": 20}, "want": "ambiguous"},
+  {"name": "far apart", "a": {"center": {"x": 0, "y": 0}, "radius": 20}, "b": {"center": {"x": 100, "y": 0}, "radius": 20}, "want": "apart"}
+ ],
+ "gaps": [
+  {"name": "after start 3.01°", "degrees": [3.01, 180], "points": [{"x": 5.251024917882814, "y": -99.86203851970865}, {"x": 6.123233995736766e-15, "y": 100.0}], "at": -1},
+  {"name": "after start 2.99°", "degrees": [2.99, 180], "points": [{"x": 5.216166171281517, "y": -99.86386538920661}, {"x": 6.123233995736766e-15, "y": 100.0}], "at": 0},
+  {"name": "before start 356.99°", "degrees": [90, 356.99], "points": [{"x": 100.0, "y": 0.0}, {"x": -5.25102491788276, "y": -99.86203851970865}], "at": -1},
+  {"name": "before start 357.01°", "degrees": [90, 357.01], "points": [{"x": 100.0, "y": 0.0}, {"x": -5.216166171281574, "y": -99.86386538920661}], "at": 1},
+  {"name": "neighbours 3.01° apart", "degrees": [90, 93.01], "points": [{"x": 100.0, "y": 0.0}, {"x": 99.86203851970865, "y": 5.251024917882811}], "at": -1},
+  {"name": "neighbours 2.99° apart", "degrees": [90, 92.99], "points": [{"x": 100.0, "y": 0.0}, {"x": 99.86386538920661, "y": 5.216166171281516}], "at": 1},
+  {"name": "listed out of order", "degrees": [200, 20, 110], "points": [{"x": -34.20201433256687, "y": 93.96926207859084}, {"x": 34.20201433256688, "y": -93.96926207859083}, {"x": 93.96926207859084, "y": 34.20201433256687}], "at": -1}
+ ],
+ "parents": [
+  {"name": "smallest container is the parent", "circles": [{"id": "outer", "center": {"x": 0, "y": 0}, "radius": 100}, {"id": "mid", "center": {"x": 30, "y": 0}, "radius": 40}, {"id": "in", "center": {"x": 40, "y": 0}, "radius": 5}, {"id": "side", "center": {"x": -50, "y": 0}, "radius": 10}], "parents": {"outer": null, "mid": "outer", "in": "mid", "side": "outer"}},
+  {"name": "touching is not nested", "circles": [{"id": "outer", "center": {"x": 0, "y": 0}, "radius": 100}, {"id": "edge", "center": {"x": 80, "y": 0}, "radius": 10}], "parents": {"outer": null, "edge": null}, "goError": "touches or crosses"}
+ ]
+}

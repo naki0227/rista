@@ -1,5 +1,7 @@
 // Sample magic-circle data and an SVG preview. Coordinates are y-down (as in
 // SVG); statements are read clockwise from the start marker ᛭.
+import { clockwiseDeg, parents as findParents } from "./geometry.mjs";
+
 export const sampleCircle = {
   center: { x: 120, y: 120 },
   radius: 90,
@@ -30,8 +32,9 @@ function ring(id, center, radius, texts, degrees) {
   };
 }
 
-// A circle inside another is a block. A header segment (IF, ELSE, FOR,
-// FUNC) takes the child circle that follows it clockwise as its block.
+// A circle inside another is a block. A header segment (IF, ELSE, FOR)
+// takes the child circle that follows it clockwise as its block. A function
+// is a child circle with its FUNC signature at the centre (label).
 const mainCenter = { x: 160, y: 160 };
 const loopCenter = polar(mainCenter.x, mainCenter.y, 48, 130);
 export const sampleNested = {
@@ -59,21 +62,6 @@ function validCircle(circle) {
 
 const HEADER = /^\s*(IF|ELSE|FOR)\b/;
 
-function clockwise(center, start, p) {
-  const a = Math.atan2(p.y - center.y, p.x - center.x) - Math.atan2(start.y - center.y, start.x - center.x);
-  return ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-}
-
-function parentOf(circle, circles) {
-  let best = null;
-  for (const other of circles) {
-    if (other === circle || other.radius <= circle.radius) continue;
-    const d = Math.hypot(other.center.x - circle.center.x, other.center.y - circle.center.y);
-    if (d + circle.radius < other.radius && (!best || other.radius < best.radius)) best = other;
-  }
-  return best;
-}
-
 // renderCircle draws one circle or {circles: [...]} into svg. A header
 // statement (IF, ELSE, FOR) is linked to the child circle that holds its
 // block; a function circle shows its signature at the centre. Text is set
@@ -87,7 +75,8 @@ export function renderCircle(svg, data, header = HEADER) {
   const { center, radius } = outer;
   const margin = radius * 0.35;
   svg.setAttribute("viewBox", `${center.x - radius - margin} ${center.y - radius - margin} ${2 * (radius + margin)} ${2 * (radius + margin)}`);
-  const parents = new Map(circles.map((c) => [c, parentOf(c, circles)]));
+  // Nesting as lowering sees it, with the 15% margins (geometry.mjs).
+  const parents = findParents(circles);
   const depth = (c) => (parents.get(c) ? depth(parents.get(c)) + 1 : 0);
   const links = svg.appendChild(element("g", { class: "links" }));
   for (const circle of [...circles].sort((a, b) => b.radius - a.radius)) {
@@ -107,8 +96,8 @@ export function renderCircle(svg, data, header = HEADER) {
     // Reading order: segments and child circles by clockwise angle.
     const children = circles.filter((c) => parents.get(c) === circle);
     const items = [
-      ...circle.segments.filter((s) => Number.isFinite(s?.x) && Number.isFinite(s?.y)).map((s) => ({ s, angle: clockwise(circle.center, circle.start, s) })),
-      ...children.map((c) => ({ c, angle: clockwise(circle.center, circle.start, c.center) })),
+      ...circle.segments.filter((s) => Number.isFinite(s?.x) && Number.isFinite(s?.y)).map((s) => ({ s, angle: clockwiseDeg(circle.center, circle.start, s) })),
+      ...children.map((c) => ({ c, angle: clockwiseDeg(circle.center, circle.start, c.center) })),
     ].sort((a, b) => a.angle - b.angle);
     items.forEach((item, i) => {
       if (!item.s) return;
