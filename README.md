@@ -39,7 +39,7 @@ Rista aims to make magic circles executable programs, combining historical writi
 - [ADR の一覧](docs/adr/)
 - [作業報告](docs/work-logs/)
 
-ADR の状態: 採用は [0003](docs/adr/0003-tinygo-wasm-distribution.md)（WASM 配信の既定を TinyGo に）・[0004](docs/adr/0004-integer-semantics.md)・[0005](docs/adr/0005-execution-limits.md)。[0002](docs/adr/0002-minimal-compiler-prototype.md) は試作に採用、0006〜0009 は一部採用。0001 と 0010〜0021 は提案（実装済みのものを含む。多くはオーナーの確認待ち。[判断待ちの一覧](docs/owner-decisions.md)）。
+ADR の状態: 採用は [0003](docs/adr/0003-tinygo-wasm-distribution.md)（WASM 配信の既定を TinyGo に）・[0004](docs/adr/0004-integer-semantics.md)・[0005](docs/adr/0005-execution-limits.md)。[0002](docs/adr/0002-minimal-compiler-prototype.md) は試作に採用、0006〜0009 は一部採用。0001 と 0010〜0024 は提案（実装済みのものを含む。多くはオーナーの確認待ち。[判断待ちの一覧](docs/owner-decisions.md)）。
 
 試作は Go、WASM は TinyGo で書いているが、全体の実装言語の正式決定と既存コードの再利用は未決定（[TODO](TODO.md)、判断待ちの一覧の T-1・T-2）。ライセンスは未決定で、LICENSE ファイルはまだない（[D0019-1](docs/owner-decisions.md)）。
 
