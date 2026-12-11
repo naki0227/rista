@@ -17,11 +17,19 @@ type Tree struct {
 	Items []TreeItem
 }
 
-// TreeItem is a statement on the circumference (Text) or a child circle
-// (Child), never both.
+// TreeItem is a statement on the circumference (Text), a child circle
+// (Child) or a STRUCT rectangle (Struct), exactly one of them.
 type TreeItem struct {
-	Text  string
-	Child *Tree
+	Text   string
+	Child  *Tree
+	Struct *TreeStruct
+}
+
+// TreeStruct is a STRUCT drawn as a rectangle: Label (STRUCT Name) and one
+// field (name Type) per line, from the top down.
+type TreeStruct struct {
+	Label  string
+	Fields []string
 }
 
 // FromProgram returns the magic-circle structure of prog: control headers
@@ -66,6 +74,12 @@ func fromStmt(s ast.Stmt, pk *lexicon.Pack) []TreeItem {
 			header += " " + syntax.FormatExprIn(s.Cond, pk)
 		}
 		return []TreeItem{{Text: header}, {Child: fromStmts(s.Body.Stmts, pk)}}
+	case *ast.StructDecl:
+		r := &TreeStruct{Label: pk.Form(lexicon.MStruct) + " " + s.Name}
+		for _, f := range s.Fields {
+			r.Fields = append(r.Fields, f.Name+" "+syntax.FormatTypeIn(f.Type, pk))
+		}
+		return []TreeItem{{Struct: r}}
 	case *ast.FuncDecl:
 		body := fromStmts(s.Body.Stmts, pk)
 		sig := syntax.FormatStmtIn(&ast.FuncDecl{Name: s.Name, Params: s.Params, Result: s.Result, Body: &ast.Block{}}, pk)
