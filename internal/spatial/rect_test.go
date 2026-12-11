@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/naki0227/rista/internal/lexicon"
 	"github.com/naki0227/rista/internal/syntax"
 )
 
@@ -95,6 +96,11 @@ func TestRecordRectErrors(t *testing.T) {
 		{"no fields", func(d *Diagram) { d.Rects[0].Fields = nil }, "at least one field"},
 		{"field with brace", func(d *Diagram) { d.Rects[0].Fields[0].Text = "a Int }᛬ print(1)" }, "one name and its type"},
 		{"not a STRUCT", func(d *Diagram) { d.Rects[0].Label = "print" }, "rec:"},
+		{"field with extra statement", func(d *Diagram) { d.Rects[0].Fields[0].Text = "a Int print(1)" }, "segment recf1: a field is one name"},
+		{"field with second field", func(d *Diagram) { d.Rects[0].Fields[0].Text = "a Int᛫ c Int" }, "segment recf1: a field is one name"},
+		{"field without type", func(d *Diagram) { d.Rects[0].Fields[0].Text = "a" }, "segment recf1: a field is one name"},
+		{"field with value", func(d *Diagram) { d.Rects[0].Fields[0].Text = "a Int = 3" }, "segment recf1: a field is one name"},
+		{"label with statement", func(d *Diagram) { d.Rects[0].Label = "STRUCT P print(1)" }, "rec:"},
 		{"duplicate ID", func(d *Diagram) { d.Rects[0].ID = "then" }, "duplicate"},
 		{"duplicate field ID", func(d *Diagram) { d.Rects[0].Fields[0].ID = "mains1" }, "duplicate"},
 		{"use before", func(d *Diagram) {
@@ -147,5 +153,24 @@ func TestRecordRectManyFields(t *testing.T) {
 	}
 	if got := syntax.Format(prog); strings.Index(got, "f0 Int") > strings.Index(got, "f59 Int") {
 		t.Errorf("fields out of order:\n%s", got)
+	}
+}
+
+// TestRecordRectFieldErrorInPack: a wrong field is named in a rune pack too,
+// and a right STRUCT lowers there.
+func TestRecordRectFieldErrorInPack(t *testing.T) {
+	for _, pk := range lexicon.All() {
+		intWord := pk.Form(lexicon.MTypeInt)
+		d := Diagram{
+			Circles: []Circle{ring("main", 0, 0, 100, []string{pk.Form(lexicon.MVar) + " p P"}, []float64{200})},
+			Rects:   []Rect{box("rec", pk.Form(lexicon.MStruct)+" P", inside(ring("main", 0, 0, 100, nil, nil), 70, 0.5), 40, 24, "a "+intWord, "b "+intWord)},
+		}
+		if _, err := LowerDiagramIn(d, pk); err != nil {
+			t.Fatalf("%s: %v", pk.ID, err)
+		}
+		d.Rects[0].Fields[1].Text = "b " + intWord + " c"
+		if _, err := LowerDiagramIn(d, pk); err == nil || !strings.Contains(err.Error(), "segment recf2: a field is one name") {
+			t.Errorf("%s: got %v", pk.ID, err)
+		}
 	}
 }

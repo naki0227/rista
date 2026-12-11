@@ -117,17 +117,17 @@ func (r Rect) circle() Circle {
 	return Circle{ID: r.ID, Center: c, Radius: radius}
 }
 
-// source returns the linear text of the STRUCT: the label and the fields
-// from the top down.
-func (r Rect) source(seen map[string]bool) (string, error) {
+// source returns the linear text of the STRUCT (the label and the fields
+// from the top down) and the fields in that order.
+func (r Rect) source(seen map[string]bool) (string, []*Segment, error) {
 	if strings.TrimSpace(r.Label) == "" {
-		return "", &Error{Circle: r.ID, Msg: "write STRUCT and the name of the record inside the rectangle"}
+		return "", nil, &Error{Circle: r.ID, Msg: "write STRUCT and the name of the record inside the rectangle"}
 	}
 	if strings.ContainsAny(r.Label, "{}᛬\n") {
-		return "", &Error{Circle: r.ID, Msg: "the text inside a rectangle is STRUCT and the name of the record; write each field on its own line"}
+		return "", nil, &Error{Circle: r.ID, Msg: "the text inside a rectangle is STRUCT and the name of the record; write each field on its own line"}
 	}
 	if len(r.Fields) == 0 {
-		return "", &Error{Circle: r.ID, Msg: "a STRUCT needs at least one field: write each field (name Type) inside the rectangle"}
+		return "", nil, &Error{Circle: r.ID, Msg: "a STRUCT needs at least one field: write each field (name Type) inside the rectangle"}
 	}
 	f := r.frame()
 	margin := RadiusTolerance * math.Min(f.width, f.height)
@@ -139,31 +139,33 @@ func (r Rect) source(seen map[string]bool) (string, error) {
 	for i := range r.Fields {
 		s := &r.Fields[i]
 		if !validID(s.ID) {
-			return "", &Error{Msg: "segment IDs must be 1-64 characters of A-Z, a-z, 0-9, '-' or '_'"}
+			return "", nil, &Error{Msg: "segment IDs must be 1-64 characters of A-Z, a-z, 0-9, '-' or '_'"}
 		}
 		if seen[s.ID] {
-			return "", &Error{ID: s.ID, Msg: "duplicate segment or circle ID"}
+			return "", nil, &Error{ID: s.ID, Msg: "duplicate segment or circle ID"}
 		}
 		seen[s.ID] = true
 		if !finite(s.At.X, s.At.Y) {
-			return "", &Error{ID: s.ID, Msg: "anchor must be finite"}
+			return "", nil, &Error{ID: s.ID, Msg: "anchor must be finite"}
 		}
 		a, b := f.local(s.At)
 		if a < -margin || a > f.width+margin || b < -margin || b > f.height+margin {
-			return "", &Error{ID: s.ID, Msg: "anchor is not inside rectangle " + r.ID}
+			return "", nil, &Error{ID: s.ID, Msg: "anchor is not inside rectangle " + r.ID}
 		}
 		if strings.Contains(s.Text, "\n") || strings.ContainsAny(s.Text, "{}᛬") {
-			return "", &Error{ID: s.ID, Msg: "a field is one name and its type, such as cost Int"}
+			return "", nil, &Error{ID: s.ID, Msg: "a field is one name and its type, such as cost Int"}
 		}
 		fields = append(fields, placed{s, b})
 	}
 	sort.SliceStable(fields, func(i, j int) bool { return fields[i].down < fields[j].down })
 	parts := make([]string, len(fields))
+	order := make([]*Segment, len(fields))
 	for i, p := range fields {
 		if i > 0 && p.down-fields[i-1].down < MinFieldGap*f.height/float64(len(fields)) {
-			return "", &Error{ID: p.s.ID, Msg: "is too close to the line of " + fields[i-1].s.ID + ", so the order of the fields is ambiguous"}
+			return "", nil, &Error{ID: p.s.ID, Msg: "is too close to the line of " + fields[i-1].s.ID + ", so the order of the fields is ambiguous"}
 		}
 		parts[i] = p.s.Text
+		order[i] = p.s
 	}
-	return r.Label + " { " + strings.Join(parts, "᛬ ") + " }", nil
+	return r.Label + " { " + strings.Join(parts, "᛬ ") + " }", order, nil
 }
