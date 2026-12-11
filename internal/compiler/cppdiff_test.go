@@ -36,7 +36,7 @@ func TestCPPDifferential(t *testing.T) {
 		t.Logf("%d programs, %d rejected at compile time (constant overflow, division by zero or shift count)", n, skipped)
 	}()
 	for i := 0; i < n; i++ {
-		g := &progGen{rng: rand.New(rand.NewSource(seed + int64(i))), records: i%2 == 1}
+		g := &progGen{rng: rand.New(rand.NewSource(seed + int64(i))), records: i%2 == 1, collections: i%4 >= 2}
 		src := g.program()
 		c, err := Compile(src)
 		if err != nil && (strings.Contains(err.Error(), "constant integer overflow") || strings.Contains(err.Error(), "division by zero") ||
