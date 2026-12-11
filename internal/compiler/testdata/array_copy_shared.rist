@@ -1,0 +1,12 @@
+VAR row []Int᛬
+push(row᛫ 1)᛬
+VAR g [][]Int᛬
+push(g᛫ row)᛬
+push(g᛫ row)᛬
+VAR h [][]Int᛬
+h = copy(g)᛬
+h[0][0] = 9᛬
+print(h[0][0])᛬
+print(h[1][0])᛬
+g[0][0] = 5᛬
+print(g[1][0])
