@@ -184,7 +184,7 @@ try {
   assert.match(await message(), /できません — each circle must be an object/);
 
   // In another pack, the editor draws the headers and their links as the circle panel does.
-  await page.selectOption("#pack", "younger-draft");
+  await page.selectOption("#pack", "younger");
   await page.selectOption("#example", "fizzbuzz");
   await page.waitForFunction(() => document.querySelectorAll("#circle-preview text.header").length === 5);
   await page.click("#edit-from-code");
@@ -208,20 +208,20 @@ try {
     await page.waitForFunction(() => document.querySelector("#edit-message").textContent !== "");
   };
   const saved = await saveFile();
-  assert.match(saved, /"pack": "younger-draft"/);
+  assert.match(saved, /"pack": "younger"/);
   await page.click("#edit-turn-right");
   await page.click("#edit-zoom-in");
   const turned = await saveFile();
   // A file opens only in the pack the page is in (ADR 0017 Q2: a different pack is an error, not an override).
   await page.selectOption("#pack", "latin");
   await openFile(saved);
-  assert.match(await message(), /できません — the file is written in pack younger-draft, but the page is in pack latin/);
+  assert.match(await message(), /できません — the file is written in pack younger, but the page is in pack latin/);
   assert.equal(await run(), fizz, "a file in another pack leaves the drawing");
-  await page.selectOption("#pack", "younger-draft");
+  await page.selectOption("#pack", "younger");
   await page.waitForFunction(() => document.querySelectorAll("#circle-preview text.header").length === 5);
   await openFile(saved);
   assert.match(await message(), /ファイル circle\.ristc/);
-  assert.match(await message(), /パック younger-draft/);
+  assert.match(await message(), /パック younger/);
   assert.equal(await page.locator("#edit-canvas text.header").count(), 5, "headers of the file's pack");
   assert.equal(await run(), fizz, "the opened file runs the same");
   assert.equal(await saveFile(), saved, "saving again gives the same bytes");

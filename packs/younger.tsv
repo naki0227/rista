@@ -1,0 +1,23 @@
+# The younger pack (ADR 0016, 段階 4, 2026-12-11): adopted Younger Futhark (long-branch) spellings.
+# The owner delegated the spelling rules and the words to the developers (2026-12-11); ADR 0016 段階 4 has the research, sources and remaining doubts.
+# Runic examples are from the Scandinavian Runic-text Database (Samnordisk runtextdatabas, http://www.nordiska.uu.se/forskn/samnord.htm), read through https://rundata.info/.
+# "HÍ" is the University of Iceland Python course notes; "ModIs" is modern Icelandic. The rune spellings follow the rules of ADR 0016 段階 4.
+# Columns are tab-separated. "-" marks a column that does not apply.
+meaning	form	translit	modern_is	historical	original_meaning	period	phonetic	rune_spelling	attestation	source	adoption	note
+VAR	ᛒᚱᛅᚢᛏᛅ	brauta	breyta 女「変数」	breyta 動	「変える、変わる」（Zoëga: to change, alter）	ON	-	ᛒᚱᛅᚢᛏᛅ	attested	https://norse.ulver.com/dct/zoega/b.html	adopted	ON の動詞、名詞「変数」は ModIs（HÍ 講義ノート: Breyta (variable)）。RUN なし。同じ綴り: brauta（braut の属格複数）
+TRUE	ᛋᛅᛏ	sat	satt	satt（sannr の中性）	「本当の」（Zoëga: sannr (1) true）	ON	-	ᛋᛅᛏ	attested	https://norse.ulver.com/dct/zoega/s.html	adopted	RUN: Sö 175 sant（n を書く）、Or Barnes4 sat（短枝）。FALSE と1ルーン差なので、認識では必ず人が確かめる。同じ綴り: sat（sitja の過去）
+FALSE	ᚢᛋᛅᛏ	usat	ósatt	úsatt（úsannr の中性）	「本当でない」（CV: ú-sannr, untrue; úsatt）	ON	-	ᚢᛋᛅᛏ	attested	https://norse.ulver.com/dct/cleasby/u3.html	adopted	ó・ú はどちらも ᚢ。TRUE ᛋᛅᛏ と1ルーン差で末尾が一致する。認識の試験で取り違えが出たら rangt ᚱᛅᚾᚴᛏ に替える（ADR 0016 段階 4）
+IF	ᛁᚠ	if	ef	ef 接（古形 if）	「もし、…の場合」（Zoëga: if, in case）	ON	-	ᛁᚠ	attested	https://norse.ulver.com/dct/zoega/e.html	adopted	RUN: Hs 7 if（短枝）、G 393 if
+ELSE	ᛅᚾᛅᚱᛋ	anars	annars	annars 副（annarr の属格）	「そうでなければ」（Zoëga: otherwise, else）	ON	-	ᛅᚾᛅᚱᛋ	attested	https://norse.ulver.com/dct/zoega/a.html	adopted	HÍ 講義ノート ef-þá-annars (if-then-else)。語幹 annarr は RUN（Vg 197 anar）
+FOR	ᛘᛁᚦᛅᚾ	miþan	meðan	meðan 副・接	「…する間、…する限り」（Zoëga: as long as, while）	ON	-	ᛘᛁᚦᛅᚾ	attested	https://rundata.info/inscription/u-114/	adopted	RUN: U 114 miþan、G 343 miþan（碑文の翻字と同じ綴り）。Zoëga m.html
+BREAK	ᛋᛚᛁᛏᛅ	slita	slíta	slíta 動	「切る、断ち切る」（Zoëga: to snap, break; to break off）	ON	-	ᛋᛚᛁᛏᛅ	attested	https://norse.ulver.com/dct/zoega/s.html	adopted	語形は RUN（U Fv1912;8 slait、意味は「引き裂く」）。brjóta は VAR と1ルーン差なので採らない
+CONTINUE	ᚠᚱᛅᛘ	fram	fram	fram 副	「前へ; まっすぐ」（Zoëga: forward, straight on）	ON	-	ᚠᚱᛅᛘ	attested	https://norse.ulver.com/dct/zoega/f.html	adopted	予約語の使い方は coined。halda áfram は古い語ではない（CV h.html）
+FUNC	ᚢᛁᚱᚴ	uirk	fall（公式の訳語）	verk 中	「仕事、行い; 作品」（Zoëga: work, deed）	ON	-	ᚢᛁᚱᚴ	attested	https://norse.ulver.com/dct/zoega/v.html	adopted	使い方は coined。Tölvuorðasafn の訳語は fall だが、ᚠᛅᛚ は短く TRUE・CONTINUE と距離2になるため verk を採る
+RETURN	ᛋᚴᛁᛚᛅ	skila	skila	skila 動	「返す」（CV: skila e-u, to bring back, return a thing）	ON	-	ᛋᚴᛁᛚᛅ	attested	https://norse.ulver.com/dct/cleasby/s.html	adopted	HÍ 講義ノート: return-skipun … skilar。同じ綴り: skella
+TYPE_INT	ᚼᛅᛁᛚᛏᛅᛚᛅ	hailtala	heiltala	heill＋tala	「まるごとの数」（Zoëga: heill whole, tala number）	ModIs	-	ᚼᛅᛁᛚᛏᛅᛚᛅ	coined	https://cs.hi.is/python/kafli04/	adopted	ModIs「整数」（HÍ: heiltala (int)）。部品は ON。型名としての使い方は coined
+TYPE_BOOL	ᚱᚬᚴᛁᛚᛏᛁ	rąkilti	rökgildi	rǫk＋gildi	「理の値」（Zoëga: rök, reason, ground）	ModIs	-	ᚱᚬᚴᛁᛚᛏᛁ	coined	https://cs.hi.is/python/kafli04/	adopted	ModIs（HÍ: rökgildi (bool)）。ǫ→ᚬ と kg→ᚴ は Rista の規則化。別案 sanngildi ᛋᛅᚾᚴᛁᛚᛏᛁ
+TYPE_STRING	ᛋᛏᚱᛁᚾᚴᛦ	strinkʀ	strengur	strengr 男	「ひも、綱; 弓弦」（Zoëga: string, cord, rope）	ON	-	ᛋᛏᚱᛁᚾᚴᛦ	attested	https://norse.ulver.com/dct/zoega/s.html	adopted	計算機の意味は ModIs（HÍ: strengur (str)）。語末 ᛦ は *-iz 由来（再建）
+TYPE_FLOAT	ᚠᛚᛅᚢᛏᛁᛏᛅᛚᛅ	flautitala	fleytitala（推奨は hlaupakomma）	fleyta＋tala	「浮かべる数」（Zoëga: fleyta, to set afloat）	ModIs	-	ᚠᛚᛅᚢᛏᛁᛏᛅᛚᛅ	coined	https://www.sky.is/index.php?id=2&view=category	adopted	Tölvuorðasafn の推奨は hlaupakomma で fleytitala は別形。古ノルド語の語根から作った語を優先した（ADR 0016 段階 4）
+TYPE_HEAP	ᚼᚱᚢᚴᛅ	hruka	hrúga	hrúga 女	「山、積み重ね」（Zoëga: heap）	ON	-	ᚼᚱᚢᚴᛅ	attested	https://norse.ulver.com/dct/zoega/h.html	adopted	データ構造の意味は ModIs（is.wikipedia「Hrúga (tölvunarfræði)」）。同じ綴り: hrukka「しわ」
+TYPE_SET	ᛘᛁᚾᚴᛁ	minki	mengi	mengi 中	「多数」（Zoëga: multitude）	ON	-	ᛘᛁᚾᚴᛁ	attested	https://norse.ulver.com/dct/zoega/m.html	adopted	「集合」の意味は ModIs（HÍ: Mengi (set)）
+TYPE_MAP	ᚢᚬᚱᛒᚢᚾ	uąrbun	vörpun	varpa からの派生	「写像」（数学）	ModIs	-	ᚢᚬᚱᛒᚢᚾ	coined	https://www.sky.is/index.php?id=2&view=category	adopted	ModIs（Tölvuorðasafn: control mapping stýrivörpun）。ö＝ǫ は語根 varpa からの推定。型名としての使い方は coined

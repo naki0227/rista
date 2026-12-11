@@ -66,9 +66,9 @@ func programs(t testing.TB, full bool) (progs []Program, skipped []string) {
 	}
 	sort.Strings(files)
 	latin := lexicon.Latin()
-	younger, ok := lexicon.Get("younger-draft")
+	younger, ok := lexicon.Get("younger")
 	if !ok {
-		t.Fatal("no younger-draft pack")
+		t.Fatal("no younger pack")
 	}
 	type source struct{ name, text string }
 	var srcs []source
@@ -102,7 +102,7 @@ func programs(t testing.TB, full bool) (progs []Program, skipped []string) {
 		progs = append(progs, Program{Name: name, Source: string(b), Pack: latin})
 		src, err := syntax.Convert(string(b), latin, younger)
 		if err != nil {
-			skipped = append(skipped, name+" (younger-draft: "+err.Error()+")")
+			skipped = append(skipped, name+" (younger: "+err.Error()+")")
 			continue
 		}
 		progs = append(progs, Program{Name: name, Source: src, Pack: younger})

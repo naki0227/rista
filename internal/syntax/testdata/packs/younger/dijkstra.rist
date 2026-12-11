@@ -1,9 +1,9 @@
 n := readInt()᛬
 m := readInt()᛬
-ᛒᚱᛅᚢᛏᛅ none []Int᛬
+ᛒᚱᛅᚢᛏᛅ none []ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
 to := fill(n᛫ none)᛬
 cost := fill(n᛫ none)᛬
-ᛒᚱᛅᚢᛏᛅ i Int᛬
+ᛒᚱᛅᚢᛏᛅ i ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
 ᛘᛁᚦᛅᚾ i < m {
     a := readInt()᛬
     b := readInt()᛬
@@ -17,7 +17,7 @@ cost := fill(n᛫ none)᛬
 inf := 9223372036854775807᛬
 dist := fill(n᛫ inf)᛬
 dist[0] = 0᛬
-ᛒᚱᛅᚢᛏᛅ q Heap[Int]᛬
+ᛒᚱᛅᚢᛏᛅ q ᚼᚱᚢᚴᛅ[ᚼᛅᛁᛚᛏᛅᛚᛅ]᛬
 push(q᛫ 0)᛬
 ᛘᛁᚦᛅᚾ len(q) > 0 {
     x := pop(q)᛬
@@ -26,7 +26,7 @@ push(q᛫ 0)᛬
     ᛁᚠ d > dist[v] {
         ᚠᚱᛅᛘ᛬
     }
-    ᛒᚱᛅᚢᛏᛅ e Int᛬
+    ᛒᚱᛅᚢᛏᛅ e ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
     ᛘᛁᚦᛅᚾ e < len(to[v]) {
         w := to[v][e]᛬
         nd := d + cost[v][e]᛬

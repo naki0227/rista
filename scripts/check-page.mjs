@@ -18,34 +18,35 @@ function fakeConvert(answers) {
 
 assert.equal(DEFAULT_PACK, "latin");
 assert.equal(packLabel({ id: "latin", draft: false }), "latin");
-assert.equal(packLabel({ id: "younger-draft", draft: true }), "younger-draft（試案）");
+assert.equal(packLabel({ id: "test-draft", draft: true }), "test-draft（試案）");
+assert.equal(packLabel({ id: "younger", draft: false }), "younger");
 
 // Switching converts and moves to the new pack.
 {
   const { convert, calls } = fakeConvert((text, from, to) => ({ text: `${to}:${text}` }));
-  assert.deepEqual(switchPack(convert, "VAR x Int", "latin", "younger-draft"), {
-    pack: "younger-draft", text: "younger-draft:VAR x Int", note: "younger-draft に変換しました（レイアウトを整え直しました）",
+  assert.deepEqual(switchPack(convert, "VAR x Int", "latin", "younger"), {
+    pack: "younger", text: "younger:VAR x Int", note: "younger に変換しました（レイアウトを整え直しました）",
   });
-  assert.deepEqual(calls, [["VAR x Int", "latin", "younger-draft"]]);
+  assert.deepEqual(calls, [["VAR x Int", "latin", "younger"]]);
   // The same pack and blank text are not converted (convert refuses an empty program).
   assert.deepEqual(switchPack(convert, "print(1)", "latin", "latin"), { pack: "latin", text: "print(1)", note: "" });
-  assert.deepEqual(switchPack(convert, " \n", "latin", "younger-draft"), { pack: "younger-draft", text: " \n", note: "younger-draft に切り替えました" });
+  assert.deepEqual(switchPack(convert, " \n", "latin", "younger"), { pack: "younger", text: " \n", note: "younger に切り替えました" });
   assert.equal(calls.length, 1);
 }
 // A refusal keeps the text and the old pack and says why.
 {
   const { convert } = fakeConvert(() => ({ error: '1:1: the identifier "if" transliterates like a reserved word' }));
-  const got = switchPack(convert, "if := 1", "latin", "younger-draft");
+  const got = switchPack(convert, "if := 1", "latin", "younger");
   assert.equal(got.pack, "latin");
   assert.equal(got.text, "if := 1");
-  assert.match(got.error, /^younger-draft に変換できません — 1:1: the identifier "if"/);
+  assert.match(got.error, /^younger に変換できません — 1:1: the identifier "if"/);
   assert.match(got.error, /latin のままです/);
   assert.equal(got.note, undefined);
 }
 // A broken answer (no text) is a refusal too, not an empty editor.
 {
   const { convert } = fakeConvert(() => ({}));
-  const got = switchPack(convert, "print(1)", "latin", "younger-draft");
+  const got = switchPack(convert, "print(1)", "latin", "younger");
   assert.equal(got.pack, "latin");
   assert.equal(got.text, "print(1)");
   assert.ok(got.error);
@@ -56,12 +57,12 @@ assert.equal(packLabel({ id: "younger-draft", draft: true }), "younger-draft（�
   const { convert, calls } = fakeConvert((text, from, to) => (text === "bad" ? { error: "no" } : { text: `${from}>${to}` }));
   assert.deepEqual(exampleIn(convert, "print(1)", "latin"), { text: "print(1)" });
   assert.deepEqual(exampleIn(undefined, "print(1)", "latin"), { text: "print(1)" });
-  assert.deepEqual(exampleIn(convert, "print(1)", "younger-draft"), { text: "latin>younger-draft" });
-  assert.deepEqual(exampleIn(convert, "bad", "younger-draft"), { error: "例を younger-draft に変換できません — no" });
+  assert.deepEqual(exampleIn(convert, "print(1)", "younger"), { text: "latin>younger" });
+  assert.deepEqual(exampleIn(convert, "bad", "younger"), { error: "例を younger に変換できません — no" });
   assert.equal(calls.length, 2);
   // A broken answer (no text) is an error, not "undefined" in the editor.
-  assert.deepEqual(exampleIn(() => ({}), "print(1)", "younger-draft"), { error: "例を younger-draft に変換できません — 結果がありません" });
-  assert.ok(exampleIn(() => ({ text: 1 }), "print(1)", "younger-draft").error);
+  assert.deepEqual(exampleIn(() => ({}), "print(1)", "younger"), { error: "例を younger に変換できません — 結果がありません" });
+  assert.ok(exampleIn(() => ({ text: 1 }), "print(1)", "younger").error);
 }
 
 // Spellings follow the rule of tools/packgen: adopted rows, and candidates of a draft.

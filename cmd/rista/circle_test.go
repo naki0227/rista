@@ -22,7 +22,7 @@ func TestCircleFile(t *testing.T) {
 		linear := strings.TrimSuffix(name, ".ristc") + ".rist"
 		pack := "latin"
 		if strings.Contains(name, "younger") {
-			pack = "younger-draft"
+			pack = "younger"
 		}
 		input := ""
 		if strings.Contains(name, "strings") {
@@ -62,8 +62,8 @@ func TestCircleFileRefuses(t *testing.T) {
 		code int
 		err  string
 	}{
-		{[]string{"run", "-pack", "younger-draft", fizz}, 2, "rista: " + fizz + " is written in pack latin, but -pack is younger-draft; leave -pack out or give -pack latin\n"},
-		{[]string{"fmt", "-to", "younger-draft", fizz}, 2, "rista: -to is not for magic-circle files; fmt -linear prints the program, which fmt -to can convert\n"},
+		{[]string{"run", "-pack", "younger", fizz}, 2, "rista: " + fizz + " is written in pack latin, but -pack is younger; leave -pack out or give -pack latin\n"},
+		{[]string{"fmt", "-to", "younger", fizz}, 2, "rista: -to is not for magic-circle files; fmt -linear prints the program, which fmt -to can convert\n"},
 		{[]string{"fmt", "-linear", goldens + "fizzbuzz.rist"}, 2, "rista: -linear is only for fmt of a magic-circle file (.ristc)\n"},
 		{[]string{"run", "-linear", fizz}, 2, "rista: -linear is only for fmt of a magic-circle file (.ristc)\n"},
 		{[]string{"run", "missing.ristc"}, 1, "missing.ristc: open missing.ristc: "}, // the rest is the OS's words

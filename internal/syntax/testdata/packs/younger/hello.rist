@@ -1,5 +1,5 @@
 print(᚛Hello, world᚜)᛬
-ᚢᛁᚱᚴ greet(name String) String {
+ᚢᛁᚱᚴ greet(name ᛋᛏᚱᛁᚾᚴᛦ) ᛋᛏᚱᛁᚾᚴᛦ {
     ᛋᚴᛁᛚᛅ ᚛ᚺᚨᛚ ᚜ + name + ᚛!᚜᛬
 }
 print(greet(᚛ᚱᛁᛊᛏᚨ᚜))᛬

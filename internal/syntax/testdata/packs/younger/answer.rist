@@ -1,4 +1,4 @@
-ᛒᚱᛅᚢᛏᛅ total Int᛬
+ᛒᚱᛅᚢᛏᛅ total ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
 total = total + 40᛬
 answer := total + 2᛬
 print(answer)᛬

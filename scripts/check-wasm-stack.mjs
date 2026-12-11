@@ -52,7 +52,7 @@ export function stackCases(sep) {
   for (const [name, source] of Object.entries(deep)) {
     cases.push([`run ${name}`, (rista) => strip(rista.run(source))]);
     cases.push([`tree ${name}`, (rista) => rista.tree(source)]);
-    cases.push([`convert ${name}`, (rista) => rista.convert(source, "latin", "younger-draft")]);
+    cases.push([`convert ${name}`, (rista) => rista.convert(source, "latin", "younger")]);
   }
   // The circles nest 50 deep at most (internal/spatial maxNesting); the expression inside takes
   // the rest of the 200 levels. Lowering, checking, compiling and formatting the circle recurse.

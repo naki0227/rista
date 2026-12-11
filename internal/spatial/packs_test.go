@@ -28,10 +28,10 @@ func relabel(d Diagram, words map[string]string) Diagram {
 }
 
 // draftWords spells the texts of nested() and the function diagram below
-// in the younger-draft pack.
+// in the younger pack.
 var draftWords = map[string]string{
-	"VAR i Int": "ᛒᚱᛅᚢᛏᛅ i Int", "FOR i < 3": "ᛘᛁᚦᛅᚾ i < 3", "IF i == 2": "ᛁᚠ i == 2", "ELSE": "ᛅᚾᛅᚱᛋ",
-	"FUNC twice(x Int) Int": "ᚢᛁᚱᚴ twice(x Int) Int", "RETURN x * 2": "ᛋᚴᛁᛚᛅ x * 2",
+	"VAR i Int": "ᛒᚱᛅᚢᛏᛅ i ᚼᛅᛁᛚᛏᛅᛚᛅ", "FOR i < 3": "ᛘᛁᚦᛅᚾ i < 3", "IF i == 2": "ᛁᚠ i == 2", "ELSE": "ᛅᚾᛅᚱᛋ",
+	"FUNC twice(x Int) Int": "ᚢᛁᚱᚴ twice(x ᚼᛅᛁᛚᛏᛅᛚᛅ) ᚼᛅᛁᛚᛏᛅᛚᛅ", "RETURN x * 2": "ᛋᚴᛁᛚᛅ x * 2",
 	"IF x > 1": "ᛁᚠ x > 1", "ELSE IF x == 1": "ᛅᚾᛅᚱᛋ ᛁᚠ x == 1", "b := TRUE": "b := ᛋᛅᛏ", "BREAK": "ᛋᛚᛁᛏᛅ", "FOR": "ᛘᛁᚦᛅᚾ",
 }
 
@@ -46,7 +46,7 @@ func funcDiagram() Diagram {
 // TestDraftCircleLowersLikeLatin: a magic circle labelled in the draft pack
 // lowers to the same program as the latin circle.
 func TestDraftCircleLowersLikeLatin(t *testing.T) {
-	d, _ := lexicon.Get("younger-draft")
+	d, _ := lexicon.Get("younger")
 	for name, diagram := range map[string]Diagram{"nested": nested(), "func": funcDiagram()} {
 		want, err := LowerDiagram(diagram)
 		if err != nil {
@@ -74,7 +74,7 @@ func TestDraftCircleLowersLikeLatin(t *testing.T) {
 // TestFromProgramIn writes the circle texts in the pack, and each text reads
 // back in that pack.
 func TestFromProgramIn(t *testing.T) {
-	d, _ := lexicon.Get("younger-draft")
+	d, _ := lexicon.Get("younger")
 	prog, err := syntax.Parse("FUNC twice(x Int) Int { RETURN x * 2 }᛬x := 1᛬" +
 		"FOR { IF x > 1 { BREAK } ELSE IF x == 1 { b := TRUE } ELSE {} }")
 	if err != nil {
@@ -112,7 +112,7 @@ func TestFromProgramIn(t *testing.T) {
 // TestFromProgramInConditions: the conditions on the circles of IF, ELSE IF
 // and FOR are written in the pack too.
 func TestFromProgramInConditions(t *testing.T) {
-	d, _ := lexicon.Get("younger-draft")
+	d, _ := lexicon.Get("younger")
 	prog, err := syntax.Parse("FOR FALSE { IF TRUE { BREAK } ELSE IF FALSE { BREAK } }")
 	if err != nil {
 		t.Fatal(err)
@@ -130,7 +130,7 @@ func TestFromProgramInConditions(t *testing.T) {
 	}
 	walk(FromProgramIn(prog, d))
 	got := strings.Join(labels, " ")
-	for _, want := range []string{"ᛘᛁᚦᛅᚾ ᚱᛅᚾᚴᛏ", "ᛁᚠ ᛋᛅᛏ", "ᛅᚾᛅᚱᛋ ᛁᚠ ᚱᛅᚾᚴᛏ"} {
+	for _, want := range []string{"ᛘᛁᚦᛅᚾ ᚢᛋᛅᛏ", "ᛁᚠ ᛋᛅᛏ", "ᛅᚾᛅᚱᛋ ᛁᚠ ᚢᛋᛅᛏ"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %q in the labels %q", want, got)
 		}

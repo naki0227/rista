@@ -7,12 +7,12 @@ import assert from "node:assert/strict";
 // compares between the TinyGo and the Go builds.
 export function checkPacks(rista, { sampleCircle, layout, sep, examples, inputs, page }) {
   const results = [];
-  const unknown = 'unknown pack "elder"; the packs are latin, younger-draft';
+  const unknown = 'unknown pack "elder"; the packs are latin, younger';
 
   const list = rista.packs();
   assert.deepEqual(list, [
     { id: "latin", script: "latin", draft: false },
-    { id: "younger-draft", script: "younger", draft: true },
+    { id: "younger", script: "younger", draft: false },
   ]);
   results.push({ packs: list });
 
@@ -35,8 +35,8 @@ export function checkPacks(rista, { sampleCircle, layout, sep, examples, inputs,
       results.push({ pack: id, text: converted.text, ...got });
     }
   }
-  const draft = rista.convert(programs[0], "latin", "younger-draft").text;
-  assert.ok(draft.startsWith(`ᛒᚱᛅᚢᛏᛅ i Int${sep}\nᛘᛁᚦᛅᚾ i < 5 {`), draft);
+  const draft = rista.convert(programs[0], "latin", "younger").text;
+  assert.ok(draft.startsWith(`ᛒᚱᛅᚢᛏᛅ i ᚼᛅᛁᛚᛏᛅᛚᛅ${sep}\nᛘᛁᚦᛅᚾ i < 5 {`), draft);
 
   // In the default pack the runic reserved words are errors, and the other way round.
   const misread = [
@@ -44,7 +44,7 @@ export function checkPacks(rista, { sampleCircle, layout, sep, examples, inputs,
     [draft, {}],
     [draft, null],
     [draft, { pack: "latin" }],
-    [programs[0], { pack: "younger-draft" }],
+    [programs[0], { pack: "younger" }],
   ];
   for (const [source, options] of misread) {
     const got = options === undefined ? rista.run(source) : rista.run(source, "", options);
@@ -54,11 +54,11 @@ export function checkPacks(rista, { sampleCircle, layout, sep, examples, inputs,
 
   // Conversion is refused when an identifier would read differently in the other pack.
   const refusals = [
-    [`if := 1${sep} print(if)`, "latin", "younger-draft",
-      '1:1: cannot convert to pack younger-draft: the identifier "if" transliterates like the reserved word "ᛁᚠ"; rename it first'],
-    [`ᛒᛁᚾᛏ := 1`, "younger-draft", "latin",
+    [`if := 1${sep} print(if)`, "latin", "younger",
+      '1:1: cannot convert to pack younger: the identifier "if" transliterates like the reserved word "ᛁᚠ"; rename it first'],
+    [`ᛒᛁᚾᛏ := 1`, "younger", "latin",
       '1:1: cannot convert to pack latin: the identifier "ᛒᛁᚾᛏ" has characters that the pack does not allow in an identifier'],
-    ["print(1 +)", "latin", "younger-draft", '1:10: unexpected ")", expected an expression'],
+    ["print(1 +)", "latin", "younger", '1:10: unexpected ")", expected an expression'],
     ["print(1)", "elder", "latin", unknown],
     ["print(1)", "latin", "elder", unknown],
   ];
@@ -70,7 +70,7 @@ export function checkPacks(rista, { sampleCircle, layout, sep, examples, inputs,
   const badOptions = [
     [{ pack: "elder" }, unknown],
     [{ pack: 1 }, "options: pack must be a string"],
-    ["younger-draft", 'options: expected an object such as {pack: "latin"}'],
+    ["younger", 'options: expected an object such as {pack: "latin"}'],
   ];
   for (const [options, error] of badOptions) {
     const { runMs, ...run } = rista.run("print(1)", "", options);
@@ -91,7 +91,7 @@ export function checkPacks(rista, { sampleCircle, layout, sep, examples, inputs,
   }
   // Options in the input's place are refused rather than ignored.
   const misplaced = { error: "input must be a string; options go third" };
-  assert.deepEqual(globalThis.ristaEvaluate("print(2)", { pack: "younger-draft" }), misplaced);
+  assert.deepEqual(globalThis.ristaEvaluate("print(2)", { pack: "younger" }), misplaced);
   assert.deepEqual(globalThis.ristaEvaluateCircle(sampleCircle, {}), misplaced);
   assert.deepEqual(globalThis.ristaEvaluate("print(1)", "", {}, {}), {
     error: "expected a source string, an optional input string and optional options",
@@ -103,12 +103,12 @@ export function checkPacks(rista, { sampleCircle, layout, sep, examples, inputs,
   // text is in the pack.
   const runic = {
     ...sampleCircle,
-    segments: sampleCircle.segments.map((s) => ({ ...s, text: s.text.replace("VAR", "ᛒᚱᛅᚢᛏᛅ") })),
+    segments: sampleCircle.segments.map((s) => ({ ...s, text: s.text.replace("VAR", "ᛒᚱᛅᚢᛏᛅ").replace("Bool", "ᚱᚬᚴᛁᛚᛏᛁ") })),
   };
   {
-    const { runMs, ...got } = rista.runCircle(runic, "", { pack: "younger-draft" });
+    const { runMs, ...got } = rista.runCircle(runic, "", { pack: "younger" });
     assert.deepEqual(got, {
-      linear: `x := 7 - 3${sep}\nᛒᚱᛅᚢᛏᛅ big Bool = x > 3${sep}\nprint(x)${sep}\nprint(big)${sep}\n`,
+      linear: `x := 7 - 3${sep}\nᛒᚱᛅᚢᛏᛅ big ᚱᚬᚴᛁᛚᛏᛁ = x > 3${sep}\nprint(x)${sep}\nprint(big)${sep}\n`,
       output: "4\ntrue\n",
     });
     results.push(got);
@@ -116,10 +116,10 @@ export function checkPacks(rista, { sampleCircle, layout, sep, examples, inputs,
   }
   // Code -> circle tree -> layout -> lowering in the draft gives back the same run.
   for (const latin of programs.slice(0, 2)) {
-    const text = rista.convert(latin, "latin", "younger-draft").text;
-    const { tree, error } = rista.tree(text, { pack: "younger-draft" });
+    const text = rista.convert(latin, "latin", "younger").text;
+    const { tree, error } = rista.tree(text, { pack: "younger" });
     assert.equal(error, undefined, text);
-    const drawn = rista.runCircle(layout(tree), "", { pack: "younger-draft" });
+    const drawn = rista.runCircle(layout(tree), "", { pack: "younger" });
     assert.equal(drawn.output, rista.run(latin).output, text);
     assert.equal(drawn.linear, text, text);
     results.push({ tree, output: drawn.output });
@@ -141,7 +141,7 @@ export function checkPacks(rista, { sampleCircle, layout, sep, examples, inputs,
       results.push({ example: name, pack: id, text: loaded.text });
     }
   }
-  const refused = page.switchPack(rista.convert, `if := 1${sep} print(if)`, "latin", "younger-draft");
+  const refused = page.switchPack(rista.convert, `if := 1${sep} print(if)`, "latin", "younger");
   assert.deepEqual([refused.pack, refused.text], ["latin", `if := 1${sep} print(if)`]);
   assert.match(refused.error, /the identifier "if" transliterates like the reserved word/);
   results.push({ refused: refused.error });

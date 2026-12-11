@@ -16,12 +16,12 @@ func TestRepositoryData(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(packs) != 2 || packs[1].ID != "younger-draft" || packs[1].Status != "draft" {
+	if len(packs) != 2 || packs[1].ID != "younger" || packs[1].Status != "stable" {
 		t.Fatalf("packs = %+v", packs)
 	}
 	for _, r := range packs[1].Rows {
-		if r.Get("adoption") != "candidate" {
-			t.Errorf("younger-draft.tsv:%d: adoption %q; every row of the draft is a candidate", r.Line, r.Get("adoption"))
+		if r.Get("adoption") != "adopted" || r.Get("source") == "-" {
+			t.Errorf("younger.tsv:%d: adoption %q, source %q; every row of the stable pack is adopted with a source", r.Line, r.Get("adoption"), r.Get("source"))
 		}
 	}
 }
@@ -55,7 +55,7 @@ func row(m lexicon.Meaning, form, adoption string) Row {
 func valid() []Pack {
 	latin := Pack{ID: "latin", Script: "latin", Status: "stable", TitleJa: "ラテン", TitleEn: "Latin"}
 	draft := Pack{ID: "young", Script: "younger", Status: "draft", TitleJa: "試案", TitleEn: "Draft"}
-	younger, _ := lexicon.Get("younger-draft")
+	younger, _ := lexicon.Get("younger")
 	for m := lexicon.Meaning(0); m < lexicon.NumMeanings; m++ {
 		latin.Rows = append(latin.Rows, row(m, lexicon.Latin().Form(m), "adopted"))
 		draft.Rows = append(draft.Rows, row(m, younger.Form(m), "candidate"))

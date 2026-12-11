@@ -23,7 +23,7 @@
 |---|---|---|
 | 言語の構文と意味 | 線形の `.rist`（`᛬` `᛫` `᚛…᚜`、予約語、型、組み込み関数、実行時エラー） | `specification/phase1.md`・`phase2.md`、ADR 0004〜0015（一部採用・提案が混ざる） |
 | `.rist` のファイル | 今は線形のテキスト（UTF-8）。魔法陣の保存形式は未決定 | [ADR 0017](0017-spatial-editor.md)（提案） |
-| 言語パック | `latin`（安定）と `younger-draft`（試案）。綴りの採用はオーナーの判断待ち | [ADR 0016](0016-language-packs.md)（提案） |
+| 言語パック | `latin`（安定）と `younger`（安定。綴りは ADR 0016 段階 4 で、オーナーの委任により 2026-12-11 に決めた。それまでは試案 `younger-draft`） | [ADR 0016](0016-language-packs.md)（提案） |
 | CLI | `rista run`・`check`・`fmt`・`cpp`（`[-pack ID] FILE`）、`fmt -to ID`、`packs`、`version`。終了コード 0・1（コンパイル・実行時エラー）・2（使い方）。診断は `FILE:行:列: 文` | `cmd/rista` |
 | WASM の JS の API | `ristaEvaluate(src, input?, {pack}?)` → `{output?, error?}`、`ristaEvaluateCircle(diagram, input?, {pack}?)` → `{linear?, output?, error?}`、`ristaCircleTree(src, {pack}?)` → `{tree}` か `{error}`、`ristaConvert(src, from, to)` → `{text}` か `{error}`、`ristaPacks()` → `[{id, script, draft}]` | `cmd/rista-wasm` |
 | パックのデータ | `packs/packs.tsv`・`packs/<id>.tsv`（列は見出し行）、ページ用の `dist/packs/<id>.json` | `tools/packgen`、ADR 0016 |

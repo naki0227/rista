@@ -1,6 +1,6 @@
-ᚢᛁᚱᚴ prefixSums(xs []Int) []Int {
+ᚢᛁᚱᚴ prefixSums(xs []ᚼᛅᛁᛚᛏᛅᛚᛅ) []ᚼᛅᛁᛚᛏᛅᛚᛅ {
     sums := fill(len(xs) + 1᛫ 0)᛬
-    ᛒᚱᛅᚢᛏᛅ i Int᛬
+    ᛒᚱᛅᚢᛏᛅ i ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
     ᛘᛁᚦᛅᚾ i < len(xs) {
         sums[i + 1] = sums[i] + xs[i]᛬
         i = i + 1᛬
@@ -16,15 +16,15 @@ sort(sorted)᛬
 print(sorted)᛬
 print(scores)᛬
 print(max(sorted[0]᛫ 65))᛬
-ᛒᚱᛅᚢᛏᛅ best []Int᛬
+ᛒᚱᛅᚢᛏᛅ best []ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
 push(best᛫ pop(sorted))᛬
 push(best᛫ pop(sorted))᛬
 print(best)᛬
 print(len(sorted))᛬
 grid := fill(3᛫ fill(4᛫ 0))᛬
-ᛒᚱᛅᚢᛏᛅ r Int᛬
+ᛒᚱᛅᚢᛏᛅ r ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
 ᛘᛁᚦᛅᚾ r < 3 {
-    ᛒᚱᛅᚢᛏᛅ c Int᛬
+    ᛒᚱᛅᚢᛏᛅ c ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
     ᛘᛁᚦᛅᚾ c < 4 {
         grid[r][c] = r * 4 + c᛬
         c = c + 1᛬

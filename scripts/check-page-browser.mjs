@@ -23,7 +23,7 @@ const urlCases = (await readFile(new URL("../internal/lexicon/packdata/testdata/
 
 const { origin, close: closeServer } = await serveDist(dist);
 
-const draftID = "younger-draft";
+const draftID = "younger";
 const hostile = '<img id="hostile" src="x" onerror="window.pwned = 1">';
 const linked = "https://example.com/zoega/a.html";
 let draft; // the dictionary of the draft as the page got it
@@ -132,7 +132,9 @@ try {
   await page.waitForFunction(() => /変換しました/.test(document.querySelector("#pack-status").textContent));
   assert.equal(await page.inputValue("#pack"), draftID);
   assert.equal(await page.textContent("#pack-note"), warning);
-  assert.equal(await page.isVisible("#pack-draft"), true, "the 試案 badge in the draft");
+  // younger is adopted (ADR 0016, 段階 4), so no pack of the build is a draft; scripts/check-page.mjs
+  // tests the label of a draft.
+  assert.equal(await page.isVisible("#pack-draft"), false, "no 試案 badge in the adopted younger");
   const draftText = await page.inputValue("#source");
   assert.notEqual(draftText, latinText);
   assert.ok(draftText.includes(packs.spelling(draft, "FUNC")), draftText);
@@ -166,7 +168,10 @@ try {
   assert.ok(last[0].filter((text) => text.includes(hostile)).length >= 4, JSON.stringify(last[0]));
   assert.ok(last[1].includes("javascript:alert(1)"));
   const links = await page.$$eval("#dictionary-table a", (as) => as.map((a) => [a.getAttribute("href"), a.rel, a.target]));
-  assert.deepEqual(links, [[linked, "noopener noreferrer", "_blank"]]);
+  // The adopted rows of younger link their https sources too (ADR 0016, 段階 4); the injected link comes last.
+  const sources = draft.rows.slice(0, -3).filter((r) => r.source_url !== "").map((r) => [r.source_url, "noopener noreferrer", "_blank"]);
+  assert.ok(sources.length > 0 && sources.every(([href]) => href.startsWith("https://")), JSON.stringify(sources));
+  assert.deepEqual(links, [...sources, [linked, "noopener noreferrer", "_blank"]]);
   for (const cell of await page.$$("#dictionary-table tbody tr:nth-last-child(-n+3) td")) await cell.hover();
   assert.equal(await page.evaluate(() => window.pwned), undefined);
   assert.deepEqual(failures, []);

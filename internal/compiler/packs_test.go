@@ -89,14 +89,14 @@ func errText(err error) string {
 
 // TestCompileInErrors: a program is read in the pack it is compiled in.
 func TestCompileInErrors(t *testing.T) {
-	d, _ := lexicon.Get("younger-draft")
+	d, _ := lexicon.Get("younger")
 	if _, err := CompileIn("VAR x Int = 1᛬print(x)", d); err == nil {
 		t.Error("the draft pack read the latin VAR")
 	}
 	if _, err := CompileIn("ᛒᚱᛅᚢᛏᛅ x Int = 1᛬print(x)", lexicon.Latin()); err == nil {
 		t.Error("the latin pack read the draft VAR")
 	}
-	c, err := CompileIn("ᛒᚱᛅᚢᛏᛅ ᛏᛅᛚᛅ Int = 41᛬ᛁᚠ ᛋᛅᛏ { ᛏᛅᛚᛅ = ᛏᛅᛚᛅ + 1 }᛬print(ᛏᛅᛚᛅ)", d)
+	c, err := CompileIn("ᛒᚱᛅᚢᛏᛅ ᛏᛅᛚᛅ ᚼᛅᛁᛚᛏᛅᛚᛅ = 41᛬ᛁᚠ ᛋᛅᛏ { ᛏᛅᛚᛅ = ᛏᛅᛚᛅ + 1 }᛬print(ᛏᛅᛚᛅ)", d)
 	if err != nil {
 		t.Fatal(err)
 	}

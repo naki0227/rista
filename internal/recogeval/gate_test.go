@@ -178,9 +178,10 @@ func TestGateRejectsBadReadings(t *testing.T) {
 }
 
 func TestGateAlternatives(t *testing.T) {
-	young, _ := lexicon.Get("younger-draft")
-	// TRUE ᛋᛅᛏ read where ᚢᛋᛅᛏ (a variable here) was perhaps written.
-	d := ring([]string{"ᚢᛋᛅᛏ := ᚱᛅᚾᚴᛏ", "print(ᛋᛅᛏ)"}, 90, 180)
+	young, _ := lexicon.Get("younger")
+	// TRUE ᛋᛅᛏ read where FALSE ᚢᛋᛅᛏ was perhaps written: the two
+	// differ by one rune (ADR 0016, 段階 4), and both readings run.
+	d := ring([]string{"x := ᚢᛋᛅᛏ", "print(ᛋᛅᛏ)"}, 90, 180)
 	expect(t, Reading{Diagram: d}, young, Accept)
 	expect(t, Reading{Diagram: d, Alternatives: map[string][]string{"s2": {"print(ᚢᛋᛅᛏ)"}}}, young, Confirm, "s2")
 	// An alternative that is invalid, the same text, or the same program

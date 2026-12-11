@@ -2,4 +2,4 @@
 # script: latin | elder | younger. status: stable (adopted spellings only) | draft (candidate spellings, labelled 試案).
 id	script	status	title_ja	title_en
 latin	latin	stable	ラテン文字（英語の予約語）	Latin (English reserved words)
-younger-draft	younger	draft	新フサルク（試案）	Younger Futhark (draft)
+younger	younger	stable	新フサルク	Younger Futhark

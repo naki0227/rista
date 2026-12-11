@@ -1,11 +1,11 @@
-ᚢᛁᚱᚴ isPalindrome(s String) Bool {
+ᚢᛁᚱᚴ isPalindrome(s ᛋᛏᚱᛁᚾᚴᛦ) ᚱᚬᚴᛁᛚᛏᛁ {
     cs := chars(s)᛬
     reverse(cs)᛬
     ᛋᚴᛁᛚᛅ join(cs᛫ ᚛᚜) == s᛬
 }
-ᚢᛁᚱᚴ shift(s String᛫ k Int) String {
-    ᛒᚱᛅᚢᛏᛅ out []String᛬
-    ᛒᚱᛅᚢᛏᛅ i Int᛬
+ᚢᛁᚱᚴ shift(s ᛋᛏᚱᛁᚾᚴᛦ᛫ k ᚼᛅᛁᛚᛏᛅᛚᛅ) ᛋᛏᚱᛁᚾᚴᛦ {
+    ᛒᚱᛅᚢᛏᛅ out []ᛋᛏᚱᛁᚾᚴᛦ᛬
+    ᛒᚱᛅᚢᛏᛅ i ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
     ᛘᛁᚦᛅᚾ i < len(s) {
         c := s[i]᛬
         ᛁᚠ c >= ᚛a᚜ && c <= ᚛z᚜ {

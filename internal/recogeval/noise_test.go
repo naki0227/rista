@@ -17,7 +17,7 @@ func TestConfusionTable(t *testing.T) {
 	if len(table) == 0 {
 		t.Fatal("empty table")
 	}
-	packs, err := os.ReadFile("../../packs/younger-draft.tsv")
+	packs, err := os.ReadFile("../../packs/younger.tsv")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +30,7 @@ func TestConfusionTable(t *testing.T) {
 		}
 	}
 	if !strings.Contains(string(packs), "ᛋᛅᛏ") {
-		t.Error("the table names TRUE ᛋᛅᛏ of younger-draft, which is gone")
+		t.Error("the table names TRUE ᛋᛅᛏ of younger, which is gone")
 	}
 	for _, bad := range []string{
 		"from\tto\tsource\tnote\na\tb\tguess\tn",

@@ -19,7 +19,7 @@ export async function checkRecycle(wasm, bytes, url, sep) {
     return {
       run: strip(r.run(normal, "41")),
       tree,
-      convert: r.convert(circle, "latin", "younger-draft"),
+      convert: r.convert(circle, "latin", "younger"),
       packs: r.packs(),
       error: strip(r.run(`print(1)${sep} print(1 / (1 - 1))`)),
     };
