@@ -142,6 +142,8 @@ std::int64_t rista_sub(std::int64_t x, std::int64_t y, const char* pos) {
 }  // namespace
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     const std::int64_t t1 = rista_sub(0LL, 2LL, "1:8");
     [[maybe_unused]] std::int64_t v_n = t1;
     const rista_array<std::u32string> t2 = rista_fill<std::u32string>(v_n, std::u32string(U"x"), "2:11");

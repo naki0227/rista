@@ -128,6 +128,8 @@ template <class T>
 }  // namespace
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     [[maybe_unused]] rista_array<std::int64_t> v_a = rista_new<std::int64_t>();
     rista_write<std::int64_t>(v_a);
     std::cout << "|" << '\n';

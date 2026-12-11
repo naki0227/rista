@@ -1,0 +1,21 @@
+FUNC grow(a []String᛫ n Int) Int { push(a᛫ ᚛grown᚜)᛬ RETURN n }᛬
+FUNC put(a []String᛫ i Int) Int { a[i] = ᚛zz᚜᛬ RETURN 0 }᛬
+FUNC head(s String) String { RETURN s[0] }᛬
+FUNC twice(s String) String { s = s + s᛬ RETURN s }᛬
+g := [᚛ab᚜᛫ ᚛cd᚜]᛬
+m := [[1᛫ 2]᛫ [3᛫ 4]]᛬
+y := 1᛬
+x := 0᛬
+print(g[y][x + 1])᛬
+print(len(g[y]) + len(m[0]))᛬
+print(m[y][x])᛬
+print(g[0] == g[1])᛬
+print(head(g[1]))᛬
+print(twice(g[0]))᛬
+print(g[1])᛬
+print(g[0][grow(g᛫ 1)])᛬
+print(g[1][put(g᛫ 1)])᛬
+print(head(g[1]) + g[1])᛬
+print(g[y][min(x + 1᛫ len(g[y]) - 1)])᛬
+print(g[0][abs(x - 1)])᛬
+print(g[2][min(grow(g᛫ 0)᛫ 1)])᛬

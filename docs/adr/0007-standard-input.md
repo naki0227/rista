@@ -39,6 +39,7 @@ AtCoder の問題は標準入力から数と文字列を読む。生成した C+
 - C++ は最初の読み取りで `std::cin` を `std::istreambuf_iterator` で最後まで読み、Go の `utf8.ValidString` と同じ規則（冗長な符号化・サロゲート・U+10FFFF 超を拒否）で検査する。速さは `cin >>` を1つずつ呼ぶより速い。
 - 差分テスト `TestCPPInputDifferential` で、UTF-8 の境界のバイト・符号・Int の境界の数・空白と改行を混ぜたランダムな入力を両方に与え、出力・診断・終了コードが一致することを確かめる（CI の C++ ジョブ）。
 - 生成 C++ の入出力の速さ（`std::ios::sync_with_stdio(false)` など）は、配列を入れて大きな入力を扱うときに測って決める。
+  - 2026-12-08 に測って入れた（[atcoder-gaps.md](../atcoder-gaps.md) の G-8、[作業報告](../work-logs/2026-12-08-cpp-speed.md)）。生成 C++ の `main` の最初で `std::ios::sync_with_stdio(false)` と `std::cin.tie(nullptr)` を呼ぶ。生成 C++ は C の stdio を使わず、入力は最初の読み取りで最後まで読むので、どちらも意味を変えない。実行時エラーは `std::cerr` に書く前に `std::cout` を flush する。語は入力の `std::string_view` として読み、語ごとの `std::string` を作らない。10^6 個の `readInt` が 0.30 秒から 0.075 秒になった（g++ 13.3 `-O2`）。対話型の問題（G-17、未決定）は、この変更では扱わない。
 
 ## 実行環境での入力
 

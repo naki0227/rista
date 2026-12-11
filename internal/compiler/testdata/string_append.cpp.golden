@@ -21,30 +21,39 @@ namespace {
     std::exit(1);
 }
 
-std::string rista_utf8(const std::u32string& s) {
-    std::string out;
-    out.reserve(s.size());
-    for (const char32_t c : s) {
+struct rista_utf8 {
+    const std::u32string& s;
+};
+
+std::ostream& operator<<(std::ostream& out, const rista_utf8& v) {
+    char buf[256];
+    std::size_t n = 0;
+    for (const char32_t c : v.s) {
+        if (n > sizeof buf - 4) {
+            out.write(buf, static_cast<std::streamsize>(n));
+            n = 0;
+        }
         if (c < 0x80) {
-            out += static_cast<char>(c);
+            buf[n++] = static_cast<char>(c);
         } else if (c < 0x800) {
-            out += static_cast<char>(0xC0 | (c >> 6));
-            out += static_cast<char>(0x80 | (c & 0x3F));
+            buf[n++] = static_cast<char>(0xC0 | (c >> 6));
+            buf[n++] = static_cast<char>(0x80 | (c & 0x3F));
         } else if (c < 0x10000) {
-            out += static_cast<char>(0xE0 | (c >> 12));
-            out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
-            out += static_cast<char>(0x80 | (c & 0x3F));
+            buf[n++] = static_cast<char>(0xE0 | (c >> 12));
+            buf[n++] = static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+            buf[n++] = static_cast<char>(0x80 | (c & 0x3F));
         } else {
-            out += static_cast<char>(0xF0 | (c >> 18));
-            out += static_cast<char>(0x80 | ((c >> 12) & 0x3F));
-            out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
-            out += static_cast<char>(0x80 | (c & 0x3F));
+            buf[n++] = static_cast<char>(0xF0 | (c >> 18));
+            buf[n++] = static_cast<char>(0x80 | ((c >> 12) & 0x3F));
+            buf[n++] = static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+            buf[n++] = static_cast<char>(0x80 | (c & 0x3F));
         }
     }
+    out.write(buf, static_cast<std::streamsize>(n));
     return out;
 }
 
-[[maybe_unused]] void rista_put(const std::u32string& v) { std::cout << rista_utf8(v); }
+[[maybe_unused]] void rista_put(const std::u32string& v) { std::cout << rista_utf8{v}; }
 
 template <class T>
 using rista_array = std::shared_ptr<std::vector<T>>;
@@ -225,6 +234,8 @@ std::u32string f_bang([[maybe_unused]] std::u32string v_p) {
 }
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     [[maybe_unused]] std::u32string v_s = std::u32string();
     [[maybe_unused]] rista_array<std::u32string> v_kept = rista_new<std::u32string>();
     [[maybe_unused]] std::int64_t v_i = 0;
@@ -263,14 +274,14 @@ int main() {
     [[maybe_unused]] std::u32string v_u = t13;
     v_s += U"\U000000E9\U0001F600";
     v_t += U"\077";
-    std::cout << rista_utf8(v_s) << '\n';
-    std::cout << rista_utf8(v_t) << '\n';
-    std::cout << rista_utf8(v_u) << '\n';
+    std::cout << rista_utf8{v_s} << '\n';
+    std::cout << rista_utf8{v_t} << '\n';
+    std::cout << rista_utf8{v_u} << '\n';
     rista_print<std::u32string>(v_kept);
     const std::int64_t t14 = static_cast<std::int64_t>(v_s.size());
     std::cout << t14 << '\n';
     const std::u32string t15 = rista_slice(v_s, 22LL, 26LL, "28:7");
-    std::cout << rista_utf8(t15) << '\n';
+    std::cout << rista_utf8{t15} << '\n';
     v_s = (v_s + v_s);
     v_s = (std::u32string(U">") + v_s);
     const std::int64_t t16 = static_cast<std::int64_t>(v_s.size());

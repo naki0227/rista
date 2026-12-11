@@ -57,6 +57,11 @@ func Generate(prog *ast.Program, info *check.Info) string {
 	if g.arrays || reads || floats || usesString(funcs) || usesString(body.String()) {
 		b.WriteString("#include <string>\n")
 	}
+	// Words of the input and the text that toInt and toFloat read are
+	// std::string_view.
+	if reads || g.helpers["rista_scan_int"] || g.helpers["rista_scan_float"] || g.helpers["rista_utf32"] {
+		b.WriteString("#include <string_view>\n")
+	}
 	if g.arrays {
 		b.WriteString("#include <vector>\n")
 	}
@@ -131,7 +136,7 @@ func Generate(prog *ast.Program, info *check.Info) string {
 		b.WriteString("}  // namespace\n\n")
 	}
 	b.WriteString(funcs)
-	b.WriteString("int main() {\n")
+	b.WriteString(mainStart)
 	b.WriteString(body.String())
 	b.WriteString("    return 0;\n}\n")
 	return b.String()
@@ -146,23 +151,6 @@ type gen struct {
 	heaps     bool // the program pushes, pops or reads the top of a heap (ADR 0015)
 	sets      bool // the program has a set (ADR 0015, set.go)
 	maps      bool // the program has a map (ADR 0015, map.go)
-}
-
-// block collects statements at one indentation level.
-type block struct {
-	indent int
-	lines  []string
-}
-
-func (b *block) add(format string, args ...any) {
-	b.lines = append(b.lines, strings.Repeat("    ", b.indent)+fmt.Sprintf(format, args...))
-}
-
-func (b *block) String() string {
-	if len(b.lines) == 0 {
-		return ""
-	}
-	return strings.Join(b.lines, "\n") + "\n"
 }
 
 // Name mangles a Rista identifier into a C++ identifier that cannot collide
@@ -221,7 +209,7 @@ func (g *gen) stmt(b *block, s ast.Stmt) {
 	case *ast.SetIndex:
 		g.setIndex(b, s)
 	case *ast.Print:
-		v := g.expr(b, s.Value)
+		v := g.operand(b, s.Value) // an element is printed in place (ref.go)
 		if t := g.info.Types[s.Value]; t.IsArray() {
 			if t.Elem() == ast.String {
 				g.need("rista_put_string")

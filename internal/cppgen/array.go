@@ -154,7 +154,7 @@ func (g *gen) arrayCall(e *ast.Call, args []string) string {
 // index emits a checked read of x[i] as its own statement: an element of
 // an array, or a character of a String as a String of length 1.
 func (g *gen) index(b *block, e *ast.Index) string {
-	x := g.expr(b, e.X)
+	x := g.operand(b, e.X, e.Index) // ref.go: an element of an array is not copied
 	i := g.expr(b, e.Index)
 	if g.info.Types[e.X].IsMap() {
 		return g.mapIndex(b, e, x, i)

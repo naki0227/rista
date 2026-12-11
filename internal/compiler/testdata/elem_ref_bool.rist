@@ -1,0 +1,13 @@
+g := fill(2᛫ fill(3᛫ FALSE))᛬
+g[1][2] = TRUE᛬
+y := 1᛬
+x := 2᛬
+print(g[y][x])᛬
+IF g[y][x] { print(1) }᛬
+b := g[y][x]᛬
+g[y][x] = FALSE᛬
+print(b)᛬
+print(g[y][x])᛬
+push(g[0]᛫ TRUE)᛬
+print(g[0][3])᛬
+print(g[0][3] == g[1][2])᛬

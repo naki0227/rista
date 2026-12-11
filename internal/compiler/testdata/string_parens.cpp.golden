@@ -12,32 +12,43 @@
 
 namespace {
 
-std::string rista_utf8(const std::u32string& s) {
-    std::string out;
-    out.reserve(s.size());
-    for (const char32_t c : s) {
+struct rista_utf8 {
+    const std::u32string& s;
+};
+
+std::ostream& operator<<(std::ostream& out, const rista_utf8& v) {
+    char buf[256];
+    std::size_t n = 0;
+    for (const char32_t c : v.s) {
+        if (n > sizeof buf - 4) {
+            out.write(buf, static_cast<std::streamsize>(n));
+            n = 0;
+        }
         if (c < 0x80) {
-            out += static_cast<char>(c);
+            buf[n++] = static_cast<char>(c);
         } else if (c < 0x800) {
-            out += static_cast<char>(0xC0 | (c >> 6));
-            out += static_cast<char>(0x80 | (c & 0x3F));
+            buf[n++] = static_cast<char>(0xC0 | (c >> 6));
+            buf[n++] = static_cast<char>(0x80 | (c & 0x3F));
         } else if (c < 0x10000) {
-            out += static_cast<char>(0xE0 | (c >> 12));
-            out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
-            out += static_cast<char>(0x80 | (c & 0x3F));
+            buf[n++] = static_cast<char>(0xE0 | (c >> 12));
+            buf[n++] = static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+            buf[n++] = static_cast<char>(0x80 | (c & 0x3F));
         } else {
-            out += static_cast<char>(0xF0 | (c >> 18));
-            out += static_cast<char>(0x80 | ((c >> 12) & 0x3F));
-            out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
-            out += static_cast<char>(0x80 | (c & 0x3F));
+            buf[n++] = static_cast<char>(0xF0 | (c >> 18));
+            buf[n++] = static_cast<char>(0x80 | ((c >> 12) & 0x3F));
+            buf[n++] = static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+            buf[n++] = static_cast<char>(0x80 | (c & 0x3F));
         }
     }
+    out.write(buf, static_cast<std::streamsize>(n));
     return out;
 }
 
 }  // namespace
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     [[maybe_unused]] std::u32string v_s = std::u32string(U"(x)");
     [[maybe_unused]] bool v_b = false;
     if (v_b == (v_s == std::u32string(U")"))) {
@@ -52,6 +63,6 @@ int main() {
         }
         v_s = std::u32string(U")");
     }
-    std::cout << rista_utf8(v_s) << '\n';
+    std::cout << rista_utf8{v_s} << '\n';
     return 0;
 }

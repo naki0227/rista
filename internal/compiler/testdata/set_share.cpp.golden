@@ -16,26 +16,35 @@
 
 namespace {
 
-std::string rista_utf8(const std::u32string& s) {
-    std::string out;
-    out.reserve(s.size());
-    for (const char32_t c : s) {
+struct rista_utf8 {
+    const std::u32string& s;
+};
+
+std::ostream& operator<<(std::ostream& out, const rista_utf8& v) {
+    char buf[256];
+    std::size_t n = 0;
+    for (const char32_t c : v.s) {
+        if (n > sizeof buf - 4) {
+            out.write(buf, static_cast<std::streamsize>(n));
+            n = 0;
+        }
         if (c < 0x80) {
-            out += static_cast<char>(c);
+            buf[n++] = static_cast<char>(c);
         } else if (c < 0x800) {
-            out += static_cast<char>(0xC0 | (c >> 6));
-            out += static_cast<char>(0x80 | (c & 0x3F));
+            buf[n++] = static_cast<char>(0xC0 | (c >> 6));
+            buf[n++] = static_cast<char>(0x80 | (c & 0x3F));
         } else if (c < 0x10000) {
-            out += static_cast<char>(0xE0 | (c >> 12));
-            out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
-            out += static_cast<char>(0x80 | (c & 0x3F));
+            buf[n++] = static_cast<char>(0xE0 | (c >> 12));
+            buf[n++] = static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+            buf[n++] = static_cast<char>(0x80 | (c & 0x3F));
         } else {
-            out += static_cast<char>(0xF0 | (c >> 18));
-            out += static_cast<char>(0x80 | ((c >> 12) & 0x3F));
-            out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
-            out += static_cast<char>(0x80 | (c & 0x3F));
+            buf[n++] = static_cast<char>(0xF0 | (c >> 18));
+            buf[n++] = static_cast<char>(0x80 | ((c >> 12) & 0x3F));
+            buf[n++] = static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+            buf[n++] = static_cast<char>(0x80 | (c & 0x3F));
         }
     }
+    out.write(buf, static_cast<std::streamsize>(n));
     return out;
 }
 
@@ -267,11 +276,11 @@ std::int64_t rista_mul(std::int64_t x, std::int64_t y, const char* pos) {
 
 }  // namespace
 
-rista_set_ptr<std::int64_t> f_addAll(rista_set_ptr<std::int64_t> v_s, std::int64_t v_base);
-void f_show(rista_set_ptr<std::int64_t> v_s);
+rista_set_ptr<std::int64_t> f_addAll(const rista_set_ptr<std::int64_t>& v_s, std::int64_t v_base);
+void f_show(const rista_set_ptr<std::int64_t>& v_s);
 rista_set_ptr<std::int64_t> f_evens(std::int64_t v_n);
 
-rista_set_ptr<std::int64_t> f_addAll([[maybe_unused]] rista_set_ptr<std::int64_t> v_s, [[maybe_unused]] std::int64_t v_base) {
+rista_set_ptr<std::int64_t> f_addAll([[maybe_unused]] const rista_set_ptr<std::int64_t>& v_s, [[maybe_unused]] std::int64_t v_base) {
     const std::int64_t t1 = rista_add(v_base, 3LL, "2:17");
     rista_set_add<std::int64_t>(v_s, t1);
     const std::int64_t t2 = rista_add(v_base, 1LL, "3:17");
@@ -281,7 +290,7 @@ rista_set_ptr<std::int64_t> f_addAll([[maybe_unused]] rista_set_ptr<std::int64_t
     return v_s;
 }
 
-void f_show([[maybe_unused]] rista_set_ptr<std::int64_t> v_s) {
+void f_show([[maybe_unused]] const rista_set_ptr<std::int64_t>& v_s) {
     const rista_array<std::int64_t> t4 = rista_set_keys<std::int64_t>(v_s);
     rista_print<std::int64_t>(t4);
 }
@@ -302,6 +311,8 @@ rista_set_ptr<std::int64_t> f_evens([[maybe_unused]] std::int64_t v_n) {
 }
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     [[maybe_unused]] rista_set_ptr<std::int64_t> v_a = rista_set_new<std::int64_t>();
     [[maybe_unused]] rista_set_ptr<std::int64_t> v_b = v_a;
     const rista_set_ptr<std::int64_t> t7 = f_addAll(v_b, 10LL);
@@ -351,17 +362,17 @@ int main() {
     const rista_array<rista_set_ptr<std::int64_t>> t27 = rista_fill<rista_set_ptr<std::int64_t>>(2LL, v_a, "45:17");
     const rista_array<rista_array<rista_set_ptr<std::int64_t>>> t28 = rista_fill<rista_array<rista_set_ptr<std::int64_t>>>(2LL, t27, "45:9");
     [[maybe_unused]] rista_array<rista_array<rista_set_ptr<std::int64_t>>> v_grid = t28;
-    const rista_array<rista_set_ptr<std::int64_t>> t29 = rista_get<rista_array<rista_set_ptr<std::int64_t>>>(v_grid, 1LL, "46:9");
-    const rista_set_ptr<std::int64_t> t30 = rista_get<rista_set_ptr<std::int64_t>>(t29, 0LL, "46:12");
+    const std::size_t t29 = rista_index<rista_array<rista_set_ptr<std::int64_t>>>(v_grid, 1LL, "46:9");
+    const rista_set_ptr<std::int64_t> t30 = rista_get<rista_set_ptr<std::int64_t>>((*v_grid)[t29], 0LL, "46:12");
     rista_set_add<std::int64_t>(t30, 1LL);
-    const rista_array<rista_set_ptr<std::int64_t>> t31 = rista_get<rista_array<rista_set_ptr<std::int64_t>>>(v_grid, 0LL, "47:16");
-    const rista_set_ptr<std::int64_t> t32 = rista_get<rista_set_ptr<std::int64_t>>(t31, 0LL, "47:19");
+    const std::size_t t31 = rista_index<rista_array<rista_set_ptr<std::int64_t>>>(v_grid, 0LL, "47:16");
+    const rista_set_ptr<std::int64_t> t32 = rista_get<rista_set_ptr<std::int64_t>>((*v_grid)[t31], 0LL, "47:19");
     const std::int64_t t33 = rista_set_size<std::int64_t>(t32);
-    const rista_array<rista_set_ptr<std::int64_t>> t34 = rista_get<rista_array<rista_set_ptr<std::int64_t>>>(v_grid, 1LL, "47:33");
-    const rista_set_ptr<std::int64_t> t35 = rista_get<rista_set_ptr<std::int64_t>>(t34, 0LL, "47:36");
+    const std::size_t t34 = rista_index<rista_array<rista_set_ptr<std::int64_t>>>(v_grid, 1LL, "47:33");
+    const rista_set_ptr<std::int64_t> t35 = rista_get<rista_set_ptr<std::int64_t>>((*v_grid)[t34], 0LL, "47:36");
     const std::int64_t t36 = rista_set_size<std::int64_t>(t35);
-    const rista_array<rista_set_ptr<std::int64_t>> t37 = rista_get<rista_array<rista_set_ptr<std::int64_t>>>(v_grid, 1LL, "47:50");
-    const rista_set_ptr<std::int64_t> t38 = rista_get<rista_set_ptr<std::int64_t>>(t37, 1LL, "47:53");
+    const std::size_t t37 = rista_index<rista_array<rista_set_ptr<std::int64_t>>>(v_grid, 1LL, "47:50");
+    const rista_set_ptr<std::int64_t> t38 = rista_get<rista_set_ptr<std::int64_t>>((*v_grid)[t37], 1LL, "47:53");
     const std::int64_t t39 = rista_set_size<std::int64_t>(t38);
     const rista_array<std::int64_t> t40 = rista_make<std::int64_t>({t33, t36, t39});
     rista_print<std::int64_t>(t40);
@@ -374,6 +385,6 @@ int main() {
     const std::u32string t43 = rista_join(t42, std::u32string(U","));
     const rista_array<std::u32string> t44 = rista_set_keys<std::u32string>(v_fc);
     const std::u32string t45 = rista_join(t44, std::u32string(U","));
-    std::cout << rista_utf8(((t43 + std::u32string(U" ")) + t45)) << '\n';
+    std::cout << rista_utf8{((t43 + std::u32string(U" ")) + t45)} << '\n';
     return 0;
 }

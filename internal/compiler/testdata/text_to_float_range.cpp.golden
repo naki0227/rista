@@ -6,6 +6,7 @@
 #include <charconv>
 #include <cmath>
 #include <string>
+#include <string_view>
 #include <system_error>
 
 #pragma GCC diagnostic ignored "-Wtautological-compare"
@@ -68,7 +69,7 @@ std::string rista_fmt(double x) {
     std::exit(1);
 }
 
-int rista_scan_float(const std::string& w, double& out) {
+int rista_scan_float(std::string_view w, double& out) {
     std::size_t i = 0;
     const auto digits = [&]() {
         const std::size_t start = i;
@@ -124,6 +125,8 @@ double rista_to_float(const std::u32string& s, const char* pos) {
 }  // namespace
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     const double t1 = rista_to_float(std::u32string(U"1e308"), "1:7");
     std::cout << rista_fmt(t1) << '\n';
     const double t2 = rista_to_float(std::u32string(U"1e309"), "2:7");

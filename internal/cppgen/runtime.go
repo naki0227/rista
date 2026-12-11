@@ -4,6 +4,14 @@ import "github.com/naki0227/rista/internal/intops"
 
 // Runtime helpers emitted into generated programs, only when used.
 
+// mainStart opens main. std::cout is not synchronized with C's stdio (the
+// program uses no stdio) and std::cin, read once to its end (ADR 0007), is
+// not tied to it, so output goes out in large blocks (G-8 of
+// docs/atcoder-gaps.md). Every runtime error flushes std::cout before it
+// writes to std::cerr, and std::exit and the end of main flush it too, so
+// the order of the output stays that of the interpreter.
+const mainStart = "int main() {\n    std::ios::sync_with_stdio(false);\n    std::cin.tie(nullptr);\n"
+
 const overflowHelper = `[[noreturn]] void rista_overflow(const char* pos) {
     std::cout.flush();
     std::cerr << pos << ": ` + intops.OverflowMessage + `\n";

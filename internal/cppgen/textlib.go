@@ -23,36 +23,47 @@ func init() {
 
 `
 	// A String holds only Unicode scalar values, so every branch writes
-	// well-formed UTF-8.
-	helpers["rista_utf8"] = `std::string rista_utf8(const std::u32string& s) {
-    std::string out;
-    out.reserve(s.size());
-    for (const char32_t c : s) {
+	// well-formed UTF-8. rista_utf8{s} is written to a stream through a
+	// small buffer on the stack, so print and write make no std::string.
+	helpers["rista_utf8"] = `struct rista_utf8 {
+    const std::u32string& s;
+};
+
+std::ostream& operator<<(std::ostream& out, const rista_utf8& v) {
+    char buf[256];
+    std::size_t n = 0;
+    for (const char32_t c : v.s) {
+        if (n > sizeof buf - 4) {
+            out.write(buf, static_cast<std::streamsize>(n));
+            n = 0;
+        }
         if (c < 0x80) {
-            out += static_cast<char>(c);
+            buf[n++] = static_cast<char>(c);
         } else if (c < 0x800) {
-            out += static_cast<char>(0xC0 | (c >> 6));
-            out += static_cast<char>(0x80 | (c & 0x3F));
+            buf[n++] = static_cast<char>(0xC0 | (c >> 6));
+            buf[n++] = static_cast<char>(0x80 | (c & 0x3F));
         } else if (c < 0x10000) {
-            out += static_cast<char>(0xE0 | (c >> 12));
-            out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
-            out += static_cast<char>(0x80 | (c & 0x3F));
+            buf[n++] = static_cast<char>(0xE0 | (c >> 12));
+            buf[n++] = static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+            buf[n++] = static_cast<char>(0x80 | (c & 0x3F));
         } else {
-            out += static_cast<char>(0xF0 | (c >> 18));
-            out += static_cast<char>(0x80 | ((c >> 12) & 0x3F));
-            out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
-            out += static_cast<char>(0x80 | (c & 0x3F));
+            buf[n++] = static_cast<char>(0xF0 | (c >> 18));
+            buf[n++] = static_cast<char>(0x80 | ((c >> 12) & 0x3F));
+            buf[n++] = static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+            buf[n++] = static_cast<char>(0x80 | (c & 0x3F));
         }
     }
+    out.write(buf, static_cast<std::streamsize>(n));
     return out;
 }
 
 `
-	helpers["rista_put_string"] = `[[maybe_unused]] void rista_put(const std::u32string& v) { std::cout << rista_utf8(v); }
+	helpers["rista_put_string"] = `[[maybe_unused]] void rista_put(const std::u32string& v) { std::cout << rista_utf8{v}; }
 
 `
 	// The input is checked by rista_valid_utf8 before any of it is read.
-	helpers["rista_utf32"] = `std::u32string rista_utf32(const std::string& s) {
+	// The text is a view: a word of the input is not copied first.
+	helpers["rista_utf32"] = `std::u32string rista_utf32(std::string_view s) {
     std::u32string out;
     out.reserve(s.size());
     const auto at = [&](std::size_t i) { return static_cast<char32_t>(static_cast<unsigned char>(s[i])); };

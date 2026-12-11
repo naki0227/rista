@@ -128,6 +128,8 @@ template <class T>
 }  // namespace
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     [[maybe_unused]] rista_array<bool> v_a = rista_new<bool>();
     rista_push<bool>(v_a, true);
     const bool t1 = rista_pop<bool>(v_a, "3:7");

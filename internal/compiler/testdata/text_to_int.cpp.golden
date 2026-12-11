@@ -4,6 +4,7 @@
 #include <iostream>
 #include <limits>
 #include <string>
+#include <string_view>
 
 #pragma GCC diagnostic ignored "-Wtautological-compare"
 #ifdef __clang__
@@ -18,7 +19,7 @@ namespace {
     std::exit(1);
 }
 
-int rista_scan_int(const std::string& w, std::int64_t& out) {
+int rista_scan_int(std::string_view w, std::int64_t& out) {
     std::size_t i = 0;
     bool neg = false;
     if (!w.empty() && (w[0] == '+' || w[0] == '-')) {
@@ -79,6 +80,8 @@ std::int64_t rista_to_int(const std::u32string& s, const char* pos) {
 }  // namespace
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     const std::int64_t t1 = rista_to_int(std::u32string(U"12"), "1:7");
     std::cout << t1 << '\n';
     const std::int64_t t2 = rista_to_int(std::u32string(U"\U0000FF11\U0000FF12"), "2:7");

@@ -36,6 +36,8 @@ std::int64_t rista_sub(std::int64_t x, std::int64_t y, const char* pos) {
 }  // namespace
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     [[maybe_unused]] std::int64_t v_i = 0;
     [[maybe_unused]] std::int64_t v_sum = 0;
     for (;;) {

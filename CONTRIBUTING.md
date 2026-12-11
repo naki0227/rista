@@ -60,13 +60,13 @@ CGO_ENABLED=1 go test -race ./...
 
 ### 3. Generated C++ (job `cpp`)
 
-`scripts/check-cpp.sh` compiles every `internal/compiler/testdata/*.cpp.golden` with `-std=c++20 -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-sanitize-recover=all`, runs it with `<name>.in` as standard input when present, and compares standard output with `<name>.out`, standard error with `<name>.err` and the exit status (1 when `.err` exists, otherwise 0) with the Go interpreter's. It then builds `cmd/rista` with `go build` and does the same with the C++ that `rista cpp` generates from every `examples/*.rist`: same flags, `<name>.in` as standard input, standard output equal to `examples/<name>.out`, empty standard error, exit status 0 (needs `go`). `CXX` selects the compiler (default `c++`). CI then runs random differential tests (interpreter versus generated C++); `RISTA_CPP_DIFF` is the number of random programs (the tests are skipped when it is unset) and `RISTA_CPP_DIFF_SEED` the first seed. Exactly as CI:
+`scripts/check-cpp.sh` compiles every `internal/compiler/testdata/*.cpp.golden` with `-std=c++20 -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-sanitize-recover=all`, runs it with `<name>.in` as standard input when present, and compares standard output with `<name>.out`, standard error with `<name>.err` and the exit status (1 when `.err` exists, otherwise 0) with the Go interpreter's. It then builds `cmd/rista` with `go build` and does the same with the C++ that `rista cpp` generates from every `examples/*.rist`: same flags, `<name>.in` as standard input, standard output equal to `examples/<name>.out`, empty standard error, exit status 0 (needs `go`). `CXX` selects the compiler (default `c++`). CI then runs random differential tests (interpreter versus generated C++); `RISTA_CPP_DIFF` is the number of random programs (the tests are skipped when it is unset) and `RISTA_CPP_DIFF_SEED` the first seed. With `RISTA_CPP_DIFF` set, `TestCPPSpeed` also builds a few programs with `-O2` on large inputs made in the test (a 100×10,000 grid of `[]String`, a String parameter called 200,000 times, 2×10^6 Ints read) and fails when the generated C++ is far slower than it should be (G-3, G-4, G-8 of `docs/atcoder-gaps.md`). Exactly as CI:
 
 ```sh
 sh scripts/check-cpp.sh
-RISTA_CPP_DIFF=200 go test -run 'TestCPP(Input|Float|Builtin|Text|Heap|Set|Map|MapRef)?Differential' -v ./internal/compiler
+RISTA_CPP_DIFF=200 go test -run 'TestCPP(Input|Float|Builtin|Text|Heap|Set|Map|MapRef|Elem)?Differential|TestCPPSpeed' -v ./internal/compiler
 CXX=clang++ sh scripts/check-cpp.sh
-CXX=clang++ RISTA_CPP_DIFF=200 RISTA_CPP_DIFF_SEED=100000 go test -run 'TestCPP(Float|Builtin|Text|Heap|Set|Map|MapRef)?Differential' -v ./internal/compiler
+CXX=clang++ RISTA_CPP_DIFF=200 RISTA_CPP_DIFF_SEED=100000 go test -run 'TestCPP(Float|Builtin|Text|Heap|Set|Map|MapRef|Elem)?Differential|TestCPPSpeed' -v ./internal/compiler
 ```
 
 With `-tags ristadebug`, two more counts can be raised: `RISTA_DEBUG_GEN` / `RISTA_DEBUG_GEN_SEED` (random programs stepped by the debugger in `internal/compiler`, default 1000) and `RISTA_DEBUG_SCOPES` / `RISTA_DEBUG_SCOPES_SEED` (`internal/interp`, default 100). `tools/check.sh` runs them with the defaults.

@@ -192,7 +192,7 @@ std::int64_t rista_add(std::int64_t x, std::int64_t y, const char* pos) {
 }  // namespace
 
 double f_hypot(double v_x, double v_y);
-double f_mean(rista_array<double> v_a);
+double f_mean(const rista_array<double>& v_a);
 
 double f_hypot([[maybe_unused]] double v_x, [[maybe_unused]] double v_y) {
     const double t1 = rista_ffin(v_x * v_x, "2:19");
@@ -202,7 +202,7 @@ double f_hypot([[maybe_unused]] double v_x, [[maybe_unused]] double v_y) {
     return t4;
 }
 
-double f_mean([[maybe_unused]] rista_array<double> v_a) {
+double f_mean([[maybe_unused]] const rista_array<double>& v_a) {
     [[maybe_unused]] double v_s = 0;
     [[maybe_unused]] std::int64_t v_i = 0;
     for (;;) {
@@ -223,6 +223,8 @@ double f_mean([[maybe_unused]] rista_array<double> v_a) {
 }
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     const double t12 = f_hypot(0x1.8p+01, 0x1p+02);
     std::cout << rista_fmt(t12) << '\n';
     const rista_array<double> t13 = rista_make<double>({0x1p+00, 0x1p+01, 0x1p+02});
@@ -255,9 +257,9 @@ int main() {
     [[maybe_unused]] rista_array<rista_array<double>> v_grid = t26;
     const rista_array<double> t27 = rista_get<rista_array<double>>(v_grid, 1LL, "32:5");
     rista_set<double>(t27, 2LL, 0x1.12e0be826d695p-30, "32:8");
-    const rista_array<double> t28 = rista_get<rista_array<double>>(v_grid, 0LL, "33:11");
-    rista_print<double>(t28);
-    const rista_array<double> t29 = rista_get<rista_array<double>>(v_grid, 1LL, "34:11");
-    rista_print<double>(t29);
+    const std::size_t t28 = rista_index<rista_array<double>>(v_grid, 0LL, "33:11");
+    rista_print<double>((*v_grid)[t28]);
+    const std::size_t t29 = rista_index<rista_array<double>>(v_grid, 1LL, "34:11");
+    rista_print<double>((*v_grid)[t29]);
     return 0;
 }

@@ -258,6 +258,8 @@ std::int64_t rista_neg(std::int64_t x, const char* pos) {
 }  // namespace
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     [[maybe_unused]] rista_map_ptr<std::int64_t, rista_array<std::int64_t>> v_m = rista_map_new<std::int64_t, rista_array<std::int64_t>>();
     [[maybe_unused]] rista_array<std::int64_t> v_e = rista_new<std::int64_t>();
     const std::int64_t t1 = rista_neg(4LL, "3:3");

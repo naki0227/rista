@@ -66,26 +66,35 @@ std::string rista_fmt(double x) {
     return std::sqrt(x);
 }
 
-std::string rista_utf8(const std::u32string& s) {
-    std::string out;
-    out.reserve(s.size());
-    for (const char32_t c : s) {
+struct rista_utf8 {
+    const std::u32string& s;
+};
+
+std::ostream& operator<<(std::ostream& out, const rista_utf8& v) {
+    char buf[256];
+    std::size_t n = 0;
+    for (const char32_t c : v.s) {
+        if (n > sizeof buf - 4) {
+            out.write(buf, static_cast<std::streamsize>(n));
+            n = 0;
+        }
         if (c < 0x80) {
-            out += static_cast<char>(c);
+            buf[n++] = static_cast<char>(c);
         } else if (c < 0x800) {
-            out += static_cast<char>(0xC0 | (c >> 6));
-            out += static_cast<char>(0x80 | (c & 0x3F));
+            buf[n++] = static_cast<char>(0xC0 | (c >> 6));
+            buf[n++] = static_cast<char>(0x80 | (c & 0x3F));
         } else if (c < 0x10000) {
-            out += static_cast<char>(0xE0 | (c >> 12));
-            out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
-            out += static_cast<char>(0x80 | (c & 0x3F));
+            buf[n++] = static_cast<char>(0xE0 | (c >> 12));
+            buf[n++] = static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+            buf[n++] = static_cast<char>(0x80 | (c & 0x3F));
         } else {
-            out += static_cast<char>(0xF0 | (c >> 18));
-            out += static_cast<char>(0x80 | ((c >> 12) & 0x3F));
-            out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
-            out += static_cast<char>(0x80 | (c & 0x3F));
+            buf[n++] = static_cast<char>(0xF0 | (c >> 18));
+            buf[n++] = static_cast<char>(0x80 | ((c >> 12) & 0x3F));
+            buf[n++] = static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+            buf[n++] = static_cast<char>(0x80 | (c & 0x3F));
         }
     }
+    out.write(buf, static_cast<std::streamsize>(n));
     return out;
 }
 
@@ -322,6 +331,8 @@ K rista_map_below(const rista_map_ptr<K, V>& m, const K& k, const K& none) {
 }  // namespace
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     [[maybe_unused]] rista_map_ptr<double, double> v_m = rista_map_new<double, double>();
     rista_map_put<double, double>(v_m, 0x1p-01, 0x1p+00);
     rista_map_put<double, double>(v_m, (-0x0p+00), 0x1.4p+01);
@@ -351,8 +362,8 @@ int main() {
     [[maybe_unused]] rista_map_ptr<double, std::u32string> v_s = rista_map_new<double, std::u32string>();
     rista_map_put<double, std::u32string>(v_s, 0x1.4p+01, std::u32string(U"x"));
     const std::u32string t15 = rista_map_at<double, std::u32string>(v_s, 0x1.4p+01, "15:8");
-    std::cout << rista_utf8(t15) << '\n';
+    std::cout << rista_utf8{t15} << '\n';
     const std::u32string t16 = rista_map_at<double, std::u32string>(v_s, 0x1.a36e2eb1c432dp-14, "16:8");
-    std::cout << rista_utf8(t16) << '\n';
+    std::cout << rista_utf8{t16} << '\n';
     return 0;
 }

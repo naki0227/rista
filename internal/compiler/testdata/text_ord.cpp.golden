@@ -28,6 +28,8 @@ std::int64_t rista_ord(const std::u32string& s, const char* pos) {
 }  // namespace
 
 int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
     const std::int64_t t1 = rista_ord(std::u32string(U"\U000016A0"), "1:7");
     std::cout << t1 << '\n';
     const std::int64_t t2 = rista_ord(std::u32string(U"\U000016A0\U000016A2"), "2:7");
