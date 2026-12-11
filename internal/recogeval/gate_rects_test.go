@@ -162,3 +162,26 @@ func TestGateRectAlternatives(t *testing.T) {
 	r.Alternatives = map[string][]string{"nope": {"x"}}
 	expect(t, r, nil, Reject)
 }
+
+// TestGateWideRect measures a review question: δ is relative to the circle
+// around a rectangle, so a rectangle much wider than high shakes its fields
+// by more than its line gap sooner. In the page's layout (lines 18 apart,
+// radius about 300 here) the gate accepts at Sigma 0.01 (δ ≈ 3) and asks at
+// 0.05 (δ ≈ 15): it errs on the side of asking, never of a silent error.
+func TestGateWideRect(t *testing.T) {
+	src := `STRUCT P { e Int᛬ ok Bool᛬ aVeryLongFieldNameThatMakesTheRectangleMuchWiderThanItsLabel Int }᛬ p := P(1᛫ TRUE᛫ 7)᛬ IF p.ok { print(p.e) }`
+	for _, pk := range lexicon.All() {
+		prog, err := syntax.Parse(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := Layout(spatial.FromProgramIn(prog, pk))
+		if r := rectRadius(d.Rects[0]); r < 10*boxLine {
+			t.Fatalf("%s: radius %v; the rectangle is not wide", pk.ID, r)
+		}
+		expect(t, Reading{Diagram: d, Sigma: 0.01}, pk, Accept)
+		if v := Gate(Reading{Diagram: d, Sigma: 0.05}, pk); v.Kind != Confirm {
+			t.Errorf("%s: Sigma 0.05 gives %v, want confirm", pk.ID, v.Kind)
+		}
+	}
+}
