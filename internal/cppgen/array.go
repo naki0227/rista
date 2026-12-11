@@ -106,7 +106,6 @@ rista_array<T> rista_fill(std::int64_t n, const T& v, const char* pos) {
 
 [[maybe_unused]] void rista_put(std::int64_t v) { std::cout << v; }
 [[maybe_unused]] void rista_put(bool v) { std::cout << (v ? "true" : "false"); }
-[[maybe_unused]] void rista_put(const std::string& v) { std::cout << v; }
 
 template <class T>
 void rista_write(const rista_array<T>& a) {
@@ -152,13 +151,19 @@ func (g *gen) arrayCall(e *ast.Call, args []string) string {
 	return arrayFuncs[e.Name] + "<" + cppType(elem) + ">(" + strings.Join(args, ", ") + ")"
 }
 
-// index emits a checked read of x[i] as its own statement.
+// index emits a checked read of x[i] as its own statement: an element of
+// an array, or a character of a String as a String of length 1.
 func (g *gen) index(b *block, e *ast.Index) string {
-	g.arrays = true
 	x := g.expr(b, e.X)
 	i := g.expr(b, e.Index)
 	elem := g.info.Types[e]
 	t := g.temp()
+	if g.info.Types[e.X] == ast.String {
+		g.need("rista_char")
+		b.add("const std::u32string %s = rista_char(%s, %s, %s);", t, x, i, cString(e.Pos.String()))
+		return t
+	}
+	g.arrays = true
 	b.add("const %s %s = rista_get<%s>(%s, %s, %s);", cppType(elem), t, cppType(elem), x, i, cString(e.Pos.String()))
 	return t
 }

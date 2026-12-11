@@ -22,10 +22,17 @@ node --check web/wasm.mjs
 node --check web/circle.mjs
 node --check web/layout.mjs
 node --check scripts/check-wasm.mjs
+node --check scripts/check-wasm-collector.mjs
 
 sh scripts/build-wasm.sh
 sh scripts/build-wasm.sh go
 node scripts/check-wasm.mjs
+# The page never generates C++. TinyGo drops the generator and its helper texts from the WASM as long as
+# the tables of internal/cppgen are filled from constants; with one call in an initializer they stayed in.
+if grep -q 'rista_overflow' dist/rista.wasm; then
+    echo 'dist/rista.wasm contains the C++ helpers of internal/cppgen' >&2
+    exit 1
+fi
 
 tinygoroot=$(tinygo env TINYGOROOT)
 cmp "$tinygoroot/targets/wasm_exec.js" dist/wasm_exec.js

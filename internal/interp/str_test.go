@@ -3,6 +3,8 @@ package interp
 import (
 	"testing"
 	"unsafe"
+
+	"github.com/naki0227/rista/internal/text"
 )
 
 // TestStr covers what the garbage collector relies on (str.go): the empty
@@ -51,13 +53,11 @@ func TestReadCopies(t *testing.T) {
 	input := "first second\nthe rest of it\n"
 	m := ran(t, "w := readString()᛬ l := readLine()᛬ a := [readString()]᛬ push(a᛫ readLine())", input)
 	got := []*str{m.stack[0].s, m.stack[1].s, m.stack[2].a.strs[0], m.stack[2].a.strs[1]}
-	lo, n := uintptr(unsafe.Pointer(unsafe.StringData(input))), uintptr(len(input))
 	for i, want := range []string{"first", " second", "the", " rest of it"} {
-		s := got[i].get()
-		if s != want {
+		if s := text.Decode(got[i].get()); s != want {
 			t.Errorf("read %d = %q, want %q", i, s, want)
 		}
-		if p := uintptr(unsafe.Pointer(unsafe.StringData(s))); p >= lo && p < lo+n {
+		if within(got[i], input) {
 			t.Errorf("read %d points into the input", i)
 		}
 	}
@@ -98,14 +98,14 @@ func TestPopForgets(t *testing.T) {
 }
 
 // TestConcatCountsEmptyOperand: + with an empty String makes nothing, and
-// it counts the other operand against the string limit all the same, as it
-// did before a String had a str.
+// it counts against the string limit all the same, like every other +:
+// the characters of the other operand and stringCost.
 func TestConcatCountsEmptyOperand(t *testing.T) {
 	prog, info := load(t, "VAR e String᛬ s := ᚛abcd᚜᛬ t := s + e᛬ t = e + s᛬ print(1)᛬ t = s + e᛬ print(2)")
 	limits := DefaultLimits
-	limits.Strings = 11
+	limits.Strings = 3*(4+stringCost) - 1
 	out, err := RunLimited(prog, info, "", limits)
-	if want := "1:67: string limit exceeded (strings made by + total more than 11 bytes in one run)"; out != "1\n" || err == nil || err.Error() != want {
+	if want := "1:67: string limit exceeded (more than 23 characters of strings made in one run)"; out != "1\n" || err == nil || err.Error() != want {
 		t.Errorf("got %q, %v; want 1 and %s", out, err, want)
 	}
 }

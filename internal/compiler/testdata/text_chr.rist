@@ -1,0 +1,2 @@
+print(chr(55295))᛬
+print(chr(55296))

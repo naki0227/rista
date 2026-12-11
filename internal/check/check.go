@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/naki0227/rista/internal/ast"
+	"github.com/naki0227/rista/internal/text"
 )
 
 // Error is a type or name error at a source position.
@@ -24,8 +25,9 @@ type Info struct {
 	Types  map[ast.Expr]ast.Type
 	Ints   map[*ast.IntLit]int64
 	Floats map[*ast.FloatLit]float64
-	Funcs  map[string]*ast.FuncDecl // every function, by name
-	Reads  bool                     // the program calls a read function
+	Strs   map[*ast.StringLit]string // each literal as the interpreter stores a String (package text)
+	Funcs  map[string]*ast.FuncDecl  // every function, by name
+	Reads  bool                      // the program calls a read function
 }
 
 // Check type-checks prog. Each block opens a scope. It fills in the type of `:=`
@@ -34,7 +36,10 @@ type Info struct {
 // constant expression that leaves the Int range is a compile-time error.
 func Check(prog *ast.Program) (*Info, error) {
 	c := &checker{
-		info: &Info{Types: map[ast.Expr]ast.Type{}, Ints: map[*ast.IntLit]int64{}, Floats: map[*ast.FloatLit]float64{}, Funcs: map[string]*ast.FuncDecl{}},
+		info: &Info{
+			Types: map[ast.Expr]ast.Type{}, Ints: map[*ast.IntLit]int64{}, Floats: map[*ast.FloatLit]float64{},
+			Strs: map[*ast.StringLit]string{}, Funcs: map[string]*ast.FuncDecl{},
+		},
 	}
 	if err := nesting(prog.Stmts, 0); err != nil {
 		return nil, err
@@ -140,6 +145,9 @@ func (c *checker) stmt(s ast.Stmt) error {
 		if err != nil {
 			return err
 		}
+		if c.info.Types[s.Target.X] == ast.String {
+			return errorf(s.Target.Pos, "cannot assign to a character of a String: a String does not change (make a new one with + or join)")
+		}
 		t, err := c.typedExpr(s.Value)
 		if err != nil {
 			return err
@@ -205,6 +213,7 @@ func (c *checker) exprType(e ast.Expr) (ast.Type, error) {
 	case *ast.BoolLit:
 		return ast.Bool, nil
 	case *ast.StringLit:
+		c.info.Strs[e] = text.Encode(e.Value)
 		return ast.String, nil
 	case *ast.Ident:
 		t, ok := c.lookup(e.Name)

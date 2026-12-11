@@ -12,6 +12,29 @@
 
 namespace {
 
+std::string rista_utf8(const std::u32string& s) {
+    std::string out;
+    out.reserve(s.size());
+    for (const char32_t c : s) {
+        if (c < 0x80) {
+            out += static_cast<char>(c);
+        } else if (c < 0x800) {
+            out += static_cast<char>(0xC0 | (c >> 6));
+            out += static_cast<char>(0x80 | (c & 0x3F));
+        } else if (c < 0x10000) {
+            out += static_cast<char>(0xE0 | (c >> 12));
+            out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+            out += static_cast<char>(0x80 | (c & 0x3F));
+        } else {
+            out += static_cast<char>(0xF0 | (c >> 18));
+            out += static_cast<char>(0x80 | ((c >> 12) & 0x3F));
+            out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+            out += static_cast<char>(0x80 | (c & 0x3F));
+        }
+    }
+    return out;
+}
+
 [[noreturn]] void rista_overflow(const char* pos) {
     std::cout.flush();
     std::cerr << pos << ": integer overflow: the result is outside the Int range\n";
@@ -26,53 +49,43 @@ std::int64_t rista_add(std::int64_t x, std::int64_t y, const char* pos) {
     return x + y;
 }
 
-std::int64_t rista_len(const std::string& s) {
-    std::int64_t n = 0;
-    for (unsigned char c : s) {
-        if ((c & 0xC0) != 0x80) {
-            ++n;
-        }
-    }
-    return n;
-}
-
 }  // namespace
 
-std::string f_greet(std::string v_name);
+std::u32string f_greet(std::u32string v_name);
 
-std::string f_greet([[maybe_unused]] std::string v_name) {
-    return ((std::string("\341\232\272\341\232\250\341\233\232 ") + v_name) + std::string("!"));
+std::u32string f_greet([[maybe_unused]] std::u32string v_name) {
+    return ((std::u32string(U"\U000016BA\U000016A8\U000016DA ") + v_name) + std::u32string(U"!"));
 }
 
 int main() {
-    std::cout << std::string("Hello, world") << '\n';
-    const std::string t1 = f_greet(std::string("\341\232\261\341\233\201\341\233\212\341\233\217\341\232\250"));
-    [[maybe_unused]] std::string v_s = t1;
-    std::cout << v_s << '\n';
-    const std::int64_t t2 = rista_len(v_s);
+    std::cout << "Hello, world" << '\n';
+    const std::u32string t1 = f_greet(std::u32string(U"\U000016B1\U000016C1\U000016CA\U000016CF\U000016A8"));
+    [[maybe_unused]] std::u32string v_s = t1;
+    std::cout << rista_utf8(v_s) << '\n';
+    const std::int64_t t2 = static_cast<std::int64_t>(v_s.size());
     std::cout << t2 << '\n';
-    std::cout << ((v_s == std::string("\341\232\272\341\232\250\341\233\232 \341\232\261\341\233\201\341\233\212\341\233\217\341\232\250!")) ? "true" : "false") << '\n';
-    std::cout << ((v_s != (v_s + std::string(""))) ? "true" : "false") << '\n';
-    [[maybe_unused]] std::string v_e = std::string();
-    const std::int64_t t3 = rista_len(v_e);
+    std::cout << ((v_s == std::u32string(U"\U000016BA\U000016A8\U000016DA \U000016B1\U000016C1\U000016CA\U000016CF\U000016A8!")) ? "true" : "false") << '\n';
+    std::cout << ((v_s != (v_s + std::u32string())) ? "true" : "false") << '\n';
+    [[maybe_unused]] std::u32string v_e = std::u32string();
+    const std::int64_t t3 = static_cast<std::int64_t>(v_e.size());
     std::cout << t3 << '\n';
-    std::cout << ((v_e == std::string("")) ? "true" : "false") << '\n';
-    [[maybe_unused]] std::string v_line = (std::string("\042quoted\042 \077\077= \134 tab\011end\012next ") + std::string("\341\232\234"));
-    std::cout << v_line << '\n';
-    const std::int64_t t4 = rista_len(v_line);
+    std::cout << ((v_e == std::u32string()) ? "true" : "false") << '\n';
+    [[maybe_unused]] std::u32string v_line = (std::u32string(U"\042quoted\042 \077\077= \134 tab\011end\012next ") + std::u32string(U"\U0000169C"));
+    std::cout << rista_utf8(v_line) << '\n';
+    const std::int64_t t4 = static_cast<std::int64_t>(v_line.size());
     std::cout << t4 << '\n';
     [[maybe_unused]] std::int64_t v_i = 0;
     for (;;) {
-        const std::int64_t t5 = rista_len(v_e);
+        const std::int64_t t5 = static_cast<std::int64_t>(v_e.size());
         if (!(t5 < 5LL)) {
             break;
         }
-        v_e = (v_e + std::string("\341\232\240"));
+        v_e += U"\U000016A0";
         const std::int64_t t6 = rista_add(v_i, 1LL, "19:11");
         v_i = t6;
     }
-    std::cout << v_e << '\n';
-    const std::int64_t t7 = rista_len(v_e);
+    std::cout << rista_utf8(v_e) << '\n';
+    const std::int64_t t7 = static_cast<std::int64_t>(v_e.size());
     const std::int64_t t8 = rista_add(v_i, t7, "22:9");
     std::cout << t8 << '\n';
     return 0;

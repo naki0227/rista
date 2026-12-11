@@ -108,7 +108,6 @@ rista_array<T> rista_fill(std::int64_t n, const T& v, const char* pos) {
 
 [[maybe_unused]] void rista_put(std::int64_t v) { std::cout << v; }
 [[maybe_unused]] void rista_put(bool v) { std::cout << (v ? "true" : "false"); }
-[[maybe_unused]] void rista_put(const std::string& v) { std::cout << v; }
 
 template <class T>
 void rista_write(const rista_array<T>& a) {

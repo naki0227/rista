@@ -108,7 +108,6 @@ rista_array<T> rista_fill(std::int64_t n, const T& v, const char* pos) {
 
 [[maybe_unused]] void rista_put(std::int64_t v) { std::cout << v; }
 [[maybe_unused]] void rista_put(bool v) { std::cout << (v ? "true" : "false"); }
-[[maybe_unused]] void rista_put(const std::string& v) { std::cout << v; }
 
 template <class T>
 void rista_write(const rista_array<T>& a) {
@@ -145,8 +144,8 @@ std::int64_t rista_sub(std::int64_t x, std::int64_t y, const char* pos) {
 int main() {
     const std::int64_t t1 = rista_sub(0LL, 2LL, "1:8");
     [[maybe_unused]] std::int64_t v_n = t1;
-    const rista_array<std::string> t2 = rista_fill<std::string>(v_n, std::string("x"), "2:11");
-    const std::int64_t t3 = rista_size<std::string>(t2);
+    const rista_array<std::u32string> t2 = rista_fill<std::u32string>(v_n, std::u32string(U"x"), "2:11");
+    const std::int64_t t3 = rista_size<std::u32string>(t2);
     std::cout << t3 << '\n';
     return 0;
 }

@@ -86,7 +86,12 @@ bool rista_input_space(char c) {
     return c == ' ' || c == '\t' || c == '\n' || c == '\r';
 }
 
-std::string rista_read_word(const char* pos, const char* fn) {
+`
+
+var readerHelpers = map[string]string{
+	// rista_read_word is shared by the reads of one word; a program that
+	// only reads lines has no use for it.
+	"rista_read_word": `std::string rista_read_word(const char* pos, const char* fn) {
     rista_input& in = rista_in(pos);
     while (in.off < in.src.size() && rista_input_space(in.src[in.off])) {
         ++in.off;
@@ -102,11 +107,11 @@ std::string rista_read_word(const char* pos, const char* fn) {
     return in.src.substr(start, in.off - start);
 }
 
-`
-
-var readerHelpers = map[string]string{
-	"rista_read_int": `std::int64_t rista_read_int(const char* pos) {
-    const std::string w = rista_read_word(pos, "readInt");
+`,
+	// rista_scan_int follows stdin.Scan: 0 for an integer, 1 for a word
+	// that is not one, 2 for one outside the Int range. readInt and toInt
+	// of a String share it.
+	"rista_scan_int": `int rista_scan_int(const std::string& w, std::int64_t& out) {
     std::size_t i = 0;
     bool neg = false;
     if (!w.empty() && (w[0] == '+' || w[0] == '-')) {
@@ -114,14 +119,14 @@ var readerHelpers = map[string]string{
         i = 1;
     }
     if (i == w.size()) {
-        rista_input_error(pos, "` + stdin.NotIntMessage + `");
+        return 1;
     }
     constexpr std::int64_t min = std::numeric_limits<std::int64_t>::min();
     std::int64_t n = 0;  // accumulated as a negative number
     bool over = false;   // the form of the whole word comes before its range
     for (; i < w.size(); ++i) {
         if (w[i] < '0' || w[i] > '9') {
-            rista_input_error(pos, "` + stdin.NotIntMessage + `");
+            return 1;
         }
         const std::int64_t d = w[i] - '0';
         if (over || n < (min + d) / 10) {
@@ -131,24 +136,36 @@ var readerHelpers = map[string]string{
         n = n * 10 - d;
     }
     if (over) {
-        rista_input_error(pos, "` + stdin.RangeMessage + `");
+        return 2;
     }
     if (!neg) {
         if (n == min) {
-            rista_input_error(pos, "` + stdin.RangeMessage + `");
+            return 2;
         }
         n = -n;
+    }
+    out = n;
+    return 0;
+}
+
+`,
+	"rista_read_int": `std::int64_t rista_read_int(const char* pos) {
+    const std::string w = rista_read_word(pos, "readInt");
+    std::int64_t n = 0;
+    const int fault = rista_scan_int(w, n);
+    if (fault != 0) {
+        rista_input_error(pos, fault == 1 ? "` + stdin.NotIntMessage + `" : "` + stdin.RangeMessage + `");
     }
     return n;
 }
 
 `,
-	"rista_read_string": `std::string rista_read_string(const char* pos) {
-    return rista_read_word(pos, "readString");
+	"rista_read_string": `std::u32string rista_read_string(const char* pos) {
+    return rista_utf32(rista_read_word(pos, "readString"));
 }
 
 `,
-	"rista_read_line": `std::string rista_read_line(const char* pos) {
+	"rista_read_line": `std::u32string rista_read_line(const char* pos) {
     rista_input& in = rista_in(pos);
     if (in.after_word) {
         in.after_word = false;
@@ -176,7 +193,7 @@ var readerHelpers = map[string]string{
     if (!line.empty() && line.back() == '\r') {
         line.pop_back();
     }
-    return line;
+    return rista_utf32(line);
 }
 
 `,

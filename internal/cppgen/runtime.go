@@ -23,19 +23,6 @@ const divByZeroHelper = `[[noreturn]] void rista_div_by_zero(const char* pos) {
 // helpers mirror package intops; the tests are written without the
 // compiler's overflow builtins so that any C++20 compiler can build them.
 var helpers = map[string]string{
-	// rista_len counts code points: every byte that is not a UTF-8
-	// continuation byte. Rista strings are always valid UTF-8.
-	"rista_len": `std::int64_t rista_len(const std::string& s) {
-    std::int64_t n = 0;
-    for (unsigned char c : s) {
-        if ((c & 0xC0) != 0x80) {
-            ++n;
-        }
-    }
-    return n;
-}
-
-`,
 	"rista_add": `std::int64_t rista_add(std::int64_t x, std::int64_t y, const char* pos) {
     if ((y > 0 && x > std::numeric_limits<std::int64_t>::max() - y) ||
         (y < 0 && x < std::numeric_limits<std::int64_t>::min() - y)) {

@@ -18,7 +18,7 @@ func TestArrayErrors(t *testing.T) {
 		{"VAR a []", "1:9: unexpected end of input, expected type Int, Float, Bool, String or []T"},
 		{"VAR a [][][][][][][][][]Int", "1:25: too many array dimensions (more than 8)"},
 		{"x := 1᛬ print(x[0])", "1:16: cannot index a Int value"},
-		{"s := ᚛ab᚜᛬ print(s[0])", "1:19: cannot index a String value"},
+		{"b := TRUE᛬ print(b[0])", "1:19: cannot index a Bool value"},
 		{"a := [1]᛬ print(a[TRUE])", "1:19: array index must be Int, got Bool"},
 		{"a := [1]᛬ a[0] = ᚛x᚜", "1:18: cannot assign a String value to an element of type Int"},
 		{"a := [[1]]᛬ a[0] = 1", "1:20: cannot assign a Int value to an element of type []Int"},

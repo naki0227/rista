@@ -66,17 +66,22 @@ func (g *gen) args(b *block, e *ast.Call) string {
 		if g.info.Types[e.Args[0]].IsArray() {
 			return g.arrayCall(e, args)
 		}
-		g.helpers["rista_len"] = true // ADR 0006
-		return "rista_len(" + args[0] + ")"
+		// A String holds one char32_t for every code point (ADR 0012).
+		return "static_cast<std::int64_t>(" + args[0] + ".size())"
 	case "push", "pop", "copy", "fill":
 		return g.arrayCall(e, args)
 	case "toFloat", "toInt", "sqrt":
+		if g.info.Types[e.Args[0]] == ast.String {
+			return g.textCall(e, args)
+		}
 		return floatCall(e, args)
-	case "min", "max", "abs", "sort", "write", "bitAnd", "bitOr", "bitXor", "shl", "shr":
+	case "min", "max", "abs", "sort", "write":
 		return g.mathCall(e, args)
+	case "slice", "chars", "join", "ord", "chr", "toString", "toFixed", "reverse":
+		return g.textCall(e, args)
 	}
 	if helper, ok := readers[e.Name]; ok {
-		g.helpers[helper] = true
+		g.need(helper)
 		return helper + "(" + cString(e.Pos.String()) + ")"
 	}
 	return FuncName(e.Name) + "(" + strings.Join(args, ", ") + ")"

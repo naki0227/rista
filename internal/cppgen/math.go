@@ -91,11 +91,16 @@ func (g *gen) mathCall(e *ast.Call, args []string) string {
 		switch {
 		case t.IsArray():
 			g.arrays = true
+			if t.Elem() == ast.String {
+				g.need("rista_put_string")
+			}
 			return "rista_write<" + cppType(t.Elem()) + ">(" + args[0] + ")"
 		case t == ast.Bool:
 			return "std::cout << (" + args[0] + " ? \"true\" : \"false\")"
 		case t == ast.Float:
 			return "std::cout << rista_fmt(" + args[0] + ")"
+		case t == ast.String:
+			return "std::cout << " + g.utf8(e.Args[0], args[0])
 		}
 		return "std::cout << " + args[0]
 	}

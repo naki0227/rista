@@ -60,7 +60,7 @@ For       = "FOR" [ Expr ] Block ;
 
 ## 文字列（`String`）
 
-[ADR 0006](../docs/adr/0006-strings.md)。型の範囲と、ルーン系の区切り記号を使うことはオーナーが決めた。記号の選定・`len` の単位・エスケープ・上限は提案のまま。
+[ADR 0006](../docs/adr/0006-strings.md)、[ADR 0012](../docs/adr/0012-string-operations.md)。型の範囲、ルーン系の区切り記号を使うこと、「文字（コードポイント）の並びで、値は変更できない」ことはオーナーが決めた。記号の選定・`len` の単位・エスケープ・上限と、添字・順序の比較・関数（ADR 0012）は提案のまま。
 
 - リテラルは `᚛`（U+169B）で始め `᚜`（U+169C）で終える: `print(᚛Hello, world᚜)`。エスケープは `\n`（改行）、`\\`、`\᚜` だけ。次のものはエラーになる。
   - ほかの `\` の組み合わせ
@@ -71,10 +71,21 @@ For       = "FOR" [ Expr ] Block ;
   - 不正な UTF-8
   - 閉じ忘れ
 - 型名は `String`、ゼロ値は空文字列 `᚛᚜`。変数・引数・戻り値に使える。
-- `+` は `Int + Int` か `String + String` だけ（暗黙の変換なし）。`==`・`!=` は同じ型どうし。`<` などの順序比較はない。
+- `+` は `Int + Int` か `String + String` だけ（暗黙の変換なし）。`==`・`!=` は同じ型どうし。
 - `len(s)` は文字（コードポイント）の数を返す `Int`。`len` は予約名で、変数・関数の名前にできない。値を使わない `len(...)` だけの文はエラー。
 - `print` は文字列をそのまま出力し、改行を付ける。
-- C++ では `std::string`。`len` は補助関数 `rista_len` で、UTF-8 の継続バイト以外を数える。
+- `s[i]` は i 番目（0 始まり）の文字を、長さ 1 の String で返す。添字は Int。範囲外は実行時エラー `index 5 is out of range for a string of length 3`（`[` の位置）。文字だけの型はない。
+- String は変更できない。`s[i] = ᚛x᚜` はコンパイルエラー（`chars` で配列にして書き換え、`join` で戻す）。
+- `<`・`>`・`<=`・`>=` は String どうしでも使える。先頭から文字の番号（コードポイント）で比べ、途中まで同じなら短いほうが小さい。
+- 関数（ADR 0012。名前はすべて予約名）:
+  - `slice(s᛫ from᛫ to)`: `from` 番目から `to` 番目の手前まで。`0 <= from <= to <= len(s)` でなければ実行時エラー。
+  - `chars(s)`: 1文字ずつの `[]String`。`join(a᛫ sep)`: `[]String` を `sep` をはさんでつなぐ。
+  - `ord(s)`: 長さ 1 の String の文字の番号。長さが 1 でなければ実行時エラー。`chr(n)`: 番号 `n` の文字。0〜1114111（55296〜57343 を除く）でなければ実行時エラー。
+  - `toString(x)`: Int・Float・Bool を `print` と同じ表記の String にする。
+  - `toFixed(x᛫ digits)`: Float を小数点以下ちょうど `digits` 桁（0〜100）の String にする。丸めは C の `printf("%.2f")` と同じ。
+  - `toInt(s)`・`toFloat(s)`: String を数として読む。規則は `readInt`・`readFloat` の語と同じ。数でない・範囲外は実行時エラー。
+- 評価の順序: `s[i]` と関数は、引数を左から右に評価し、それから検査する。
+- インタプリタは String を1文字3バイトで持ち、`len`・`s[i]` は定数時間。`slice` は部分を写す（時間は部分の長さに比例する。C++ の `substr` と同じ）。C++ では `std::u32string`。UTF-8 との変換は、リテラル・標準入力・出力の境目だけで行う。
 
 ## 標準入力
 
@@ -115,9 +126,10 @@ For       = "FOR" [ Expr ] Block ;
 [ADR 0010](../docs/adr/0010-builtin-functions.md)。名前・形はすべて提案（オーナーの確認待ち）。
 
 - `min(x᛫ y)`・`max(x᛫ y)`・`abs(x)`: Int どうし、または Float どうし。`abs` で Int の最小値は `integer overflow`。
-- `sort(a)`: `[]Int`・`[]Float`・`[]String` をその場で昇順に並べる（String は UTF-8 のバイト順）。
+- `sort(a)`: `[]Int`・`[]Float`・`[]String` をその場で昇順に並べる（String は `<` と同じ、文字の番号の順）。
+- `reverse(a)`: 配列（要素の型は何でもよい）をその場で逆順にする（[ADR 0012](../docs/adr/0012-string-operations.md)）。String は受けない（`chars` と `join` を使う）。
 - `write(v)`: `print` と同じ形で、改行しない。
-- `sort`・`write` は値を持たない。ほかの関数は値を使わない文にできない。
+- `sort`・`reverse`・`write` は値を持たない。ほかの関数は値を使わない文にできない。
 
 ## ビット演算子
 
@@ -138,11 +150,11 @@ Go インタプリタ（WASM 版・CLI の `run`）は、ページや端末が�
 | 上限 | 値 | 診断 |
 |---|---|---|
 | `FOR` の反復回数（実行全体の合計） | 1,000,000 | `iteration limit exceeded (more than 1000000 FOR iterations)`（`FOR` の位置） |
-| 関数の呼び出し回数（実行全体の合計。自分で定義した関数の呼び出しと、`sort`。`sort` は要素16個ごとに1回、文字列の配列ではさらに、比較で読みうる 2,048 バイトごとに1回と数える） | 1,000,000 | `call limit exceeded (more than 1000000 function calls; a sort counts as several calls)`（呼び出しの位置） |
+| 関数の呼び出し回数（実行全体の合計。自分で定義した関数の呼び出しのほか、何も作らずに時間だけかかる操作も数える。`sort`・`reverse` は要素16個ごとに1回。String の比較（`sort` の中の比較も）は、読みうる 2,048 バイト（約 683 文字）ごとに1回。String の `toInt`・`toFloat` は 128 バイト（約 43 文字）ごとに1回。それより短い String は数えない） | 1,000,000 | `call limit exceeded (more than 1000000 function calls; sorting or reversing a long array and comparing long strings count as calls)`（呼び出し・演算子の位置） |
 | 標準出力 | 1 MiB | `output limit exceeded (more than 1048576 bytes)`（`print` の位置） |
 | スタックの上の値（実行中の呼び出しが持つ引数・変数・計算途中の値と、呼び出し1つにつき1個の合計） | 1,000,000 | `stack limit exceeded (the calls in progress hold more than 1000000 values; recursion too deep)`（入りきらなかった呼び出しの位置） |
 | 作る配列の要素（実行全体の合計。`fill`・`push`・`copy`・リテラル・`VAR`。配列を1つ作るごとに、要素とは別に8と数える） | 16,777,216 | `array limit exceeded (more than 16777216 elements made in one run)` |
-| `+` が作る文字列（実行全体の合計、UTF-8 のバイト数） | 16 MiB | `string limit exceeded (strings made by + total more than 16777216 bytes in one run)`（`+` の位置） |
+| 作る String の文字数（実行全体の合計。`+`・`join`・`toString`・`toFixed`・`slice`。String を1つ作るごとに、文字数とは別に4と数える。`join` は要素1つにつき1も数える。`s[i]`・`chr`、`slice` のうち何も作らない3つ（String 全体・空の部分・1文字）、標準入力から読んだ String は数えない） | 16,777,216 | `string limit exceeded (more than 16777216 characters of strings made in one run)`（作った演算子・呼び出しの位置） |
 
 スタックの上限は再帰の深さの上限でもある。深さは、呼び出し1つがスタックに置く値の数で決まる。実測では、引数1個の関数が自分を呼ぶだけ（`RETURN f(n - 1)`）なら 499,997 段、`RETURN n + f(n - 1)` の形で 333,331 段、引数4個・変数3個の深さ優先探索で 111,110 段まで動く。終わらない再帰は、呼び出し回数の上限より先に必ずこの上限で止まる。インタプリタは、実行中の呼び出しを自前のスタックに置き、TinyGo やブラウザのスタックを使わない。そのため、再帰の形（引数の中の呼び出し、ブロックや `FOR` の中の呼び出し）によって深さが変わることはない。値は使うメモリで決めた（上限まで使うと 16 MB。値1個は 16 バイトで、[ADR 0013](../docs/adr/0013-string-values.md) までは 24 バイトだった）。経緯と実測は [ADR 0011](../docs/adr/0011-stack-machine.md) にある。2026-12-07 より前は「評価中のブロック・式の入れ子 1,200」が上限で、単純な再帰で約 400 段までだった。
 

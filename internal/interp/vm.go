@@ -208,14 +208,6 @@ func (m *machine) run() error {
 				return m.fail(pc, msg)
 			}
 			stack[sp-1] = fval(v)
-		case opConcat:
-			sp--
-			x, y := stack[sp-1].s, stack[sp].s
-			m.pacer.Step()
-			if m.strings += len(x.get()) + len(y.get()); m.strings > m.limits.Strings {
-				return m.fail(pc, "string limit exceeded (strings made by + total more than "+strconv.Itoa(m.limits.Strings)+" bytes in one run)")
-			}
-			stack[sp-1].s = concat(x, y)
 		case opEq:
 			sp--
 			stack[sp-1].i = bit(stack[sp-1].i == stack[sp].i)
@@ -234,12 +226,6 @@ func (m *machine) run() error {
 		case opGe:
 			sp--
 			stack[sp-1].i = bit(stack[sp-1].i >= stack[sp].i)
-		case opEqString:
-			sp--
-			stack[sp-1] = boolean(stack[sp-1].s.get() == stack[sp].s.get())
-		case opNeString:
-			sp--
-			stack[sp-1] = boolean(stack[sp-1].s.get() != stack[sp].s.get())
 		case opIndex:
 			sp--
 			a, i := stack[sp-1].a, stack[sp].i
@@ -257,7 +243,13 @@ func (m *machine) run() error {
 
 		default:
 			m.sp = sp
-			if msg := m.builtin(in); msg != "" {
+			var msg string
+			if in.op >= opConcat {
+				msg = m.textOp(in)
+			} else {
+				msg = m.builtin(in)
+			}
+			if msg != "" {
 				return m.fail(pc, msg)
 			}
 			sp = m.sp
@@ -267,11 +259,12 @@ func (m *machine) run() error {
 
 // callLimit is the diagnostic of a run that makes too many calls. Without
 // the limit a recursion that needs no FOR, such as f(n - 1) + f(n - 1),
-// would run for days. sort is the one predeclared function whose time is
-// not bounded by what it makes or prints, so it counts as several calls
-// (see sort).
+// would run for days. The predeclared functions and operators whose time
+// is not bounded by what they make or print count as calls too: sort and
+// reverse of a long array, and comparing or parsing a long String (see
+// work).
 func (m *machine) callLimit() string {
-	return "call limit exceeded (more than " + strconv.Itoa(m.limits.Calls) + " function calls; a sort counts as several calls)"
+	return "call limit exceeded (more than " + strconv.Itoa(m.limits.Calls) + " function calls; sorting or reversing a long array and comparing long strings count as calls)"
 }
 
 // stackLimit is the diagnostic of a recursion that is too deep, reported

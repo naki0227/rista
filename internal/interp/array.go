@@ -6,6 +6,7 @@ import (
 	"github.com/naki0227/rista/internal/arrays"
 	"github.com/naki0227/rista/internal/ast"
 	"github.com/naki0227/rista/internal/floats"
+	"github.com/naki0227/rista/internal/text"
 )
 
 // array is a Rista array (ADR 0008). Values of array type are pointers to
@@ -173,13 +174,14 @@ func (m *machine) fill(n int64, v value, elem ast.Type) (*array, string) {
 	return a, ""
 }
 
-// scalar returns the printed form of a value that is not an array.
+// scalar returns the printed form of a value that is not an array, in
+// UTF-8.
 func scalar(t ast.Type, v value) string {
 	switch t {
 	case ast.Bool:
 		return strconv.FormatBool(v.truth())
 	case ast.String:
-		return v.s.get()
+		return text.Decode(v.s.get())
 	case ast.Float:
 		return floats.Format(v.float())
 	}

@@ -13,6 +13,29 @@
 
 namespace {
 
+std::string rista_utf8(const std::u32string& s) {
+    std::string out;
+    out.reserve(s.size());
+    for (const char32_t c : s) {
+        if (c < 0x80) {
+            out += static_cast<char>(c);
+        } else if (c < 0x800) {
+            out += static_cast<char>(0xC0 | (c >> 6));
+            out += static_cast<char>(0x80 | (c & 0x3F));
+        } else if (c < 0x10000) {
+            out += static_cast<char>(0xE0 | (c >> 12));
+            out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+            out += static_cast<char>(0x80 | (c & 0x3F));
+        } else {
+            out += static_cast<char>(0xF0 | (c >> 18));
+            out += static_cast<char>(0x80 | ((c >> 12) & 0x3F));
+            out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+            out += static_cast<char>(0x80 | (c & 0x3F));
+        }
+    }
+    return out;
+}
+
 [[noreturn]] void rista_overflow(const char* pos) {
     std::cout.flush();
     std::cerr << pos << ": integer overflow: the result is outside the Int range\n";
@@ -106,26 +129,7 @@ std::string rista_read_word(const char* pos, const char* fn) {
     return in.src.substr(start, in.off - start);
 }
 
-std::int64_t rista_add(std::int64_t x, std::int64_t y, const char* pos) {
-    if ((y > 0 && x > std::numeric_limits<std::int64_t>::max() - y) ||
-        (y < 0 && x < std::numeric_limits<std::int64_t>::min() - y)) {
-        rista_overflow(pos);
-    }
-    return x + y;
-}
-
-std::int64_t rista_len(const std::string& s) {
-    std::int64_t n = 0;
-    for (unsigned char c : s) {
-        if ((c & 0xC0) != 0x80) {
-            ++n;
-        }
-    }
-    return n;
-}
-
-std::int64_t rista_read_int(const char* pos) {
-    const std::string w = rista_read_word(pos, "readInt");
+int rista_scan_int(const std::string& w, std::int64_t& out) {
     std::size_t i = 0;
     bool neg = false;
     if (!w.empty() && (w[0] == '+' || w[0] == '-')) {
@@ -133,14 +137,14 @@ std::int64_t rista_read_int(const char* pos) {
         i = 1;
     }
     if (i == w.size()) {
-        rista_input_error(pos, "readInt: the input is not an integer (an optional sign and decimal digits)");
+        return 1;
     }
     constexpr std::int64_t min = std::numeric_limits<std::int64_t>::min();
     std::int64_t n = 0;  // accumulated as a negative number
     bool over = false;   // the form of the whole word comes before its range
     for (; i < w.size(); ++i) {
         if (w[i] < '0' || w[i] > '9') {
-            rista_input_error(pos, "readInt: the input is not an integer (an optional sign and decimal digits)");
+            return 1;
         }
         const std::int64_t d = w[i] - '0';
         if (over || n < (min + d) / 10) {
@@ -150,18 +154,61 @@ std::int64_t rista_read_int(const char* pos) {
         n = n * 10 - d;
     }
     if (over) {
-        rista_input_error(pos, "readInt: the input integer is outside the Int range");
+        return 2;
     }
     if (!neg) {
         if (n == min) {
-            rista_input_error(pos, "readInt: the input integer is outside the Int range");
+            return 2;
         }
         n = -n;
+    }
+    out = n;
+    return 0;
+}
+
+std::u32string rista_utf32(const std::string& s) {
+    std::u32string out;
+    out.reserve(s.size());
+    const auto at = [&](std::size_t i) { return static_cast<char32_t>(static_cast<unsigned char>(s[i])); };
+    std::size_t i = 0;
+    while (i < s.size()) {
+        const char32_t c = at(i);
+        if (c < 0x80) {
+            out += c;
+            i += 1;
+        } else if (c < 0xE0) {
+            out += static_cast<char32_t>(((c & 0x1F) << 6) | (at(i + 1) & 0x3F));
+            i += 2;
+        } else if (c < 0xF0) {
+            out += static_cast<char32_t>(((c & 0x0F) << 12) | ((at(i + 1) & 0x3F) << 6) | (at(i + 2) & 0x3F));
+            i += 3;
+        } else {
+            out += static_cast<char32_t>(((c & 0x07) << 18) | ((at(i + 1) & 0x3F) << 12) | ((at(i + 2) & 0x3F) << 6) | (at(i + 3) & 0x3F));
+            i += 4;
+        }
+    }
+    return out;
+}
+
+std::int64_t rista_add(std::int64_t x, std::int64_t y, const char* pos) {
+    if ((y > 0 && x > std::numeric_limits<std::int64_t>::max() - y) ||
+        (y < 0 && x < std::numeric_limits<std::int64_t>::min() - y)) {
+        rista_overflow(pos);
+    }
+    return x + y;
+}
+
+std::int64_t rista_read_int(const char* pos) {
+    const std::string w = rista_read_word(pos, "readInt");
+    std::int64_t n = 0;
+    const int fault = rista_scan_int(w, n);
+    if (fault != 0) {
+        rista_input_error(pos, fault == 1 ? "readInt: the input is not an integer (an optional sign and decimal digits)" : "readInt: the input integer is outside the Int range");
     }
     return n;
 }
 
-std::string rista_read_line(const char* pos) {
+std::u32string rista_read_line(const char* pos) {
     rista_input& in = rista_in(pos);
     if (in.after_word) {
         in.after_word = false;
@@ -189,11 +236,11 @@ std::string rista_read_line(const char* pos) {
     if (!line.empty() && line.back() == '\r') {
         line.pop_back();
     }
-    return line;
+    return rista_utf32(line);
 }
 
-std::string rista_read_string(const char* pos) {
-    return rista_read_word(pos, "readString");
+std::u32string rista_read_string(const char* pos) {
+    return rista_utf32(rista_read_word(pos, "readString"));
 }
 
 std::int64_t rista_sub(std::int64_t x, std::int64_t y, const char* pos) {
@@ -222,23 +269,23 @@ int main() {
         v_i = t4;
     }
     std::cout << v_sum << '\n';
-    const std::string t5 = rista_read_string("9:9");
-    [[maybe_unused]] std::string v_name = t5;
-    std::cout << (std::string("Hello, ") + v_name) << '\n';
-    const std::int64_t t6 = rista_len(v_name);
+    const std::u32string t5 = rista_read_string("9:9");
+    [[maybe_unused]] std::u32string v_name = t5;
+    std::cout << rista_utf8((std::u32string(U"Hello, ") + v_name)) << '\n';
+    const std::int64_t t6 = static_cast<std::int64_t>(v_name.size());
     std::cout << t6 << '\n';
-    const std::string t7 = rista_read_line("12:9");
-    [[maybe_unused]] std::string v_line = t7;
-    std::cout << v_line << '\n';
-    const std::int64_t t8 = rista_len(v_line);
+    const std::u32string t7 = rista_read_line("12:9");
+    [[maybe_unused]] std::u32string v_line = t7;
+    std::cout << rista_utf8(v_line) << '\n';
+    const std::int64_t t8 = static_cast<std::int64_t>(v_line.size());
     std::cout << t8 << '\n';
-    const std::string t9 = rista_read_line("15:7");
-    std::cout << t9 << '\n';
+    const std::u32string t9 = rista_read_line("15:7");
+    std::cout << rista_utf8(t9) << '\n';
     const std::int64_t t10 = rista_read_int("16:7");
     const std::int64_t t11 = rista_read_int("16:19");
     const std::int64_t t12 = rista_sub(t10, t11, "16:17");
     std::cout << t12 << '\n';
-    const std::string t13 = rista_read_line("17:7");
-    std::cout << ((t13 == std::string("")) ? "true" : "false") << '\n';
+    const std::u32string t13 = rista_read_line("17:7");
+    std::cout << ((t13 == std::u32string()) ? "true" : "false") << '\n';
     return 0;
 }

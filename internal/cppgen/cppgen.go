@@ -32,8 +32,8 @@ func Generate(prog *ast.Program, info *check.Info) string {
 		b.WriteString("#include <algorithm>\n")
 	}
 	b.WriteString("#include <cstdint>\n#include <cstdlib>\n#include <iostream>\n#include <limits>\n")
-	// Only programs with String values need <string> (ADR 0006); every use
-	// is spelled std::string.
+	// Only programs that use a String value or a helper with a message
+	// need <string>; a program that only prints literals does not.
 	reads := g.helpers["rista_read_int"] || g.helpers["rista_read_string"] || g.helpers["rista_read_line"] || g.helpers["rista_read_float"]
 	floats := g.usesFloat()
 	if floats {
@@ -42,7 +42,10 @@ func Generate(prog *ast.Program, info *check.Info) string {
 	if g.arrays {
 		b.WriteString("#include <initializer_list>\n#include <memory>\n")
 	}
-	if g.arrays || reads || floats || strings.Contains(funcs, "std::string") || strings.Contains(body.String(), "std::string") {
+	usesString := func(code string) bool {
+		return strings.Contains(code, "std::string") || strings.Contains(code, "std::u32string")
+	}
+	if g.arrays || reads || floats || usesString(funcs) || usesString(body.String()) {
 		b.WriteString("#include <string>\n")
 	}
 	if g.arrays {
@@ -65,6 +68,16 @@ func Generate(prog *ast.Program, info *check.Info) string {
 		if floats {
 			b.WriteString(floatHelper)
 		}
+		emitted := map[string]bool{}
+		emit := func(names []string) {
+			for _, name := range names {
+				if g.helpers[name] && !emitted[name] {
+					b.WriteString(helpers[name])
+					emitted[name] = true
+				}
+			}
+		}
+		emit(stringBlock)
 		if g.arrays {
 			b.WriteString(arrayHelper)
 		}
@@ -81,14 +94,13 @@ func Generate(prog *ast.Program, info *check.Info) string {
 		if reads {
 			b.WriteString(inputHelper)
 		}
+		emit(earlyHelpers)
 		names := make([]string, 0, len(g.helpers))
 		for name := range g.helpers {
 			names = append(names, name)
 		}
 		sort.Strings(names)
-		for _, name := range names {
-			b.WriteString(helpers[name])
-		}
+		emit(names)
 		b.WriteString("}  // namespace\n\n")
 	}
 	b.WriteString(funcs)
@@ -138,7 +150,7 @@ func cppType(t ast.Type) string {
 	case ast.Bool:
 		return "bool"
 	case ast.String:
-		return "std::string"
+		return "std::u32string"
 	case ast.Float:
 		return "double"
 	}
@@ -156,19 +168,24 @@ func (g *gen) stmt(b *block, s ast.Stmt) {
 		case s.Type == ast.Bool:
 			init = "false"
 		case s.Type == ast.String:
-			init = "std::string()"
+			init = "std::u32string()"
 		}
 		if s.Init != nil {
 			init = g.expr(b, s.Init)
 		}
 		b.add("[[maybe_unused]] %s %s = %s;", cppType(s.Type), Name(s.Name), init)
 	case *ast.Assign:
-		b.add("%s = %s;", Name(s.Name), g.expr(b, s.Value))
+		if !g.appendTo(b, s) {
+			b.add("%s = %s;", Name(s.Name), g.expr(b, s.Value))
+		}
 	case *ast.SetIndex:
 		g.setIndex(b, s)
 	case *ast.Print:
 		v := g.expr(b, s.Value)
 		if t := g.info.Types[s.Value]; t.IsArray() {
+			if t.Elem() == ast.String {
+				g.need("rista_put_string")
+			}
 			b.add("rista_print<%s>(%s);", cppType(t.Elem()), v)
 			return
 		}
@@ -177,6 +194,8 @@ func (g *gen) stmt(b *block, s ast.Stmt) {
 			v = "(" + v + " ? \"true\" : \"false\")"
 		case ast.Float:
 			v = "rista_fmt(" + v + ")"
+		case ast.String:
+			v = g.utf8(s.Value, v)
 		}
 		b.add("std::cout << %s << '\\n';", v)
 	default:
@@ -211,8 +230,7 @@ func (g *gen) expr(b *block, e ast.Expr) string {
 		}
 		return "false"
 	case *ast.StringLit:
-		// cString escapes every non-ASCII byte; the value has no NUL.
-		return "std::string(" + cString(e.Value) + ")"
+		return stringLit(e)
 	case *ast.Ident:
 		return Name(e.Name)
 	case *ast.Unary:
@@ -239,55 +257,4 @@ func (g *gen) expr(b *block, e ast.Expr) string {
 		return g.arrayLit(b, e)
 	}
 	panic("cppgen: unknown expression")
-}
-
-func (g *gen) binary(b *block, e *ast.Binary) string {
-	x := g.expr(b, e.X)
-	switch e.Op {
-	case "&&", "||":
-		right := &block{indent: b.indent + 1}
-		y := g.expr(right, e.Y)
-		if len(right.lines) == 0 {
-			return "(" + x + " " + e.Op + " " + y + ")"
-		}
-		t := g.temp()
-		b.add("bool %s = %s;", t, x)
-		if e.Op == "&&" {
-			b.add("if (%s) {", t)
-		} else {
-			b.add("if (!%s) {", t)
-		}
-		b.lines = append(b.lines, right.lines...)
-		b.add("    %s = %s;", t, y)
-		b.add("}")
-		return t
-	}
-	y := g.expr(b, e.Y)
-	if g.info.Types[e.X] == ast.Float {
-		return g.floatBinary(b, e, x, y)
-	}
-	if e.Op == "+" && g.info.Types[e] == ast.String {
-		// Operands have no side effects, so joining them in place keeps
-		// the left-to-right order.
-		return "(" + x + " + " + y + ")"
-	}
-	switch e.Op {
-	case "+":
-		return g.checked(b, "rista_add", e.Pos, x, y)
-	case "-":
-		return g.checked(b, "rista_sub", e.Pos, x, y)
-	case "*":
-		return g.checked(b, "rista_mul", e.Pos, x, y)
-	case "/":
-		return g.checked(b, "rista_div", e.Pos, x, y)
-	case "%":
-		return g.checked(b, "rista_rem", e.Pos, x, y)
-	case "<<":
-		return g.checked(b, "rista_shl", e.Pos, x, y)
-	case ">>":
-		return g.checked(b, "rista_shr", e.Pos, x, y)
-	case "^":
-		return g.xor(e, x, y)
-	}
-	return "(" + x + " " + e.Op + " " + y + ")"
 }
