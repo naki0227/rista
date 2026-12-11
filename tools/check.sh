@@ -18,6 +18,11 @@ if printf '%s\n' "$wasm_deps" | grep -q 'internal/recogeval'; then
     echo 'cmd/rista-wasm imports internal/recogeval' >&2
     exit 1
 fi
+# The magic-circle file is host-only too (ADR 0017, 決定 5): encoding/json is not in the page's WASM.
+if printf '%s\n' "$wasm_deps" | grep -qE 'internal/circlefile|^encoding/json$'; then
+    echo 'cmd/rista-wasm imports internal/circlefile or encoding/json' >&2
+    exit 1
+fi
 # The core of the step debugger (ADR 0018) is built only with the tag ristadebug.
 # A run that never pauses again hangs inside one Step, so these tests have a deadline of their own.
 go vet -tags ristadebug ./...

@@ -134,4 +134,22 @@ for (let k = 0; k <= 400; k++) {
   }
 }
 assert.ok(refusedByRounding > 0 && saved > 0, `rounding: ${refusedByRounding} refused, ${saved} saved`);
-console.log(JSON.stringify({ editorFile: dir, checks, refusedByRounding, saved }));
+// The goldens of internal/circlefile (scripts/make-circlefile-golden.mjs): Go and the page read them to the
+// same program and write the same bytes, so a change on one side shows here or in the Go test.
+const golden = new URL("../internal/circlefile/testdata/ok/", import.meta.url);
+const { readdir } = await import("node:fs/promises");
+let goldens = 0;
+for (const name of (await readdir(golden)).filter((n) => n.endsWith(".ristc"))) {
+  const text = await readFile(new URL(name, golden), "utf8");
+  const code = await readFile(new URL(name.replace(/\.ristc$/, ".rist"), golden), "utf8");
+  const { pack, diagram } = parse(text, packs);
+  check(() => assert.equal(save(diagram, pack), text, `${name}: saving again gives the same bytes`));
+  const input = inputs[name.split(/[-.]/)[0]] ?? "";
+  const want = rista.run(code, input, { pack });
+  const got = rista.runCircle(diagram, input, { pack });
+  check(() => assert.equal(got.error, want.error, `${name}: the same error`));
+  check(() => assert.equal(got.output, want.output, `${name}: the same output`));
+  goldens++;
+}
+assert.ok(goldens >= 6, `goldens: ${goldens}`);
+console.log(JSON.stringify({ editorFile: dir, checks, refusedByRounding, saved, goldens }));
