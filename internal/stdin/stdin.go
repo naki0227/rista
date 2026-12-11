@@ -50,18 +50,25 @@ func Scan(w string) (int64, Fault) {
 		return 0, NotInt
 	}
 	// Accumulate as a negative number, whose range is one larger.
+	// The form of the whole word is checked before its range: a long word
+	// with a non-digit is not an integer (ADR 0007).
 	var n int64
 	const min = -1 << 63
+	over := false
 	for ; i < len(w); i++ {
 		c := w[i]
 		if c < '0' || c > '9' {
 			return 0, NotInt
 		}
 		d := int64(c - '0')
-		if n < (min+d)/10 {
-			return 0, OutOfRange
+		if over || n < (min+d)/10 {
+			over = true
+			continue
 		}
 		n = n*10 - d
+	}
+	if over {
+		return 0, OutOfRange
 	}
 	if !neg {
 		if n == min {
