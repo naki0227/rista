@@ -27,7 +27,7 @@ func TestCPPInputDifferential(t *testing.T) {
 	// Pieces that hit the edges: signs, digits near the Int range, spaces
 	// and line ends, and bytes around every UTF-8 boundary.
 	pieces := []string{"0", "7", "-", "+", "9223372036854775807", "9223372036854775808",
-		"-9223372036854775808", "-9223372036854775809", "x", "ᚠ", " ", "\t", "\n", "\r\n", "\r",
+		"-9223372036854775808", "-9223372036854775809", "99999999999999999999", "000000000000000000000", "x", "ᚠ", " ", "\t", "\n", "\r\n", "\r",
 		"\x7f", "\x80", "\xbf", "\xc1\xbf", "\xc2\x80", "\xdf\xbf", "\xe0\x9f\xbf", "\xe0\xa0\x80",
 		"\xed\x9f\xbf", "\xed\xa0\x80", "\xef\xbf\xbf", "\xf0\x8f\xbf\xbf", "\xf0\x90\x80\x80",
 		"\xf4\x8f\xbf\xbf", "\xf4\x90\x80\x80", "\xf5", "\xff", "\xe2\x82"}

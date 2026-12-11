@@ -51,6 +51,7 @@ ADR の状態: 採用は [0003](docs/adr/0003-tinygo-wasm-distribution.md)（WAS
 go run ./cmd/rista run examples/answer.rist    # インタプリタで実行
 go run ./cmd/rista check examples/answer.rist  # 構文と型の検査のみ
 go run ./cmd/rista fmt examples/answer.rist    # 正規の整形を出力
+# 生成 C++ は隔離も実行の上限も無いネイティブのプログラム。信頼できないプログラムは run で（SECURITY.md）
 go run ./cmd/rista cpp examples/answer.rist > answer.cpp && c++ -std=c++20 answer.cpp -o answer && ./answer
 go run ./cmd/rista packs                       # 言語パックの一覧（ADR 0016、提案）
 go run ./cmd/rista fmt -to younger-draft examples/answer.rist  # 新フサルクの試案の綴りに変換
