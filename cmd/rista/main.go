@@ -9,6 +9,8 @@
 //	                             print the program in another language pack
 //	rista cpp   [-pack ID] FILE  print the generated C++20 program
 //	rista packs                  list the language packs (ADR 0016)
+//	rista version                print the module version, the VCS
+//	                             revision and the Go version of the build
 //
 // -pack names the language pack FILE is written in; the default is latin,
 // the English reserved words. FILE may be "-" for standard input.
@@ -41,8 +43,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if !ok {
 		return 2
 	}
-	if c.name == "packs" {
+	switch c.name {
+	case "packs":
 		listPacks(stdout)
+		return 0
+	case "version":
+		writeVersion(stdout)
 		return 0
 	}
 	path := c.path

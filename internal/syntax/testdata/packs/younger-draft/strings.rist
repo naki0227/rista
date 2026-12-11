@@ -1,0 +1,31 @@
+ᚢᛁᚱᚴ isPalindrome(s String) Bool {
+    cs := chars(s)᛬
+    reverse(cs)᛬
+    ᛋᚴᛁᛚᛅ join(cs᛫ ᚛᚜) == s᛬
+}
+ᚢᛁᚱᚴ shift(s String᛫ k Int) String {
+    ᛒᚱᛅᚢᛏᛅ out []String᛬
+    ᛒᚱᛅᚢᛏᛅ i Int᛬
+    ᛘᛁᚦᛅᚾ i < len(s) {
+        c := s[i]᛬
+        ᛁᚠ c >= ᚛a᚜ && c <= ᚛z᚜ {
+            push(out᛫ chr((ord(c) - ord(᚛a᚜) + k) % 26 + ord(᚛a᚜)))᛬
+        } ᛅᚾᛅᚱᛋ {
+            push(out᛫ c)᛬
+        }
+        i = i + 1᛬
+    }
+    ᛋᚴᛁᛚᛅ join(out᛫ ᚛᚜)᛬
+}
+word := ᚛ᚱᚢᚾᛖ᚜᛬
+print(len(word))᛬
+print(word[0] + ᚛ ᚜ + slice(word᛫ 1᛫ 3))᛬
+print(ord(word[0]))᛬
+print(isPalindrome(᚛level᚜))᛬
+print(isPalindrome(word))᛬
+secret := shift(᚛carve the rune᚜᛫ 3)᛬
+print(secret)᛬
+print(shift(secret᛫ 23))᛬
+print(toString(42) + ᚛ / ᚜ + toFixed(3.14159᛫ 2))᛬
+print(toInt(᚛-17᚜) * 2)᛬
+print(᚛apple᚜ < ᚛apricot᚜)᛬

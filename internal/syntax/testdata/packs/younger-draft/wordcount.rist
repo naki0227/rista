@@ -1,0 +1,21 @@
+n := readInt()᛬
+ᛒᚱᛅᚢᛏᛅ count Map[String]Int᛬
+ᛒᚱᛅᚢᛏᛅ lengths Set[Int]᛬
+ᛒᚱᛅᚢᛏᛅ i Int᛬
+ᛘᛁᚦᛅᚾ i < n {
+    w := readString()᛬
+    count[w] = get(count᛫ w᛫ 0) + 1᛬
+    add(lengths᛫ len(w))᛬
+    i = i + 1᛬
+}
+words := keys(count)᛬
+i = 0᛬
+ᛘᛁᚦᛅᚾ i < len(words) {
+    print(words[i] + ᚛ ᚜ + toString(count[words[i]]))᛬
+    i = i + 1᛬
+}
+print(len(count))᛬
+print(keys(lengths))᛬
+print(has(lengths᛫ 4))᛬
+print(atLeast(lengths᛫ 4᛫ -1))᛬
+print(first(count) + ᚛ ᚜ + last(count))᛬

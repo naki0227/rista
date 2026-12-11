@@ -11,6 +11,9 @@ Rista aims to make magic circles executable programs, combining historical writi
 ## 開発方針
 - [開発エージェント共通規約](AGENTS.md)
 - [コントリビューションガイド](CONTRIBUTING.md)
+- [ビルドと検査の再現手順（対応環境・版・制約）](docs/building.md)
+- [セキュリティ（脆弱性の報告）](SECURITY.md)
+- [版・互換性・リリース（提案）](docs/adr/0019-release-and-compatibility.md)
 - [開発ロードマップ](docs/roadmap.md)
 
 ## 設計資料
@@ -44,10 +47,14 @@ Rista aims to make magic circles executable programs, combining historical writi
 go run ./cmd/rista run examples/answer.rist    # インタプリタで実行
 go run ./cmd/rista check examples/answer.rist  # 構文と型の検査のみ
 go run ./cmd/rista fmt examples/answer.rist    # 正規の整形を出力
+# 生成 C++ は隔離も実行の上限も無いネイティブのプログラム。信頼できないプログラムは run で（SECURITY.md）
 go run ./cmd/rista cpp examples/answer.rist > answer.cpp && c++ -std=c++20 answer.cpp -o answer && ./answer
 go run ./cmd/rista packs                       # 言語パックの一覧（ADR 0016、提案）
 go run ./cmd/rista fmt -to younger-draft examples/answer.rist  # 新フサルクの試案の綴りに変換
+go run ./cmd/rista version                     # 版・VCS のリビジョン・Go の版（git の作業ツリーで go build したものはリビジョンも出る）
 ```
+
+例の一覧と、それぞれが見せる機能は [examples/README.md](examples/README.md)。ツールの版と手順は [docs/building.md](docs/building.md)。
 
 ファイル名に `-` を渡すと標準入力を読む。終了コードはコンパイル・実行時エラーで 1、使い方の誤りで 2。
 
@@ -60,7 +67,7 @@ TinyGo 0.45、対応する Go（検証環境は 1.27）、Node.js 24 を用意�
 ```sh
 sh tools/check.sh  # 両版をビルドし、別々の Node.js プロセスで出力と診断の一致を確認
 sh scripts/check-cpp.sh  # 生成 C++ のゴールデンを C++20・警告エラー・サニタイザ付きでコンパイルし、Go インタプリタと同じ出力・診断か確認
-RISTA_CPP_DIFF=200 go test -run 'TestCPP(Input|Float|Builtin)?Differential' ./internal/compiler  # ランダムなプログラム・入力・小数・組み込み関数で同じ比較
+RISTA_CPP_DIFF=200 go test -run 'TestCPP(Input|Float|Builtin|Text|Heap|Set|Map|MapRef)?Differential' -v ./internal/compiler  # ランダムなプログラムで同じ比較（CI と同じ。clang の行は docs/building.md）
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 

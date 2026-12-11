@@ -1,0 +1,25 @@
+# 例
+
+線形表記の Rista のプログラム。どれも `rista run` で動き、`<名前>.out` がその出力（`<名前>.in` があれば、それを標準入力にしたときの出力）。`cmd/rista` の `TestExamples` が、正規の整形であること・終了コード 0・標準エラーが空・出力が `.out` と同じことを確かめる。ほかに、言語パックの往復（`latin` ⇄ `younger-draft`）、魔法陣に描いたときの同値性と回転・拡大縮小での不変性、ステップ実行のデバッガ（ビルドタグ `ristadebug`）の試験も、ここのすべての例を読む。
+
+```sh
+go run ./cmd/rista run examples/fizzbuzz.rist
+go run ./cmd/rista run examples/dijkstra.rist < examples/dijkstra.in
+```
+
+| 例 | 入力 | 見せること |
+|---|---|---|
+| [answer.rist](answer.rist) | — | `VAR` の宣言（ゼロ値）、代入、`:=`、`+`、比較と論理（`==` `&&` `!` `<`）、`print`。Phase 1 の範囲 |
+| [factorial.rist](factorial.rist) | — | `FOR` の条件つきの繰り返しと `*`。20! まで（Int は 64 ビット） |
+| [fizzbuzz.rist](fizzbuzz.rist) | — | `IF`・`ELSE IF`・`ELSE`、`%`、文字列 `᚛…᚜` |
+| [hello.rist](hello.rist) | — | 文字列の連結、ルーンの文字列、`FUNC` と `RETURN`、`len`（文字数） |
+| [recursion.rist](recursion.rist) | — | 再帰（フィボナッチ）と、引数への代入（ユークリッドの互除法）、引数の区切り `᛫` |
+| [sum.rist](sum.rist) | [sum.in](sum.in) | `readInt` で個数と数を読んで足す |
+| [arrays.rist](arrays.rist) | — | 配列 `[]Int`: リテラル、`fill`、添字、`push`・`pop`、`copy` と参照の違い、`sort`、`max`、配列を返す関数（累積和）、2次元の配列 |
+| [strings.rist](strings.rist) | — | 文字列の添字 `s[i]`、`slice`、`chars`・`reverse`・`join`（回文）、`ord`・`chr`（シーザー暗号）、`toString`・`toFixed`・`toInt`、文字列の順序の比較 |
+| [dijkstra.rist](dijkstra.rist) | [dijkstra.in](dijkstra.in) | 優先度つきキュー `Heap[Int]`（最小ヒープ）でダイクストラ法。辺を配列の配列に持ち、距離と頂点を1つの Int に詰めて `push`・`pop` する。届かない頂点も出す |
+| [wordcount.rist](wordcount.rist) | [wordcount.in](wordcount.in) | 順序つきの対応表 `Map[String]Int`（`m[k]`・`get`・`keys`・`first`・`last`）と集合 `Set[Int]`（`add`・`has`・`atLeast`・`keys`）。`readString` で語を読み、鍵の小さい順（コードポイント順）に出す |
+
+言語の決まりは [specification/phase1.md](../specification/phase1.md) と [specification/phase2.md](../specification/phase2.md)。`Heap`・`Set`・`Map` は [ADR 0015](../docs/adr/0015-collections.md)（提案）、文字列の操作は [ADR 0012](../docs/adr/0012-string-operations.md)（提案）、配列は [ADR 0008](../docs/adr/0008-arrays.md)（一部採用）による試作で、変わりうる。
+
+例を足すときは、`go run ./cmd/rista fmt` の出力どおりに整形し、実行した出力を `<名前>.out` に保存して、内容が正しいことを確かめる。続けて `go test ./internal/syntax -run TestPackGolden -update` でパックのゴールデン（`internal/syntax/testdata/packs/`）を作り、差分を確かめる。
