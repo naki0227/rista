@@ -19,9 +19,10 @@ go run ./cmd/rista run examples/dijkstra.rist < examples/dijkstra.in
 | [strings.rist](strings.rist) | — | 文字列の添字 `s[i]`、`slice`、`chars`・`reverse`・`join`（回文）、`ord`・`chr`（シーザー暗号）、`toString`・`toFixed`・`toInt`、文字列の順序の比較 |
 | [dijkstra.rist](dijkstra.rist) | [dijkstra.in](dijkstra.in) | 優先度つきキュー `Heap[Int]`（最小ヒープ）でダイクストラ法。辺を配列の配列に持ち、距離と頂点を1つの Int に詰めて `push`・`pop` する。届かない頂点も出す |
 | [wordcount.rist](wordcount.rist) | [wordcount.in](wordcount.in) | 順序つきの対応表 `Map[String]Int`（`m[k]`・`get`・`keys`・`first`・`last`）と集合 `Set[Int]`（`add`・`has`・`atLeast`・`keys`）。`readString` で語を読み、鍵の小さい順（コードポイント順）に出す |
+| [records.rist](records.rist) | — | 値のレコード `STRUCT`: 宣言と `Point(…)`、欄の読み書き、代入と引数は写し（元は変わらない）、レコードの欄にレコード、配列の `sort`（欄の宣言順の順序）、`Heap[Task]`、`Map[String]Point` の値、`==` と `<`。魔法陣では四角形に描く |
 
 AtCoder の典型問題（幅優先探索・Union-Find・セグメント木・bit DP など 16 本）は [atcoder/](atcoder/README.md) にある。`TestExamples` と `scripts/check-cpp.sh` は、そこの例もインタプリタと生成 C++ で確かめる（パックのゴールデン・魔法陣・デバッガの試験は、このディレクトリの例だけを読む）。見つけた不足は [docs/atcoder-gaps.md](../docs/atcoder-gaps.md)。
 
-言語の決まりは [specification/phase1.md](../specification/phase1.md) と [specification/phase2.md](../specification/phase2.md)。`Heap`・`Set`・`Map` は [ADR 0015](../docs/adr/0015-collections.md)（提案）、文字列の操作は [ADR 0012](../docs/adr/0012-string-operations.md)（提案）、配列は [ADR 0008](../docs/adr/0008-arrays.md)（一部採用）による試作で、変わりうる。
+言語の決まりは [specification/phase1.md](../specification/phase1.md) と [specification/phase2.md](../specification/phase2.md)。`Heap`・`Set`・`Map` と `STRUCT` は [ADR 0015](../docs/adr/0015-collections.md)（提案）、文字列の操作は [ADR 0012](../docs/adr/0012-string-operations.md)（提案）、配列は [ADR 0008](../docs/adr/0008-arrays.md)（一部採用）による試作で、変わりうる。
 
 例を足すときは、`go run ./cmd/rista fmt` の出力どおりに整形し、実行した出力を `<名前>.out` に保存して、内容が正しいことを確かめる。続けて `go test ./internal/syntax -run TestPackGolden -update` でパックのゴールデン（`internal/syntax/testdata/packs/`）を作り、差分を確かめる。

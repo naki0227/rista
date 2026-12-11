@@ -1,0 +1,56 @@
+STRUCT Point {
+    x Int᛬
+    y Int᛬
+}
+STRUCT Task {
+    prio Int᛬
+    name String᛬
+}
+STRUCT Seg {
+    from Point᛬
+    to Point᛬
+}
+FUNC dist2(a Point᛫ b Point) Int {
+    dx := a.x - b.x᛬
+    dy := a.y - b.y᛬
+    RETURN dx * dx + dy * dy᛬
+}
+FUNC moved(p Point) Point {
+    p.x = p.x + 100᛬
+    RETURN p᛬
+}
+p := Point(1᛫ 2)᛬
+q := p᛬
+q.x = 10᛬
+print(p.x)᛬
+print(q.x)᛬
+print(dist2(p᛫ q))᛬
+r := moved(p)᛬
+print(toString(p.x) + ᚛ ᚜ + toString(r.x))᛬
+s := Seg(p᛫ Point(4᛫ 6))᛬
+print(dist2(s.from᛫ s.to))᛬
+ps := fill(0᛫ p)᛬
+push(ps᛫ Point(3᛫ 1))᛬
+push(ps᛫ Point(1᛫ 5))᛬
+push(ps᛫ Point(3᛫ 0))᛬
+push(ps᛫ Point(1᛫ 2))᛬
+sort(ps)᛬
+VAR i Int᛬
+FOR i < len(ps) {
+    print(toString(ps[i].x) + ᚛,᚜ + toString(ps[i].y))᛬
+    i = i + 1᛬
+}
+VAR todo Heap[Task]᛬
+push(todo᛫ Task(3᛫ ᚛write᚜))᛬
+push(todo᛫ Task(1᛫ ᚛read᚜))᛬
+push(todo᛫ Task(2᛫ ᚛draw᚜))᛬
+FOR len(todo) > 0 {
+    t := pop(todo)᛬
+    print(t.name)᛬
+}
+VAR where Map[String]Point᛬
+where[᚛home᚜] = Point(0᛫ 0)᛬
+where[᚛work᚜] = Point(3᛫ 4)᛬
+print(dist2(where[᚛home᚜]᛫ where[᚛work᚜]))᛬
+print(p == Point(1᛫ 2))᛬
+print(Point(1᛫ 9) < Point(2᛫ 0))᛬
