@@ -75,7 +75,7 @@ cp web/app.mjs web/examples.mjs web/wasm.mjs web/recycle.mjs web/circle.mjs web/
 mkdir -p "$out/debug"
 cp web/debug/session.mjs web/debug/view.mjs web/debug/locate.mjs "$out/debug/"
 mkdir -p "$out/editor"
-cp web/editor/structure.mjs web/editor/ops.mjs web/editor/history.mjs web/editor/place.mjs web/editor/words.mjs web/editor/view.mjs "$out/editor/"
+cp web/editor/structure.mjs web/editor/ops.mjs web/editor/history.mjs web/editor/place.mjs web/editor/words.mjs web/editor/view.mjs web/editor/file.mjs "$out/editor/"
 # The 辞書 panel reads dist/packs/<id>.json, made from packs/*.tsv on the host (ADR 0016, 決定 8).
 # The dictionaries stay out of the WASM.
 rm -rf "$out/packs"

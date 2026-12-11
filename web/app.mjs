@@ -209,7 +209,8 @@ try {
   draw();
   // The step debugger (ADR 0018) loads its own WASM only when a session starts.
   const codeDiagram = () => (draw(), runCircleButton.disabled ? null : diagram);
-  attachEditor({ root: $("#circle-editor"), rista, stdin, codeDiagram, codeOptions: withPack, codeHeader: () => header, circleSource, show });
+  attachEditor({ root: $("#circle-editor"), rista, stdin, codeDiagram, codeOptions: withPack, codeHeader: () => header,
+    packIDs: () => packs.map((p) => p.id), circleSource, show });
   debugPanel = attachDebugger({ wasmURL: new URL("./rista-debug.wasm", import.meta.url), preview, source, stdin, options: withPack,
     circle: codeDiagram, watch: [source, stdin, packSelect, $("#example")] });
 } catch (error) {

@@ -1,7 +1,8 @@
 // The editor screen of magic circles (docs/adr/0017-spatial-editor.md, 段階 6, 試案). It edits a diagram
 // taken from the code's drawing or from the JSON of 魔法陣データ with the operations of ops.mjs, keeps the
-// steps in a History, and runs the drawing with the page's WASM. Saving to a file waits for the owner's
-// decision on the format (question 1): the drawing goes back to the JSON field instead.
+// steps in a History, and runs the drawing with the page's WASM. It saves and opens files in the format
+// that ADR 0017 proposes (file.mjs); the format is a draft until the owner answers questions 1, 2 and 14.
+// The drawing can also go back to the JSON field.
 //
 // A drag moves a statement along its circle, the start marker ᛭ round its circle, or a circle with all it
 // holds; the drawing follows the pointer as long as the operation is accepted, and a refusal is shown while
@@ -15,6 +16,7 @@ import { History } from "./history.mjs";
 import * as ops from "./ops.mjs";
 import { EditError, structure } from "./structure.mjs";
 import { added, asDiagram, find, freeAngle } from "./place.mjs";
+import { EXTENSION, MAX_BYTES, parseCircleFile, serializeCircleFile } from "./file.mjs";
 import { refusal } from "./words.mjs";
 
 const STEP_DEG = 5; // a key press
@@ -23,8 +25,9 @@ const SCALE = 1.1;
 
 // attachEditor wires the panel root. codeDiagram returns the drawing of the code, or null when the code has
 // an error; codeOptions are the options the code runs with (its pack). show(target, run, label) prints a run.
-// codeHeader is the IF/ELSE/FOR pattern of the code's pack (packs.mjs), for drawing its links.
-export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, codeHeader, circleSource, show }) {
+// codeHeader is the IF/ELSE/FOR pattern of the code's pack (packs.mjs), for drawing its links; packIDs the
+// IDs of the packs the page knows, for a file.
+export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, codeHeader, packIDs, circleSource, show }) {
   const $ = (id) => root.querySelector(`#edit-${id}`);
   const svg = $("canvas");
   const message = $("message");
@@ -35,6 +38,7 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
   let chosen = null; // an ID of the present drawing, or null
   let view = null; // the viewBox kept while editing, so that the drawing does not jump
   let drag = null;
+  let loads = 0; // counts loads and edits, so that a file that opens late does not overwrite a newer drawing
 
   function tell(what) {
     message.textContent = what instanceof EditError ? refusal(what) : what;
@@ -59,7 +63,7 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
     const it = d && chosen ? find(d, chosen) : null;
     $("chosen").textContent = !it ? "（何も選んでいません）" : it.segment ? `文 ${chosen}` : `円 ${chosen}${it.circle.label ? `（関数 ${it.circle.label}）` : ""}`;
     const on = {
-      undo: history?.canUndo, redo: history?.canRedo, "to-json": d, run: d, fit: d, "turn-left": d, "turn-right": d,
+      undo: history?.canUndo, redo: history?.canRedo, "to-json": d, save: d, run: d, fit: d, "turn-left": d, "turn-right": d,
       "zoom-in": d, "zoom-out": d, "add-root": d, "add-segment": it, "add-child": it, "set-text": it, remove: it,
       grow: it && !it.segment, shrink: it && !it.segment,
     };
@@ -80,6 +84,7 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
       const before = history.present;
       const next = op(before);
       history.commit(next, { label, coalesce });
+      loads++;
       tell(`${label}しました`);
       const fresh = added(before, next);
       if (fresh) chosen = fresh;
@@ -102,6 +107,7 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
       return tell(error);
     }
     history = new History(structuredClone(diagram));
+    loads++;
     options = how;
     header = pattern;
     chosen = null;
@@ -129,6 +135,40 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
   $("to-json").addEventListener("click", () => {
     circleSource.value = JSON.stringify(history.present, null, 2);
     tell(options.pack && options.pack !== "latin" ? "JSON 欄に書き出しました（JSON 欄はラテン文字のパックで読みます）" : "JSON 欄に書き出しました");
+  });
+  // A file (file.mjs; ADR 0017 Q1・Q2): it opens only in the pack the page is in (a file in another pack
+  // is refused with words that name both), and the drawing keeps the pack it was saved in.
+  $("save").addEventListener("click", () => {
+    const pack = options.pack ?? "latin";
+    let text;
+    try {
+      text = serializeCircleFile(history.present, pack);
+    } catch (error) {
+      if (!(error instanceof EditError)) throw error;
+      return tell(error);
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    a.download = `circle${EXTENSION}`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 0);
+    tell(`ファイル circle${EXTENSION} に保存しました（パック ${pack}）`);
+  });
+  $("open").addEventListener("change", async () => {
+    const file = $("open").files[0];
+    $("open").value = "";
+    if (!file) return;
+    if (file.size > MAX_BYTES) return tell(new EditError(`the file is larger than ${MAX_BYTES} bytes`));
+    const mine = ++loads;
+    try {
+      const read = await file.text();
+      if (mine !== loads) return; // a newer file, load or edit came while this one was read
+      const { pack, diagram } = parseCircleFile(read, packIDs(), codeOptions().pack);
+      load(diagram, { pack }, codeHeader(), `ファイル ${file.name}（パック ${pack}）`);
+    } catch (error) {
+      if (!(error instanceof EditError)) throw error;
+      if (mine === loads) tell(error);
+    }
   });
   $("undo").addEventListener("click", () => (history.undo(), tell("元に戻しました"), render()));
   $("redo").addEventListener("click", () => (history.redo(), tell("やり直しました"), render()));
@@ -235,6 +275,7 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
     // Only onto the drawing the drag started from: anything that changed it meanwhile wins (review, 2026-12-09).
     if (keep && next && history.present === base) {
       history.commit(next, { label: "動かす" });
+      loads++;
       tell(kind === "segment" ? "文を動かしました" : kind === "start" ? "᛭ を動かしました" : "円を動かしました");
     }
     render();
