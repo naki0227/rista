@@ -35,7 +35,7 @@ func TestStringErrors(t *testing.T) {
 		{"print(!᚛a᚜)", "1:7: operator ! needs a Bool operand, got String"},
 		{"print(᚛a᚜ == 1)", "1:11: operator == needs operands of the same type, got String and Int"},
 		{"IF ᚛a᚜ { print(1) }", "1:4: IF condition must be Bool, got String"},
-		{"print(len(1))", "1:11: argument 1 of len must be String, an array or a heap, got Int"},
+		{"print(len(1))", "1:11: argument 1 of len must be String, an array, a heap or a set, got Int"},
 		{"print(len())", "1:7: len takes 1 argument(s), got 0"},
 		{"print(len(᚛a᚜᛫ ᚛b᚜))", "1:7: len takes 1 argument(s), got 2"},
 		{"len(᚛a᚜)", "1:1: the value of len(...) is not used"},

@@ -106,6 +106,8 @@ async function checkVariant(directory) {
       [`a := [[1]]${sep} print(a)`, { error: "1:19: cannot print [][]Int; print each row" }],
       // Heaps (ADR 0015): the smallest comes out first, and a heap is shared like an array.
       [`VAR q Heap[String]${sep} push(q\u16eb \u169bb\u169c)${sep} push(q\u16eb \u169ba\u169c)${sep} r := q${sep} print(pop(r) + top(q))${sep} print(len(q))${sep} pop(q)${sep} print(top(q))`, { output: "ab\n1\n", error: "1:110: the heap is empty" }],
+      // Sets (ADR 0015): keys in order, no duplicates, the bounds, and a set is shared like an array.
+      [`VAR s Set[String]${sep} add(s\u16eb \u169bb\u169c)${sep} add(s\u16eb \u169ba\u169c)${sep} add(s\u16eb \u169bb\u169c)${sep} t := s${sep} print(join(keys(t)\u16eb \u169b,\u169c))${sep} print(atLeast(s\u16eb \u169baa\u169c\u16eb \u169b-\u169c) + below(s\u16eb \u169ba\u169c\u16eb \u169b-\u169c))${sep} delete(t\u16eb \u169ba\u169c)${sep} delete(s\u16eb \u169bb\u169c)${sep} print(len(s))${sep} print(last(s))`, { output: "a,b\nb-\n0\n", error: "1:198: the set is empty" }],
     ];
     for (const [source, expected] of arrayCases) {
       const { runMs, ...result } = rista.run(source);

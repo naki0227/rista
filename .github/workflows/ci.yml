@@ -64,7 +64,7 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
       - run: sh scripts/check-cpp.sh
       - name: Differential test (interpreter vs generated C++)
-        run: RISTA_CPP_DIFF=200 go test -run 'TestCPP(Input|Float|Builtin|Text|Heap)?Differential' -v ./internal/compiler
+        run: RISTA_CPP_DIFF=200 go test -run 'TestCPP(Input|Float|Builtin|Text|Heap|Set)?Differential' -v ./internal/compiler
       - name: Install Clang sanitizer runtime
         run: |
           sudo apt-get update -q
@@ -74,4 +74,4 @@ jobs:
           CXX: clang++
         run: |
           sh scripts/check-cpp.sh
-          RISTA_CPP_DIFF=200 RISTA_CPP_DIFF_SEED=100000 go test -run 'TestCPP(Float|Builtin|Text|Heap)?Differential' -v ./internal/compiler
+          RISTA_CPP_DIFF=200 RISTA_CPP_DIFF_SEED=100000 go test -run 'TestCPP(Float|Builtin|Text|Heap|Set)?Differential' -v ./internal/compiler

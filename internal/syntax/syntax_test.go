@@ -135,7 +135,9 @@ func FuzzParseFormat(f *testing.F) {
 		"FUNC f(a Int᛫ b Bool) Int { RETURN f(a᛫ b) * 2 }᛬print(f(1᛫ TRUE))", "FUNC g() { RETURN }",
 		"print(a & b | c ^ ~d << 2 >> (e + 1) == f)",
 		"VAR q Heap[Int]᛬push(q᛫ 2)᛬print(top(q))", "FUNC h(a []Heap[String]᛫ b Heap[Float]) [][]Heap[Int] { RETURN [[pop(a[0])]] }",
-		"VAR q Heap[Bool]", "VAR q Heap[Heap[Int]]"} {
+		"VAR q Heap[Bool]", "VAR q Heap[Heap[Int]]",
+		"VAR s Set[Int]᛬add(s᛫ 2)᛬print(atLeast(s᛫ 1᛫ -1) + len(keys(s)))", "FUNC h(a []Set[String]᛫ b Set[Float]) [][]Set[Int] { delete(a[0]᛫ ᚛x᚜)᛬ RETURN [[copy(c)]] }",
+		"VAR s Set[Bool]", "VAR s Set[Set[Int]]", "VAR s Set[Heap[Int]]", "VAR s Set"} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, src string) {

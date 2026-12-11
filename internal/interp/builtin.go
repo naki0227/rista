@@ -33,7 +33,12 @@ func (m *machine) builtin(in instr) string {
 		m.sp = sp - 1
 		return m.output(ast.Type(in.a), s[sp-1], in.op == opPrint)
 	case opLen:
-		s[sp-1] = value{i: int64(s[sp-1].a.len())}
+		a := s[sp-1].a
+		n := a.len()
+		if a.tree != nil {
+			n = a.tree.count
+		}
+		s[sp-1] = value{i: int64(n)}
 	case opPush:
 		m.sp = sp - 2
 		if msg := m.alloc(1 - arrayCost); msg != "" { // one more element, no new array
@@ -119,6 +124,8 @@ func (m *machine) builtin(in instr) string {
 		return m.reverse(s[sp-1].a)
 	case opHeapPush, opHeapPop, opHeapTop:
 		return m.heapOp(in.op)
+	case opNewSet, opSetAdd, opSetDelete, opSetHas, opSetKeys, opSetFirst, opSetLast, opSetBound:
+		return m.setOp(in)
 	default:
 		panic("interp: unknown instruction")
 	}

@@ -1,0 +1,9 @@
+n := readInt()᛬
+VAR seen Set[Int]᛬
+VAR i Int᛬
+FOR i < n {
+    add(seen᛫ readInt())᛬
+    i = i + 1
+}᛬
+print(len(seen))᛬
+print(keys(seen))

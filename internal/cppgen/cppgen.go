@@ -42,6 +42,9 @@ func Generate(prog *ast.Program, info *check.Info) string {
 	if g.heaps {
 		b.WriteString("#include <functional>\n") // std::greater
 	}
+	if g.sets {
+		b.WriteString("#include <set>\n")
+	}
 	if g.arrays {
 		b.WriteString("#include <initializer_list>\n#include <memory>\n")
 	}
@@ -81,8 +84,14 @@ func Generate(prog *ast.Program, info *check.Info) string {
 			}
 		}
 		emit(stringBlock)
+		if g.sets {
+			b.WriteString(setHead)
+		}
 		if g.arrays {
 			b.WriteString(arrayHelper)
+		}
+		if g.sets {
+			b.WriteString(setHelper)
 		}
 		if g.heaps {
 			b.WriteString(heapHelper)
@@ -123,6 +132,7 @@ type gen struct {
 	arrays    bool // the program uses arrays (ADR 0008)
 	algorithm bool // the program calls sort (ADR 0010)
 	heaps     bool // the program pushes, pops or reads the top of a heap (ADR 0015)
+	sets      bool // the program has a set (ADR 0015, set.go)
 }
 
 // block collects statements at one indentation level.
@@ -150,6 +160,9 @@ func Name(name string) string {
 }
 
 func cppType(t ast.Type) string {
+	if t.IsSet() {
+		return "rista_set_ptr<" + cppType(t.SetElem()) + ">"
+	}
 	if t.IsRef() { // a heap is an array in heap order (heap.go)
 		return "rista_array<" + cppType(elemType(t)) + ">"
 	}
@@ -168,9 +181,11 @@ func (g *gen) stmt(b *block, s ast.Stmt) {
 	switch s := s.(type) {
 	case *ast.VarDecl:
 		init := "0"
+		g.uses(s.Type)
 		switch {
+		case s.Type.IsSet():
+			init = "rista_set_new<" + cppType(s.Type.SetElem()) + ">()"
 		case s.Type.IsRef():
-			g.arrays = true
 			init = "rista_new<" + cppType(elemType(s.Type)) + ">()"
 		case s.Type == ast.Bool:
 			init = "false"

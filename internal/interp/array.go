@@ -13,13 +13,18 @@ import (
 // it, so assignment and calls share the array. Elements are stored by
 // type, so an []Int costs 8 bytes per element and not a whole value. A heap
 // (ADR 0015) is an array too, kept in heap order (heap.go); an array of
-// arrays or heaps keeps its elements in arrs.
+// arrays, heaps or sets keeps its elements in arrs. A set (set.go) is an
+// array of its keys with a tree that orders them (tree.go). The field tree
+// costs no memory in the WASM build: TinyGo allocates in blocks of 16
+// bytes, and with the word in which its collector keeps the layout an array
+// takes 60 bytes of a 64-byte allocation, and 56 without the field.
 type array struct {
 	elem  ast.Type
 	ints  []int64
 	bools []bool
 	strs  []*str
 	arrs  []*array
+	tree  *tree
 }
 
 func newArray(elem ast.Type) *array { return &array{elem: elem} }
@@ -100,15 +105,24 @@ const arrayCost = 8
 // returns the diagnostic when the budget is spent, or "".
 func (m *machine) alloc(n int) string {
 	m.pacer.Step()
-	m.elements += n + arrayCost
+	return m.count(n + arrayCost)
+}
+
+// count counts n elements against the budget; the caller has called the
+// pacer.
+func (m *machine) count(n int) string {
+	m.elements += n
 	if m.elements > m.limits.Elements {
 		return "array limit exceeded (more than " + strconv.Itoa(m.limits.Elements) + " elements made in one run)"
 	}
 	return ""
 }
 
-// deepCopy copies a and every array inside it.
+// deepCopy copies a and every array, heap or set inside it.
 func (m *machine) deepCopy(a *array) (*array, string) {
+	if a.tree != nil {
+		return m.copySet(a)
+	}
 	n := a.len()
 	if msg := m.alloc(n); msg != "" {
 		return nil, msg
@@ -134,7 +148,7 @@ func (m *machine) deepCopy(a *array) (*array, string) {
 	return c, ""
 }
 
-// fill makes an array of n copies of v; an array or a heap v is copied
+// fill makes an array of n copies of v; an array, a heap or a set v is copied
 // deeply for every element, so fill(h ᛫ fill(w ᛫ 0)) makes h separate rows.
 func (m *machine) fill(n int64, v value, elem ast.Type) (*array, string) {
 	if n < 0 {

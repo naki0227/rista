@@ -29,7 +29,7 @@ sh scripts/build-wasm.sh go
 node scripts/check-wasm.mjs
 # The page never generates C++. TinyGo drops the generator and its helper texts from the WASM as long as
 # the tables of internal/cppgen are filled from constants; with one call in an initializer they stayed in.
-if grep -q 'rista_overflow' dist/rista.wasm; then
+if grep -q -e 'rista_overflow' -e 'rista_set_atLeast' dist/rista.wasm; then
     echo 'dist/rista.wasm contains the C++ helpers of internal/cppgen' >&2
     exit 1
 fi

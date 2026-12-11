@@ -1,0 +1,52 @@
+FUNC addAll(s Set[Int]᛫ base Int) Set[Int] {
+    add(s᛫ base + 3)᛬
+    add(s᛫ base + 1)᛬
+    add(s᛫ base + 2)᛬
+    RETURN s
+}᛬
+FUNC show(s Set[Int]) {
+    print(keys(s))
+}᛬
+FUNC evens(n Int) Set[Int] {
+    VAR s Set[Int]᛬
+    VAR i Int᛬
+    FOR i < n {
+        add(s᛫ i * 2)᛬
+        i = i + 1
+    }᛬
+    RETURN s
+}᛬
+VAR a Set[Int]᛬
+b := a᛬
+c := addAll(b᛫ 10)᛬
+print(len(a))᛬
+d := copy(a)᛬
+add(d᛫ 0)᛬
+delete(d᛫ 12)᛬
+show(a)᛬
+show(c)᛬
+show(d)᛬
+show(evens(4))᛬
+VAR ss []Set[Int]᛬
+push(ss᛫ a)᛬
+push(ss᛫ evens(3))᛬
+g := fill(2᛫ ss[1])᛬
+add(g[0]᛫ 7)᛬
+show(g[0])᛬
+show(g[1])᛬
+show(ss[1])᛬
+cp := copy(ss)᛬
+delete(cp[0]᛫ 11)᛬
+print(len(cp[0]))᛬
+print(len(ss[0]))᛬
+ss[1] = cp[0]᛬
+add(ss[1]᛫ 99)᛬
+show(cp[0])᛬
+grid := fill(2᛫ fill(2᛫ a))᛬
+add(grid[1][0]᛫ 1)᛬
+print([len(grid[0][0])᛫ len(grid[1][0])᛫ len(grid[1][1])])᛬
+VAR fs Set[String]᛬
+add(fs᛫ ᚛x᚜)᛬
+fc := copy(fs)᛬
+add(fc᛫ ᚛y᚜)᛬
+print(join(keys(fs)᛫ ᚛,᚜) + ᚛ ᚜ + join(keys(fc)᛫ ᚛,᚜))

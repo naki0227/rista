@@ -43,6 +43,11 @@ func (g *gen) funcs(prog *ast.Program) string {
 		if !ok {
 			continue
 		}
+		// A type that only a signature names needs its helpers too.
+		g.uses(d.Result)
+		for _, p := range d.Params {
+			g.uses(p.Type)
+		}
 		protos.WriteString(signature(d, false) + ";\n")
 		body := &block{indent: 1}
 		g.stmts(body, d.Body.Stmts)
@@ -63,6 +68,9 @@ func (g *gen) args(b *block, e *ast.Call) string {
 	}
 	switch e.Name {
 	case "len":
+		if g.info.Types[e.Args[0]].IsSet() {
+			return g.setCall(e, args)
+		}
 		if g.info.Types[e.Args[0]].IsRef() {
 			return g.arrayCall(e, args)
 		}
@@ -75,6 +83,8 @@ func (g *gen) args(b *block, e *ast.Call) string {
 		return g.arrayCall(e, args)
 	case "copy", "fill":
 		return g.arrayCall(e, args)
+	case "add", "delete", "has", "keys", "first", "last", "atLeast", "above", "atMost", "below":
+		return g.setCall(e, args)
 	case "toFloat", "toInt", "sqrt":
 		if g.info.Types[e.Args[0]] == ast.String {
 			return g.textCall(e, args)

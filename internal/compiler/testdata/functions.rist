@@ -17,7 +17,7 @@ FUNC show(label Int᛫ ok Bool) {
     IF !ok { RETURN }
     print(ok)
 }
-FUNC first(n Int) Int {
+FUNC firstOver(n Int) Int {
     VAR i Int᛬
     FOR {
         i = i + 1᛬
@@ -31,7 +31,7 @@ FUNC noisy(x Int) Int {
 print(fact(20))᛬
 show(1᛫ isEven(10))᛬
 show(2᛫ isOdd(10))᛬
-print(first(50))᛬
+print(firstOver(50))᛬
 print(noisy(1) - noisy(2) * noisy(3))᛬
 print(noisy(0) == 1 && noisy(4) == 4)᛬
 noisy(5)

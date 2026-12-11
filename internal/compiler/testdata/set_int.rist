@@ -1,0 +1,28 @@
+VAR s Set[Int]᛬
+add(s᛫ 5)᛬
+add(s᛫ -3)᛬
+add(s᛫ 9223372036854775807)᛬
+add(s᛫ -9223372036854775807 - 1)᛬
+add(s᛫ 5)᛬
+add(s᛫ 0)᛬
+print(len(s))᛬
+print(keys(s))᛬
+print(has(s᛫ 5))᛬
+print(has(s᛫ 4))᛬
+delete(s᛫ 4)᛬
+delete(s᛫ 0)᛬
+delete(s᛫ 0)᛬
+print(keys(s))᛬
+print(first(s))᛬
+print(last(s))᛬
+probes := [-9223372036854775807 - 1᛫ -4᛫ -3᛫ 0᛫ 5᛫ 6᛫ 9223372036854775807]᛬
+VAR k Int᛬
+FOR k < len(probes) {
+    x := probes[k]᛬
+    print([x᛫ atLeast(s᛫ x᛫ 7)᛫ above(s᛫ x᛫ 7)᛫ atMost(s᛫ x᛫ 7)᛫ below(s᛫ x᛫ 7)])᛬
+    k = k + 1
+}᛬
+VAR e Set[Int]᛬
+print(atLeast(e᛫ 1᛫ -1))᛬
+print(below(e᛫ 1᛫ -2))᛬
+print(len(keys(e)))
