@@ -106,7 +106,7 @@ TODO「AtCoder の問題を解けるようにする」の点検。ABC によく�
 - これは既知: 生成 C++ に上限がなく、深すぎる再帰はスタックあふれで落ちる（ADR 0005、phase2.md）。ADR 0011 は AtCoder のスタックを 1 GB としているが、この点検では確かめていない。インタプリタの上限は D0011-1（提案）。
 - 回避策: 配列をスタックにする（[components.rist](../examples/atcoder/components.rist)）。
 - G-4 の `const&` と G-3 で、1段のフレームが小さくなった。点検の `dfs_rec`（10^5 頂点の一直線）が動くスタックは、直す前の 32〜48 MB の間から 16〜24 MB の間に下がった（`ulimit -s` で確かめた）。既定の 8 MB では今も落ちる。
-- 提案: 手元で試すときのため、README か examples/atcoder/README.md に `ulimit -s` の注意を書くか。
+- 手元で試すときの `ulimit -s` の注意を [examples/atcoder/README.md](../examples/atcoder/README.md) に書いた（2026-12-09）。2×10^5 頂点の一直線では、g++ `-O2` で 16 MB は落ち 32 MB で通る。言語・実行系は変えていない（生成 C++ に上限を入れるかは ADR 0005 の見直し条件のまま）。
 
 ## G-6 出力の上限 1 MiB
 
