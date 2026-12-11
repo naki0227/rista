@@ -1,0 +1,13 @@
+VAR q Heap[Float]᛬
+push(q᛫ 2.5)᛬
+push(q᛫ -0.0)᛬
+push(q᛫ -1.5)᛬
+push(q᛫ 1.0e300)᛬
+push(q᛫ -1.0e-300)᛬
+push(q᛫ 0.0)᛬
+push(q᛫ 2.5)᛬
+print(top(q))᛬
+FOR len(q) > 0 {
+    x := pop(q)᛬
+    print(x)
+}

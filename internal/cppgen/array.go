@@ -133,14 +133,14 @@ var arrayFuncs = map[string]string{
 	"fill": "rista_fill",
 }
 
-// arrayCall returns the C++ call of len on an array, push, pop, copy or
-// fill; args are already evaluated.
+// arrayCall returns the C++ call of len on an array or a heap, push, pop,
+// copy or fill; args are already evaluated.
 func (g *gen) arrayCall(e *ast.Call, args []string) string {
 	g.arrays = true
 	if e.Name == "len" {
-		return "rista_size<" + cppType(g.info.Types[e.Args[0]].Elem()) + ">(" + args[0] + ")"
+		return "rista_size<" + cppType(elemType(g.info.Types[e.Args[0]])) + ">(" + args[0] + ")"
 	}
-	elem := g.info.Types[e.Args[0]].Elem()
+	elem := elemType(g.info.Types[e.Args[0]])
 	switch e.Name {
 	case "fill":
 		elem = g.info.Types[e.Args[1]]

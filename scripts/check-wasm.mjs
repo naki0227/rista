@@ -104,6 +104,8 @@ async function checkVariant(directory) {
       [`VAR a []String${sep} print(pop(a))`, { output: "", error: "1:23: pop from an empty array" }],
       [`a := fill(20000000\u16eb 0)`, { output: "", error: "1:6: array limit exceeded (more than 16777216 elements made in one run)" }],
       [`a := [[1]]${sep} print(a)`, { error: "1:19: cannot print [][]Int; print each row" }],
+      // Heaps (ADR 0015): the smallest comes out first, and a heap is shared like an array.
+      [`VAR q Heap[String]${sep} push(q\u16eb \u169bb\u169c)${sep} push(q\u16eb \u169ba\u169c)${sep} r := q${sep} print(pop(r) + top(q))${sep} print(len(q))${sep} pop(q)${sep} print(top(q))`, { output: "ab\n1\n", error: "1:110: the heap is empty" }],
     ];
     for (const [source, expected] of arrayCases) {
       const { runMs, ...result } = rista.run(source);

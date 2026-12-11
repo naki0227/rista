@@ -29,12 +29,10 @@ func (c *checker) mathCall(e *ast.Call) (ast.Type, error) {
 	first := e.Args[0].ExprPos()
 	switch e.Name {
 	case "write":
-		if types[0].IsArray() && types[0].Elem().IsArray() {
-			return ast.Invalid, errorf(first, "cannot write %s; write each row", types[0].String())
-		}
-		return ast.Invalid, nil
+		return ast.Invalid, noOutput("write", first, types[0])
 	case "sort":
-		if t := types[0]; !t.IsArray() || t.Elem() == ast.Bool || t.Elem().IsArray() {
+		// The element types that sort takes are those that a heap takes.
+		if t := types[0]; !t.IsArray() || ast.HeapOf(t.Elem()) == ast.Invalid {
 			return ast.Invalid, errorf(first, "argument 1 of sort must be []Int, []Float or []String, got %s", t.String())
 		}
 		return ast.Invalid, nil

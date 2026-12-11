@@ -1,0 +1,53 @@
+FUNC dijkstra(n Int᛫ head []Int᛫ next []Int᛫ to []Int᛫ cost []Int) []Int {
+    inf := 9223372036854775807᛬
+    dist := fill(n᛫ inf)᛬
+    dist[0] = 0᛬
+    VAR q Heap[Int]᛬
+    push(q᛫ 0 * n + 0)᛬
+    FOR len(q) > 0 {
+        x := pop(q)᛬
+        d := x / n᛬
+        v := x % n᛬
+        IF d > dist[v] {
+            CONTINUE
+        }᛬
+        e := head[v]᛬
+        FOR e >= 0 {
+            w := to[e]᛬
+            nd := d + cost[e]᛬
+            IF nd < dist[w] {
+                dist[w] = nd᛬
+                push(q᛫ nd * n + w)
+            }᛬
+            e = next[e]
+        }
+    }᛬
+    RETURN dist
+}᛬
+n := readInt()᛬
+m := readInt()᛬
+head := fill(n᛫ -1)᛬
+VAR next []Int᛬
+VAR to []Int᛬
+VAR cost []Int᛬
+VAR i Int᛬
+FOR i < m {
+    a := readInt()᛬
+    b := readInt()᛬
+    c := readInt()᛬
+    push(to᛫ b)᛬
+    push(cost᛫ c)᛬
+    push(next᛫ head[a])᛬
+    head[a] = len(to) - 1᛬
+    i = i + 1
+}᛬
+dist := dijkstra(n᛫ head᛫ next᛫ to᛫ cost)᛬
+i = 0᛬
+FOR i < n {
+    IF dist[i] == 9223372036854775807 {
+        print(᚛unreachable᚜)
+    } ELSE {
+        print(dist[i])
+    }᛬
+    i = i + 1
+}

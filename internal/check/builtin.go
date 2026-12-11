@@ -14,9 +14,9 @@ type builtin struct {
 	reads  bool // reads standard input
 }
 
-// builtins are the predeclared functions (ADR 0006 to ADR 0010, ADR 0012). Their
-// names cannot be declared, so the interpreter and the C++ generator can
-// recognise a call by its name alone.
+// builtins are the predeclared functions (ADR 0006 to ADR 0010, ADR 0012,
+// ADR 0015). Their names cannot be declared, so the interpreter and the C++
+// generator can recognise a call by its name alone.
 // The entries without params take several types; arrayCall, mathCall and
 // convCall check them.
 var builtins = map[string]builtin{
@@ -25,6 +25,7 @@ var builtins = map[string]builtin{
 	"pop":        {},
 	"copy":       {pure: true},
 	"fill":       {pure: true},
+	"top":        {pure: true},
 	"readInt":    {result: ast.Int, reads: true},
 	"readString": {result: ast.String, reads: true},
 	"readLine":   {result: ast.String, reads: true},
@@ -60,7 +61,7 @@ func predeclared(name string) bool { return name == "print" || IsBuiltin(name) }
 func (c *checker) builtinCall(e *ast.Call, b builtin) (ast.Type, error) {
 	c.info.Reads = c.info.Reads || b.reads
 	switch e.Name {
-	case "len", "push", "pop", "copy", "fill":
+	case "len", "push", "pop", "top", "copy", "fill":
 		return c.arrayCall(e)
 	case "min", "max", "abs", "sort", "reverse", "write":
 		return c.mathCall(e)
@@ -88,8 +89,14 @@ func (c *checker) builtinCall(e *ast.Call, b builtin) (ast.Type, error) {
 //	len(s String) Int     len(a []T) Int
 //	push(a []T ᛫ v T)     pop(a []T) T
 //	copy(a []T) []T       fill(n Int ᛫ v T) []T
+//
+// len, push, pop and copy take a heap too, and top takes only a heap
+// (heap.go).
 func (c *checker) arrayCall(e *ast.Call) (ast.Type, error) {
-	want := map[string]int{"len": 1, "push": 2, "pop": 1, "copy": 1, "fill": 2}[e.Name]
+	want := 1
+	if e.Name == "push" || e.Name == "fill" {
+		want = 2
+	}
 	if len(e.Args) != want {
 		return ast.Invalid, errorf(e.Pos, "%s takes %s argument(s), got %s", e.Name, strconv.Itoa(want), strconv.Itoa(len(e.Args)))
 	}
@@ -104,8 +111,8 @@ func (c *checker) arrayCall(e *ast.Call) (ast.Type, error) {
 	first := e.Args[0].ExprPos()
 	switch e.Name {
 	case "len":
-		if types[0] != ast.String && !types[0].IsArray() {
-			return ast.Invalid, errorf(first, "argument 1 of len must be String or an array, got %s", types[0].String())
+		if types[0] != ast.String && !types[0].IsRef() {
+			return ast.Invalid, errorf(first, "argument 1 of len must be String, an array or a heap, got %s", types[0].String())
 		}
 		return ast.Int, nil
 	case "fill":
@@ -117,17 +124,24 @@ func (c *checker) arrayCall(e *ast.Call) (ast.Type, error) {
 		}
 		return ast.ArrayOf(types[1]), nil
 	}
-	if !types[0].IsArray() {
-		return ast.Invalid, errorf(first, "argument 1 of %s must be an array, got %s", e.Name, types[0].String())
+	if e.Name == "top" && !types[0].IsHeap() {
+		return ast.Invalid, errorf(first, "argument 1 of top must be a heap, got %s", types[0].String())
+	}
+	if !types[0].IsRef() {
+		return ast.Invalid, errorf(first, "argument 1 of %s must be an array or a heap, got %s", e.Name, types[0].String())
+	}
+	elem := types[0].Elem()
+	if types[0].IsHeap() {
+		elem = types[0].HeapElem()
 	}
 	switch e.Name {
 	case "push":
-		if elem := types[0].Elem(); types[1] != elem {
+		if types[1] != elem {
 			return ast.Invalid, errorf(e.Args[1].ExprPos(), "cannot push a %s value onto %s", types[1].String(), types[0].String())
 		}
 		return ast.Invalid, nil
-	case "pop":
-		return types[0].Elem(), nil
+	case "pop", "top":
+		return elem, nil
 	}
 	return types[0], nil // copy
 }

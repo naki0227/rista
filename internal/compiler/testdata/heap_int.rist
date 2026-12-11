@@ -1,0 +1,24 @@
+VAR q Heap[Int]᛬
+push(q᛫ 5)᛬
+push(q᛫ 2)᛬
+push(q᛫ 9)᛬
+push(q᛫ 2)᛬
+push(q᛫ -7)᛬
+push(q᛫ 9223372036854775807)᛬
+push(q᛫ -9223372036854775807 - 1)᛬
+print(top(q))᛬
+print(len(q))᛬
+write(pop(q))᛬
+FOR len(q) > 3 {
+    write(᚛ ᚜)᛬
+    write(pop(q))
+}᛬
+print(᚛᚜)᛬
+push(q᛫ 0)᛬
+push(q᛫ 2)᛬
+pop(q)᛬
+FOR len(q) > 0 {
+    write(pop(q))᛬
+    write(᚛ ᚜)
+}᛬
+print(len(q))

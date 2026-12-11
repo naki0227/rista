@@ -38,6 +38,7 @@ var balancePrograms = []struct{ src, input, want string }{
 	{"i := 0᛬ FOR i < 9 { i = i + 1᛬ IF i == 2 { CONTINUE } ELSE IF i > 4 { { BREAK } } ELSE { j := i * 2᛬ print(j) } }᛬ FOR { { x := [i]᛬ IF x[0] > 0 { BREAK } } }᛬ { k := ᚛k᚜᛬ print(k) }᛬ { k := 1.5᛬ print(k) }", "", "2\n6\n8\nk\n1.5\n"},
 	{"FUNC loop(n Int) Int { i := 0᛬ FOR { i = i + 1᛬ IF i > n { { RETURN i * 2 } } } }᛬ print(loop(3) + loop(loop(1)))", "", "18\n"},
 	{"s := ᚛héllo᚜᛬ print(s[1])᛬ print(slice(s᛫ 1᛫ 3))᛬ c := chars(s)᛬ reverse(c)᛬ print(join(c᛫ ᚛-᚜))᛬ print(ord(s[0]))᛬ print(chr(5792))᛬ print(toString(12) + toString(1.5) + toString(TRUE))᛬ print(toFixed(2.0 / 3.0᛫ 3))᛬ print(toInt(᚛-42᚜) + 1)᛬ print(toFloat(᚛2.5᚜))", "", "é\nél\no-l-l-é-h\n104\nᚠ\n121.5true\n0.667\n-41\n2.5\n"},
+	{"VAR h Heap[Int]᛬ push(h᛫ 3)᛬ push(h᛫ 1)᛬ push(h᛫ 2)᛬ print(top(h))᛬ pop(h)᛬ print(pop(h) + len(h))᛬ VAR f Heap[Float]᛬ push(f᛫ -0.5)᛬ push(f᛫ 1.5)᛬ g := copy(f)᛬ print(pop(g))᛬ VAR t Heap[String]᛬ push(t᛫ ᚛b᚜)᛬ push(t᛫ ᚛a᚜)᛬ print(pop(t) + top(t))᛬ hs := fill(2᛫ h)᛬ push(hs[1]᛫ 0)᛬ print(top(hs[1]) + top(hs[0]))", "", "1\n3\n-0.5\nab\n3\n"},
 	{"s := ᚛héllo᚜᛬ print(s < ᚛i᚜)᛬ print(s > ᚛i᚜)᛬ print(s <= s)᛬ print(s >= ᚛z᚜)", "", "true\nfalse\ntrue\nfalse\n"},
 }
 

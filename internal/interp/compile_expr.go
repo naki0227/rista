@@ -152,6 +152,15 @@ func (c *compiler) builtin(e *ast.Call) bool {
 	}
 	op, operand := builtins[e.Name], int32(0)
 	switch e.Name {
+	case "top": // of a heap (ADR 0015)
+		op = opHeapTop
+	case "push", "pop":
+		if first.IsHeap() {
+			op = opHeapPush
+			if e.Name == "pop" {
+				op = opHeapPop
+			}
+		}
 	case "len":
 		op = opLen
 		if first == ast.String {
@@ -184,5 +193,5 @@ func (c *compiler) builtin(e *ast.Call) bool {
 		}
 	}
 	c.emit(op, operand, e.Pos)
-	return op != opPush && op != opSort && op != opReverse && op != opWrite
+	return op != opPush && op != opHeapPush && op != opSort && op != opReverse && op != opWrite
 }

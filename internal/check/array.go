@@ -13,6 +13,9 @@ func (c *checker) index(e *ast.Index) (ast.Type, error) {
 	if err != nil {
 		return ast.Invalid, err
 	}
+	if x.IsHeap() {
+		return ast.Invalid, errorf(e.Pos, "a heap has no index; use top(h) or pop(h)")
+	}
 	if !x.IsArray() && x != ast.String {
 		return ast.Invalid, errorf(e.Pos, "cannot index a %s value", x.String())
 	}

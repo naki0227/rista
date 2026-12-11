@@ -150,3 +150,12 @@ func TestAngleGapBoundary(t *testing.T) {
 		})
 	}
 }
+
+// TestHeapSegments: a heap type and its functions reach a circle through
+// the linear grammar of each segment (ADR 0015).
+func TestHeapSegments(t *testing.T) {
+	c := sample([]string{"VAR q Heap[Int]", "push(q᛫ 3)", "print(top(q))"}, []float64{60, 180, 300})
+	if got, want := lowered(t, c), "VAR q Heap[Int]᛬\npush(q᛫ 3)᛬\nprint(top(q))᛬\n"; got != want {
+		t.Errorf("lowered:\n%q\nwant:\n%q", got, want)
+	}
+}

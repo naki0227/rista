@@ -117,6 +117,8 @@ func (m *machine) builtin(in instr) string {
 	case opReverse:
 		m.sp = sp - 1
 		return m.reverse(s[sp-1].a)
+	case opHeapPush, opHeapPop, opHeapTop:
+		return m.heapOp(in.op)
 	default:
 		panic("interp: unknown instruction")
 	}

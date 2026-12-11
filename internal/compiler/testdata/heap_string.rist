@@ -1,0 +1,14 @@
+VAR q Heap[String]᛬
+words := [᚛ᚱᚢᚾ᚜᛫ ᚛b᚜᛫ ᚛᚜᛫ ᚛ab᚜᛫ ᚛a᚜᛫ ᚛B᚜᛫ ᚛ᚠ᚜᛫ ᚛b᚜᛫ ᚛日本᚜]᛬
+VAR i Int᛬
+FOR i < len(words) {
+    push(q᛫ words[i])᛬
+    IF i % 3 == 2 {
+        print(᚛[᚜ + pop(q) + ᚛]᚜)
+    }᛬
+    i = i + 1
+}᛬
+print(top(q))᛬
+FOR len(q) > 0 {
+    print(᚛[᚜ + pop(q) + ᚛]᚜)
+}

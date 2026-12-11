@@ -63,12 +63,17 @@ func (g *gen) args(b *block, e *ast.Call) string {
 	}
 	switch e.Name {
 	case "len":
-		if g.info.Types[e.Args[0]].IsArray() {
+		if g.info.Types[e.Args[0]].IsRef() {
 			return g.arrayCall(e, args)
 		}
 		// A String holds one char32_t for every code point (ADR 0012).
 		return "static_cast<std::int64_t>(" + args[0] + ".size())"
-	case "push", "pop", "copy", "fill":
+	case "push", "pop", "top":
+		if g.info.Types[e.Args[0]].IsHeap() {
+			return g.heapCall(e, args)
+		}
+		return g.arrayCall(e, args)
+	case "copy", "fill":
 		return g.arrayCall(e, args)
 	case "toFloat", "toInt", "sqrt":
 		if g.info.Types[e.Args[0]] == ast.String {

@@ -84,6 +84,9 @@ const (
 	opAbsFloat
 	opSort
 	opReverse
+	opHeapPush // heap.go
+	opHeapPop
+	opHeapTop
 
 	// Strings (ADR 0006, ADR 0012); they run in textOp.
 	opConcat
@@ -118,7 +121,7 @@ func effect(op opcode) int32 {
 	case opCount, opInt, opConst, opLoad, opArray, opEmptyArray, opReadInt, opReadString, opReadLine, opReadFloat:
 		return 1
 	case opHalt, opJump, opIter, opReturn, opNoReturn, opNot, opNeg, opNegFloat, opBitNot, opAlloc,
-		opLen, opPopArray, opCopy, opToFloat, opToInt, opSqrt, opAbs, opAbsFloat,
+		opLen, opPopArray, opCopy, opHeapPop, opHeapTop, opToFloat, opToInt, opSqrt, opAbs, opAbsFloat,
 		opLenString, opChars, opOrd, opChr, opToString, opParseInt, opParseFloat:
 		return 0
 	case opJumpFalse, opAnd, opOr, opReturnValue, opStore, opPop,
@@ -129,7 +132,7 @@ func effect(op opcode) int32 {
 		opConcat, opEqString, opNeString, opLtString, opGtString, opLeString, opGeString,
 		opIndexString, opJoin, opToFixed:
 		return -1
-	case opPush, opSlice:
+	case opPush, opHeapPush, opSlice:
 		return -2
 	case opSetIndex:
 		return -3

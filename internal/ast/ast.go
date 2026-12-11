@@ -23,7 +23,8 @@ func (p Pos) String() string {
 
 // Type is a Rista value type: a base type, or an array of a type
 // (ADR 0008). The low bits hold the base type and the rest the number of
-// array dimensions, so a Type is still a comparable integer.
+// array dimensions, so a Type is still a comparable integer. The base types
+// include the three heap types (heap.go), so []Heap[Int] works like []Int.
 type Type int
 
 const (
@@ -32,6 +33,14 @@ const (
 	Bool
 	String // ADR 0006
 	Float  // ADR 0009
+
+	// The heaps (ADR 0015) have fixed numbers like the scalars, since
+	// their element can only be one of three types. A Type then stays an
+	// integer: a pointer to a description of the type was measured at
+	// 6 KB more WASM.
+	heapInt
+	heapFloat
+	heapString
 )
 
 // arrayStep is the difference between a type and an array of it.
@@ -49,22 +58,16 @@ func (t Type) Elem() Type { return t - arrayStep }
 // Base returns t without its array dimensions.
 func (t Type) Base() Type { return t % arrayStep }
 
+var typeNames = [...]string{"invalid", "Int", "Bool", "String", "Float", "Heap[Int]", "Heap[Float]", "Heap[String]"}
+
 func (t Type) String() string {
 	if t.IsArray() {
 		return "[]" + t.Elem().String()
 	}
-	switch t {
-	case Int:
-		return "Int"
-	case Bool:
-		return "Bool"
-	case String:
-		return "String"
-	case Float:
-		return "Float"
-	default:
+	if t < 0 || int(t) >= len(typeNames) {
 		return "invalid"
 	}
+	return typeNames[t]
 }
 
 // Program is a sequence of statements in the top-level scope.
