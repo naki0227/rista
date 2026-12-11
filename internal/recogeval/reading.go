@@ -92,8 +92,7 @@ func clean(s string) string {
 }
 
 // clone copies a diagram deeply, so that changing the copy leaves the
-// recognizer's reading as it was. Rectangles are copied but not yet moved
-// by the gate.
+// recognizer's reading as it was.
 func clone(d spatial.Diagram) spatial.Diagram {
 	c := spatial.Diagram{Circles: make([]spatial.Circle, len(d.Circles))}
 	for i, ci := range d.Circles {

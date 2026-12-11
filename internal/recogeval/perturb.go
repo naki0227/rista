@@ -34,13 +34,47 @@ func frame(c, p spatial.Point) []spatial.Point {
 }
 
 // countPoints counts what the single moves touch: centre, start marker and
-// radius of each circle, and each anchor.
+// radius of each circle, each anchor, and the corners and field anchors of
+// each rectangle.
 func countPoints(d spatial.Diagram) int {
 	n := 0
 	for _, c := range d.Circles {
 		n += 3 + len(c.Segments)
 	}
+	for _, r := range d.Rects {
+		n += len(r.Corners) + len(r.Fields)
+	}
 	return n
+}
+
+// rectRadius is the radius of the circle around a rectangle (centroid to the
+// farthest corner), the circle the reader nests it by; Sigma is relative to it.
+func rectRadius(r spatial.Rect) float64 {
+	var c spatial.Point
+	for _, p := range r.Corners {
+		c.X += p.X / 4
+		c.Y += p.Y / 4
+	}
+	m := 0.0
+	for _, p := range r.Corners {
+		m = math.Max(m, math.Hypot(p.X-c.X, p.Y-c.Y))
+	}
+	return m
+}
+
+// rectAxes returns the unit vectors along the top side and down the left side
+// of a rectangle, both ways: a field's line moves most along them.
+func rectAxes(r spatial.Rect) []spatial.Point {
+	var u []spatial.Point
+	for _, e := range [][2]spatial.Point{{r.Corners[0], r.Corners[1]}, {r.Corners[0], r.Corners[3]}} {
+		dx, dy := e[1].X-e[0].X, e[1].Y-e[0].Y
+		n := math.Hypot(dx, dy)
+		if n == 0 || math.IsInf(n, 0) || math.IsNaN(n) {
+			continue
+		}
+		u = append(u, spatial.Point{X: dx / n, Y: dy / n}, spatial.Point{X: -dx / n, Y: -dy / n})
+	}
+	return u
 }
 
 // moveEach moves *p by delta along each direction, restoring it after; it
@@ -98,6 +132,22 @@ func (g *gate) single() {
 			}
 		}
 	}
+	for ri := range d.Rects {
+		r := &d.Rects[ri]
+		delta := g.r.Sigma * rectRadius(g.r.Diagram.Rects[ri])
+		for k := range r.Corners {
+			if !g.flags[r.ID] {
+				g.moveEach(d, &r.Corners[k], delta, axes, "a corner of a rectangle", r.ID)
+			}
+		}
+		dirs := append(rectAxes(*r), axes...)
+		for fi := range r.Fields {
+			f := &r.Fields[fi]
+			if !g.flags[f.ID] {
+				g.moveEach(d, &f.At, delta, dirs, "the anchor of a field", f.ID)
+			}
+		}
+	}
 }
 
 // joint moves every point by exactly δ in a seeded random direction and
@@ -126,6 +176,20 @@ func (g *gate) joint() {
 				move(&c.Segments[si].At)
 			}
 		}
+		for ri := range d.Rects {
+			r := &d.Rects[ri]
+			delta := g.r.Sigma * rectRadius(g.r.Diagram.Rects[ri])
+			for k := range r.Corners {
+				a := rng.Float64() * 2 * math.Pi
+				r.Corners[k].X += delta * math.Cos(a)
+				r.Corners[k].Y += delta * math.Sin(a)
+			}
+			for fi := range r.Fields {
+				a := rng.Float64() * 2 * math.Pi
+				r.Fields[fi].At.X += delta * math.Cos(a)
+				r.Fields[fi].At.Y += delta * math.Sin(a)
+			}
+		}
 		changed, err := g.differs(d)
 		if !changed {
 			continue
@@ -144,6 +208,12 @@ func (g *gate) flagAll(d spatial.Diagram, reason string) {
 		ids = append(ids, c.ID)
 		for _, s := range c.Segments {
 			ids = append(ids, s.ID)
+		}
+	}
+	for _, r := range d.Rects {
+		ids = append(ids, r.ID)
+		for _, f := range r.Fields {
+			ids = append(ids, f.ID)
 		}
 	}
 	sort.Strings(ids)
