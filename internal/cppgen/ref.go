@@ -97,7 +97,8 @@ func (g *gen) hasCall(es ...ast.Expr) bool {
 // elem emits e and returns C++ text for its value, which is used right
 // after the expressions in later are evaluated. If e reads an element of
 // an array and none of later has a call, the text refers to the element
-// in place and ref is true; otherwise the text is g.expr(b, e).
+// in place and ref is true; otherwise the text is g.expr(b, e). An element
+// of a Bool array is read as a bool value, never as a vector<bool> proxy.
 func (g *gen) elem(b *block, e ast.Expr, later ...ast.Expr) (text string, ref bool) {
 	ix, ok := e.(*ast.Index)
 	if !ok || !g.info.Types[ix.X].IsArray() || g.hasCall(later...) {
@@ -108,7 +109,14 @@ func (g *gen) elem(b *block, e ast.Expr, later ...ast.Expr) (text string, ref bo
 	i := g.expr(b, ix.Index)
 	k := g.temp()
 	b.add("const std::size_t %s = rista_index<%s>(%s, %s, %s);", k, cppType(g.info.Types[ix]), x, i, cString(ix.Pos.String()))
-	return "(*" + x + ")[" + k + "]", true
+	text = "(*" + x + ")[" + k + "]"
+	if g.info.Types[ix] == ast.Bool {
+		// std::vector<bool> gives a proxy, not a bool&: a proxy kept
+		// (by auto or a template argument) would follow later stores and
+		// dangle after a push. Reading it as a bool fixes its value now.
+		text = "static_cast<bool>(" + text + ")"
+	}
+	return text, true
 }
 
 // operand is elem without the report.
