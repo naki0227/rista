@@ -160,15 +160,21 @@ print(len(᚛ᚱᛁᛊᛏᚨ᚜))</textarea>
     <p id="edit-message" class="note" role="status"></p>
     <p class="note">選んでいるもの: <output id="edit-chosen"></output></p>
     <div class="actions">
-      <input id="edit-text" aria-label="文、または関数の円の署名" placeholder="print(1)" spellcheck="false">
+      <input id="edit-text" aria-label="文、関数の円の署名、四角形の見出し、または欄" placeholder="print(1)" spellcheck="false">
       <button type="button" id="edit-insert-item" title="引数の区切り ᛫ を欄に入れる">᛫</button>
       <button type="button" id="edit-insert-string" title="文字列の印 ᚛ ᚜ を欄に入れる（カーソルは間に）">᚛᚜</button>
-      <button type="button" id="edit-set-text" disabled title="選んだ文、または選んだ円の関数の署名を書き換えます（空にすると普通のブロック）">書き換える</button>
+      <button type="button" id="edit-set-text" disabled title="選んだ文・欄、選んだ円の関数の署名（空にすると普通のブロック）、または選んだ四角形の見出しを書き換えます">書き換える</button>
       <button type="button" id="edit-add-segment" disabled title="選んだ円のいちばん広い隙間に、左の欄の文を足します">文を足す</button>
       <button type="button" id="edit-add-child" disabled title="選んだ円のいちばん広い隙間に、子の円（ブロック）を足します">子の円を足す</button>
       <button type="button" id="edit-remove" disabled>消す</button>
-      <button type="button" id="edit-grow" disabled>円を大きく</button>
-      <button type="button" id="edit-shrink" disabled>円を小さく</button>
+      <button type="button" id="edit-grow" disabled title="選んだ円か四角形を、中のものと一緒に大きくします">大きく</button>
+      <button type="button" id="edit-shrink" disabled title="選んだ円か四角形を、中のものと一緒に小さくします">小さく</button>
+    </div>
+    <div class="actions">
+      <button type="button" id="edit-add-rect" disabled title="選んだ円のいちばん広い隙間に、レコード（STRUCT）の四角形を足します。左の欄が STRUCT で始まればそれを見出しにします">四角形を足す</button>
+      <button type="button" id="edit-add-field" disabled title="選んだ四角形のいちばん下に、左の欄の欄（名前 型）を足します。四角形は1行ぶん伸びます">欄を足す</button>
+      <button type="button" id="edit-field-up" disabled title="選んだ欄を1つ上の欄と入れ替えます">欄を上へ</button>
+      <button type="button" id="edit-field-down" disabled title="選んだ欄を1つ下の欄と入れ替えます">欄を下へ</button>
     </div>
     <div class="actions">
       <button type="button" id="edit-add-root" disabled title="いちばん外側に、もう1つ円を描きます（下書き。実行には外側の円が1つだけ要ります）">外側に円を足す</button>
