@@ -11,7 +11,9 @@ import { pathToFileURL } from "node:url";
 // - running, the circle tree and the run from the circle use the selected pack,
 // - a refused switch keeps the text, the pack and the selector, and says why in its own line,
 // - the IF/ELSE/FOR headers of the circle follow the pack,
-// - examples, written in latin, load converted into the pack.
+// - examples, written in latin, load converted into the pack,
+// - after a heavy run a fresh WASM instance replaces the large one, runs answer as before, and the
+//   memory of the large one is freed.
 // Usage: node scripts/check-page-browser.mjs [DIST]   (tools/check.sh runs it when Playwright is installed)
 const dist = resolve(process.argv[2] ?? "dist");
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -39,8 +41,10 @@ const draftID = "younger-draft";
 const hostile = '<img id="hostile" src="x" onerror="window.pwned = 1">';
 const linked = "https://example.com/zoega/a.html";
 let draft; // the dictionary of the draft as the page got it
+let recycledBytes; // the WASM memory after the instance was replaced
 
-const browser = await chromium.launch();
+// --expose-gc lets the check see that the memory of the replaced WASM instance is freed.
+const browser = await chromium.launch({ args: ["--js-flags=--expose-gc"] });
 const failures = [];
 try {
   const page = await browser.newPage();
@@ -66,6 +70,17 @@ try {
     await route.fulfill({ response, json: draft });
   });
 
+  // Every WASM memory the page makes, held weakly.
+  await page.addInitScript(() => {
+    const instantiate = WebAssembly.instantiate;
+    window.wasmMemories = [];
+    WebAssembly.instantiate = async function (...args) {
+      const result = await Reflect.apply(instantiate, this, args);
+      const instance = result.instance ?? result;
+      window.wasmMemories.push(new WeakRef(instance.exports.memory ?? instance.exports.mem));
+      return result;
+    };
+  });
   await page.goto(`${origin}/`);
   await page.waitForFunction(() => /実行可能まで/.test(document.querySelector("#status").textContent));
   const warning = await page.textContent("#pack-note");
@@ -85,6 +100,30 @@ try {
   const latinText = await page.inputValue("#source");
   const latinRun = await run();
   assert.doesNotMatch(latinRun, /診断/);
+
+  // A heavy run leaves the WASM memory large; a fresh instance replaces it after the run (ADR 0021),
+  // and the next run answers as before.
+  const replaced = () => page.$eval("#execution", (e) => [Number(e.dataset.wasmReplaced), Number(e.dataset.wasmMemory)]);
+  await page.waitForFunction(() => document.querySelector("#execution").dataset.wasmReplaced !== undefined);
+  assert.equal((await replaced())[0], 0, "an ordinary run keeps the instance");
+  await page.fill("#source", "a := fill(8000000\u16eb 0)\u16ec print(len(a))");
+  assert.equal(await run(), "8000000");
+  await page.waitForFunction(() => document.querySelector("#execution").dataset.wasmReplaced === "1");
+  const [, freshBytes] = await replaced();
+  recycledBytes = freshBytes;
+  assert.ok(freshBytes <= 32 << 20, `memory after the fresh instance: ${freshBytes}`);
+  await page.fill("#source", latinText);
+  assert.equal(await run(), latinRun, "a run after the instance was replaced");
+  // Nothing keeps the replaced instance: its memory is freed (the fresh one stays).
+  const live = await page.evaluate(async () => {
+    for (let i = 0; i < 10 && window.wasmMemories[0].deref() !== undefined; i++) {
+      await new Promise((done) => setTimeout(done, 20));
+      window.gc();
+    }
+    return window.wasmMemories.map((weak) => weak.deref() !== undefined);
+  });
+  assert.deepEqual(live, [false, true], "the memories of the first and the fresh instance");
+  assert.equal(await page.inputValue("#pack"), "latin");
 
   // A refused switch: the text, the pack and the selector stay; the warning stays too.
   await page.fill("#source", "print(");
@@ -149,4 +188,4 @@ try {
   await browser.close();
   server.close();
 }
-console.log(JSON.stringify({ browser: dist, chromium: browser.version(), sourceURLs: urlCases.length }));
+console.log(JSON.stringify({ browser: dist, chromium: browser.version(), sourceURLs: urlCases.length, recycledBytes }));

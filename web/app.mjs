@@ -42,6 +42,12 @@ function show(target, run, label) {
   target.textContent = lines.join("\n");
   target.classList.toggle("error", Boolean(run.error) && !run.output);
   execution.textContent = `${label} ${run.runMs.toFixed(3)} ms`;
+  // After a run that left the WASM memory large, a fresh instance replaces it (web/recycle.mjs);
+  // the attributes, not shown, let scripts/check-page-browser.mjs see that.
+  rista.settled().then(() => {
+    execution.dataset.wasmMemory = rista.memoryBytes();
+    execution.dataset.wasmReplaced = rista.replaced;
+  });
 }
 
 // insert puts text at the cursor; with after, the cursor ends up between

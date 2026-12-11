@@ -37,16 +37,19 @@ sh -n scripts/build-wasm.sh
 sh -n scripts/check-cpp.sh
 node --check web/app.mjs && node --check web/examples.mjs
 node --check web/wasm.mjs
+node --check web/recycle.mjs
 node --check web/circle.mjs
 node --check web/geometry.mjs
 node --check web/layout.mjs
 node --check web/packs.mjs
 node --check web/dictionary.mjs
 node --check scripts/check-page.mjs
+node --check scripts/check-page-recycle.mjs
 node scripts/check-page.mjs
 node --check scripts/check-wasm.mjs
 node --check scripts/check-wasm-collector.mjs
 node --check scripts/check-wasm-packs.mjs
+node --check scripts/check-wasm-recycle.mjs
 node --check scripts/check-dictionary.mjs
 node --check scripts/check-page-browser.mjs
 node --check scripts/check-circle-invariance.mjs
@@ -98,4 +101,5 @@ grep -qF '<form id="circle-program">' dist/index.html
 grep -qF '<form id="circle-program">' dist-go/index.html
 grep -qF '<svg id="circle-preview"' dist/index.html
 test -f dist/style.css && test -f dist/layout.mjs && test -f dist/geometry.mjs && test -f dist-go/geometry.mjs
+test -f dist/recycle.mjs && test -f dist-go/recycle.mjs
 test -f dist/packs.mjs && test -f dist/dictionary.mjs && test -f dist-go/packs.mjs && test -f dist-go/dictionary.mjs

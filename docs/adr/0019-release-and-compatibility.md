@@ -79,7 +79,7 @@
 1. `main` の最新のコミットで CI の3つの仕事がすべて成功している（skip は成功と数えない。ブラウザの確認は Playwright のある環境で手で実行し、結果を書く）。
 2. 手元で [docs/building.md](../building.md) の手順を、書いてある版のツールで最初から実行し、同じ結果になる。
 3. 両方の WASM をビルドし、大きさを記録する（TinyGo 版、標準 Go 版は `-trimpath -buildvcs=false` の値も）。前のリリースとの差を CHANGELOG に書く。
-4. `examples/` のすべての例が `.out` どおりに動く（`TestExamples`）。生成 C++ を GCC と Clang でコンパイルして動かす。`scripts/check-cpp.sh` が確かめるのは `internal/compiler/testdata/*.cpp.golden` だけなので、`examples/` の生成 C++ は、check-cpp が例を含むようになるまで手で確かめる。
+4. `examples/` のすべての例が `.out` どおりに動く（`TestExamples`）。生成 C++ を GCC と Clang でコンパイルして動かし、同じ出力になる（`scripts/check-cpp.sh` が `internal/compiler/testdata/*.cpp.golden` に続けて `examples/*.rist` の生成 C++ も確かめる。CI の `cpp` の仕事。2026-12-08 から。それまでは手で確かめる項目だった）。
 5. CHANGELOG の「Unreleased」を版の節にし、日付を入れる。README・building.md の版の記述を直す。
 6. オーナーが注釈つきのタグ `v0.y.z` を打つ。タグを打つ・公開する・配信するのはオーナー（または任された人）だけ。
 7. 配信するなら、タグのコミットからビルドした `dist/` を配り、配ったものの SHA-256 を記録する。
