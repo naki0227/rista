@@ -2,7 +2,6 @@ package cppgen
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/naki0227/rista/internal/ast"
@@ -94,36 +93,22 @@ func (g *gen) utf8(e ast.Expr, v string) string {
 
 // appendTo emits `s = s + x + y` on a String as `s += x; s += y;`, so
 // that building a String piece by piece takes time in proportion to the
-// pieces and not to the whole String every time (the interpreter counts
-// the whole String against its limit; the C++ has no limit). The pieces
-// are evaluated before s changes, so none of them may mention s.
+// pieces and not to the whole String every time. The interpreter
+// recognizes the same form (ast.AppendPieces) and appends in place
+// (ADR 0022). The pieces are evaluated before s changes, so none of them
+// may mention s.
 func (g *gen) appendTo(b *block, s *ast.Assign) bool {
 	if g.info.Types[s.Value] != ast.String {
 		return false
 	}
-	var pieces []ast.Expr
-	e := s.Value
-	for {
-		sum, ok := e.(*ast.Binary)
-		if !ok || sum.Op != "+" {
-			break
-		}
-		pieces = append(pieces, sum.Y)
-		e = sum.X
-	}
-	if id, ok := e.(*ast.Ident); !ok || id.Name != s.Name || len(pieces) == 0 {
+	sums := ast.AppendPieces(s)
+	if sums == nil {
 		return false
 	}
-	slices.Reverse(pieces) // back into source order
-	for _, p := range pieces {
-		if mentions(p, s.Name) {
-			return false
-		}
-	}
-	values := make([]string, len(pieces))
-	for i, p := range pieces {
-		values[i] = g.expr(b, p)
-		if lit, ok := p.(*ast.StringLit); ok {
+	values := make([]string, len(sums))
+	for i, sum := range sums {
+		values[i] = g.expr(b, sum.Y)
+		if lit, ok := sum.Y.(*ast.StringLit); ok {
 			values[i] = u32Literal(lit.Value)
 		}
 	}
@@ -131,25 +116,6 @@ func (g *gen) appendTo(b *block, s *ast.Assign) bool {
 		b.add("%s += %s;", Name(s.Name), v)
 	}
 	return true
-}
-
-// mentions reports whether e reads the variable name.
-func mentions(e ast.Expr, name string) bool {
-	switch e := e.(type) {
-	case *ast.Ident:
-		return e.Name == name
-	case *ast.Unary:
-		return mentions(e.X, name)
-	case *ast.Binary:
-		return mentions(e.X, name) || mentions(e.Y, name)
-	case *ast.Index:
-		return mentions(e.X, name) || mentions(e.Index, name)
-	case *ast.Call:
-		return slices.ContainsFunc(e.Args, func(a ast.Expr) bool { return mentions(a, name) })
-	case *ast.ArrayLit:
-		return slices.ContainsFunc(e.Elems, func(a ast.Expr) bool { return mentions(a, name) })
-	}
-	return false
 }
 
 // textCall returns the C++ text of a call of a String function of ADR 0012

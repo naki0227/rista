@@ -76,10 +76,15 @@ func TestTextRun(t *testing.T) {
 
 		// Making Strings counts their characters and 4 for each String.
 		{"s := ᚛ab᚜᛬ FOR { s = s + s }", "", "", "1:24: " + made},
-		// Appending one character k times makes 1 + 2 + ... + k characters
-		// and k Strings: 5788 times fit, 5789 do not.
-		{"VAR i Int᛬ VAR s String᛬ FOR i < 5788 { s = s + ᚛x᚜᛬ i = i + 1 }᛬ print(len(s))", "", "5788\n", ""},
-		{"VAR i Int᛬ VAR s String᛬ FOR i < 5789 { s = s + ᚛x᚜᛬ i = i + 1 }᛬ print(len(s))", "", "", "1:47: " + made},
+		// Appending to a variable that nothing else holds writes in place
+		// and counts only what it writes (ADR 0022): a million characters
+		// one at a time fit.
+		{"VAR i Int᛬ VAR s String᛬ FOR i < 1000000 { s = s + ᚛x᚜᛬ i = i + 1 }᛬ print(len(s))", "", "1000000\n", ""},
+		// When another variable holds s after every append, every append
+		// copies s and counts it as + does: 1 + 2 + ... + k characters and
+		// k Strings. 5788 times fit, 5789 do not.
+		{"VAR i Int᛬ VAR s String᛬ VAR t String᛬ FOR i < 5788 { s = s + ᚛x᚜᛬ t = s᛬ i = i + 1 }᛬ print(len(t))", "", "5788\n", ""},
+		{"VAR i Int᛬ VAR s String᛬ VAR t String᛬ FOR i < 5789 { s = s + ᚛x᚜᛬ t = s᛬ i = i + 1 }᛬ print(len(t))", "", "", "1:61: " + made},
 		{"VAR i Int᛬ FOR i < 1000000 { s := toString(i) + toString(i) + toString(i)᛬ i = i + 1 }᛬ print(i)", "", "", "1:63: " + made},
 		// A chr and a character make nothing: a million of each fit. A
 		// character comes from a page of the run, whatever its code point.

@@ -146,7 +146,11 @@ func (g *rg) stmt(depth int) {
 		g.emit(depth, "print("+g.intExpr(2)+")᛬")
 	case 5:
 		if s := g.pick("String"); s != "" {
-			g.emit(depth, s+" = "+s+" + "+s+"᛬")
+			if g.r.Intn(2) == 0 {
+				g.emit(depth, s+" = "+s+" + "+s+"᛬")
+			} else { // appended in place (ADR 0022)
+				g.emit(depth, s+" = "+s+" + chr(5792) + toString("+g.intExpr(1)+")᛬")
+			}
 			return
 		}
 		g.emit(depth, "print("+g.intExpr(1)+")᛬")

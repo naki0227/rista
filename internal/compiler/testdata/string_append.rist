@@ -1,0 +1,31 @@
+FUNC bang(p String) String {
+    p = p + ᚛!᚜᛬
+    RETURN p
+}
+VAR s String᛬
+VAR kept []String᛬
+VAR i Int᛬
+FOR i < 12 {
+    s = s + chr(97 + i) + chr(5792 + i % 3)᛬
+    IF i % 4 == 1 {
+        push(kept ᛫ s)᛬
+    }
+    IF len(s) > 0 && s[len(s) - 1] == ᚛ᚡ᚜ {
+        write(᚛.᚜)᛬
+    }
+    i = i + 1
+}
+print(᚛᚜)᛬
+t := s᛬
+u := bang(s)᛬
+s = s + ᚛é😀᚜᛬
+t = t + ᚛?᚜᛬
+print(s)᛬
+print(t)᛬
+print(u)᛬
+print(kept)᛬
+print(len(s))᛬
+print(slice(s ᛫ 22 ᛫ 26))᛬
+s = s + s᛬
+s = ᚛>᚜ + s᛬
+print(len(s))

@@ -62,7 +62,13 @@ func (m *machine) textOp(in instr) string {
 		if msg := m.made(text.Len(x.get()) + text.Len(y.get())); msg != "" {
 			return msg
 		}
+		// x has nothing in i: an operand of + is never an owner read
+		// with opLoad (compile_append.go). Writing the whole value made
+		// the TinyGo build 15% slower.
 		s[sp-2].s = concat(x, y)
+	case opAppendPiece:
+		m.sp = sp - 1
+		return m.appendPiece(&s[sp-2], s[sp-1].s)
 	case opEqString, opNeString, opLtString, opGtString, opLeString, opGeString:
 		m.sp = sp - 1
 		x, y := s[sp-2].s.get(), s[sp-1].s.get()

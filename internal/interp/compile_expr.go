@@ -18,7 +18,7 @@ func (c *compiler) expr(e ast.Expr) {
 	case *ast.StringLit:
 		c.constant(value{s: box(c.info.Strs[e])}, e.Pos)
 	case *ast.Ident:
-		c.emit(opLoad, c.slot(e.Name), e.Pos)
+		c.load(e)
 	case *ast.Unary:
 		c.expr(e.X)
 		switch e.Op {
@@ -38,7 +38,7 @@ func (c *compiler) expr(e ast.Expr) {
 	case *ast.Call:
 		c.call(e)
 	case *ast.Index:
-		c.expr(e.X)
+		c.read(e.X)
 		c.expr(e.Index)
 		switch x := c.info.Types[e.X]; {
 		case x == ast.String:
@@ -78,10 +78,10 @@ var floatOps = map[string]opcode{"+": opFloatAdd, "-": opFloatSub, "*": opFloatM
 var compareOps = map[string]opcode{"==": opEq, "!=": opNe, "<": opLt, ">": opGt, "<=": opLe, ">=": opGe}
 
 // binary compiles x op y. && and || skip y when x decides the result,
-// which is then x itself.
+// which is then x itself. A comparison only reads its operands (read).
 func (c *compiler) binary(e *ast.Binary) {
-	c.expr(e.X)
 	if e.Op == "&&" || e.Op == "||" {
+		c.expr(e.X)
 		op := opAnd
 		if e.Op == "||" {
 			op = opOr
@@ -91,9 +91,15 @@ func (c *compiler) binary(e *ast.Binary) {
 		c.patch(skip)
 		return
 	}
-	c.expr(e.Y)
-	operand := c.info.Types[e.X] // both operands have this type
 	op, ok := compareOps[e.Op]
+	if ok {
+		c.read(e.X)
+		c.read(e.Y)
+	} else {
+		c.expr(e.X)
+		c.expr(e.Y)
+	}
+	operand := c.info.Types[e.X] // both operands have this type
 	switch {
 	case ok && operand == ast.String:
 		op += opEqString - opEq
@@ -149,7 +155,11 @@ var builtins = map[string]opcode{
 func (c *compiler) builtin(e *ast.Call) bool {
 	var first ast.Type
 	for i, a := range e.Args {
-		c.expr(a)
+		if reads(e.Name, i) {
+			c.read(a)
+		} else {
+			c.expr(a)
+		}
 		if i == 0 {
 			first = c.info.Types[a]
 		}

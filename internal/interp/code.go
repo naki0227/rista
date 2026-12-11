@@ -31,6 +31,15 @@ const (
 	opStore // pop into variable a
 	opPop   // drop the top
 
+	// Appending to a String variable in place (ADR 0022, append.go); the
+	// pieces are appended by opAppendPiece. They run in run, next to the
+	// other instructions of variables: numbered after the last instruction,
+	// they made the benchmarks that use no String 5-10% slower in the Go
+	// build, and in textOp they made appending 30% slower in the TinyGo one.
+	opLoadShare   // push variable a, which no longer owns its String
+	opAppendLoad  // push a builder of variable a
+	opAppendStore // pop the builder into variable a
+
 	// Operators. A binary one pops y and replaces x by the result.
 	opNot
 	opNeg
@@ -120,7 +129,9 @@ const (
 	opParseInt   // toInt of a String
 	opParseFloat // toFloat of a String
 
-	lastOp = opParseFloat
+	opAppendPiece // pop a String and append it to the builder (ADR 0022, append.go)
+
+	lastOp = opAppendPiece
 )
 
 // effect is the number of values that op adds to the stack (negative when
@@ -130,13 +141,13 @@ const (
 // function and is counted by the compiler.
 func effect(op opcode) int32 {
 	switch op {
-	case opCount, opInt, opConst, opLoad, opArray, opEmptyArray, opNewSet, opReadInt, opReadString, opReadLine, opReadFloat:
+	case opCount, opInt, opConst, opLoad, opLoadShare, opAppendLoad, opArray, opEmptyArray, opNewSet, opReadInt, opReadString, opReadLine, opReadFloat:
 		return 1
 	case opHalt, opStmt, opJump, opIter, opReturn, opNoReturn, opNot, opNeg, opNegFloat, opBitNot, opAlloc,
 		opLen, opPopArray, opCopy, opHeapPop, opHeapTop, opSetKeys, opSetFirst, opSetLast, opToFloat, opToInt, opSqrt, opAbs, opAbsFloat,
 		opLenString, opChars, opOrd, opChr, opToString, opParseInt, opParseFloat:
 		return 0
-	case opJumpFalse, opAnd, opOr, opReturnValue, opStore, opPop,
+	case opJumpFalse, opAnd, opOr, opReturnValue, opStore, opPop, opAppendPiece, opAppendStore,
 		opAdd, opSub, opMul, opDiv, opRem, opBitAnd, opBitOr, opBitXor, opShl, opShr,
 		opFloatAdd, opFloatSub, opFloatMul, opFloatDiv,
 		opEq, opNe, opLt, opGt, opLe, opGe, opIndex, opMapIndex,

@@ -110,6 +110,7 @@ ADR 0005・ADR 0006 の上限を、新しい操作に合わせて直す。
   - 診断は `call limit exceeded (more than 1000000 function calls; sorting or reversing a long array and comparing long strings count as calls)` に変わる。
 - `chars` は配列の上限に数える（文字数＋8）。
 - **出力**: 残りの出力の上限より文字数が多い String は、UTF-8 に直さずにエラーにする（1文字は1バイト以上なので、必ず上限を超える）。
+- 追記（2026-12-08、提案）: [ADR 0022](0022-string-append.md) で、インタプリタは `s = s + x` をその場で書き足すようにし、その形だけ「書いた文字数＋4」（その場なら x の文字数、写すなら全体）と数える案にした。ほかの操作の数え方と、値・診断は変わらない。オーナーの判断待ち（D0022-1）。
 
 ## 欠点
 

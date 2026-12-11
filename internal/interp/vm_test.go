@@ -42,6 +42,8 @@ var balancePrograms = []struct{ src, input, want string }{
 	{"VAR h Heap[Int]᛬ push(h᛫ 3)᛬ push(h᛫ 1)᛬ push(h᛫ 2)᛬ print(top(h))᛬ pop(h)᛬ print(pop(h) + len(h))᛬ VAR f Heap[Float]᛬ push(f᛫ -0.5)᛬ push(f᛫ 1.5)᛬ g := copy(f)᛬ print(pop(g))᛬ VAR t Heap[String]᛬ push(t᛫ ᚛b᚜)᛬ push(t᛫ ᚛a᚜)᛬ print(pop(t) + top(t))᛬ hs := fill(2᛫ h)᛬ push(hs[1]᛫ 0)᛬ print(top(hs[1]) + top(hs[0]))", "", "1\n3\n-0.5\nab\n3\n"},
 	{"VAR s Set[String]᛬ add(s᛫ ᚛b᚜)᛬ add(s᛫ ᚛a᚜)᛬ add(s᛫ ᚛c᚜)᛬ delete(s᛫ ᚛c᚜)᛬ print(has(s᛫ ᚛a᚜))᛬ print(len(s))᛬ print(keys(s))᛬ print(first(s) + last(s))᛬ print(atLeast(s᛫ ᚛aa᚜᛫ ᚛-᚜) + above(s᛫ ᚛b᚜᛫ ᚛-᚜))᛬ VAR f Set[Float]᛬ add(f᛫ 0.5)᛬ t := fill(2᛫ copy(f))᛬ print(below(t[1]᛫ 1.0᛫ 0.0))", "", "true\n2\na b\nab\nb-\n0.5\n"},
 	{"VAR m Map[String]Int᛬ m[᚛b᚜] = 2᛬ m[᚛b᚜] = m[᚛b᚜] + 1᛬ print(get(m᛫ ᚛b᚜᛫ 0) + get(m᛫ ᚛a᚜᛫ 10))᛬ VAR g Map[Int][]Int᛬ VAR e []Int᛬ g[1] = e᛬ push(g[1]᛫ 5)᛬ g[1][0] = 6᛬ print(g[1])", "", "13\n6\n"},
+	{"VAR s String᛬ s = s + ᚛a᚜᛬ s = s + ᚛bc᚜ + toString(1)᛬ s = s + ᚛d᚜᛬ t := s᛬ s = s + ᚛e᚜᛬ print(t)᛬ print(s)᛬ print(len(s))᛬ print(s[5] + slice(s᛫ 0᛫ 2))", "", "abc1d\nabc1de\n6\neab\n"},
+	{"FUNC f(s String) String { s = s + ᚛!᚜ + s[0]᛬ RETURN s }᛬ s := ᚛ab᚜᛬ s = s + f(s)᛬ s = s + ᚛.᚜᛬ print(s)", "", "abab!a.\n"},
 	{"s := ᚛héllo᚜᛬ print(s < ᚛i᚜)᛬ print(s > ᚛i᚜)᛬ print(s <= s)᛬ print(s >= ᚛z᚜)", "", "true\nfalse\ntrue\nfalse\n"},
 }
 

@@ -29,7 +29,7 @@ type Limits struct {
 	Calls      int // calls of declared functions in the whole run; long work on arrays and Strings counts too (machine.work)
 	Output     int // bytes of standard output
 	Stack      int // values on the stack: what the calls in progress hold (see DefaultLimits)
-	Strings    int // characters of Strings made in the whole run (ADR 0006, ADR 0012)
+	Strings    int // characters of Strings made in the whole run (ADR 0006, ADR 0012); above 357,913,941 an append copies as + does (ADR 0022)
 	Elements   int // array elements made in the whole run (ADR 0008)
 }
 
@@ -56,7 +56,9 @@ func RunLimited(prog *ast.Program, info *check.Info, input string, limits Limits
 
 // value holds an Int, a Bool (in i: 1 or 0), a Float (float.go), a String
 // (str.go) or an array; the checker guarantees which. The other fields are
-// zero, so that a value keeps nothing else alive.
+// zero, so that a value keeps nothing else alive, except that a String
+// variable that owns its String keeps the size of its buffer in i
+// (append.go).
 type value struct {
 	i int64
 	s *str
