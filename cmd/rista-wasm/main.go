@@ -7,63 +7,82 @@ import (
 
 	"github.com/naki0227/rista/internal/ast"
 	"github.com/naki0227/rista/internal/compiler"
+	"github.com/naki0227/rista/internal/lexicon"
 	"github.com/naki0227/rista/internal/spatial"
 	"github.com/naki0227/rista/internal/syntax"
 )
 
 func main() {
 	js.Global().Set("ristaEvaluate", js.FuncOf(func(_ js.Value, args []js.Value) any {
-		if len(args) < 1 || len(args) > 2 || args[0].Type() != js.TypeString {
-			return map[string]any{"error": "expected a source string and an optional input string"}
+		if len(args) < 1 || len(args) > 3 || args[0].Type() != js.TypeString {
+			return failure("expected a source string, an optional input string and optional options")
 		}
-		program, err := compiler.Compile(args[0].String())
-		return result(program, err, nil, input(args))
+		pk, err := options(args, 2)
+		if err != nil {
+			return failure(err.Error())
+		}
+		program, err := compiler.CompileIn(args[0].String(), pk)
+		return result(program, err, nil, pk, input(args))
 	}))
 	js.Global().Set("ristaEvaluateCircle", js.FuncOf(func(_ js.Value, args []js.Value) any {
-		if len(args) < 1 || len(args) > 2 {
-			return map[string]any{"error": "expected one circle object and an optional input string"}
+		if len(args) < 1 || len(args) > 3 {
+			return failure("expected one circle object, an optional input string and optional options")
 		}
-		diagram, err := diagramFromJS(args[0])
-		if err != nil {
-			return map[string]any{"error": err.Error()}
+		pk, err := options(args, 2)
+		var prog *ast.Program
+		if err == nil {
+			var diagram spatial.Diagram
+			if diagram, err = diagramFromJS(args[0]); err == nil {
+				prog, err = spatial.LowerDiagramIn(diagram, pk)
+			}
 		}
-		prog, err := spatial.LowerDiagram(diagram)
 		if err != nil {
-			return map[string]any{"error": err.Error()}
+			return failure(err.Error())
 		}
 		program, err := compiler.CompileAST(prog)
-		return result(program, err, prog, input(args))
+		return result(program, err, prog, pk, input(args))
 	}))
 	// ristaCircleTree returns the magic-circle structure of linear source,
-	// which the page lays out and draws.
+	// which the page lays out and draws. Its labels are in the pack.
 	js.Global().Set("ristaCircleTree", js.FuncOf(func(_ js.Value, args []js.Value) any {
-		if len(args) != 1 || args[0].Type() != js.TypeString {
-			return map[string]any{"error": "expected a source string"}
+		if len(args) < 1 || len(args) > 2 || args[0].Type() != js.TypeString {
+			return failure("expected a source string and optional options")
 		}
-		prog, err := syntax.Parse(args[0].String())
+		pk, err := options(args, 1)
+		var prog *ast.Program
+		if err == nil {
+			prog, err = syntax.ParseIn(args[0].String(), pk)
+		}
 		if err != nil {
-			return map[string]any{"error": err.Error()}
+			return failure(err.Error())
 		}
-		return map[string]any{"tree": treeToJS(spatial.FromProgram(prog))}
+		return map[string]any{"tree": treeToJS(spatial.FromProgramIn(prog, pk))}
 	}))
+	// Language packs (ADR 0016): convert between them and list them.
+	js.Global().Set("ristaConvert", js.FuncOf(convert))
+	js.Global().Set("ristaPacks", js.FuncOf(packs))
 	select {}
 }
+
+// failure is the result {error: msg}.
+func failure(msg string) any { return map[string]any{"error": msg} }
 
 // input returns the program's standard input, the optional second
 // argument (ADR 0007).
 func input(args []js.Value) string {
-	if len(args) == 2 && args[1].Type() == js.TypeString {
+	if len(args) >= 2 && args[1].Type() == js.TypeString {
 		return args[1].String()
 	}
 	return ""
 }
 
 // result runs a compiled program. For circle input it also returns the
-// equivalent linear text, so the page can show what the circle means.
-func result(program *compiler.Compiled, err error, prog *ast.Program, input string) any {
+// equivalent linear text in pack pk, so the page can show what the circle
+// means.
+func result(program *compiler.Compiled, err error, prog *ast.Program, pk *lexicon.Pack, input string) any {
 	r := map[string]any{}
 	if prog != nil {
-		r["linear"] = syntax.Format(prog)
+		r["linear"] = syntax.FormatIn(prog, pk)
 	}
 	if err != nil {
 		r["error"] = err.Error()

@@ -23,6 +23,7 @@ node --check web/circle.mjs
 node --check web/layout.mjs
 node --check scripts/check-wasm.mjs
 node --check scripts/check-wasm-collector.mjs
+node --check scripts/check-wasm-packs.mjs
 
 sh scripts/build-wasm.sh
 sh scripts/build-wasm.sh go

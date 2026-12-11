@@ -24,6 +24,20 @@ func TestRepositoryData(t *testing.T) {
 	}
 }
 
+// TestScriptNames keeps lexicon's Script.String, which the CLI and the WASM
+// show, in step with the names in packs.tsv.
+func TestScriptNames(t *testing.T) {
+	for _, name := range []string{"latin", "elder", "younger"} {
+		s, ok := ScriptOf(name)
+		if !ok || s.String() != name {
+			t.Errorf("ScriptOf(%q) = %v, %v", name, s, ok)
+		}
+	}
+	if s := lexicon.Script(9).String(); s != "unknown" {
+		t.Errorf("Script(9) = %q", s)
+	}
+}
+
 // row returns a filled row for meaning m spelled form.
 func row(m lexicon.Meaning, form, adoption string) Row {
 	f := map[string]string{}

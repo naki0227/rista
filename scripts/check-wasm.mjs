@@ -5,6 +5,7 @@ import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 
 import { checkCollector } from "./check-wasm-collector.mjs";
+import { checkPacks } from "./check-wasm-packs.mjs";
 
 const [variant, ...extraArgs] = process.argv.slice(2);
 if (extraArgs.length || (variant !== undefined && !["go", "tinygo"].includes(variant))) {
@@ -270,6 +271,7 @@ async function checkVariant(directory) {
       results.push({ tree, output: drawn.output });
     }
     assert.deepEqual(rista.tree("print(1"), { error: "1:8: unexpected end of input, expected \")\"" });
+    results.push(...checkPacks(rista, { sampleCircle, layout, sep }));
 
     const iterations = 1000;
     const start = performance.now();
