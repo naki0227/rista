@@ -4,6 +4,8 @@ Rista is an early prototype of a spatial programming language. Contributions sho
 
 Before you start, read the [development rules](AGENTS.md), the [roadmap](docs/roadmap.md), the [Todo](TODO.md), the relevant specification in [specification/](specification/) and ADR in [docs/adr/](docs/adr/), and the latest [work log](docs/work-logs/). The Japanese [build guide](docs/building.md) has the same commands with measured results. Security issues: see [SECURITY.md](SECURITY.md).
 
+> **No license yet.** The repository has no LICENSE file: the owner has not chosen one ([ADR 0019](docs/adr/0019-release-and-compatibility.md), question 1). Until then, others may view and fork the repository on GitHub but have no license to copy, change or distribute it, and the terms under which contributions are accepted are not decided. Please open an issue to discuss before preparing a contribution.
+
 ## Toolchain
 
 The versions are pinned in [.github/workflows/ci.yml](.github/workflows/ci.yml). Every check runs on GitHub's `ubuntu-24.04` runners (Linux x86-64). The job `platforms` also runs the Go tests on macOS (arm64), Windows (x86-64) and Linux arm64. Running there is verification, not a promise of support: which platforms are supported is still the owner's decision (D0019-4 in [ADR 0019](docs/adr/0019-release-and-compatibility.md); [ADR 0023](docs/adr/0023-ci-browser-and-platforms.md)).
