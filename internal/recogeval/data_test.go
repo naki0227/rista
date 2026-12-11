@@ -47,6 +47,15 @@ func rings(n int) []string {
 	return out
 }
 
+// records are programs with STRUCTs, which the page draws as rectangles: the
+// gate must see their corners and fields too.
+var records = []string{
+	"STRUCT P { x Int᛬ y Int }᛬ p := P(3᛫ 4)᛬ print(p.x * p.x + p.y * p.y)\n",
+	"STRUCT E { to Int᛬ cost Int }᛬ VAR h Heap[E]᛬ push(h᛫ E(2᛫ 5))᛬ push(h᛫ E(1᛫ 7))᛬ print(top(h).to)\n",
+	"STRUCT A { n Int }᛬ STRUCT B { a A᛬ ok Bool }᛬ b := B(A(1)᛫ TRUE)᛬ IF b.ok { print(b.a.n) }\n",
+	"STRUCT S { name String᛬ k Int }᛬ VAR m Map[Int]S᛬ m[1] = S(᚛a᚜᛫ 2)᛬ print(m[1].name)᛬ print(m[1].k)\n",
+}
+
 // programs returns the data set in both packs: the examples (and in the
 // full run the compiler's testdata) and the rings. Programs that do not
 // compile (the error cases of the compiler tests) and programs that cannot
@@ -88,6 +97,9 @@ func programs(t testing.TB, full bool) (progs []Program, skipped []string) {
 	}
 	for i, r := range rings(n) {
 		srcs = append(srcs, source{"ring " + strconv.Itoa(i), r})
+	}
+	for i, r := range records {
+		srcs = append(srcs, source{"record " + strconv.Itoa(i), r})
 	}
 	for _, sr := range srcs {
 		name, b := sr.name, sr.text

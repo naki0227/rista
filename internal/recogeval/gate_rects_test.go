@@ -1,6 +1,8 @@
 package recogeval
 
 import (
+	"math"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -101,6 +103,64 @@ VAR h Heap[Edge]᛬ push(h᛫ Edge(1᛫ 2))᛬ p := P(top(h)᛫ TRUE)᛬ IF p.ok
 			expect(t, Reading{Diagram: d, Sigma: sigma}, pk, Accept)
 		}
 	}
+}
+
+// TestApplyRects: the simulated recognizer moves every corner and field
+// anchor of a rectangle within Sigma × its radius, can misread its label and
+// fields and report the truth as an alternative the gate takes, and leaves a
+// drawing without rectangles exactly as before.
+func TestApplyRects(t *testing.T) {
+	d := rectRing(10, 30)
+	const sigma = 0.05
+	bound := sigma * rectRadius(d.Rects[0])
+	table := []Confusion{{From: "Int", To: "Bool", Source: "mechanical", Note: "test"}}
+	r := Apply(d, Noise{Seed: 7, Sigma: sigma, TextRate: 1, Reported: 1, AltRate: 1, Confusions: table})
+	got := r.Diagram.Rects[0]
+	for k, p := range got.Corners {
+		q := d.Rects[0].Corners[k]
+		if m := math.Hypot(p.X-q.X, p.Y-q.Y); m > bound+1e-9 || m == 0 {
+			t.Errorf("corner %d moved %v, want in (0, %v]", k, m, bound)
+		}
+	}
+	for k, f := range got.Fields {
+		if f.Text != "b Bool" && f.Text != "a Bool" {
+			t.Errorf("field %d reads %q, want it misread", k, f.Text)
+		}
+		if alt := r.Alternatives[f.ID]; len(alt) != 1 || alt[0] != d.Rects[0].Fields[k].Text {
+			t.Errorf("field %d alternatives %v", k, alt)
+		}
+	}
+	if d.Rects[0].Fields[0].Text != "a Int" {
+		t.Fatal("Apply changed its input")
+	}
+	// The alternatives name fields, which the gate knows: it asks rather
+	// than refusing the reading.
+	if v := Gate(r, nil); v.Kind == Reject && strings.Contains(v.Reason, "does not have") {
+		t.Errorf("gate refused the fields' alternatives: %v", v)
+	}
+	// Same Noise, same reading.
+	if again := Apply(d, Noise{Seed: 7, Sigma: sigma, TextRate: 1, Reported: 1, AltRate: 1, Confusions: table}); !reflect.DeepEqual(again, r) {
+		t.Error("Apply is not deterministic with rectangles")
+	}
+	// Without rectangles the random numbers are drawn as before.
+	plain := rectRing(10, 30)
+	plain.Rects = nil
+	withRects := Apply(d, Noise{Seed: 3, Sigma: sigma, Reported: 1})
+	without := Apply(plain, Noise{Seed: 3, Sigma: sigma, Reported: 1})
+	if !reflect.DeepEqual(withRects.Diagram.Circles, without.Diagram.Circles) {
+		t.Error("adding a rectangle changed how the circles are disturbed")
+	}
+}
+
+// TestGateRectAlternatives: another reading of a field that is still a valid
+// program (a different type that the program does not use) makes the gate ask
+// about that field.
+func TestGateRectAlternatives(t *testing.T) {
+	d := rectRing(10, 30)
+	r := Reading{Diagram: d, Alternatives: map[string][]string{"f2": {"b Bool"}}}
+	expect(t, r, nil, Confirm, "f2")
+	r.Alternatives = map[string][]string{"nope": {"x"}}
+	expect(t, r, nil, Reject)
 }
 
 // TestGateWideRect measures a review question: δ is relative to the circle
