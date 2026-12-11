@@ -3,6 +3,7 @@
 package syntax
 
 import (
+	"strings"
 	"unicode/utf8"
 
 	"github.com/naki0227/rista/internal/ast"
@@ -81,6 +82,14 @@ func NewLexer(unit, src string) *Lexer {
 
 func (l *Lexer) pos() ast.Pos { return ast.Pos{Unit: l.unit, Line: l.line, Col: l.col} }
 
+// own returns text, a part of the source, as a string of its own. The
+// syntax tree keeps the names and numbers of a program, and the tree is
+// alive while the program runs: with parts of the source in it, the
+// collector of the TinyGo build would find a reference into the source for
+// every name, and each one costs it the distance to the end of the source
+// (docs/adr/0013-string-values.md).
+func own(text string) string { return strings.Clone(text) }
+
 func (l *Lexer) peek(ahead int) byte {
 	if l.off+ahead < len(l.src) {
 		return l.src[l.off+ahead]
@@ -132,7 +141,7 @@ func (l *Lexer) Next() Token {
 		if kind, ok := keywords[text]; ok {
 			return Token{Kind: kind, Text: text, Pos: pos}
 		}
-		return Token{Kind: Ident, Text: text, Pos: pos}
+		return Token{Kind: Ident, Text: own(text), Pos: pos}
 	}
 	for _, op := range twoCharOps {
 		if c == op[0] && l.peek(1) == op[1] {
@@ -189,5 +198,5 @@ func (l *Lexer) number(start int, pos ast.Pos) Token {
 			kind = Float
 		}
 	}
-	return Token{Kind: kind, Text: l.src[start:l.off], Pos: pos}
+	return Token{Kind: kind, Text: own(l.src[start:l.off]), Pos: pos}
 }

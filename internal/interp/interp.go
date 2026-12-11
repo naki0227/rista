@@ -9,6 +9,7 @@ import (
 
 	"github.com/naki0227/rista/internal/ast"
 	"github.com/naki0227/rista/internal/check"
+	"github.com/naki0227/rista/internal/pace"
 )
 
 // RuntimeError stops a program. Output printed before it is kept.
@@ -34,9 +35,9 @@ type Limits struct {
 
 // DefaultLimits are used by Run. Stack bounds recursion (ADR 0011): every
 // call in progress holds the variables of its function, its intermediate
-// values and one value for the call itself. A value takes 24 bytes in the
-// WASM build, so the stack stays within 24 MB; a recursion with a few
-// variables can be some hundred thousand calls deep.
+// values and one value for the call itself. A value takes 16 bytes in the
+// TinyGo WASM build (size_tinygo.go), so the stack stays within 16 MB; a
+// recursion with a few variables can be some hundred thousand calls deep.
 var DefaultLimits = Limits{Iterations: 1_000_000, Calls: 1_000_000, Output: 1 << 20, Stack: 1_000_000, Strings: 16 << 20, Elements: 1 << 24}
 
 // Run executes prog with DefaultLimits and the given standard input.
@@ -48,16 +49,17 @@ func Run(prog *ast.Program, info *check.Info, input string) (string, error) {
 // one line). On a runtime error it returns the output so far and the error.
 func RunLimited(prog *ast.Program, info *check.Info, input string, limits Limits) (string, error) {
 	m := &machine{prog: compile(prog, info), limits: limits, in: reader{src: input}}
+	m.pacer.Start()
 	err := m.run()
 	return m.out.String(), err
 }
 
 // value holds an Int, a Bool (in i: 1 or 0), a Float (float.go), a String
-// or an array; the checker guarantees which. The other fields are zero, so
-// that a value keeps nothing else alive.
+// (str.go) or an array; the checker guarantees which. The other fields are
+// zero, so that a value keeps nothing else alive.
 type value struct {
 	i int64
-	s string
+	s *str
 	a *array
 }
 
@@ -77,4 +79,6 @@ type machine struct {
 	calls      int // calls counted against limits.Calls
 	strings    int // bytes made by string +, against limits.Strings
 	elements   int // array elements made, against limits.Elements
+
+	pacer pace.Pacer // keeps the collector of the TinyGo build from running too often
 }

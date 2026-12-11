@@ -15,7 +15,7 @@ type array struct {
 	elem  ast.Type
 	ints  []int64
 	bools []bool
-	strs  []string
+	strs  []*str
 	arrs  []*array
 }
 
@@ -81,7 +81,7 @@ func (a *array) truncate() {
 	case a.elem == ast.Bool:
 		a.bools = a.bools[:n]
 	case a.elem == ast.String:
-		a.strs[n] = ""
+		a.strs[n] = nil
 		a.strs = a.strs[:n]
 	default:
 		a.ints = a.ints[:n]
@@ -96,6 +96,7 @@ const arrayCost = 8
 // alloc counts a new array of n elements against the run's budget and
 // returns the diagnostic when the budget is spent, or "".
 func (m *machine) alloc(n int) string {
+	m.pacer.Step()
 	m.elements += n + arrayCost
 	if m.elements > m.limits.Elements {
 		return "array limit exceeded (more than " + strconv.Itoa(m.limits.Elements) + " elements made in one run)"
@@ -123,7 +124,7 @@ func (m *machine) deepCopy(a *array) (*array, string) {
 	case a.elem == ast.Bool:
 		c.bools = append([]bool(nil), a.bools...)
 	case a.elem == ast.String:
-		c.strs = append([]string(nil), a.strs...)
+		c.strs = append([]*str(nil), a.strs...)
 	default:
 		c.ints = append([]int64(nil), a.ints...)
 	}
@@ -159,7 +160,7 @@ func (m *machine) fill(n int64, v value, elem ast.Type) (*array, string) {
 			a.bools[i] = v.truth()
 		}
 	case elem == ast.String:
-		a.strs = make([]string, n)
+		a.strs = make([]*str, n)
 		for i := range a.strs {
 			a.strs[i] = v.s
 		}
@@ -178,7 +179,7 @@ func scalar(t ast.Type, v value) string {
 	case ast.Bool:
 		return strconv.FormatBool(v.truth())
 	case ast.String:
-		return v.s
+		return v.s.get()
 	case ast.Float:
 		return floats.Format(v.float())
 	}
