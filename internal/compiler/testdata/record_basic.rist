@@ -1,0 +1,25 @@
+STRUCT P {
+    x Int᛬
+    name String
+}
+STRUCT E { from P᛬ cost Float᛬ ok Bool }
+VAR z P᛬
+print(z.x)᛬
+p := P(3᛫ ᚛ab᚜)᛬
+q := p᛬
+q.x = 10᛬
+print(p.x)᛬ print(q.x)᛬ print(q.name)᛬
+e := E(p᛫ 1.5᛫ TRUE)᛬
+e.from.name = ᚛zz᚜᛬
+print(e.from.name)᛬ print(p.name)᛬
+ps := [p᛫ q]᛬
+ps[0].x = 7᛬
+print(ps[0].x)᛬ print(p.x)᛬
+print(p == P(3᛫ ᚛ab᚜))᛬ print(p != q)᛬
+VAR m Map[Int]P᛬
+m[1] = p᛬ m[1].x = 99᛬ print(m[1].x)᛬
+FUNC f(a P) P { a.x = a.x + 1᛬ RETURN a }
+print(f(p).x)᛬ print(p.x)᛬
+c := copy(ps)᛬ c[1].x = 5᛬ print(ps[1].x)᛬
+g := fill(3᛫ p)᛬ g[0].name = ᚛k᚜᛬ print(g[1].name)᛬
+print(e.from.x + 1)

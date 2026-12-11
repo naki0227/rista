@@ -64,8 +64,8 @@ func (m *machine) setOp(in instr) string {
 			return arrays.SetEmptyMessage
 		}
 		s[sp-1] = a.get(int(n))
-	case opMapIndex, opMapStore, opMapGet: // map.go
-		if msg := m.mapOp(in.op, &read); msg != "" {
+	case opMapIndex, opMapStore, opMapGet, opMapWith: // map.go
+		if msg := m.mapOp(in, &read); msg != "" {
 			return msg
 		}
 	default: // opSetBound; the third argument is the value for no key

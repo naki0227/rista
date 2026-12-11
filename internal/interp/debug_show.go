@@ -27,6 +27,7 @@ import (
 //   - An array as [a b c], nested arrays alike; the elements that do not
 //     fit are not visited.
 //   - A Heap, a Set and a Map with their size first (debug_collections.go).
+//   - A record as P{x: 1 name: ᚛a᚜}, its fields in the order of the STRUCT.
 func show(v value, t ast.Type, width int) string {
 	w := shower{left: max(width, 1)}
 	w.value(v, t)
@@ -106,6 +107,18 @@ func (w *shower) value(v value, t ast.Type) {
 		w.heap(v.a, t.HeapElem())
 	case t.IsSet() || t.IsMap():
 		w.collection(v.a, t)
+	case t.IsRecord():
+		r := t.Record()
+		w.put(r.Name + "{")
+		for i, f := range r.Fields {
+			if i > 0 {
+				w.put(" ")
+			}
+			ints, strs := r.Offset(i)
+			w.put(f.Name + ": ")
+			w.value(field{ints: int32(ints), strs: int32(strs), t: f.Type}.get(v.a), f.Type)
+		}
+		w.put("}")
 	case t == ast.String:
 		s := v.s.get()
 		if limit := w.left * text.Width; len(s) > limit {

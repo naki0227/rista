@@ -40,7 +40,7 @@ func (c *checker) control(s ast.Stmt) error {
 	case *ast.Return:
 		return c.returnStmt(s)
 	case *ast.CallStmt:
-		if builtins[s.Call.Name].pure {
+		if _, ok := c.records[s.Call.Name]; ok || builtins[s.Call.Name].pure {
 			return errorf(s.Call.Pos, "the value of %s(...) is not used", s.Call.Name)
 		}
 		t, err := c.call(s.Call)

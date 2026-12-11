@@ -44,7 +44,7 @@ func (m *machine) reverse(a *array) string {
 		return msg
 	}
 	switch {
-	case a.elem.IsRef():
+	case stored(a.elem):
 		slices.Reverse(a.arrs)
 	case a.elem == ast.Bool:
 		slices.Reverse(a.bools)

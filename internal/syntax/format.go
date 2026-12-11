@@ -71,6 +71,17 @@ func writeStmt(b *strings.Builder, s ast.Stmt, indent int, pk *lexicon.Pack) {
 		b.WriteString(s.Name + " = " + FormatExprIn(s.Value, pk))
 	case *ast.SetIndex:
 		b.WriteString(FormatExprIn(s.Target, pk) + " = " + FormatExprIn(s.Value, pk))
+	case *ast.SetField:
+		b.WriteString(FormatExprIn(s.Target, pk) + " = " + FormatExprIn(s.Value, pk))
+	case *ast.StructDecl:
+		// The fields are written like the statements of a block.
+		b.WriteString(pk.Form(lexicon.MStruct) + " " + s.Name + " {\n")
+		for _, f := range s.Fields {
+			b.WriteString(strings.Repeat("    ", indent+1) + f.Name + " " + typeText(f.Type, pk))
+			b.WriteRune(StmtSep)
+			b.WriteByte('\n')
+		}
+		b.WriteString(strings.Repeat("    ", indent) + "}")
 	case *ast.Print:
 		b.WriteString("print(" + FormatExprIn(s.Value, pk) + ")")
 	case *ast.Block:
@@ -167,6 +178,8 @@ func FormatExprIn(e ast.Expr, pk *lexicon.Pack) string {
 		return b.String()
 	case *ast.Index:
 		return operand(e.X, len(binaryLevels)+1, false, pk) + "[" + FormatExprIn(e.Index, pk) + "]"
+	case *ast.Selector:
+		return operand(e.X, len(binaryLevels)+1, false, pk) + "." + e.Name
 	case *ast.ArrayLit:
 		var b strings.Builder
 		b.WriteString("[")

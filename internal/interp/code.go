@@ -107,7 +107,18 @@ const (
 	opMapIndex // map.go; pop k and replace the map m by m[k]
 	opMapStore // pop v, k and the map m; m[k] = v
 	opMapGet   // pop d and k and replace the map m by get(m᛫ k᛫ d)
-	opStmt     // a statement starts; only in code for the step debugger, where builtin may pause the run (debug_tables.go)
+	opMapWith  // pop v, k and the map m; m[k] = m[k] with v as field a (record.go)
+
+	// Records (ADR 0015, 4; record.go). The a of opField and the opWiths
+	// is a field of prog.fields.
+	opRecord    // pop a value for every field of record type a and push the record; the compiler counts its effect
+	opField     // replace the record by its field a
+	opWith      // pop v; replace the record by a copy with v as field a
+	opIndexWith // pop v, i and the array x; x[i] = x[i] with v as field a
+	opEqRecord  // the record comparisons, in the order of opEq and opNe
+	opNeRecord
+
+	opStmt // a statement starts; only in code for the step debugger, where builtin may pause the run (debug_tables.go)
 
 	// Strings (ADR 0006, ADR 0012); they run in textOp.
 	opConcat
@@ -143,7 +154,7 @@ func effect(op opcode) int32 {
 	switch op {
 	case opCount, opInt, opConst, opLoad, opLoadShare, opAppendLoad, opArray, opEmptyArray, opNewSet, opReadInt, opReadString, opReadLine, opReadFloat:
 		return 1
-	case opHalt, opStmt, opJump, opIter, opReturn, opNoReturn, opNot, opNeg, opNegFloat, opBitNot, opAlloc,
+	case opHalt, opStmt, opJump, opIter, opField, opReturn, opNoReturn, opNot, opNeg, opNegFloat, opBitNot, opAlloc,
 		opLen, opPopArray, opCopy, opHeapPop, opHeapTop, opSetKeys, opSetFirst, opSetLast, opToFloat, opToInt, opSqrt, opAbs, opAbsFloat,
 		opLenString, opChars, opOrd, opChr, opToString, opParseInt, opParseFloat:
 		return 0
@@ -153,11 +164,11 @@ func effect(op opcode) int32 {
 		opEq, opNe, opLt, opGt, opLe, opGe, opIndex, opMapIndex,
 		opAppend, opPrint, opWrite, opFill, opMin, opMax, opSort, opReverse, opSetHas,
 		opConcat, opEqString, opNeString, opLtString, opGtString, opLeString, opGeString,
-		opIndexString, opJoin, opToFixed:
+		opIndexString, opJoin, opToFixed, opWith, opEqRecord, opNeRecord:
 		return -1
 	case opPush, opHeapPush, opSetAdd, opSetDelete, opSetBound, opMapGet, opSlice:
 		return -2
-	case opSetIndex, opMapStore:
+	case opSetIndex, opMapStore, opMapWith, opIndexWith:
 		return -3
 	}
 	panic("interp: no stack effect for the instruction")
@@ -182,6 +193,7 @@ type program struct {
 	code   []instr
 	pos    []ast.Pos // pos[i] is where a failure of code[i] is reported
 	consts []value
+	fields []field // the fields that opField and the opWiths name (record.go)
 	funcs  []function
 	main   function // the top level; it starts at instruction 0
 }

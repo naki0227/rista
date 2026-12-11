@@ -146,6 +146,31 @@ For       = "FOR" [ Expr ] Block ;
 - `Map` は型の名前、`get` は組み込みの名前になり、変数や関数の名前に使えない。
 - C++ では `std::shared_ptr<std::map<K, V>>`（`rista_map_ptr<K, V>`）。`m[k]` の読みは `find` で、鍵を足さない。
 
+## レコード（`STRUCT`）
+
+[ADR 0015](../docs/adr/0015-collections.md) の 4。値のレコードにすることはオーナーが決めた（2026-12-11、D0015-1）。以下の細部は試案。
+
+```
+STRUCT Edge {
+    to Int᛬
+    cost Int᛬
+}
+e := Edge(3᛫ 10)᛬
+e.cost = e.cost + 1᛬
+print(e.to)
+```
+
+- `STRUCT 名前 { 欄 型᛬ ... }` は一番外側にだけ書け、使う前に書く。欄は1つ以上で、型は Int・Bool・String・Float と、前に宣言したレコードだけ（配列・`Heap`・`Set`・`Map` は持たない）。自分自身の型の欄は書けない。
+- `名前(値᛫ ...)` は欄の順に全部の値を並べて作る。`VAR e Edge` は欄がすべて 0・FALSE・空の String のレコード。
+- 値: 代入・引数・戻り値・配列の要素は写しとして振る舞う。`e.cost = v` はその変数（または要素・対応表の値）のレコードだけを変える。`e.from.x = v` のように欄の欄にも書ける。`a[i].cost = v` は添字を、`m[k].cost = v` は鍵を、値を評価したあとで確かめる（ない鍵はエラー）。
+- `==`・`!=` は同じ型のレコードどうしで、欄を宣言の順に比べる。
+- `[]Edge`・`Map[Int]Edge`・`Map[Int][]Edge` は書ける。`copy`・`fill` はレコードをそのまま写す。
+- 書けないもの（型エラー）: `print`・`write`（欄を出すよう案内する）、`<` などの順序、`sort`、`Heap[Edge]`・`Set[Edge]`・`Map[Edge]V`（順序は段階 3 で入れる）、`len`・`copy`・`toString`。
+- レコードの名前は、変数・引数・関数の名前に使えない。魔法陣ではまだ書けない（エラー）。
+- 予約語 `STRUCT` は、新フサルクの言語パックでは `ᛋᛘᛁᚦ`（smíð「技の作品、構造物」）。
+- インタプリタでは、変わらない配列（Int・Bool・Float の欄と String の欄の2列）で持つ。欄を書き換えると新しいレコードを作る。C++ では `struct`（`operator==` は `= default`）。
+- ステップ実行では `Edge{to: 3 cost: 10}` と表示する。
+
 ## 小数（`Float`）
 
 [ADR 0009](../docs/adr/0009-float.md)。64ビット（C++ の `double`）にすることはオーナーが決めた。細部は提案のまま。

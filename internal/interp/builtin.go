@@ -124,7 +124,9 @@ func (m *machine) builtin(in instr) string {
 		return m.reverse(s[sp-1].a)
 	case opHeapPush, opHeapPop, opHeapTop:
 		return m.heapOp(in.op)
-	case opNewSet, opSetAdd, opSetDelete, opSetHas, opSetKeys, opSetFirst, opSetLast, opSetBound, opMapIndex, opMapStore, opMapGet:
+	case opRecord, opField, opWith, opIndexWith, opEqRecord, opNeRecord:
+		return m.recordOp(in)
+	case opNewSet, opSetAdd, opSetDelete, opSetHas, opSetKeys, opSetFirst, opSetLast, opSetBound, opMapIndex, opMapStore, opMapGet, opMapWith:
 		return m.setOp(in)
 	default:
 		if debugBuild && in.op == opStmt { // in code for the step debugger only (debug_tables.go)

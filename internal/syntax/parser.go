@@ -20,8 +20,9 @@ func (e *Error) Error() string { return e.Pos.String() + ": " + e.Msg }
 type parser struct {
 	lex     *Lexer
 	tok     Token
-	depth   int              // enclosing blocks, parentheses and unary operators
-	heights map[ast.Expr]int // height of each parsed expression; 0 if absent
+	depth   int                 // enclosing blocks, parentheses and unary operators
+	heights map[ast.Expr]int    // height of each parsed expression; 0 if absent
+	records map[string]ast.Type // the STRUCTs declared so far (structs.go)
 }
 
 // maxDepth bounds the nesting of blocks, parentheses and operators so
@@ -65,7 +66,7 @@ func (p *parser) grow(e ast.Expr, pos ast.Pos, operands ...ast.Expr) error {
 func (p *parser) leave() { p.depth-- }
 
 func newParser(unit, src string, pack *lexicon.Pack) *parser {
-	p := &parser{lex: NewLexerIn(unit, src, pack), heights: map[ast.Expr]int{}}
+	p := &parser{lex: NewLexerIn(unit, src, pack), heights: map[ast.Expr]int{}, records: map[string]ast.Type{}}
 	p.next()
 	return p
 }
@@ -114,7 +115,8 @@ func (p *parser) expectOp(text string) error {
 	return nil
 }
 
-// postfix reads an operand followed by any number of indexes `[i]`.
+// postfix reads an operand followed by any number of indexes `[i]` and
+// fields `.f`.
 func (p *parser) postfix() (ast.Expr, error) {
 	x, err := p.primary()
 	if err != nil {
@@ -123,10 +125,29 @@ func (p *parser) postfix() (ast.Expr, error) {
 	return p.indexes(x)
 }
 
-// indexes reads `[i]` suffixes after x. Each index is one level above
-// both the indexed value and the index.
+// indexes reads `[i]` and `.f` suffixes after x. Each index is one level
+// above both the indexed value and the index, and each field one above
+// the record.
 func (p *parser) indexes(x ast.Expr) (ast.Expr, error) {
-	for p.isOp("[") {
+	for p.isOp("[") || p.isOp(".") {
+		if p.isOp(".") {
+			dot := p.tok
+			switch x.(type) {
+			case *ast.IntLit, *ast.FloatLit:
+				return nil, &Error{Pos: dot.Pos, Msg: "a number has no fields; write a fraction with digits on both sides of the point, as in 1.0 or 0.5"}
+			}
+			p.next()
+			if p.tok.Kind != Ident {
+				return nil, p.unexpected("field name")
+			}
+			e := &ast.Selector{Pos: dot.Pos, X: x, Name: p.tok.Text}
+			p.next()
+			if err := p.grow(e, dot.Pos, x); err != nil {
+				return nil, err
+			}
+			x = e
+			continue
+		}
 		lb := p.tok
 		if err := p.enter(); err != nil {
 			return nil, err
@@ -225,6 +246,9 @@ func (p *parser) primary() (ast.Expr, error) {
 		// Parentheses leave no node; count them on the expression inside.
 		p.heights[x] = p.heights[x] + 1
 		return x, nil
+	}
+	if p.isOp(".") {
+		return nil, &Error{Pos: t.Pos, Msg: "unexpected \".\", expected an expression; write a fraction with digits on both sides of the point, as in 0.5"}
 	}
 	return nil, p.unexpected("an expression")
 }

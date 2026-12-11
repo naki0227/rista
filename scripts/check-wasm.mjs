@@ -115,6 +115,8 @@ async function checkVariant(directory) {
       [`VAR s Set[String]${sep} add(s\u16eb \u169bb\u169c)${sep} add(s\u16eb \u169ba\u169c)${sep} add(s\u16eb \u169bb\u169c)${sep} t := s${sep} print(join(keys(t)\u16eb \u169b,\u169c))${sep} print(atLeast(s\u16eb \u169baa\u169c\u16eb \u169b-\u169c) + below(s\u16eb \u169ba\u169c\u16eb \u169b-\u169c))${sep} delete(t\u16eb \u169ba\u169c)${sep} delete(s\u16eb \u169bb\u169c)${sep} print(len(s))${sep} print(last(s))`, { output: "a,b\nb-\n0\n", error: "1:198: the set is empty" }],
       // Maps (ADR 0015): get, keys in order, a map is shared like an array, and a missing key is an error.
       [`VAR m Map[String]Int${sep} m[\u169bb\u169c] = 2${sep} m[\u169ba\u169c] = get(m\u16eb \u169ba\u169c\u16eb 0) + 1${sep} n := m${sep} n[\u169bb\u169c] = m[\u169bb\u169c] + 1${sep} print(join(keys(m)\u16eb \u169b,\u169c))${sep} print(m[\u169ba\u169c] + m[\u169bb\u169c])${sep} print(first(m))${sep} print(m[\u169bc\u169c])`, { output: "a,b\n4\na\n", error: "1:168: the key is not in the map" }],
+      // Records (ADR 0015): a value copy on assignment, a field set, equality, and a nested field.
+      [`STRUCT P { x Int\u16ec name String }${sep} p := P(3\u16eb \u169bab\u169c)${sep} q := p${sep} q.x = 10${sep} print(p.x + q.x)${sep} print(p == P(3\u16eb \u169bab\u169c))${sep} ps := [p]${sep} ps[0].name = \u169bz\u169c${sep} print(ps[0].name + p.name)`, { output: "13\ntrue\nzab\n" }],
     ];
     for (const [source, expected] of arrayCases) {
       const { runMs, ...result } = rista.run(source);

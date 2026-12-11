@@ -83,3 +83,20 @@ func TestShowCollectionCut(t *testing.T) {
 		t.Errorf("map cut: %q", got)
 	}
 }
+
+// TestShowRecords: a record with its fields in the order of the STRUCT, a
+// field that is a record nested, and an array of records.
+func TestShowRecords(t *testing.T) {
+	src := `STRUCT P { x Int᛬ s String }᛬ STRUCT E { p P᛬ w Float᛬ ok Bool }᛬
+VAR z E᛬ e := E(P(3᛫ ᚛a᚜)᛫ -0.5᛫ TRUE)᛬ ps := [e.p᛫ z.p]᛬
+print(0)`
+	want := `z=E{p: P{x: 0 s: ᚛᚜} w: 0 ok: false}
+e=E{p: P{x: 3 s: ᚛a᚜} w: -0.5 ok: true}
+ps=[P{x: 3 s: ᚛a᚜} P{x: 0 s: ᚛᚜}]`
+	if got := lastVars(t, src, 60); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+	if got := lastVars(t, src, 12); !strings.HasPrefix(got, "z=E{p: P{x: 0…\n") {
+		t.Errorf("cut: got\n%s", got)
+	}
+}

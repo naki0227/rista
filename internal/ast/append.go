@@ -48,6 +48,8 @@ func Mentions(e Expr, name string) bool {
 		return Mentions(e.X, name) || Mentions(e.Index, name)
 	case *Call:
 		return mentionsAny(e.Args, name)
+	case *Selector:
+		return Mentions(e.X, name)
 	case *ArrayLit:
 		return mentionsAny(e.Elems, name)
 	}

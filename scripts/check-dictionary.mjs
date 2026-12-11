@@ -35,10 +35,10 @@ for (const head of heads) tsv.set(head[0], { head, rows: await readTSV(`${head[0
 // URL), and the page (sourceLink) links exactly it.
 const looksLikeURL = (s) => /^https?:\/\//i.test(s);
 
-const program = "VAR a Int = 1᛬ VAR b Bool = TRUE || FALSE᛬ VAR c String᛬ VAR d Float᛬ " +
+const program = "STRUCT P { x Int }᛬ VAR a Int = 1᛬ VAR b Bool = TRUE || FALSE᛬ VAR c String᛬ VAR d Float᛬ " +
   "VAR h Heap[Int]᛬ VAR s Set[Int]᛬ VAR m Map[String]Int᛬ FUNC f() Int { RETURN 1 }᛬ " +
   "FOR { IF b { BREAK } ELSE { CONTINUE } }";
-const meanings = ["VAR", "TRUE", "FALSE", "IF", "ELSE", "FOR", "BREAK", "CONTINUE", "FUNC", "RETURN",
+const meanings = ["VAR", "TRUE", "FALSE", "IF", "ELSE", "FOR", "BREAK", "CONTINUE", "FUNC", "RETURN", "STRUCT",
   "TYPE_INT", "TYPE_BOOL", "TYPE_STRING", "TYPE_FLOAT", "TYPE_HEAP", "TYPE_SET", "TYPE_MAP"];
 
 let rowCount = 0;

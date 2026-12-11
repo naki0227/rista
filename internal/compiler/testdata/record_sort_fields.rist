@@ -1,0 +1,21 @@
+STRUCT Edge { from Int᛬ to Int᛬ w Float }
+FUNC heavier(a Edge᛫ b Edge) Bool { RETURN a.w > b.w }
+FUNC relax(e Edge᛫ more Float) Edge { e.w = e.w + more᛬ RETURN e }
+VAR es []Edge᛬
+VAR i Int᛬
+FOR i < 4 {
+    push(es᛫ Edge(i᛫ i + 1᛫ toFloat(i * i) / 2.0))᛬
+    i = i + 1
+}᛬
+best := es[0]᛬
+i = 1᛬
+FOR i < len(es) {
+    IF heavier(es[i]᛫ best) { best = es[i] }᛬
+    i = i + 1
+}᛬
+print(best.from)᛬ print(best.w)᛬
+r := relax(best᛫ 0.25)᛬
+print(r.w)᛬ print(best.w)᛬
+print(r == best)᛬ print(relax(best᛫ 0.0) == best)᛬
+tail := pop(es)᛬
+print(tail.to + len(es))

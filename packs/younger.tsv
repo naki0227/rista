@@ -14,6 +14,7 @@ BREAK	ᛋᛚᛁᛏᛅ	slita	slíta	slíta 動	「切る、断ち切る」（Zoë
 CONTINUE	ᚠᚱᛅᛘ	fram	fram	fram 副	「前へ; まっすぐ」（Zoëga: forward, straight on）	ON	-	ᚠᚱᛅᛘ	attested	https://norse.ulver.com/dct/zoega/f.html	adopted	予約語の使い方は coined。halda áfram は古い語ではない（CV h.html）
 FUNC	ᚢᛁᚱᚴ	uirk	fall（公式の訳語）	verk 中	「仕事、行い; 作品」（Zoëga: work, deed）	ON	-	ᚢᛁᚱᚴ	attested	https://norse.ulver.com/dct/zoega/v.html	adopted	使い方は coined。Tölvuorðasafn の訳語は fall だが、ᚠᛅᛚ は短く TRUE・CONTINUE と距離2になるため verk を採る
 RETURN	ᛋᚴᛁᛚᛅ	skila	skila	skila 動	「返す」（CV: skila e-u, to bring back, return a thing）	ON	-	ᛋᚴᛁᛚᛅ	attested	https://norse.ulver.com/dct/cleasby/s.html	adopted	HÍ 講義ノート: return-skipun … skilar。同じ綴り: skella
+STRUCT	ᛋᛘᛁᚦ	smiþ	smíð 女（計算機用語ではない）	smíð 女	「作ること; 技の作品、構造物」（Zoëga: work of skill or art, structure）	ON	-	ᛋᛘᛁᚦ	attested	https://norse.ulver.com/dct/zoega/s.html	adopted	RUN: Sm 144 smiþa（短枝、9世紀後半、"handiwork"）、N B448 s(m)iþ（中世）。予約語の使い方は coined。同じ綴り: smið（smiðr「鍛冶屋」の対格）。FOR ᛘᛁᚦᛅᚾ と ᛘᛁᚦ を共有する
 TYPE_INT	ᚼᛅᛁᛚᛏᛅᛚᛅ	hailtala	heiltala	heill＋tala	「まるごとの数」（Zoëga: heill whole, tala number）	ModIs	-	ᚼᛅᛁᛚᛏᛅᛚᛅ	coined	https://cs.hi.is/python/kafli04/	adopted	ModIs「整数」（HÍ: heiltala (int)）。部品は ON。型名としての使い方は coined
 TYPE_BOOL	ᚱᚬᚴᛁᛚᛏᛁ	rąkilti	rökgildi	rǫk＋gildi	「理の値」（Zoëga: rök, reason, ground）	ModIs	-	ᚱᚬᚴᛁᛚᛏᛁ	coined	https://cs.hi.is/python/kafli04/	adopted	ModIs（HÍ: rökgildi (bool)）。ǫ→ᚬ と kg→ᚴ は Rista の規則化。別案 sanngildi ᛋᛅᚾᚴᛁᛚᛏᛁ
 TYPE_STRING	ᛋᛏᚱᛁᚾᚴᛦ	strinkʀ	strengur	strengr 男	「ひも、綱; 弓弦」（Zoëga: string, cord, rope）	ON	-	ᛋᛏᚱᛁᚾᚴᛦ	attested	https://norse.ulver.com/dct/zoega/s.html	adopted	計算機の意味は ModIs（HÍ: strengur (str)）。語末 ᛦ は *-iz 由来（再建）

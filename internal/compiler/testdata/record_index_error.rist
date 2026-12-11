@@ -1,0 +1,6 @@
+STRUCT P { x Int᛬ s String }
+ps := [P(1᛫ ᚛a᚜)]᛬
+ps[0].x = 2᛬
+print(ps[0].x)᛬
+ps[1].s = ᚛b᚜᛬
+print(9)

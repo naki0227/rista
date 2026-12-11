@@ -27,7 +27,7 @@ func TestMapErrors(t *testing.T) {
 		{"VAR m Map Int", "1:11: unexpected \"Int\", expected \"[\": write the key type, as in Map[Int]Int"},
 		{"VAR m Map", "1:10: unexpected end of input, expected \"[\": write the key type, as in Map[Int]Int"},
 		{"VAR m Map[Int Int", "1:15: unexpected \"Int\", expected \"]\""},
-		{"VAR m Map[Int][]", "1:17: unexpected end of input, expected type Int, Float, Bool, String, Heap[T], Set[K], Map[K]V or []T"},
+		{"VAR m Map[Int][]", "1:17: unexpected end of input, expected type Int, Float, Bool, String, Heap[T], Set[K], Map[K]V, []T or a STRUCT name"},
 		{"VAR m Map[Int][][][][][][][][][]Int", "1:33: too many array dimensions (more than 8)"},
 		{"VAR m [][][][][][][][][]Map[Int]Int", "1:25: too many array dimensions (more than 8)"},
 		{"VAR Map Int", "1:5: unexpected \"Map\", expected identifier"},

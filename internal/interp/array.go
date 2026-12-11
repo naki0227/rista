@@ -31,7 +31,7 @@ func newArray(elem ast.Type) *array { return &array{elem: elem} }
 
 func (a *array) len() int {
 	switch {
-	case a.elem.IsRef():
+	case stored(a.elem):
 		return len(a.arrs)
 	case a.elem == ast.Bool:
 		return len(a.bools)
@@ -43,7 +43,7 @@ func (a *array) len() int {
 
 func (a *array) get(i int) value {
 	switch {
-	case a.elem.IsRef():
+	case stored(a.elem):
 		return value{a: a.arrs[i]}
 	case a.elem == ast.Bool:
 		return boolean(a.bools[i])
@@ -55,7 +55,7 @@ func (a *array) get(i int) value {
 
 func (a *array) set(i int, v value) {
 	switch {
-	case a.elem.IsRef():
+	case stored(a.elem):
 		a.arrs[i] = v.a
 	case a.elem == ast.Bool:
 		a.bools[i] = v.truth()
@@ -68,7 +68,7 @@ func (a *array) set(i int, v value) {
 
 func (a *array) push(v value) {
 	switch {
-	case a.elem.IsRef():
+	case stored(a.elem):
 		a.arrs = append(a.arrs, v.a)
 	case a.elem == ast.Bool:
 		a.bools = append(a.bools, v.truth())
@@ -83,7 +83,7 @@ func (a *array) push(v value) {
 func (a *array) truncate() {
 	n := a.len() - 1
 	switch {
-	case a.elem.IsRef():
+	case stored(a.elem):
 		a.arrs[n] = nil // let the GC free it
 		a.arrs = a.arrs[:n]
 	case a.elem == ast.Bool:
@@ -118,7 +118,8 @@ func (m *machine) count(n int) string {
 	return ""
 }
 
-// deepCopy copies a and every array, heap, set or map inside it.
+// deepCopy copies a and every array, heap, set or map inside it. Records
+// are shared: they never change (record.go).
 func (m *machine) deepCopy(a *array) (*array, string) {
 	if a.tree != nil {
 		return m.copySet(a)
@@ -129,6 +130,8 @@ func (m *machine) deepCopy(a *array) (*array, string) {
 	}
 	c := &array{elem: a.elem}
 	switch {
+	case a.elem.IsRecord(): // records never change (record.go)
+		c.arrs = append([]*array(nil), a.arrs...)
 	case a.elem.IsRef():
 		c.arrs = make([]*array, n)
 		for i, x := range a.arrs {
@@ -162,6 +165,11 @@ func (m *machine) fill(n int64, v value, elem ast.Type) (*array, string) {
 	}
 	a := &array{elem: elem}
 	switch {
+	case elem.IsRecord():
+		a.arrs = make([]*array, n)
+		for i := range a.arrs {
+			a.arrs[i] = v.a
+		}
 	case elem.IsRef():
 		a.arrs = make([]*array, n)
 		for i := range a.arrs {

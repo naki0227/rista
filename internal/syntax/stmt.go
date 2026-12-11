@@ -51,7 +51,7 @@ func ParseStmtIn(unit, src string, pk *lexicon.Pack) (ast.Stmt, error) {
 // endsWithBlock reports whether s ends with "}", so it needs no ᛬ after it.
 func endsWithBlock(s ast.Stmt) bool {
 	switch s.(type) {
-	case *ast.Block, *ast.If, *ast.For, *ast.FuncDecl:
+	case *ast.Block, *ast.If, *ast.For, *ast.FuncDecl, *ast.StructDecl:
 		return true
 	}
 	return false
@@ -176,6 +176,8 @@ func (p *parser) stmt() (ast.Stmt, error) {
 		return p.varDecl()
 	case start.Kind == KwFunc:
 		return p.funcDecl()
+	case start.Kind == KwStruct:
+		return p.structDecl()
 	case start.Kind == KwReturn:
 		return p.returnStmt()
 	case start.Kind == Ident:
@@ -211,15 +213,16 @@ func (p *parser) stmt() (ast.Stmt, error) {
 				return nil, err
 			}
 			return &ast.Assign{Pos: start.Pos, Name: start.Text, Value: value}, nil
-		case p.isOp("["):
+		case p.isOp("[") || p.isOp("."):
 			return p.setIndex(start)
 		}
-		return nil, p.unexpected(`":=", "=", "[" or "("`)
+		return nil, p.unexpected(`":=", "=", "[", "." or "("`)
 	}
-	return nil, p.unexpected("a statement (VAR, assignment, call, IF, FOR, RETURN, FUNC or a block)")
+	return nil, p.unexpected("a statement (VAR, assignment, call, IF, FOR, RETURN, FUNC, STRUCT or a block)")
 }
 
-// setIndex reads `name[i]... = value` after the name.
+// setIndex reads `name[i]... = value` or `name.f... = value` after the
+// name, with any mix of indexes and fields.
 func (p *parser) setIndex(name Token) (ast.Stmt, error) {
 	x, err := p.indexes(&ast.Ident{Pos: name.Pos, Name: name.Text})
 	if err != nil {
@@ -231,6 +234,9 @@ func (p *parser) setIndex(name Token) (ast.Stmt, error) {
 	value, err := p.expr()
 	if err != nil {
 		return nil, err
+	}
+	if f, ok := x.(*ast.Selector); ok {
+		return &ast.SetField{Target: f, Value: value}, nil
 	}
 	return &ast.SetIndex{Target: x.(*ast.Index), Value: value}, nil
 }

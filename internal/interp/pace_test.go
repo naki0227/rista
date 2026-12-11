@@ -5,7 +5,7 @@ package interp
 import "testing"
 
 // TestAllocationsCallThePacer checks that every way in which a program makes
-// a String, an array, a heap, a set or a map calls the pacer first (internal/pace): the collector
+// a String, an array, a heap, a set, a map or a record calls the pacer first (internal/pace): the collector
 // of the TinyGo build is only kept from running at every allocation where
 // the run does that. Each program is run without the operation and with it.
 func TestAllocationsCallThePacer(t *testing.T) {
@@ -36,6 +36,11 @@ func TestAllocationsCallThePacer(t *testing.T) {
 		{"m[k] = v, which asks before it knows that the key is there", "VAR m Map[Int]Int᛬ m[1] = 1᛬ print(1)", "VAR m Map[Int]Int᛬ m[1] = 1᛬ m[1] = 2᛬ print(1)", ""},
 		{"copy of a map", "VAR m Map[Float]Bool᛬ print(1)", "VAR m Map[Float]Bool᛬ c := copy(m)᛬ print(1)", ""},
 		{"fill with one map for each element", "VAR m Map[Int]Int᛬ a := fill(1᛫ m)᛬ print(1)", "VAR m Map[Int]Int᛬ a := fill(2᛫ m)᛬ print(1)", ""},
+		{"a record", "STRUCT P { x Int }᛬ print(1)", "STRUCT P { x Int }᛬ p := P(1)᛬ print(1)", ""},
+		{"a field of a record changed", "STRUCT P { x Int }᛬ VAR p P᛬ print(1)", "STRUCT P { x Int }᛬ VAR p P᛬ p.x = 2᛬ print(1)", ""},
+		{"a field that is a record read", "STRUCT P { x Int }᛬ STRUCT Q { p P }᛬ VAR q Q᛬ print(1)", "STRUCT P { x Int }᛬ STRUCT Q { p P }᛬ VAR q Q᛬ p := q.p᛬ print(1)", ""},
+		{"a field of an element changed", "STRUCT P { x Int }᛬ VAR p P᛬ a := fill(1᛫ p)᛬ print(1)", "STRUCT P { x Int }᛬ VAR p P᛬ a := fill(1᛫ p)᛬ a[0].x = 1᛬ print(1)", ""},
+		{"a field of a map value changed", "STRUCT P { x Int }᛬ VAR m Map[Int]P᛬ VAR p P᛬ m[0] = p᛬ print(1)", "STRUCT P { x Int }᛬ VAR m Map[Int]P᛬ VAR p P᛬ m[0] = p᛬ m[0].x = 1᛬ print(1)", ""},
 		{"+ of Strings", "s := ᚛a᚜᛬ print(1)", "s := ᚛a᚜᛬ t := s + s᛬ print(1)", ""},
 		{"a part of a String", "s := ᚛abc᚜᛬ print(1)", "s := ᚛abc᚜᛬ t := slice(s᛫ 0᛫ 2)᛬ print(1)", ""},
 		{"join", "a := [᚛a᚜᛫ ᚛b᚜]᛬ print(1)", "a := [᚛a᚜᛫ ᚛b᚜]᛬ t := join(a᛫ ᚛᚜)᛬ print(1)", ""},

@@ -24,8 +24,15 @@ func (p *parser) typeIn(inMap bool) (ast.Type, error) {
 			return ast.Invalid, &Error{Pos: p.tok.Pos, Msg: "too many array dimensions (more than 8)"}
 		}
 	}
+	if p.tok.Kind == Ident {
+		t, err := p.recordType()
+		for ; err == nil && dims > 0; dims-- {
+			t = ast.ArrayOf(t)
+		}
+		return t, err
+	}
 	if p.tok.Kind != TypeName {
-		return ast.Invalid, p.unexpected("type Int, Float, Bool, String, Heap[T], Set[K], Map[K]V or []T")
+		return ast.Invalid, p.unexpected("type Int, Float, Bool, String, Heap[T], Set[K], Map[K]V, []T or a STRUCT name")
 	}
 	var t ast.Type
 	var err error
@@ -57,7 +64,7 @@ func (p *parser) mapType() (ast.Type, error) {
 	if err != nil {
 		return ast.Invalid, err
 	}
-	if p.tok.Kind != TypeName && !p.isOp("[") {
+	if p.tok.Kind != TypeName && !p.isOp("[") && !p.isRecordName() {
 		return ast.Invalid, &Error{Pos: p.tok.Pos, Msg: "Map needs a value type: Map[K]V"}
 	}
 	v, err := p.typeIn(true)
@@ -119,6 +126,8 @@ func (p *parser) containerType(name string) (ast.Type, error) {
 		got = "a Set"
 	case p.tok.Kind == TypeName && p.typeWord() == "Map":
 		got = "a Map"
+	case p.isRecordName(): // ordered records come in stage 3 of ADR 0015
+		got = "a STRUCT"
 	case p.tok.Kind == TypeName:
 		got = p.typeWord()
 		t = of(scalarType(got)) // Invalid for Bool
@@ -173,7 +182,7 @@ func (p *parser) funcDecl() (*ast.FuncDecl, error) {
 		d.Params = append(d.Params, param)
 	}
 	p.next() // ")"
-	if p.tok.Kind == TypeName || p.isOp("[") {
+	if p.tok.Kind == TypeName || p.isOp("[") || p.isRecordName() {
 		t, err := p.typeName()
 		if err != nil {
 			return nil, err

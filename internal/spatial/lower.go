@@ -84,6 +84,9 @@ func (l *lowerer) circle(n *node) ([]ast.Stmt, error) {
 			if err != nil {
 				return nil, err
 			}
+			if _, ok := s.(*ast.StructDecl); ok {
+				return nil, &Error{ID: seg.ID, Msg: "a magic circle cannot hold a STRUCT yet; write the program in the linear notation (ADR 0015)"}
+			}
 			if _, ok := s.(*ast.FuncDecl); ok && n.depth > 0 {
 				return nil, &Error{ID: seg.ID, Msg: "FUNC is only allowed in the outermost circle"}
 			}

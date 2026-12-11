@@ -20,6 +20,7 @@ import (
 // Generate returns the C++ source for prog.
 func Generate(prog *ast.Program, info *check.Info) string {
 	g := &gen{info: info, helpers: map[string]bool{}}
+	structs := g.structs(prog)
 	funcs := g.funcs(prog)
 	body := &block{indent: 1}
 	for _, s := range prog.Stmts {
@@ -54,7 +55,7 @@ func Generate(prog *ast.Program, info *check.Info) string {
 	usesString := func(code string) bool {
 		return strings.Contains(code, "std::string") || strings.Contains(code, "std::u32string")
 	}
-	if g.arrays || reads || floats || usesString(funcs) || usesString(body.String()) {
+	if g.arrays || reads || floats || usesString(structs) || usesString(funcs) || usesString(body.String()) {
 		b.WriteString("#include <string>\n")
 	}
 	// Words of the input and the text that toInt and toFloat read are
@@ -135,6 +136,7 @@ func Generate(prog *ast.Program, info *check.Info) string {
 		emit(names)
 		b.WriteString("}  // namespace\n\n")
 	}
+	b.WriteString(structs)
 	b.WriteString(funcs)
 	b.WriteString(mainStart)
 	b.WriteString(body.String())
@@ -161,6 +163,9 @@ func Name(name string) string {
 }
 
 func cppType(t ast.Type) string {
+	if t.IsRecord() {
+		return RecordName(t.Record().Name)
+	}
 	if t.IsMap() {
 		return "rista_map_ptr" + mapArgs(t)
 	}
@@ -193,6 +198,8 @@ func (g *gen) stmt(b *block, s ast.Stmt) {
 			init = "rista_set_new<" + cppType(s.Type.SetElem()) + ">()"
 		case s.Type.IsRef():
 			init = "rista_new<" + cppType(elemType(s.Type)) + ">()"
+		case s.Type.IsRecord():
+			init = cppType(s.Type) + "{}"
 		case s.Type == ast.Bool:
 			init = "false"
 		case s.Type == ast.String:
@@ -208,6 +215,10 @@ func (g *gen) stmt(b *block, s ast.Stmt) {
 		}
 	case *ast.SetIndex:
 		g.setIndex(b, s)
+	case *ast.SetField:
+		g.setField(b, s)
+	case *ast.StructDecl:
+		// Emitted before the functions by structs.
 	case *ast.Print:
 		v := g.operand(b, s.Value) // an element is printed in place (ref.go)
 		if t := g.info.Types[s.Value]; t.IsArray() {
@@ -278,7 +289,12 @@ func (g *gen) expr(b *block, e ast.Expr) string {
 	case *ast.Binary:
 		return g.binary(b, e)
 	case *ast.Call:
+		if _, ok := g.info.Records[e.Name]; ok {
+			return g.construct(b, e)
+		}
 		return g.call(b, e)
+	case *ast.Selector:
+		return g.selector(b, e)
 	case *ast.Index:
 		return g.index(b, e)
 	case *ast.ArrayLit:

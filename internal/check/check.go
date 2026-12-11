@@ -22,12 +22,13 @@ func (e *Error) Error() string { return e.Pos.String() + ": " + e.Msg }
 
 // Info holds the results of checking a program.
 type Info struct {
-	Types  map[ast.Expr]ast.Type
-	Ints   map[*ast.IntLit]int64
-	Floats map[*ast.FloatLit]float64
-	Strs   map[*ast.StringLit]string // each literal as the interpreter stores a String (package text)
-	Funcs  map[string]*ast.FuncDecl  // every function, by name
-	Reads  bool                      // the program calls a read function
+	Types   map[ast.Expr]ast.Type
+	Ints    map[*ast.IntLit]int64
+	Floats  map[*ast.FloatLit]float64
+	Strs    map[*ast.StringLit]string // each literal as the interpreter stores a String (package text)
+	Funcs   map[string]*ast.FuncDecl  // every function, by name
+	Records map[string]ast.Type       // every STRUCT, by name
+	Reads   bool                      // the program calls a read function
 }
 
 // Check type-checks prog. Each block opens a scope. It fills in the type of `:=`
@@ -44,6 +45,9 @@ func Check(prog *ast.Program) (*Info, error) {
 	if err := nesting(prog.Stmts, 0); err != nil {
 		return nil, err
 	}
+	if err := c.declareStructs(prog.Stmts); err != nil {
+		return nil, err
+	}
 	if err := c.declareFuncs(prog.Stmts); err != nil {
 		return nil, err
 	}
@@ -54,10 +58,11 @@ func Check(prog *ast.Program) (*Info, error) {
 }
 
 type checker struct {
-	info   *Info
-	scopes []map[string]ast.Type // innermost last
-	loops  int                   // number of enclosing FOR loops
-	fn     *ast.FuncDecl         // function being checked, nil at the top level
+	info    *Info
+	scopes  []map[string]ast.Type // innermost last
+	loops   int                   // number of enclosing FOR loops
+	fn      *ast.FuncDecl         // function being checked, nil at the top level
+	records map[string]ast.Type   // every STRUCT, by name (structs.go)
 }
 
 // stmts checks a statement list in a new scope.
@@ -107,6 +112,9 @@ func (c *checker) stmt(s ast.Stmt) error {
 		if _, ok := c.info.Funcs[s.Name]; ok {
 			return errorf(s.NamePos, "%s is already declared as a function", s.Name)
 		}
+		if err := c.nameInUse(s.Name, s.NamePos); err != nil {
+			return err
+		}
 		inner := c.scopes[len(c.scopes)-1]
 		if _, ok := inner[s.Name]; ok {
 			return errorf(s.NamePos, "%s is already declared", s.Name)
@@ -154,6 +162,13 @@ func (c *checker) stmt(s ast.Stmt) error {
 		}
 		if t != want {
 			return errorf(s.Value.ExprPos(), "cannot assign a %s value to an element of type %s", t.String(), want.String())
+		}
+	case *ast.SetField:
+		return c.setField(s)
+	case *ast.StructDecl:
+		// declareStructs has recorded it.
+		if len(c.scopes) != 1 || c.fn != nil {
+			return errorf(s.Pos, "STRUCT is only allowed at the top level, not inside a block")
 		}
 	case *ast.Print:
 		t, err := c.typedExpr(s.Value)
@@ -221,6 +236,9 @@ func (c *checker) exprType(e ast.Expr) (ast.Type, error) {
 			if _, isFunc := c.info.Funcs[e.Name]; isFunc {
 				return ast.Invalid, errorf(e.Pos, "%s is a function; call it as %s(...)", e.Name, e.Name)
 			}
+			if _, isRecord := c.records[e.Name]; isRecord {
+				return ast.Invalid, errorf(e.Pos, "%s is a STRUCT; make a value of it with %s(...)", e.Name, e.Name)
+			}
 			return ast.Invalid, errorf(e.Pos, "undefined: %s", e.Name)
 		}
 		return t, nil
@@ -240,6 +258,8 @@ func (c *checker) exprType(e ast.Expr) (ast.Type, error) {
 		return c.binary(e)
 	case *ast.Index:
 		return c.index(e)
+	case *ast.Selector:
+		return c.selector(e)
 	case *ast.ArrayLit:
 		return c.arrayLit(e)
 	}
@@ -277,7 +297,7 @@ func (c *checker) binary(e *ast.Binary) (ast.Type, error) {
 		if x != y {
 			return ast.Invalid, errorf(e.Pos, "operator %s needs operands of the same type, got %s and %s", e.Op, x.String(), y.String())
 		}
-		return ast.Bool, nil
+		return ast.Bool, nil // two records are equal when every field is
 	}
 	panic("check: unknown binary operator " + e.Op)
 }

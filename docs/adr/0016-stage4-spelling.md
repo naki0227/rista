@@ -515,3 +515,20 @@
    - TRUE が FALSE の末尾と一致する問題を衝突に加えました。
    - 字句解析で予約語の前後に区切りを必ず置く、という条件を判断7に加えました。
    - 検査スクリプトに、末尾と途中の一致の検査を加えました。
+## 追記（2026-12-11）: STRUCT の語
+
+ADR 0015 の 4 でレコード `STRUCT` が入り、予約語が 18 個になった。段階 4 と同じ手順（辞書 → 碑文 → 綴りの規則 → 衝突検査）で選んだ。
+
+- **採用: smíð 女「作ること; 技の作品、構造物」→ `ᛋᛘᛁᚦ`（翻字 smiþ）**
+  - Zoëga s.html（https://norse.ulver.com/dct/zoega/s.html）: "smíð (pl. -ir), f. (1) making, building …; (2) work of skill or art, structure"。
+  - Cleasby-Vigfusson s.html（https://norse.ulver.com/dct/cleasby/s.html）: "SMÍÐ, f., … work of skill or art; … öll sjá smíð (edifice) er studd með stólpum"。
+  - 碑文: Sm 144（短枝、9 世紀後半）"sunuR na¶ut smiþ¶a kata"、英訳 "The son made good use of Káti …'s handiwork."（smiþa は複数属格）。N B448（中世）"s(m)iþ : (þ)ina"（m は不確か）。Rundata の検索で確かめた。
+  - 綴り（判断 7）: s→ᛋ、m→ᛘ、í→ᛁ（長さは書かない）、ð→ᚦ。一通りに決まる。
+  - 状態: 語形は碑文と古ノルド語の辞書の両方にある（attested）。予約語としての使い方は coined。現代アイスランド語の計算機用語ではない。
+- **衝突検査**: 既存 17 語と同じ綴り・先頭や末尾の一致はない。編集距離の最小は 3（BREAK・FOR・IF・RETURN・TRUE）。FOR `ᛘᛁᚦᛅᚾ` の先頭 3 ルーンと、STRUCT の末尾 3 ルーンが同じ（規則には反しない。認識の試験で確かめる）。同じ綴りの語: smið（smiðr「鍛冶屋」の対格）。判断 9 のとおり記録だけにする。
+- **将来への注意**: 現代アイスランド語の「コンストラクタ」は smiður（Tölvuorðasafn の更新一覧 "copy constructor afritasmiður"、https://www.sky.is/index.php?id=2&view=category）。将来 CONSTRUCTOR を smiðr `ᛋᛘᛁᚦᚱ` にすると STRUCT と 1 ルーン差になるので、そのときは別の語を選ぶ。
+- **退けた候補**
+  - skipan `ᛋᚴᛁᛒᛅᚾ`「秩序、配置」: 意味は一番近い（is.wikipedia「Gagnagrind」の gagnaskipan = data structure）。碑文の例がなく、RETURN `ᛋᚴᛁᛚᛅ` と距離 2 で先頭 3 ルーンが同じ。smíð を外すときの第一候補。
+  - færsla「レコード」（現代語）: 古ノルド語の辞書に見出しがなく、æ の綴りが一通りに決まらない。
+  - grind「格子戸」・mót「型、刻印」・bálkr「仕切り、法の章」・skrá「巻物」: 意味が遠いか、短くてほかの語と近い。
+- **確かめられなかったこと**: Tölvuorðasafn 本体（Íðorðabanki）はボット対策で読めず、struct・record の公式な訳語は確かめていない。ルーン学者の確認は段階 4 の 17 語と同じく、まだ受けていない。
