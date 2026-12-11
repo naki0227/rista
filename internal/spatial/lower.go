@@ -1,6 +1,8 @@
 package spatial
 
 import (
+	"strconv"
+
 	"github.com/naki0227/rista/internal/ast"
 	"github.com/naki0227/rista/internal/lexicon"
 	"github.com/naki0227/rista/internal/syntax"
@@ -191,12 +193,22 @@ func (l *lowerer) record(r *Rect, parentDepth int) (*ast.StructDecl, error) {
 	if parentDepth > 0 {
 		return nil, &Error{Circle: r.ID, Msg: "a STRUCT rectangle must be directly inside the outermost circle"}
 	}
-	text, err := r.source(l.seen)
+	text, fields, err := r.source(l.seen)
 	if err != nil {
 		return nil, err
 	}
 	s, err := syntax.ParseStmtWith(r.ID, text, l.pack, l.records)
 	if err != nil {
+		// Name the field that is not one name and its type, rather than a
+		// column of the joined text. A wrong label stays the rectangle's error.
+		if _, lerr := syntax.ParseStmtWith(r.ID, r.Label+" { x "+l.pack.Form(lexicon.MTypeInt)+" }", l.pack, l.records); lerr != nil {
+			return nil, err
+		}
+		for _, f := range fields {
+			if _, ferr := syntax.ParseStmtWith(f.ID, r.Label+" { "+f.Text+" }", l.pack, l.records); ferr != nil {
+				return nil, &Error{ID: f.ID, Msg: "a field is one name and its type, such as cost Int; got " + strconv.Quote(f.Text)}
+			}
+		}
 		return nil, err
 	}
 	d, ok := s.(*ast.StructDecl)
