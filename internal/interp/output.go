@@ -7,10 +7,17 @@ import (
 )
 
 // print writes one line: the value, or an array's elements separated by
-// spaces. It stops at the output limit without building a longer line.
+// spaces.
 //
 //go:noinline
 func (m *machine) print(pos ast.Pos, t ast.Type, v value) error {
+	return m.output(pos, t, v, true)
+}
+
+// output writes v as print does, with a line feed if newline is set (write
+// leaves it out, ADR 0010). It stops at the output limit without building a
+// longer line.
+func (m *machine) output(pos ast.Pos, t ast.Type, v value, newline bool) error {
 	n, elem := 1, t
 	if t.IsArray() {
 		n, elem = v.a.len(), t.Elem()
@@ -26,6 +33,9 @@ func (m *machine) print(pos ast.Pos, t ast.Type, v value) error {
 		if err := m.write(pos, text); err != nil {
 			return err
 		}
+	}
+	if !newline {
+		return nil
 	}
 	return m.write(pos, "\n")
 }

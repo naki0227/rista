@@ -199,7 +199,26 @@ func (g *progGen) intExpr(depth int) string {
 		}
 		return edgeInts[g.rng.Intn(len(edgeInts))]
 	}
-	switch g.rng.Intn(7) {
+	switch g.rng.Intn(10) {
+	case 7:
+		return []string{"~", "-~", "~-"}[g.rng.Intn(3)] + "(" + g.intExpr(depth-1) + ")"
+	case 8:
+		return "(" + g.intExpr(depth-1) + " " + []string{"&", "|", "^"}[g.rng.Intn(3)] + " " + g.intExpr(depth-1) + ")"
+	case 9:
+		// The count is in range, at an end of the range or outside it. A
+		// count outside the range is built from a variable when there is
+		// one, so that it fails at run time and not in the checker.
+		count := []string{"0", "1", "2", "3", "62", "63"}[g.rng.Intn(6)]
+		if g.rng.Intn(4) == 0 {
+			count = []string{"64", "(0 - 1)"}[g.rng.Intn(2)]
+			if len(g.ints) > 0 {
+				v := g.ints[g.rng.Intn(len(g.ints))]
+				count = "(" + v + " - " + v + " + " + count + ")"
+			}
+		} else if g.rng.Intn(4) == 0 {
+			count = g.intExpr(depth - 1)
+		}
+		return "(" + g.intExpr(depth-1) + " " + []string{"<<", ">>"}[g.rng.Intn(2)] + " " + count + ")"
 	case 0:
 		return "-" + "(" + g.intExpr(depth-1) + ")"
 	case 1:

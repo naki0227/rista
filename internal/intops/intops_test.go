@@ -70,3 +70,61 @@ func TestNegAndMessages(t *testing.T) {
 		t.Error("messages")
 	}
 }
+
+// TestBits compares & | ^ and the shifts with math/big, which works on
+// two's-complement integers of any size like Rista's Int within its range.
+func TestBits(t *testing.T) {
+	counts := []int64{0, 1, 2, 31, 32, 62, 63}
+	for _, x := range edges {
+		bx := big.NewInt(x)
+		for _, y := range edges {
+			by := big.NewInt(y)
+			for op, want := range map[string]*big.Int{
+				"&": new(big.Int).And(bx, by), "|": new(big.Int).Or(bx, by), "^": new(big.Int).Xor(bx, by),
+			} {
+				if v, f := Arith(op, x, y); f != OK || v != want.Int64() {
+					t.Fatalf("%d %s %d = %d, %v; want %s", x, op, y, v, f, want)
+				}
+			}
+		}
+		for _, n := range counts {
+			want := new(big.Int).Lsh(bx, uint(n))
+			if v, f := Arith("<<", x, n); (f == OK) != inRange(want) || f == OK && v != want.Int64() || f != OK && f != Overflow {
+				t.Fatalf("%d << %d = %d, %v; want %s", x, n, v, f, want)
+			}
+			want = new(big.Int).Rsh(bx, uint(n)) // rounds down, like an arithmetic shift
+			if v, f := Arith(">>", x, n); f != OK || v != want.Int64() {
+				t.Fatalf("%d >> %d = %d, %v; want %s", x, n, v, f, want)
+			}
+		}
+		for _, n := range []int64{-1, 64, 65, math.MaxInt64, math.MinInt64} {
+			for _, op := range []string{"<<", ">>"} {
+				if _, f := Arith(op, x, n); f != ShiftCount {
+					t.Fatalf("%d %s %d: %v, want ShiftCount", x, op, n, f)
+				}
+			}
+		}
+	}
+	if ShiftCount.Message() != ShiftMessage {
+		t.Error("ShiftCount message")
+	}
+	for _, op := range []string{"+", "-", "*", "/", "%", "&", "|", "^", "<<", ">>"} {
+		if !IsArith(op) {
+			t.Errorf("IsArith(%q) = false", op)
+		}
+	}
+	for _, op := range []string{"==", "<", "&&", "~", ""} {
+		if IsArith(op) {
+			t.Errorf("IsArith(%q) = true", op)
+		}
+	}
+}
+
+func TestAbs(t *testing.T) {
+	for _, x := range edges {
+		want := new(big.Int).Abs(big.NewInt(x))
+		if v, ok := Abs(x); ok != inRange(want) || ok && v != want.Int64() {
+			t.Fatalf("Abs(%d) = %d, %v; want %s", x, v, ok, want)
+		}
+	}
+}

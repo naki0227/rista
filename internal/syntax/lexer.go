@@ -108,7 +108,7 @@ func isLetter(c byte) bool {
 	return 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || c == '_'
 }
 
-var twoCharOps = [...]string{":=", "==", "!=", "<=", ">=", "&&", "||"}
+var twoCharOps = [...]string{":=", "==", "!=", "<=", ">=", "&&", "||", "<<", ">>"}
 
 // Next returns the next token.
 func (l *Lexer) Next() Token {
@@ -142,7 +142,7 @@ func (l *Lexer) Next() Token {
 		}
 	}
 	switch c {
-	case '(', ')', '{', '}', '[', ']', '+', '-', '*', '/', '%', '!', '=', '<', '>':
+	case '(', ')', '{', '}', '[', ']', '+', '-', '*', '/', '%', '!', '=', '<', '>', '&', '|', '^', '~':
 		l.advance()
 		return Token{Kind: Op, Text: string(c), Pos: pos}
 	}

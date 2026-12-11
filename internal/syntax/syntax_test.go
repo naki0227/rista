@@ -28,6 +28,44 @@ func TestLexerPositions(t *testing.T) {
 	}
 }
 
+// TestLexerOperators checks that the longest operator is read: `<<` and
+// `<=` both start with `<`, and `&&` is not two `&`.
+func TestLexerOperators(t *testing.T) {
+	l := NewLexer("", "a<<b>>c<=d>=e&f&&g|h||i^~j<k>l")
+	want := []string{"a", "<<", "b", ">>", "c", "<=", "d", ">=", "e", "&", "f", "&&", "g", "|", "h", "||", "i", "^", "~", "j", "<", "k", ">", "l"}
+	for i, w := range want {
+		got := l.Next()
+		if got.Text != w || (got.Kind != Op && got.Kind != Ident) {
+			t.Fatalf("token %d = %+v, want %q", i, got, w)
+		}
+	}
+	if got := l.Next(); got.Kind != EOF {
+		t.Fatalf("got %+v, want EOF", got)
+	}
+}
+
+// TestBinaryLevels checks that every binary operator has exactly one
+// precedence level.
+func TestBinaryLevels(t *testing.T) {
+	seen := map[string]bool{}
+	for level, ops := range binaryLevels {
+		for _, op := range ops {
+			if seen[op] {
+				t.Errorf("operator %s is listed twice", op)
+			}
+			seen[op] = true
+			if got, ok := binaryLevel(op); !ok || got != level {
+				t.Errorf("binaryLevel(%q) = %d, %v; want %d", op, got, ok, level)
+			}
+		}
+	}
+	for _, op := range []string{"", "!", "~", "=", ":=", "(", "<<<"} {
+		if _, ok := binaryLevel(op); ok {
+			t.Errorf("binaryLevel(%q) succeeded", op)
+		}
+	}
+}
+
 func TestLexerInvalidUTF8(t *testing.T) {
 	l := NewLexer("", "\xff1")
 	if got := l.Next(); got.Kind != Illegal || got.Text != "\xff" {
@@ -52,6 +90,16 @@ func TestFormat(t *testing.T) {
 		{"print((a*b)*c - -a*-b)", "print(a * b * c - -a * -b)᛬\n"},
 		{"FUNC f(a Int᛫b Bool)Int{RETURN g(a᛫-a)}FUNC g(){RETURN}᛬g()", "FUNC f(a Int᛫ b Bool) Int {\n    RETURN g(a᛫ -a)᛬\n}\nFUNC g() {\n    RETURN᛬\n}\ng()᛬\n"},
 		{"FOR{FOR i<3{BREAK᛬CONTINUE}}", "FOR {\n    FOR i < 3 {\n        BREAK᛬\n        CONTINUE᛬\n    }\n}\n"},
+		// Bit operators (ADR 0010): tighter than comparisons, looser than + -.
+		{"print(((a&b)==c)||(d<(e|f)))", "print(a & b == c || d < e | f)᛬\n"},
+		{"print(a&(b==c))", "print(a & (b == c))᛬\n"},
+		{"print(1<<(n-1))", "print(1 << n - 1)᛬\n"},
+		{"print((1<<n)-1)", "print((1 << n) - 1)᛬\n"},
+		{"print(a|(b^(c&(d<<e))))", "print(a | b ^ c & d << e)᛬\n"},
+		{"print(((a|b)^c)&d)", "print(((a | b) ^ c) & d)᛬\n"},
+		{"print((a<<b)>>c)", "print(a << b >> c)᛬\n"},
+		{"print(a<<(b>>c))", "print(a << (b >> c))᛬\n"},
+		{"print(~-~x&~(y|z))", "print(~-~x & ~(y | z))᛬\n"},
 	}
 	for _, tt := range tests {
 		prog, err := Parse(tt.src)
@@ -84,7 +132,8 @@ func TestParseStmt(t *testing.T) {
 func FuzzParseFormat(f *testing.F) {
 	for _, s := range []string{"print(7 - 3)", "x := -(1 - -2) <= 3 && !TRUE᛬print(x)", "VAR b Bool᛬b = (b == b) != b",
 		"IF a {print(1)} ELSE IF b {} ELSE {FOR x < 2 {BREAK}}", "{{x := 1}᛬FOR {CONTINUE᛬}}",
-		"FUNC f(a Int᛫ b Bool) Int { RETURN f(a᛫ b) * 2 }᛬print(f(1᛫ TRUE))", "FUNC g() { RETURN }"} {
+		"FUNC f(a Int᛫ b Bool) Int { RETURN f(a᛫ b) * 2 }᛬print(f(1᛫ TRUE))", "FUNC g() { RETURN }",
+		"print(a & b | c ^ ~d << 2 >> (e + 1) == f)"} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, src string) {

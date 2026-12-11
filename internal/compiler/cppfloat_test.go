@@ -61,3 +61,50 @@ func TestCPPFloatDifferential(t *testing.T) {
 		sameAsInterp(t, c, binPath, in.String())
 	}
 }
+
+// TestCPPBuiltinDifferential compares min, max, abs, the bit operators,
+// the shifts and sort (ADR 0010) on random Ints near the edges of the
+// range.
+func TestCPPBuiltinDifferential(t *testing.T) {
+	n, _ := strconv.Atoi(os.Getenv("RISTA_CPP_DIFF"))
+	if n <= 0 {
+		t.Skip("set RISTA_CPP_DIFF=<count> to run")
+	}
+	src := `VAR a []Int᛬
+VAR f []Float᛬
+FOR {
+    x := readInt()᛬
+    y := readInt()᛬
+    push(a ᛫ x)᛬
+    push(f ᛫ toFloat(y) / 7.0)᛬
+    write([min(x ᛫ y) ᛫ max(x ᛫ y) ᛫ x & y ᛫ x | y ᛫ x ^ y ᛫ ~x ᛫ x ^ ~y & x | y])᛬
+    write(᚛ ᚜)᛬
+    sort(a)᛬
+    sort(f)᛬
+    print(a)᛬
+    print(f)᛬
+    print(abs(x))᛬
+    print(x >> y)᛬
+    print(x >> (y & 63) << (x & 7))᛬
+    print(x << y)
+}`
+	c, binPath := buildCPP(t, src)
+	rng := rand.New(rand.NewSource(2))
+	edges := []int64{0, 1, -1, 2, 62, 63, 64, -64, math.MaxInt64, math.MinInt64, math.MinInt64 + 1, 1 << 40, -(1 << 40)}
+	num := func() int64 {
+		switch rng.Intn(3) {
+		case 0:
+			return edges[rng.Intn(len(edges))]
+		case 1:
+			return int64(rng.Intn(140) - 70)
+		}
+		return int64(rng.Uint64())
+	}
+	for i := 0; i < n*10; i++ {
+		var in strings.Builder
+		for k := rng.Intn(10); k >= 0; k-- {
+			in.WriteString(strconv.FormatInt(num(), 10) + " ")
+		}
+		sameAsInterp(t, c, binPath, in.String())
+	}
+}

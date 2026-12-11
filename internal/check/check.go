@@ -226,13 +226,7 @@ func (c *checker) exprType(e ast.Expr) (ast.Type, error) {
 		if err != nil {
 			return ast.Invalid, err
 		}
-		if e.Op == "!" && x != ast.Bool {
-			return ast.Invalid, errorf(e.Pos, "operator ! needs a Bool operand, got %s", x.String())
-		}
-		if e.Op != "!" && !numeric(x) {
-			return ast.Invalid, errorf(e.Pos, "operator %s needs an Int or Float operand, got %s", e.Op, x.String())
-		}
-		return x, nil
+		return unary(e, x)
 	case *ast.Binary:
 		return c.binary(e)
 	case *ast.Index:
@@ -260,7 +254,7 @@ func (c *checker) binary(e *ast.Binary) (ast.Type, error) {
 			return x, nil
 		}
 		return ast.Invalid, errorf(e.Pos, "operator + needs two Int, two Float or two String operands, got %s and %s", x.String(), y.String())
-	case "-", "*", "/", "%", "<", ">", "<=", ">=":
+	case "-", "*", "/", "%", "<", ">", "<=", ">=", "&", "|", "^", "<<", ">>":
 		return arith(e, x, y)
 	case "&&", "||":
 		if x != ast.Bool || y != ast.Bool {

@@ -101,6 +101,19 @@ async function checkVariant(directory) {
       assert.deepEqual(result, expected, JSON.stringify([source, input]));
     }
 
+    // min, max, abs, sort, write and the bit operators (ADR 0010).
+    const builtinCases = [
+      [`a := [3\u16eb -1\u16eb 2]${sep} sort(a)${sep} write(a)${sep} write(\u169b|\u169c)${sep} print(min(4\u16eb max(1\u16eb abs(-9))))${sep} print(1 << 4 ^ -8 >> 2)${sep} print(~5 & 6 | 1)${sep} print(6 & 3 == 2)`, { output: "-1 2 3|4\n-18\n3\ntrue\n" }],
+      [`n := 64${sep} print(1 << n)`, { output: "", error: "1:18: shift count out of range: << and >> take a count from 0 to 63" }],
+      ["print(1 << 64)", { error: "1:9: shift count out of range: << and >> take a count from 0 to 63" }],
+      [`x := 1${sep} print(x << 63)`, { output: "", error: "1:17: integer overflow: the result is outside the Int range" }],
+      ["print(TRUE | FALSE)", { error: "1:12: operator | needs Int operands, got Bool and Bool; use || for Bool" }],
+    ];
+    for (const [source, expected] of builtinCases) {
+      const { runMs, ...result } = rista.run(source);
+      assert.deepEqual(result, expected, JSON.stringify(source));
+    }
+
     // Standard input (ADR 0007): the second argument of run and runCircle.
     const inputCases = [
       [`print(readInt() + readInt())${sep} print(readString())${sep} print(readLine())`, "2 -5\nᚱᛁ  \nrunes  and spaces\r\n", { output: "-3\nᚱᛁ\nrunes  and spaces\n" }],

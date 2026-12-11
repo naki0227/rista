@@ -1,6 +1,7 @@
 package cppgen
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/naki0227/rista/internal/ast"
@@ -102,4 +103,22 @@ func bare(x string) string {
 		}
 	}
 	return x[1 : len(x)-1]
+}
+
+// cString returns s as a C++ string literal. Printable ASCII other than
+// backslash, double quote and '?' is copied; every other byte becomes a
+// three-digit octal escape, which cannot run into the following character.
+func cString(s string) string {
+	var b strings.Builder
+	b.WriteByte('"')
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c >= 0x20 && c < 0x7f && c != '\\' && c != '"' && c != '?' {
+			b.WriteByte(c)
+		} else {
+			fmt.Fprintf(&b, "\\%03o", c)
+		}
+	}
+	b.WriteByte('"')
+	return b.String()
 }

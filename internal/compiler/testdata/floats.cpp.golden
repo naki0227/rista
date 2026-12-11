@@ -161,13 +161,18 @@ rista_array<T> rista_fill(std::int64_t n, const T& v, const char* pos) {
 [[maybe_unused]] void rista_put(const std::string& v) { std::cout << v; }
 
 template <class T>
-void rista_print(const rista_array<T>& a) {
+void rista_write(const rista_array<T>& a) {
     for (std::size_t i = 0; i < a->size(); ++i) {
         if (i > 0) {
             std::cout << ' ';
         }
         rista_put(static_cast<T>((*a)[i]));
     }
+}
+
+template <class T>
+[[maybe_unused]] void rista_print(const rista_array<T>& a) {
+    rista_write<T>(a);
     std::cout << '\n';
 }
 
