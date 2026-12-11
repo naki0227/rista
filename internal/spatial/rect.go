@@ -117,46 +117,48 @@ func (r Rect) circle() Circle {
 	return Circle{ID: r.ID, Center: c, Radius: radius}
 }
 
-// source returns the linear text of the STRUCT: the label and the fields
-// from the top down.
-func (r Rect) source(seen map[string]bool) (string, error) {
+// source returns the linear text of the STRUCT (the label and the fields
+// from the top down) and the fields in that order.
+func (r Rect) source(seen map[string]bool) (string, []*Segment, error) {
 	if strings.TrimSpace(r.Label) == "" {
-		return "", &Error{Circle: r.ID, Msg: "write STRUCT and the name of the record inside the rectangle"}
+		return "", nil, &Error{Circle: r.ID, Msg: "write STRUCT and the name of the record inside the rectangle"}
 	}
 	if strings.ContainsAny(r.Label, "{}᛬\n") {
-		return "", &Error{Circle: r.ID, Msg: "the text inside a rectangle is STRUCT and the name of the record; write each field on its own line"}
+		return "", nil, &Error{Circle: r.ID, Msg: "the text inside a rectangle is STRUCT and the name of the record; write each field on its own line"}
 	}
 	if len(r.Fields) == 0 {
-		return "", &Error{Circle: r.ID, Msg: "a STRUCT needs at least one field: write each field (name Type) inside the rectangle"}
+		return "", nil, &Error{Circle: r.ID, Msg: "a STRUCT needs at least one field: write each field (name Type) inside the rectangle"}
 	}
 	f := r.frame()
 	fields := make([]placedField, 0, len(r.Fields))
 	for i := range r.Fields {
 		s := &r.Fields[i]
 		if !validID(s.ID) {
-			return "", &Error{Msg: "segment IDs must be 1-64 characters of A-Z, a-z, 0-9, '-' or '_'"}
+			return "", nil, &Error{Msg: "segment IDs must be 1-64 characters of A-Z, a-z, 0-9, '-' or '_'"}
 		}
 		if seen[s.ID] {
-			return "", &Error{ID: s.ID, Msg: "duplicate segment or circle ID"}
+			return "", nil, &Error{ID: s.ID, Msg: "duplicate segment or circle ID"}
 		}
 		seen[s.ID] = true
 		down, err := f.field(s, r.ID)
 		if err != nil {
-			return "", err
+			return "", nil, err
 		}
 		if strings.Contains(s.Text, "\n") || strings.ContainsAny(s.Text, "{}᛬") {
-			return "", &Error{ID: s.ID, Msg: "a field is one name and its type, such as cost Int"}
+			return "", nil, &Error{ID: s.ID, Msg: "a field is one name and its type, such as cost Int"}
 		}
 		fields = append(fields, placedField{s, down})
 	}
 	if err := f.inOrder(fields); err != nil {
-		return "", err
+		return "", nil, err
 	}
 	parts := make([]string, len(fields))
+	order := make([]*Segment, len(fields))
 	for i, p := range fields {
 		parts[i] = p.s.Text
+		order[i] = p.s
 	}
-	return r.Label + " { " + strings.Join(parts, "᛬ ") + " }", nil
+	return r.Label + " { " + strings.Join(parts, "᛬ ") + " }", order, nil
 }
 
 // placedField is a field with how far down the rectangle its anchor is.
