@@ -5,6 +5,7 @@ import (
 
 	"github.com/naki0227/rista/internal/arrays"
 	"github.com/naki0227/rista/internal/ast"
+	"github.com/naki0227/rista/internal/floats"
 )
 
 // array is a Rista array (ADR 0008). Values of array type are pointers to
@@ -194,6 +195,8 @@ func scalar(t ast.Type, v value) string {
 		return strconv.FormatBool(v.truth())
 	case ast.String:
 		return v.s
+	case ast.Float:
+		return floats.Format(v.float())
 	}
 	return strconv.FormatInt(v.i, 10)
 }

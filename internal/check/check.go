@@ -21,10 +21,11 @@ func (e *Error) Error() string { return e.Pos.String() + ": " + e.Msg }
 
 // Info holds the results of checking a program.
 type Info struct {
-	Types map[ast.Expr]ast.Type
-	Ints  map[*ast.IntLit]int64
-	Funcs map[string]*ast.FuncDecl // every function, by name
-	Reads bool                     // the program calls readInt, readString or readLine
+	Types  map[ast.Expr]ast.Type
+	Ints   map[*ast.IntLit]int64
+	Floats map[*ast.FloatLit]float64
+	Funcs  map[string]*ast.FuncDecl // every function, by name
+	Reads  bool                     // the program calls a read function
 }
 
 // Check type-checks prog. Each block opens a scope. It fills in the type of `:=`
@@ -33,7 +34,7 @@ type Info struct {
 // constant expression that leaves the Int range is a compile-time error.
 func Check(prog *ast.Program) (*Info, error) {
 	c := &checker{
-		info: &Info{Types: map[ast.Expr]ast.Type{}, Ints: map[*ast.IntLit]int64{}, Funcs: map[string]*ast.FuncDecl{}},
+		info: &Info{Types: map[ast.Expr]ast.Type{}, Ints: map[*ast.IntLit]int64{}, Floats: map[*ast.FloatLit]float64{}, Funcs: map[string]*ast.FuncDecl{}},
 	}
 	if err := nesting(prog.Stmts, 0); err != nil {
 		return nil, err
@@ -199,6 +200,8 @@ func (c *checker) exprType(e ast.Expr) (ast.Type, error) {
 		}
 		c.info.Ints[e] = v
 		return ast.Int, nil
+	case *ast.FloatLit:
+		return c.floatLit(e)
 	case *ast.BoolLit:
 		return ast.Bool, nil
 	case *ast.StringLit:
@@ -223,14 +226,13 @@ func (c *checker) exprType(e ast.Expr) (ast.Type, error) {
 		if err != nil {
 			return ast.Invalid, err
 		}
-		want := ast.Int
-		if e.Op == "!" {
-			want = ast.Bool
+		if e.Op == "!" && x != ast.Bool {
+			return ast.Invalid, errorf(e.Pos, "operator ! needs a Bool operand, got %s", x.String())
 		}
-		if x != want {
-			return ast.Invalid, errorf(e.Pos, "operator %s needs a %s operand, got %s", e.Op, want.String(), x.String())
+		if e.Op != "!" && !numeric(x) {
+			return ast.Invalid, errorf(e.Pos, "operator %s needs an Int or Float operand, got %s", e.Op, x.String())
 		}
-		return want, nil
+		return x, nil
 	case *ast.Binary:
 		return c.binary(e)
 	case *ast.Index:
@@ -252,20 +254,14 @@ func (c *checker) binary(e *ast.Binary) (ast.Type, error) {
 	}
 	switch e.Op {
 	case "+":
-		// + adds Ints or joins Strings (ADR 0006); nothing is converted.
-		if x == y && (x == ast.Int || x == ast.String) {
+		// + adds Ints or Floats or joins Strings (ADR 0006, ADR 0009);
+		// nothing is converted.
+		if x == y && (numeric(x) || x == ast.String) {
 			return x, nil
 		}
-		return ast.Invalid, errorf(e.Pos, "operator + needs two Int or two String operands, got %s and %s", x.String(), y.String())
+		return ast.Invalid, errorf(e.Pos, "operator + needs two Int, two Float or two String operands, got %s and %s", x.String(), y.String())
 	case "-", "*", "/", "%", "<", ">", "<=", ">=":
-		if x != ast.Int || y != ast.Int {
-			return ast.Invalid, errorf(e.Pos, "operator %s needs Int operands, got %s and %s", e.Op, x.String(), y.String())
-		}
-		switch e.Op {
-		case "<", ">", "<=", ">=":
-			return ast.Bool, nil
-		}
-		return ast.Int, nil
+		return arith(e, x, y)
 	case "&&", "||":
 		if x != ast.Bool || y != ast.Bool {
 			return ast.Invalid, errorf(e.Pos, "operator %s needs Bool operands, got %s and %s", e.Op, x.String(), y.String())

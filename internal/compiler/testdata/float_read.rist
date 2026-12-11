@@ -1,0 +1,6 @@
+n := readInt()᛬
+VAR i Int᛬
+FOR i < n {
+    print(readFloat())᛬
+    i = i + 1
+}

@@ -1,0 +1,2 @@
+print(sqrt(0.0))᛬
+print(sqrt(-1e-300))

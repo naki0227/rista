@@ -26,6 +26,7 @@
             <option value="fizzbuzz">FizzBuzz</option>
             <option value="input">標準入力を読む</option>
             <option value="arrays">配列</option>
+            <option value="float">小数（Float）</option>
             <option value="functions">関数と再帰</option>
           </select>
         </label>
@@ -37,7 +38,7 @@ FUNC greet(name String) String {
 }
 print(greet(᚛ᚱᛁᛊᛏᚨ᚜))᛬
 print(len(᚛ᚱᛁᛊᛏᚨ᚜))</textarea>
-        <label class="stdin">標準入力（<code>readInt()</code>・<code>readString()</code>・<code>readLine()</code> が読む）
+        <label class="stdin">標準入力（<code>readInt()</code>・<code>readFloat()</code>・<code>readString()</code>・<code>readLine()</code> が読む）
           <textarea id="stdin" rows="3" spellcheck="false"></textarea>
         </label>
         <div class="actions">
@@ -48,7 +49,7 @@ print(len(᚛ᚱᛁᛊᛏᚨ᚜))</textarea>
         </div>
       </form>
       <div class="help">
-        <p>文は <code>᛬</code> で区切ります。<code>IF</code>・<code>FOR</code>・<code>FUNC</code> のブロックは <code>{ }</code> で囲みます。引数は <code>᛫</code> で区切ります。文字列は <code>᚛</code> と <code>᚜</code> で囲みます（<code>\n</code> で改行）。配列は <code>[1᛫ 2]</code>・<code>VAR a []Int</code>・<code>fill(n᛫ 0)</code> で作り、<code>a[i]</code> で読み書きします（代入すると同じ配列を共有、<code>copy(a)</code> で複製）。</p>
+        <p>文は <code>᛬</code> で区切ります。<code>IF</code>・<code>FOR</code>・<code>FUNC</code> のブロックは <code>{ }</code> で囲みます。引数は <code>᛫</code> で区切ります。文字列は <code>᚛</code> と <code>᚜</code> で囲みます（<code>\n</code> で改行）。配列は <code>[1᛫ 2]</code>・<code>VAR a []Int</code>・<code>fill(n᛫ 0)</code> で作り、<code>a[i]</code> で読み書きします（代入すると同じ配列を共有、<code>copy(a)</code> で複製）。小数は <code>2.5</code>・<code>1e-9</code> と書き、Int との変換は <code>toFloat(n)</code>・<code>toInt(x)</code> で明示します。</p>
       </div>
     </section>
 

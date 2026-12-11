@@ -130,6 +130,8 @@ func FormatExpr(e ast.Expr) string {
 	switch e := e.(type) {
 	case *ast.IntLit:
 		return e.Digits
+	case *ast.FloatLit:
+		return e.Text
 	case *ast.BoolLit:
 		if e.Value {
 			return "TRUE"

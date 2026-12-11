@@ -32,6 +32,7 @@ const (
 	ItemSep  // ᛫ (U+16EB), the separator of parameters and arguments
 	String   // ᚛…᚜ literal; Text is the value with escapes resolved
 	BadToken // a malformed literal; Text is the diagnostic
+	Float    // 2.5, 1e-9 (ADR 0009)
 )
 
 // StmtSep is the statement separator rune of the linear notation.
@@ -47,6 +48,7 @@ var keywords = map[string]Kind{
 	"Int":      TypeName,
 	"Bool":     TypeName,
 	"String":   TypeName,
+	"Float":    TypeName,
 	"IF":       KwIf,
 	"ELSE":     KwElse,
 	"FOR":      KwFor,
@@ -121,10 +123,7 @@ func (l *Lexer) Next() Token {
 	c := l.src[start]
 	switch {
 	case isDigit(c):
-		for l.off < len(l.src) && isDigit(l.src[l.off]) {
-			l.advance()
-		}
-		return Token{Kind: Int, Text: l.src[start:l.off], Pos: pos}
+		return l.number(start, pos)
 	case isLetter(c):
 		for l.off < len(l.src) && (isLetter(l.src[l.off]) || isDigit(l.src[l.off])) {
 			l.advance()
@@ -159,4 +158,36 @@ func (l *Lexer) Next() Token {
 		return Token{Kind: ItemSep, Text: string(r), Pos: pos}
 	}
 	return Token{Kind: Illegal, Text: l.src[start : start+size], Pos: pos}
+}
+
+// number reads an Int literal, or a Float literal when the digits are
+// followed by a fraction, an exponent or both (ADR 0009):
+// digits [ "." digits ] [ ("e" | "E") [ "+" | "-" ] digits ].
+func (l *Lexer) number(start int, pos ast.Pos) Token {
+	digits := func() {
+		for l.off < len(l.src) && isDigit(l.src[l.off]) {
+			l.advance()
+		}
+	}
+	digits()
+	kind := Int
+	if l.peek(0) == '.' && isDigit(l.peek(1)) {
+		l.advance()
+		digits()
+		kind = Float
+	}
+	if e := l.peek(0); e == 'e' || e == 'E' {
+		n := 1
+		if s := l.peek(1); s == '+' || s == '-' {
+			n = 2
+		}
+		if isDigit(l.peek(n)) {
+			for ; n > 0; n-- {
+				l.advance()
+			}
+			digits()
+			kind = Float
+		}
+	}
+	return Token{Kind: kind, Text: l.src[start:l.off], Pos: pos}
 }

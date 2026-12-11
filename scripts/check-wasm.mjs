@@ -40,7 +40,7 @@ async function checkVariant(directory) {
       ["print(0 - 9223372036854775808)", { error: "1:11: integer literal 9223372036854775808 exceeds the Int range (0 to 9223372036854775807)" }],
       ["print(9223372036854775807 - 0)", { output: "9223372036854775807\n" }],
       ["print(-9223372036854775807 - 1)", { output: "-9223372036854775808\n" }],
-      ["print(TRUE + 1)", { error: "1:12: operator + needs two Int or two String operands, got Bool and Int" }],
+      ["print(TRUE + 1)", { error: "1:12: operator + needs two Int, two Float or two String operands, got Bool and Int" }],
       [`m := 9223372036854775807${sep} print(m)${sep} print(m + 1)`, {
         output: "9223372036854775807\n",
         error: "1:45: integer overflow: the result is outside the Int range",
@@ -86,6 +86,19 @@ async function checkVariant(directory) {
     for (const [source, expected] of arrayCases) {
       const { runMs, ...result } = rista.run(source);
       assert.deepEqual(result, expected, JSON.stringify(source));
+    }
+
+    // Float (ADR 0009).
+    const floatCases = [
+      [`x := 1.5${sep} print(x * 2.0 + 0.1 + 0.2)${sep} print([toFloat(3)\u16eb 1e-7\u16eb 1e15])${sep} print(toInt(-2.9))${sep} print(sqrt(2.0))`, "", { output: "3.3000000000000003\n3 1e-07 1e+15\n-2\n1.4142135623730951\n" }],
+      [`x := 0.0${sep} print(1.0 / x)`, "", { output: "", error: "1:21: float division by zero" }],
+      [`x := 1e300${sep} print(x * x)`, "", { output: "", error: "1:21: float overflow: the result is too large for a Float" }],
+      ["print(readFloat() / 4.0)", " -2.5e1\n", { output: "-6.25\n" }],
+      ["print(readFloat())", "1e-400", { output: "", error: "1:7: readFloat: the input number is outside the Float range" }],
+    ];
+    for (const [source, input, expected] of floatCases) {
+      const { runMs, ...result } = rista.run(source, input);
+      assert.deepEqual(result, expected, JSON.stringify([source, input]));
     }
 
     // Standard input (ADR 0007): the second argument of run and runCircle.

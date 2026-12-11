@@ -88,6 +88,8 @@ func (m *machine) builtin(e *ast.Call) (value, error) {
 	case "readLine":
 		l, err := m.in.readLine(e.Pos)
 		return value{s: l}, err
+	case "toFloat", "toInt", "sqrt", "readFloat":
+		return m.floatCall(e)
 	}
 	panic("interp: unknown function " + e.Name)
 }
