@@ -12,7 +12,7 @@ ADR 0024（オーナーの答え「おすすめで」で採用、2026-12-14。D0
 - 言語: `CLASS 名前 { 欄 型᛬ ... }`（一番外側だけ、宣言より前から名前を使える）、`NIL`、`名前(値᛫ ...)`、`o.f`・`o.f = v`（クラスの型の式なら何でも左辺の根になる。`f().x = v` も）、同一性の `==`・`!=`、配列の要素・`Map` の値、`copy`・`fill` はオブジェクトを共有、`copy(o)` は誤り、0 値は `NIL`、`NIL` の欄の読み書きは位置つきの実行時エラー「the object is NIL」。仕様は `specification/language-spec.md` の「クラス（`CLASS`）と `NIL`」。
 - 型検査の誤り: `x := NIL`（「NIL needs a type」）、`STRUCT` の欄にクラス、順序・`sort`・`Heap`・`Set`・`Map` の鍵・`print`・`write`・`toString`、`copy(o)`、宣言のないクラス。
 - 字句・言語パック: `lexicon.MClass`・`MNil`。`packs/latin.tsv` に `CLASS`・`NIL`（coined、adopted）。`packs/younger.tsv` は綴りを空にした `pending` 行（D0024-13。ルーンの綴りは作らなかった。メモに未審査の候補だけ書いた）。採否の値 `pending` を `packdata` の検査に足した（最初のパックには書けない、綴りが空でなければ誤り）。新フサルクへの変換は「has no spelling there yet (no spelling yet: ADR 0024, D0024-13)」と断る（`syntax.NoSpellingYet`）。整形は綴りがないとラテン文字の綴りで書く。`go generate ./internal/lexicon` で表を作り直した。
-- 型: `ast.ClassOf`（頭 15・種類 3、クラス 4,095 個まで）、`ast.Nil`、`ast.Assignable`。
+- 型: `ast.ClassOf`（頭 15・種類 3、クラス 4,095 個まで）、`ast.Nil`、`ast.Assignable`。（レビュー対応 2 で `ast.ClassType(n)` とプログラムごとの番号に変えた）
 - インタプリタ（`internal/interp/object.go`）: 命令 `opNew`・`opObjField`・`opObjSet`・`opEqObject`・`opNeObject`。オブジェクトは欄の配列で持ち、1 つを 8 + 欄の数の要素として配列の上限に数え、ペーサーを呼ぶ。
 - C++（`internal/cppgen/class.go`）: クラスごとの前方宣言 `struct c_X;` と `using o_X = c_X*;`、クラスごとの `std::deque` の置き場（プログラムの終わりに解放）、`rista_obj` の NIL 検査、`rista_new_object` で作った数の累計を 16,777,216 と比べる（D0024-17）。
 - 魔法陣: `CLASS` は「a magic circle cannot hold a CLASS yet」と断る。
@@ -21,7 +21,7 @@ ADR 0024（オーナーの答え「おすすめで」で採用、2026-12-14。D0
 
 ## 理由と選ばなかった案
 
-- 型の表をクラスの名前で引く（ADR の「正準の綴り」ではなく）: 表はレコードと同じく全プログラムで共有し、`Type.String()` が表なしで名前を返せるため。欄はプログラムごとの `ClassDecl`・`check.Info.Classes` に持つ。違う欄の同名のクラスは同じ Type になるが、1 つのプログラムの中では名前が一意なので困らない。ADR と違う点なので段階 2 の前に見直す。
+- （レビュー対応 2 で取りやめ。下を見よ）型の表をクラスの名前で引く（ADR の「正準の綴り」ではなく）: 表はレコードと同じく全プログラムで共有し、`Type.String()` が表なしで名前を返せるため。欄はプログラムごとの `ClassDecl`・`check.Info.Classes` に持つ。違う欄の同名のクラスは同じ Type になるが、1 つのプログラムの中では名前が一意なので困らない。ADR と違う点なので段階 2 の前に見直す。
 - C++ の上限はオブジェクトだけを数える: インタプリタは配列も数えるので、オブジェクトと配列を両方作るプログラムは、インタプリタだけが上限の誤りで止まり、C++ は最後まで走る（出力と終了コードが違う）。採用された D0024-17 (b) は「生成 C++ の数え方は配列の予算と共有」なので、**(b) の一部だけの実装で、決定からずれている**。生成 C++ には今まで配列の上限がなく（ADR 0008 で受け入れ済み）、配列も数えるには `push`・`fill`・`copy`・空の入れ物・`Heap`・`Set`・`Map` の鍵・文字列の分割・入力の配列など、インタプリタが数えるすべての所を C++ の補助関数に写し、位置を渡す引数を足す必要がある。クラス以外のすべてのプログラムの C++ が変わり、ADR 0008 の更新も要るので、段階 1 には混ぜず別の PR にする（次にの 1）。それまでは、配列の多いプログラムの上限の近くは差分テストの対象外。
 - C++ のポインタを `using o_X = c_X*` で包んだ: `const c_X*` が「指す先が const」になり、欄を書けなくなるため。
 - オブジェクトから読んだレコードは写す: レコードは値の意味（ADR 0015）なので、`p := o.p` の後の `o.p.x = 9` が `p` に見えてはいけない。
@@ -59,6 +59,36 @@ ADR 0024（オーナーの答え「おすすめで」で採用、2026-12-14。D0
 - 確かめたこと（対応の後、08:32Z〜08:42Z）: `sh tools/check.sh` exit 0。`sh scripts/check-cpp.sh`（g++ 13.3）と `CXX=clang++ sh scripts/check-cpp.sh`（clang 18.1.3）がどちらも exit 0（C++ のゴールデン 101、例 26、魔法陣 5）。
 - WASM: `dist/rista.wasm` 512,775 → 515,670 バイト（+2,895、主に `exprAs`）。`dist/rista-debug.wasm` 551,201 バイト。段階 1 全体では 485,875 → 515,670（+29,795）。
 - 対応の終わり: 2026-12-14T08:42Z（`date -u`）。
+
+## レビューへの対応 2（クラスの表をプログラムごとに）
+
+- 実測日時: 開始の時刻は記録しなかった。最初の `date -u` は全体の検査を始めた 2026-12-14T09:27:55Z（コードの変更はその前に済んでいた）。終わりは下に書く。
+- 指摘（チャット #3880〜#3888、レビュアー合意）: `ast.ClassOf` がクラスの名前をプロセス全体の表（`records.classNames`）に足し、解放しなかった。上限は 4,095 個なので、長く動くプロセス（打つたびに N、No、Nod、Node と途中の名前が増えるページや、試験の実行）では、別のコンパイルでいつか新しいクラスを宣言できなくなる。
+- 再現試験を先に書いた: `internal/compiler/classtable_test.go` の `TestClassTablePerProgram`（名前の違うクラスを 1 つずつ宣言して走らせる 5,000 回の別々のコンパイル）。直す前は 4,096 回目（`compilation 4095`）で「too many different CLASS names have been compiled; reload to start again」で落ちた。直した後は通る（約 0.07 秒）。
+
+### 設計
+
+- クラスの番号をプログラムのものにした: 構文解析器（`syntax.findClasses`）がプログラムの一番外側の `CLASS` を順に 1, 2, … と数え、名前を `ast.Program.Classes`（`Classes[n-1]` がクラス n の名前）に入れる。型は `ast.ClassType(n)`（ビットの形は前と同じ。頭 15・種類 3・bit 0 が 0）。型検査は `check.Info.ClassNames` にその表を写し、`Info.Class(t)`（宣言）と `Info.TypeName(t)`（名前つきの型の文）で引く。共有の表もロックもなくなったので、並列の試験（`go test -race`）でも競合しようがなく、「今のプログラム」を指す可変の大域変数も使わない。上限 4,095（`ast.MaxClasses`）は 1 つのプログラムの中の数になり、超えると宣言の位置で「too many CLASSes in one program (at most 4095)」（`TestClassTableOneProgram` で 4,095 個は通り 4,096 個目で誤り）。
+- 型だけでは名前がわからない: `ast.Type.Name(classes)` がプログラムの表で名前を書き、表のない `Type.String()` は `class#n` と書く。名前が要る所はすべて表を渡した — 型検査の誤り（`c.str(t)`。表なしの関数だった `unary`・`arith`・`compareObjects`・`noOutput` は `checker` のメソッドにした）、構文解析の誤り（`STRUCT` がクラスを持つ）、整形（`syntax.FormatIn` は `prog.Classes` を使う。文 1 つの `FormatStmtIn` には表がないので `class#n` になるが、それを使う魔法陣はまだ `CLASS` を持てない）、ステップ実行の変数の型と `名前{…}`（`interp.debugInfo.classes`、`showIn`）、C++（`cppType` などを `gen` のメソッドにし、`g.info.Class(t).Name` で `o_名前` を書く。生成 C++ の文字列は変わらない）、インタプリタの欄の配置（`Info.Class(t)`）。WASM の入口（`cmd/rista-wasm`）はこれらを通るだけで、型の名前を自分では書かない。
+- 鍵つき Map の組の表（`records.maps`）はプログラム間で共有のまま: 組 (R, V) の V がクラスなら番号だけを持ち、名前は組から読まない（`keyedPair` は `MapVal` の型を返すだけ）。番号の重なる 2 つのプログラムが同じ組を使っても、それぞれ自分の表で読む。`TestClassKeyedMapPair`（`Map[K]X` と `Map[K]Y` が同じ組になる 2 つのプログラムを交互に走らせる）で確かめた。同じ名前で欄の違うクラスの 2 つのプログラムは `TestClassSameNameTwoPrograms`、ステップ実行が自分の表で名前を出すことは `TestClassDebugNames`（`ristadebug`。表を使わない `String()` に戻すと `class#1` になって落ちることも確かめた）、型の側は `internal/ast/object_test.go`。
+- 選ばなかった案: (1) 大域の表を残し、古い項目を追い出す（LRU）— 生きている古いコンパイル結果（ページのステップ実行の途中など）の型が別の名前を指すようになる。(2) 参照数やファイナライザで解放 — TinyGo の `runtime.SetFinalizer` は当てにならず、解放の呼び忘れも防げない。(3) `String()` が目印の文字列を書き、誤りの文を後で書き換える — 漏れた所で目印が利用者に見える。(4) C++ の型名を番号（`o_1`）にして `cppType` を変えない — 差分は小さいが、ページの C++ の見本が読みにくくなる。型検査と C++ 生成の行の書き換えは多い（約 60 か所）が、どれも機械的で意味は変えない。
+- 範囲外（別の PR）: `STRUCT` の定義の表（`ast.RecordOf`、名前と全欄で引く、最大 8,191 = `ast.MaxRecords`）と、レコードを鍵にする `Map[R]V` の組の表（同じく 8,191）も、プロセス全体で共有して解放しないので、打つたびに途中の定義が増えるページでは同じように尽きうる（「too many different STRUCTs have been compiled; reload to start again」）。ここでは直さず、TODO.md に項目を足した。
+
+### 確かめたこと
+
+- `go test ./internal/compiler -run TestClassTablePerProgram`: 直す前は失敗（上の通り）、直した後は通過。
+- `sh tools/check.sh`: 1 回目（09:27:55〜09:35:39Z）は exit 1。下の race の試験を同時に走らせていた間に、`scripts/check-debug-browser.mjs` が `dist-go` で `page.waitForFunction: Timeout 30000ms exceeded`（その前の `dist` は通過。前のレビュー対応でも出た、一時停止の待ちの揺れ）。他を走らせずに 2 回目（09:35:49〜09:40:13Z）は exit 0。
+- `CGO_ENABLED=1 go test -race -tags ristadebug ./internal/ast/... ./internal/check/... ./internal/syntax/... ./internal/interp/... ./internal/cppgen/... ./internal/compiler/...`（09:28:33〜09:30:34Z）: exit 0（`internal/check` には試験ファイルがない。型検査は `internal/compiler` の試験で通る）。
+- `sh scripts/check-cpp.sh`（g++ 13.3）と `CXX=clang++ sh scripts/check-cpp.sh`（clang 18.1.3）（09:40:18〜09:44:51Z）: どちらも exit 0（C++ のゴールデン 101、例 26、魔法陣 5）。生成 C++ の文字列は変えていない。
+- 確かめていないこと: macOS・Windows・arm64 の CI。
+
+### WASM の大きさ
+
+- `dist/rista.wasm`（TinyGo 0.45.0、go1.27.4、`-opt z`）: 515,670 → 517,214 バイト（+1,544）。
+- `dist/rista-debug.wasm`: 551,201 → 552,962 バイト（+1,761）。
+- 変更前は同じ作業木で変更を `git stash` して `sh scripts/build-wasm.sh` で作り直して測った値（前の対応の記録と同じ）、変更後は `sh tools/check.sh` の出した値。増えたのは型の文に表を渡す分と `Info.Class` など。
+
+- 対応の終わり: 2026-12-14T09:45Z（`date -u`）。
 
 ## 次に
 
