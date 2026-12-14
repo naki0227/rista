@@ -151,6 +151,7 @@ TODO「AtCoder の問題を解けるようにする」の点検。ABC によく�
 
 - 再現: `MOD := 998244353᛬ FUNC f(x Int) Int { RETURN x % MOD᛬ }᛬ print(f(1))᛬` → `undefined: MOD`。トップレベルで `RETURN᛬` → `RETURN is not inside a FUNC`。`exit` もない。
 - 仕様どおり（phase2.md「関数の本体からはトップレベルの変数が見えない」、関数の導入時に再検討とある）。法や共有の配列は引数で渡す（[ncr.rist](../examples/atcoder/ncr.rist)・[unionfind.rist](../examples/atcoder/unionfind.rist)）。G-4 と重なり、String を渡すと生成 C++ で写す。途中で終わるには、本体を `FUNC` に入れて `RETURN` する。
+- 進み具合（2026-12-14）: 共有の配列は `CLASS` の欄に持てば、メソッドが `SELF` で読める（unionfind_class・segtree_rmq_class）。定数とトップレベルの変数が見えないことは変わらない（下の「クラスと INTERFACE で変わったもの」）。
 - 問い G-11: 定数（`CONST`）か、トップレベルの変数を読むだけ見えるようにするか。途中で終わる手段（`exit` など）を入れるか。
 
 ## G-12 小さな書きにくさ（仕様どおり）
@@ -204,8 +205,37 @@ TODO「AtCoder の問題を解けるようにする」の点検。ABC によく�
 - 関係: [ADR 0009](adr/0009-float.md) の見直し条件に「`abs`・`min`・`max`・`floor` などの数学関数を入れるとき」がある。`abs`・`min`・`max` は ADR 0010 で入ったが、`floor` などは残っている。
 - 問い G-18: どの関数を入れるか、名前と形（Int と Float の両方に使うか）、無限大・NaN になる場合のエラー（D0009-3）。三角関数・`log`・`exp` は Go と C++ で最後の桁が一致する保証がない（`sqrt` と違い IEEE 754 が正しい丸めを求めない）ので、インタプリタと生成 C++ の同値性（ADR 0005）と、出力の最短表記（D0009-4）との関係も決める必要がある。
 
+## クラスと INTERFACE で変わったもの（ADR 0024 段階 6、2026-12-14）
+
+ADR 0024（PR #64、採用）の `CLASS`・メソッド・`SELF`・`INTERFACE` は PR #71〜#79・#81 で入った。どれも未マージのスタックで、`main` ではまだ書けない。このページの不足のうち、変わったものと変わらないものを、コードと例と測定から書く。
+
+- 状態を持つ道具を 1 つの値にまとめられる。Union-Find（[unionfind_class.rist](../examples/atcoder/unionfind_class.rist)、`CLASS UF` の欄 `par []Int` とメソッド `find`・`unite`）とセグメント木（[segtree_rmq_class.rist](../examples/atcoder/segtree_rmq_class.rist)、`CLASS Seg` の `update`・`query`）は、配列と大きさを関数の引数で持ち回らず、欄 `SELF.par`・`SELF.t` に持つ。入出力は関数版と同じ。G-11 のうち「共有の配列は引数で渡す」は、メソッドが `SELF` の欄を読むので書きやすくなった。トップレベルの変数と定数がメソッドからも見えないことは変わらない（法は欄か引数で渡す。D0024-16 は `CONST` が入るときに実装する。問い G-11 は残る）。
+- 演算を差し替えるセグメント木: [segtree_monoid.rist](../examples/atcoder/segtree_monoid.rist) は `INTERFACE Monoid`（`op`・`e`）を欄に持つ `Seg` で、AtCoder Library の `segtree<S, op, e>` に近い。利用者が書ける総称型はないので、値の型は例では Int に決まっている。
+- つながった構造: `NIL` で終わるオブジェクトの参照で、連結リスト・木・二分探索木（[examples/bst.rist](../examples/bst.rist)）を書ける。
+- 生成 C++ の速さ（`TestCPPSpeedClasses`、g++ `-O2`、N = Q = 2×10^5、[作業報告](work-logs/2026-12-14-class-methods.md)のレビュー対応の後）: Union-Find は関数版 45.4 ms・クラス版 49.8 ms、セグメント木は 103.8 ms・94.6 ms。オブジェクトはクラスごとの置き場（`std::deque`）に置き、プログラムの終わりにまとめて解放する。走っている間はメモリを戻さない（ADR 0024 の 7）。
+- 上限（G-1・G-7）は変わらない。早く届く所もある:
+  - メソッドの呼び出しも呼び出し回数の上限（1,000,000）に数える。segtree_monoid は演算ごとに interface の呼び出しが 1 回あり、反復の上限を外すと呼び出し回数の上限で止まる（G-1 の表）。unionfind_class は関数版と同じく最後まで動き、segtree_rmq_class は関数版と同じく反復、次に出力の上限で止まる。
+  - オブジェクト 1 個は要素の上限（1 回の実行で 16,777,216）に 8 + 欄の数を数える。欄 3 つのノードは約 152 万個で上限に届く。生成 C++ も同じ数え方で同じ所で止まる（D0024-17 (b)）。
+  - 乱数の鍵を 1 個ずつ入れる二分探索木は、10^6 個では反復の上限に届く（入れるたびに約 2 log n 回たどる）。そのため下の測定は完全二分木にした。
+- 10^6 個のノードの GC（`scripts/check-wasm-nodes.mjs`、[作業報告](work-logs/2026-12-14-class-collector.md)の「レビュー対応」。構造ができた後に 75 MB のごみを作り、10^6 個が生きている間に GC を走らせた。5 回、単位 ms）:
+
+  | 実行系 | 連結リスト（クラス） | 連結リスト（配列と添字） | 完全二分木（クラス） | 完全二分木（配列と添字） |
+  |---|---|---|---|---|
+  | TinyGo の WASM（ページ） | 741〜859（中央値 813） | 385〜434（393） | 1,054〜1,366（1,310） | 552〜631（585） |
+  | 標準 Go の WASM | 1,818〜1,977（1,927） | 515〜661（597） | 3,189〜3,700（3,606） | 1,001〜1,463（1,118） |
+  | `rista run`（3 回） | 436〜490（473） | 233〜281（249） | 621〜711（660） | 269〜322（318） |
+
+  中央値どうしの比で、クラス版は配列版の 1.9〜3.2 倍（TinyGo の WASM で 2.1 倍・2.2 倍）だが、検査の上限 20 s と ADR 0005 の上限の内で、ADR 0024 の見直す条件（時間の上限を超えたら列の置き場に変える）に当たらない。実行の後のメモリは TinyGo の WASM でクラス版 256 MiB・配列版 64 MiB（ページは重い実行の後に作り直す、ADR 0021）。
+- 変わらないもの:
+  - G-2（組の並べ替え・`Heap`・`Set`・`Map` の鍵）は `STRUCT` で直したまま。クラスには順序がなく、`<`・`sort`・`Heap[C]`・`Set[C]`・`Map[C]V` は型エラー（[language-spec.md](../specification/language-spec.md)）。比較関数を渡す `sort` もない。比べて並べたい組は `STRUCT` にする。
+  - クラスは `print`・`toString` できず、`STRUCT` の欄にもなれない。
+  - G-15（`Map` の値の `Map`、最大ヒープ、両端キュー）と G-16〜G-18 は変わらない。
+- 魔法陣: 段階 5（PR #81）でクラスと interface の円が入った。examples/atcoder のクラスを使う 3 本も、線形と同じ命令に下がることを `internal/interp/circle_equiv_test.go` が試す。手書きの中心の語の認識は残り。
+- 提案（決めていない）: examples/atcoder の関数版をクラス版に置き換えるかは決めず、両方を置く。標準 Go 版の WASM でも 10^6 個の上で GC が走ることを検査で求めるかは、TODO の判断待ち。
+
 ## 次の作業（提案）
 
 1. G-3・G-4・G-8（生成 C++ の性能）は直した（2026-12-08、[作業報告](work-logs/2026-12-08-cpp-speed.md)）。評価の順序とエラーの順序は `TestCPPElemDifferential` と `scripts/check-cpp.sh` で、時間は `TestCPPSpeed`（大きな入力はテストの中で作る）で見張る。残りの生成 C++ の遅さで目立つのは、あふれの検査の割り算（`rista_mul`）と `toString` の確保。要素を写す残りの場所（G-3 の「残り」: `m[k][i]`、`+` の被演算子、配列と一緒に関数へ渡す String の要素）も、遅さが問題になる例が出たら直す。
 2. G-1・G-6・G-7 の上限は、オーナーの答え（D0011-2・G-6・D0008-4）を待つ。答えに合わせて上限を変えたら、`RISTA_ATCODER_MAX=1 go test -count=1 ./cmd/rista -run TestAtCoderMax -v` と `RISTA_ATCODER_MAX=next …` で G-1 の表のどれが動くようになったか、次にどの上限で止まるかを確かめ、`maxCases` と G-1 の表を直す。G-17（対話型）・G-18（数学関数）も答えを待つ。
 3. G-2 は ADR 0015 の段階 3（レコードの順序・`sort`・`Heap[R]`・`Set[R]`・`Map[R]V`）で直した（2026-12-11）。
+4. クラスで書けるようになったものと、変わらないものは「[クラスと INTERFACE で変わったもの](#クラスと-interface-で変わったものadr-0024-段階-62026-12-14)」の節（2026-12-14）。クラスには順序がないので、G-2 は `STRUCT` のままで直っている。
