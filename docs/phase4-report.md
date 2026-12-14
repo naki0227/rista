@@ -106,9 +106,9 @@
 ### GC
 
 - ADR: 0013・0014（提案）、0024 の 7.3・段階 6。
-- 回帰: `internal/pace` の `TestFragmentedHeap`・`TestCollected`（`tools/check.sh` で TinyGo の WASM の中でも動かす）、`internal/interp` の `TestAllocationsCallThePacer`、`scripts/check-wasm-collector.mjs`（長い文字列・細切れの空き・ダイクストラ）と `scripts/check-wasm-nodes.mjs`（10^6 個のクラスの連結リストと完全二分木、上限 20 s。`tools/check.sh` が `scripts/check-wasm.mjs` から動かす）。
+- 回帰: `internal/pace` の `TestFragmentedHeap`・`TestCollected`（`tools/check.sh` で TinyGo の WASM の中でも動かす）、`internal/interp` の `TestAllocationsCallThePacer`、`scripts/check-wasm-collector.mjs`（長い文字列・細切れの空き・ダイクストラ）と `scripts/check-wasm-nodes.mjs`（10^6 個のクラスの連結リストと完全二分木、上限 20 s。作り終えた後に GC が走ったことを `ristaCollections` の回数で確かめ、TinyGo 版では走らなければ失敗する。標準 Go 版は回数を記録するだけ。`tools/check.sh` が `scripts/check-wasm.mjs` から動かす）、`internal/pace` の `TestCollectionsCounts`。
 - 測定（PR #79 の作業報告）: TinyGo の WASM でクラス版のリスト 0.69〜0.93 s・木 1.05〜1.37 s。ADR 0024 の見直す条件（時間の上限を超える）に当たらない。
-- 残り: D0014-1（TinyGo の公開されていない関数）、D0014-2（256 MB の後）、TinyGo 本体への報告。
+- 残り: 標準 Go 版の WASM でも作り終えた後の GC を求めるか（今のごみでは足りない。TODO の判断待ち）、D0014-1（TinyGo の公開されていない関数）、D0014-2（256 MB の後）、TinyGo 本体への報告。
 
 ### 上限
 
