@@ -41,7 +41,8 @@
 - `CXX=clang++ RISTA_CPP_DIFF=200 go test -run TestCPPClassDifferential ./internal/compiler`: PASS（26.5 s）。
 - `sh scripts/check-cpp.sh`: PASS（ゴールデン 121、例 29、魔法陣 5。GCC 13.3）。
 - `RISTA_DEBUG_GEN=20000 go test -tags ristadebug -run TestDebugMatchesRunGenerated ./internal/compiler`: PASS（11,065 本が動き、3,573 本が実行時エラー）。
-- `gofmt -l .`・`go vet ./...`・`go test ./...`・`sh tools/check.sh` の結果は最終報告に書く。
+- `gofmt -l .`: 出力なし。`go vet ./...`: 問題なし。`go test ./...`: すべて ok。
+- `sh tools/check.sh`: exit 0（15:3xZ、ブラウザの検査を含む。`check-debug-browser.mjs` の揺れは出なかった）。
 
 ## 未確認・残り
 
