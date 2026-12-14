@@ -20,6 +20,10 @@ type progGen struct {
 	// recs are the variables of type R in scope.
 	records bool
 	recs    []string
+	// collections makes programs with Heap, Set and Map
+	// (proggen_collections_test.go); colls are those in scope.
+	collections bool
+	colls       []genColl
 }
 
 // genFunc is a generated function. Functions call only functions declared
@@ -46,8 +50,8 @@ func (g *progGen) program() string {
 
 func (g *progGen) funcDecl() string {
 	f := genFunc{name: g.name("f"), result: g.rng.Intn(2) == 0}
-	ints, bools, recs := g.ints, g.bools, g.recs
-	g.ints, g.bools, g.recs = nil, nil, nil
+	ints, bools, recs, colls := g.ints, g.bools, g.recs, g.colls
+	g.ints, g.bools, g.recs, g.colls = nil, nil, nil, nil
 	var params []string
 	for i := g.rng.Intn(3); i > 0; i-- {
 		p := g.name("p")
@@ -71,7 +75,7 @@ func (g *progGen) funcDecl() string {
 	g.list(&b, 1, g.rng.Intn(4))
 	b.WriteString("    RETURN " + g.value(f.result, 3) + "᛬\n}\n")
 	g.inFunc = nil
-	g.ints, g.bools, g.recs = ints, bools, recs
+	g.ints, g.bools, g.recs, g.colls = ints, bools, recs, colls
 	g.funcs = append(g.funcs, f)
 	return b.String()
 }
@@ -115,8 +119,10 @@ func (g *progGen) list(b *strings.Builder, depth, n int) {
 // block writes { ... } with its own scope: names declared inside are
 // forgotten afterwards.
 func (g *progGen) block(depth int, prefix string) string {
-	ints, bools, recs := len(g.ints), len(g.bools), len(g.recs)
-	defer func() { g.ints, g.bools, g.recs = g.ints[:ints], g.bools[:bools], g.recs[:recs] }()
+	ints, bools, recs, colls := len(g.ints), len(g.bools), len(g.recs), len(g.colls)
+	defer func() {
+		g.ints, g.bools, g.recs, g.colls = g.ints[:ints], g.bools[:bools], g.recs[:recs], g.colls[:colls]
+	}()
 	var b strings.Builder
 	b.WriteString("{\n")
 	if prefix != "" {
@@ -169,6 +175,9 @@ func (g *progGen) stmt(depth int) string {
 	if g.records && g.rng.Intn(4) == 0 {
 		return g.recordStmt()
 	}
+	if g.collections && g.rng.Intn(4) == 0 {
+		return g.collStmt()
+	}
 	switch k := g.rng.Intn(5); {
 	case k == 0 || len(g.ints)+len(g.bools) == 0:
 		name := g.name("v")
@@ -202,6 +211,8 @@ func (g *progGen) intExpr(depth int) string {
 		switch {
 		case len(g.recs) > 0 && g.rng.Intn(5) == 0:
 			return g.recs[g.rng.Intn(len(g.recs))] + ".a"
+		case len(g.colls) > 0 && g.rng.Intn(6) == 0:
+			return g.collInt()
 		case len(g.ints) > 0 && g.rng.Intn(5) < 3:
 			return g.ints[g.rng.Intn(len(g.ints))]
 		case g.rng.Intn(2) == 0:
@@ -258,6 +269,9 @@ func (g *progGen) boolExpr(depth int) string {
 	}
 	if len(g.recs) > 0 && depth > 0 && g.rng.Intn(6) == 0 {
 		return g.recordBool(depth)
+	}
+	if len(g.colls) > 0 && depth > 0 && g.rng.Intn(6) == 0 {
+		return g.collBool(depth)
 	}
 	if depth == 0 || g.rng.Intn(4) == 0 {
 		if len(g.bools) > 0 && g.rng.Intn(2) == 0 {
