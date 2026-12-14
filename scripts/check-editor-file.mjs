@@ -30,7 +30,9 @@ const run = (d, name) => {
 const refuses = (fn, re, what) => check(() => assert.throws(fn, (e) => e instanceof EditError && re.test(e.message), what));
 
 // Round trips on every example, before and after turning, scaling and resizing.
-for (const [name, code] of Object.entries(examples)) {
+// A page example with a CLASS or an INTERFACE has no drawing yet (ADR 0024, 段階 5; check-circle-invariance.mjs
+// checks that its drawing is refused): a magic circle cannot hold one, and the text of a segment no newline.
+for (const [name, code] of Object.entries(examples).filter(([, c]) => !/^(CLASS|INTERFACE) /m.test(c))) {
   const { tree, error } = rista.tree(code);
   assert.equal(error, undefined, name);
   const drawing = layout(tree);

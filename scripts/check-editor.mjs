@@ -46,7 +46,10 @@ const GEOMETRY = [
 ];
 const geometryError = (r) => r.error !== undefined && GEOMETRY.some((m) => r.error.includes(m));
 
-const drawings = Object.entries(examples).map(([name, code]) => {
+// A page example with a CLASS or an INTERFACE has no drawing yet (ADR 0024, 段階 5; check-circle-invariance.mjs
+// checks that its drawing is refused): a magic circle cannot hold one, and the text of a segment no newline.
+const drawable = Object.entries(examples).filter(([, code]) => !/^(CLASS|INTERFACE) /m.test(code));
+const drawings = drawable.map(([name, code]) => {
   const { tree, error } = rista.tree(code);
   assert.equal(error, undefined, name);
   return { name, drawing: freeze(layout(tree)) };
