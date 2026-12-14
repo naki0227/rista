@@ -75,7 +75,7 @@ func sameAsInterp(t *testing.T, c *Compiled, binPath, input string) {
 	if runErr != nil {
 		wantErr, wantStatus = runErr.Error()+"\n", 1
 	}
-	stdout, stderr, status := runBounded(t, binPath, input)
+	stdout, stderr, status := runBounded(t, binPath, input, "")
 	if stdout != wantOut || stderr != wantErr || status != wantStatus {
 		t.Fatalf("input %q differs\nC++: exit %d stdout %q stderr %q\ninterp: exit %d stdout %q stderr %q",
 			input, status, stdout, stderr, wantStatus, wantOut, wantErr)
@@ -88,8 +88,9 @@ func sameAsInterp(t *testing.T, c *Compiled, binPath, input string) {
 // job's timeout (a CI run on 2026-12-14 stopped for 8 minutes in one test).
 const runLimit = 60 * time.Second
 
-// runBounded runs binPath on input and returns what it printed and its exit status.
-func runBounded(t *testing.T, binPath, input string) (string, string, int) {
+// runBounded runs binPath on input and returns what it printed and its exit status. what names
+// the program in a failure (the seed and source of a generated one), so that a hang can be run again.
+func runBounded(t *testing.T, binPath, input, what string) (string, string, int) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), runLimit)
 	defer cancel()
@@ -100,7 +101,7 @@ func runBounded(t *testing.T, binPath, input string) (string, string, int) {
 	start := time.Now()
 	err := run.Run()
 	if ctx.Err() != nil {
-		t.Fatalf("the C++ program ran longer than %v (stopped after %v) on input %q", runLimit, time.Since(start), input)
+		t.Fatalf("the C++ program ran longer than %v (stopped after %v) on input %q%s", runLimit, time.Since(start), input, what)
 	}
 	status := 0
 	if err != nil {

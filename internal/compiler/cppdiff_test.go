@@ -72,7 +72,7 @@ func TestCPPDifferential(t *testing.T) {
 		if out, err := build.CombinedOutput(); err != nil {
 			t.Fatalf("C++ build failed: %v\n%s\n%s", err, out, src)
 		}
-		stdout, stderr, status := runBounded(t, binPath, "")
+		stdout, stderr, status := runBounded(t, binPath, "", fmt.Sprintf("\nprogram %d, seed %d (the same run again: RISTA_CPP_DIFF_SEED=%d RISTA_CPP_DIFF=%d):\n%s", i, ps, seed, i+1, src))
 		if stdout != wantOut || stderr != wantErr || status != wantStatus {
 			t.Fatalf("program %d (seed %d) differs\nsource:\n%s\nC++: exit %d stdout %q stderr %q\ninterp: exit %d stdout %q stderr %q",
 				i, ps, src, status, stdout, stderr, wantStatus, wantOut, wantErr)
