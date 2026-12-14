@@ -58,7 +58,7 @@ ADR 0024 の 8「GC」は、1 オブジェクトが Go の割り当て最大 4 �
 ## 未確認・残り
 
 - CI の runner での時間は測っていない。`check-wasm.mjs` は TinyGo を 3 回（既定・`--liftoff-only`・`--no-liftoff`）と標準 Go を 1 回動かすので、4 本で 1 回あたり TinyGo 約 2〜4 s・標準 Go 約 6 s、合計で 15〜20 s ほど増える見込み。
-- ブラウザの E2E（`check-*-browser.mjs`）は特定の例（fizzbuzz・functions・control・basic）だけを選ぶ。新しい例は heap・set・map と同じく `check-wasm.mjs` と `check-wasm-packs.mjs` で確かめ、ブラウザで選んで動かすことはしていない。BROWSER_NOTE
+- ブラウザの E2E（`check-*-browser.mjs`）は特定の例（fizzbuzz・functions・control・basic）だけを選ぶ。新しい例は heap・set・map と同じく `check-wasm.mjs` と `check-wasm-packs.mjs` で確かめ、ブラウザで選んで動かすことはしていない。
 - 魔法陣から実行するボタンで新しいページの例を動かすと「a magic circle cannot hold an INTERFACE yet」になる（段階 5 まで。説明の段落に書いた）。
 - 10^6 個は 1 回の実行の反復の上限のため 1 ループ 4 個ずつにした。1 個ずつの素直な書き方は、ページでは反復の上限で止まる。
 - `docs/atcoder-gaps.md` は変えていない。
