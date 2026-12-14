@@ -245,7 +245,8 @@ export async function checkNodes(loadRista, url, { afterBuild: required = true }
     ["arrayTree", arrayTree, treeOutput],
   ]) {
     const built = await run(loadRista, url, source, "0");
-    const { runMs: builtMs, ...builtResult } = built.result;
+    const builtResult = { ...built.result };
+    delete builtResult.runMs;
     assert.deepEqual(builtResult, { output: "" }, `${name}: a million nodes, made only`);
     const whole = await run(loadRista, url, source, "1");
     const { runMs, ...result } = whole.result;

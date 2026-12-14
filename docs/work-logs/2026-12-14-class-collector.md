@@ -122,7 +122,7 @@ ADR 0024 の 8「GC」は、1 オブジェクトが Go の割り当て最大 4 �
 ### 未確認・残り（レビュー対応）
 
 - 標準 Go の WASM ビルドで、作り終えた後に GC が走るかは計測していない（ネイティブの Go で確かめただけ）。
-- GC の回数を検査が自動で確かめるしくみ（GC の回数を出すビルドと検査）は入れていない。TinyGo の版を上げたときは、この報告の計測ビルドの手順で余裕を確かめ直す。
+- （レビュー対応 2 で解決）GC の回数を検査が自動で確かめるしくみ（GC の回数を出すビルドと検査）は入れていない。TinyGo の版を上げたときは、この報告の計測ビルドの手順で余裕を確かめ直す。
 - CI の runner での時間は測っていない。
 
 ## レビュー対応 2: 作り終えた後に GC が走ったことを検査が自動で確かめる
@@ -190,3 +190,32 @@ ADR 0024 の 8「GC」は、1 オブジェクトが Go の割り当て最大 4 �
 ### 次回の最初
 
 - `scripts/check-wasm-nodes.mjs` の `checkNodes` と、`node scripts/check-wasm.mjs` の出力の `collectorMs.afterBuild`。
+
+## レビュー対応 3: ee60a91 のレビュー（指摘は小さなものだけ）
+
+- 日時: 2026-12-14T18:01Z〜18:13Z（`date -u`）。Vault は使えない環境なので参照していない。
+- レビューの結論: 正しさの問題はない（TinyGo 版の回数は時間に依らず、ごみなしの写しでは `afterBuild` が 0/0/0/0 で偽の合格は出ない）。小さな指摘 5 つ。どれも動きを変えないので、先に失敗するテストは書いていない。
+
+### 指摘と対応
+
+- `check-wasm-nodes.mjs` の使わない `builtMs`: 消した（`runMs` を除いた残りを比べるのは同じ）。作る部分だけの時間は出力に足していない（足すと `collectorMs` の形が変わる。時間はレビューで測られている: TinyGo 約 1.8 s・標準 Go 約 6.0 s／パス）。
+- 前の段の「GC の回数を検査が自動で確かめるしくみは入れていない」: 「レビュー対応 2 で解決」と書き足した。
+- ADR 0019 の WASM の JS の API: `ristaCollections()` は検査のためだけで互換性の対象ではない、と書き足した。`ristaDebug*` は今回の範囲外として触れていない。
+- `TestCollectionsCounts` は標準 Go の道しか試していない、という指摘: 受けない。`tools/check.sh` は `tinygo test -target wasm ./internal/pace` を回し、そのビルドタグ（`tinygo info -target wasm`: `tinygo.wasm`・`gc.precise`・`tinygo.unicore`）では `pace_blocks.go`（`runtime.poolGCCount`）が使われる。`-run TestCollectionsCounts -v` で PASS を確かめた（18:01Z）。そのことをテストのコメントに書いた。
+- 大きさの目安: 変えていない（`check-wasm-nodes.mjs` は 259 行）。
+
+### `check-debug-browser.mjs` の揺れ
+
+- レビューの指摘どおり、揺れは `dist-go` だけでなく `dist` でも出る（前の報告の書き方は不十分だった）。
+- `sh tools/check.sh` は 2 回とも `dist` の `paused deep in the recursion: NaN` で止まった（1 回目 18:01:37Z〜18:05:49Z、2 回目 18:05:54Z〜18:09:51Z。ログは scratchpad の `ccnt-check2-run1.log`・`ccnt-check2.log`）。それより前の検査（`go test`・`tinygo test`・`check-wasm.mjs` など）は 2 回とも通った。`afterBuild` は TinyGo 版 1/2/1/2、標準 Go 版 0/4/1/3。
+- その検査だけを続けて回すと: `dist` 3 回中 1 回、`dist-go` 2 回中 1 回失敗（18:10Z）。`dist` で今の `session.mjs` 6 回中 1 回失敗、`dist/debug/session.mjs` だけ 32702c2 のもの（`ristaCollections` を外さない）にすると 6 回中 6 回失敗（18:11Z。戻した）。今回の `pageNames` の変更が揺れを生んでいるのではない。古い形で増えるのは、デバッグのインスタンスが globalThis に残るためと思われるが、調べていない。
+- `tools/check.sh` の止まった所より後（`check-editor-browser.mjs dist`、`check-browser.sh dist-go`（3 つのブラウザの検査）、末尾の `cmp`・`grep`・`test`）は別に回して通った（18:12:09Z〜18:12:28Z、ログ `ccnt-check2-rest.log`）。したがって `tools/check.sh` の 1 回の通しでは通っていない。
+
+### 未確認・残り（レビュー対応 3）
+
+- `check-debug-browser.mjs` の一時停止の位置の揺れを直すこと（時間に依らない待ち方にする）は別の作業。
+- 標準 Go 版で 10^6 個の上の GC を求めるかは、前の段のとおり判断が要る。
+
+### 次回の最初
+
+- `scripts/check-debug-browser.mjs` の 225〜231 行（一時停止の後の `#debug-frames`）。

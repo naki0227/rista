@@ -48,6 +48,8 @@ func TestCollected(t *testing.T) {
 	}
 }
 
+// TestCollectionsCounts runs on both paths: `go test` reads NumGC (pace_other.go), and
+// `tinygo test -target wasm` in tools/check.sh reads runtime.poolGCCount (pace_blocks.go).
 func TestCollectionsCounts(t *testing.T) {
 	before := Collections()
 	runtime.GC()
