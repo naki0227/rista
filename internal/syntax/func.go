@@ -60,6 +60,7 @@ func (p *parser) typeIn(inMap bool) (ast.Type, error) {
 // mapType reads Map[K]V from the word Map on: the key type as a set reads
 // it, then the value type.
 func (p *parser) mapType() (ast.Type, error) {
+	at := p.tok.Pos // the word Map, where a full table is reported
 	s, err := p.containerType("Map")
 	if err != nil {
 		return ast.Invalid, err
@@ -73,7 +74,7 @@ func (p *parser) mapType() (ast.Type, error) {
 	}
 	t := p.table.MapOf(s.SetElem(), v)
 	if t == ast.Invalid { // the program's table of maps of records is full
-		return t, &Error{Pos: p.tok.Pos, Msg: tooManyKeyedMaps}
+		return t, &Error{Pos: at, Msg: tooManyKeyedMaps}
 	}
 	return t, nil
 }

@@ -110,3 +110,23 @@ func TestRecordTable(t *testing.T) {
 		t.Error("pair past MaxRecords")
 	}
 }
+
+// TestRecordOfForeignField checks that a field whose record type is not in
+// the table (made by another table, or a number past its end) gives Invalid
+// instead of a nil dereference: a front end that parses pieces with
+// separate tables must not crash the compiler.
+func TestRecordOfForeignField(t *testing.T) {
+	other := &Table{}
+	p := other.RecordOf("P", []Field{{"a", Int}})
+	tb := &Table{}
+	if got := tb.RecordOf("Q", []Field{{"p", p}, {"n", Int}}); got != Invalid {
+		t.Errorf("foreign field: %d, want Invalid", got)
+	}
+	if len(tb.records) != 0 {
+		t.Errorf("table has %d records after Invalid", len(tb.records))
+	}
+	own := tb.RecordOf("P", []Field{{"a", Int}})
+	if q := tb.RecordOf("Q", []Field{{"p", own}}); !q.IsRecord() || q.Record(tb).Leaves != "i" {
+		t.Errorf("own field: %d", q)
+	}
+}

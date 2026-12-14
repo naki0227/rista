@@ -5,6 +5,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/naki0227/rista/internal/ast"
 )
@@ -135,8 +136,19 @@ func TestKeyedMapTableOneProgram(t *testing.T) {
 		t.Fatalf("%d maps: %v", ast.MaxRecords, err)
 	}
 	_, err := Compile(b.String() + decl(ast.MaxRecords) + "print(1)")
-	if want := "too many different Map types keyed by a STRUCT in one program (at most 8191)"; err == nil || !strings.HasSuffix(err.Error(), want) {
+	// The error points at the word Map of the type, as the STRUCT error
+	// points at the STRUCT's name, not at the token after the type.
+	col := utf8.RuneCountInString(b.String()) + 1 + len("VAR m8191 ")
+	want := "1:" + strconv.Itoa(col) + ": too many different Map types keyed by a STRUCT in one program (at most 8191)"
+	if err == nil || err.Error() != want {
 		t.Errorf("%d maps: error = %v, want %q", ast.MaxRecords+1, err, want)
+	}
+	// The same in a parameter list, where the token after the type is ᛫.
+	_, err = Compile(b.String() + "FUNC f(x Map[K1]V90᛫ y Int) {}᛬ print(1)")
+	col = utf8.RuneCountInString(b.String()) + 1 + len("FUNC f(x ")
+	want = "1:" + strconv.Itoa(col) + ": too many different Map types keyed by a STRUCT in one program (at most 8191)"
+	if err == nil || err.Error() != want {
+		t.Errorf("parameter: error = %v, want %q", err, want)
 	}
 }
 

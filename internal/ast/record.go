@@ -61,8 +61,8 @@ type Table struct {
 
 // RecordOf adds the record with this name and these fields to the table
 // and returns its type. It returns Invalid when the table already holds
-// MaxRecords records or a field type is not allowed (FieldAllowed). A
-// field that is a record must be in the table already.
+// MaxRecords records, a field type is not allowed (FieldAllowed) or a
+// field is a record that is not in the table (made by another table).
 func (tb *Table) RecordOf(name string, fields []Field) Type {
 	if len(tb.records) >= MaxRecords {
 		return Invalid
@@ -76,6 +76,9 @@ func (tb *Table) RecordOf(name string, fields []Field) Type {
 		switch {
 		case f.Type.IsRecord():
 			x := f.Type.Record(tb)
+			if x == nil {
+				return Invalid
+			}
 			r.Ints += x.Ints
 			r.Strs += x.Strs
 			r.Leaves += x.Leaves

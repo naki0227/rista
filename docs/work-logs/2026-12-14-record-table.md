@@ -30,7 +30,7 @@ TODO の「型の共有表がプロセスの中で尽きる（STRUCT・鍵つき
 `internal/compiler/recordtable_test.go`:
 
 - `TestRecordTablePerProgram`: 別々のプログラムで違う `STRUCT` を 9,191 回。直す前は `compilation 8191` で「too many different STRUCTs have been compiled; reload to start again」。
-- `TestKeyedMapTablePerProgram`: レコードは 100 + 90 個の定義の使い回し（共有の表でも一度ずつ）で、違う組 `Map[Ki]Vj` を 9,000 回。直す前は組の表で `compilation 8191` で失敗（`1:62`、`Map` の型の位置）。
+- `TestKeyedMapTablePerProgram`: レコードは 100 + 90 個の定義の使い回し（共有の表でも一度ずつ）で、違う組 `Map[Ki]Vj` を 9,000 回。直す前は組の表で `compilation 8191` で失敗（`1:62`。古いコードは型の次の `᛬` の位置を指していた。2026-12-14 のレビュー対応で `Map` の語の位置に直した）。
 - `TestRecordSameNameTwoPrograms`: 同じ名前 `P` で欄の違う 2 つのプログラムを交互に実行、どちらも最初の `STRUCT` が番号 1、C++ と `TypeName` もそれぞれの表。直す前は番号が違って失敗。
 - `TestRecordTableOneProgram`・`TestKeyedMapTableOneProgram`: 1 つのプログラムに 8,191 個は通り、8,192 個目は上の誤りの文（レコードは位置まで完全一致）。
 - `TestRecordTableConcurrent`: 8 つの goroutine で 200 回ずつコンパイル・実行・C++ 生成（`-race`）。
@@ -68,3 +68,25 @@ TODO の「型の共有表がプロセスの中で尽きる（STRUCT・鍵つき
 
 1. 最初に `git log --oneline claude/class-methods..claude/record-table` で差分を確かめ、PR を作る（Why・影響・検証は本報告から）
 2. 最初のコマンド: `go test ./internal/compiler -run 'TestRecordTable|TestKeyedMapTable|TestRecordSameName'`
+
+## レビュー対応（2026-12-14、開始 12:39:39Z、記録 2026-12-14T12:50:14Z。どちらも `date -u`）
+
+2 件のレビュー（正しさ、API と統合）を受けて、指摘ごとに自分で再現してから直した。
+
+1. **鍵が STRUCT の `Map` の型が上限を越えたときの位置が 1 語先**（`internal/syntax/func.go` の `mapType`）: 本当。値の型を読んだ後の `p.tok.Pos` を使っていたので、型の次の語（`᛬` や `᛫`）を指していた。`TestKeyedMapTableOneProgram` を、文の全体（位置を含む）を比べ、引数の並び（`FUNC f(x Map[K1]V90᛫ y Int)`）の場合も足す形に先に変え、直す前は `1:189477`・`1:189476`（期待は `1:189467`・`1:189466`）で失敗するのを確かめた。`Map` の語の位置を先に覚えて使うように直した。位置はこのブランチより前から同じだった。
+2. **作業報告の「`Map` の型の位置」**: 本当。上の 1 を直したので、段階の説明（ADR 0015 と本報告の `internal/syntax` の項）は今のコードと合う。直す前のコードの再現（`1:62`）は型の次の `᛬` だったので、その行を書き直した。
+3. **`claude/circle-struct` と合わせると、魔法陣の STRUCT が壊れるか落ちる**: このブランチの不具合ではない（このブランチでは魔法陣の区画は STRUCT を持てず、`Program.Table` が nil でも型検査が空の表を使う）。ただし `(*Table).RecordOf` は、表にないレコードの型を持つ欄で nil を読んで落ちていた。`internal/ast/keyed_test.go` の `TestRecordOfForeignField` を先に書き、別の表のレコードを欄にすると panic するのを確かめてから、`Invalid` を返すように直した（表には何も足さない）。構文解析器はこのブランチでは同じ表のレコードしか渡さないので、この道は通らない。`claude/circle-struct` を合わせるときは、区画をまたいで 1 つの `*ast.Table` を `ParseStmtWith`・`ParseHeaderWith` に渡し、`LowerDiagramIn` が `Program.Table` にそれを入れる必要がある（PR の残課題に書く）。
+
+### 検査（すべて実行）
+
+- `gofmt -l .`: 空
+- `go vet ./...`・`go vet -tags ristadebug ./...`: ok
+- `go test ./...`: すべて ok
+- `CGO_ENABLED=1 go test -race ./internal/...`: すべて ok（exit 0）
+- `sh scripts/check-cpp.sh`（g++ 13.3.0）: ゴールデン 114・例 28・魔法陣 5、ok
+- `sh tools/check.sh`: exit 0
+
+### 次に
+
+1. PR を作り、残課題に上の 3（`claude/circle-struct` と合わせるときの表の共有）を書く。
+2. 最初のコマンド: `go test ./internal/ast ./internal/compiler -run 'RecordOfForeign|KeyedMapTableOneProgram'`
