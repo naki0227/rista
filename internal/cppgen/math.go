@@ -2,6 +2,7 @@ package cppgen
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/naki0227/rista/internal/ast"
 	"github.com/naki0227/rista/internal/intops"
@@ -56,16 +57,30 @@ func init() {
 }
 
 // xor returns the C++ text of x ^ y. GCC and Clang take a decimal `2 ^ n`
-// or `10 ^ n` for a mistaken power and warn (-Wxor-used-as-pow), so the
-// value of two literals is written out instead; every other operand is a
+// or `10 ^ n` for a mistaken power and warn (-Wxor-used-as-pow), so when
+// both operands are written as literals the value is written out instead.
+// The test is on the C++ text, not on the Rista operands: an operand that
+// is itself a xor of literals, such as (0 ^ 2) in 2 ^ (0 ^ 2), is a literal
+// in C++ too (found by TestCPPClassDifferential). Every other operand is a
 // variable or a temporary.
-func (g *gen) xor(e *ast.Binary, x, y string) string {
-	if l, ok := e.X.(*ast.IntLit); ok {
-		if r, ok := e.Y.(*ast.IntLit); ok {
-			return strconv.FormatInt(g.info.Ints[l]^g.info.Ints[r], 10) + "LL"
+func (g *gen) xor(x, y string) string {
+	if l, ok := intLitText(x); ok {
+		if r, ok := intLitText(y); ok {
+			return strconv.FormatInt(l^r, 10) + "LL"
 		}
 	}
 	return "(" + x + " ^ " + y + ")"
+}
+
+// intLitText returns the value of a C++ Int literal as expr writes it
+// (decimal digits and LL).
+func intLitText(s string) (int64, bool) {
+	digits, ok := strings.CutSuffix(s, "LL")
+	if !ok || digits == "" || digits[0] < '0' || digits[0] > '9' {
+		return 0, false
+	}
+	v, err := strconv.ParseInt(digits, 10, 64)
+	return v, err == nil
 }
 
 // mathCall returns the C++ text of a call of min, max, abs, sort or write;
