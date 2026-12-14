@@ -15,6 +15,13 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cxxflags='-std=c++20 -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-sanitize-recover=all'
 
+# Each golden runs under a time limit where timeout(1) exists, and one that takes long is named,
+# so that a hang on one platform shows which program it was instead of ending in the job's limit.
+limit=
+if command -v timeout > /dev/null 2>&1; then
+    limit="timeout 300"
+fi
+
 count=0
 for golden in internal/compiler/testdata/*.cpp.golden; do
     # Without a match the pattern stays as it is.
@@ -34,7 +41,16 @@ for golden in internal/compiler/testdata/*.cpp.golden; do
         input=$base.in
     fi
     status=0
-    "$work/$name" < "$input" > "$work/$name.stdout" 2> "$work/$name.stderr" || status=$?
+    start=$(date +%s)
+    $limit "$work/$name" < "$input" > "$work/$name.stdout" 2> "$work/$name.stderr" || status=$?
+    took=$(($(date +%s) - start))
+    if [ "$took" -ge 10 ]; then
+        echo "$name: ran $took s"
+    fi
+    if [ "$status" -eq 124 ] && [ -n "$limit" ]; then
+        echo "$name: stopped after the time limit ($limit)" >&2
+        exit 1
+    fi
     if [ -f "$base.err" ]; then
         want_status=1
         want_err=$base.err
