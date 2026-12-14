@@ -108,6 +108,9 @@ func (t Type) Name(tb *Table) string {
 	if t.IsClass() {
 		return t.className(tb)
 	}
+	if t.IsInterface() {
+		return t.interfaceName(tb)
+	}
 	if t == Nil {
 		return "NIL"
 	}

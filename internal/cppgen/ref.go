@@ -159,7 +159,7 @@ func (g *gen) operand(b *block, e ast.Expr, later ...ast.Expr) string {
 func (g *gen) argRef(e *ast.Call) bool {
 	for _, a := range e.Args {
 		// An object reaches arrays through its fields (ADR 0024).
-		if t := g.info.Types[a]; t.IsRef() || t.IsClass() {
+		if t := g.info.Types[a]; t.IsRef() || t.IsObject() {
 			return false
 		}
 	}

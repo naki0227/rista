@@ -47,6 +47,7 @@ var balancePrograms = []struct{ src, input, want string }{
 	{"STRUCT P { x Int᛬ s String }᛬ STRUCT E { p P᛬ w Float }᛬ VAR z E᛬ e := E(P(1᛫ ᚛a᚜)᛫ 2.5)᛬ e.p.x = 3᛬ ps := [e.p᛫ z.p]᛬ ps[1].s = ᚛b᚜᛬ VAR m Map[Int]P᛬ m[7] = ps[0]᛬ m[7].x = m[7].x + 1᛬ print(e.p.x + ps[0].x + m[7].x)᛬ print(ps[1].s + e.p.s)᛬ print(e.p == ps[0])᛬ print(z != E(P(0᛫ ᚛᚜)᛫ 0.0))᛬ print(e.p < ps[0])᛬ print(e.p > z.p)᛬ print(z.p <= e.p)᛬ print(e.p >= e.p)", "", "10\nba\ntrue\nfalse\nfalse\ntrue\ntrue\ntrue\n"},
 	{"STRUCT P { x Int᛬ s String }᛬ CLASS N { v Int᛬ p P᛬ s String᛬ next N᛬ a []N }᛬ VAR z N᛬ VAR e []N᛬ n := N(1᛫ P(2᛫ ᚛a᚜)᛫ ᚛b᚜᛫ z᛫ e)᛬ m := N(3᛫ n.p᛫ n.s᛫ n᛫ [n])᛬ m.p.x = 5᛬ m.next.v = n.v + m.p.x᛬ m.a[0].s = ᚛c᚜᛬ print(n.v + n.p.x)᛬ print(n.s + m.p.s)᛬ print(m.next == n)᛬ print(m.next != NIL)᛬ print(z == NIL)", "", "8\nca\ntrue\ntrue\ntrue\n"},
 	{"CLASS C { v Int᛬ next C᛬ FUNC sum() Int { IF SELF.next == NIL { RETURN SELF.v } RETURN SELF.v + SELF.next.sum() } FUNC add(d Int) { SELF.v = SELF.v + d᛬ IF SELF.next != NIL { SELF.next.add(d) } } }᛬ VAR z C᛬ c := C(1᛫ C(2᛫ z))᛬ c.add(10)᛬ print(c.sum())᛬ print(C(5᛫ c).next.sum() + c.sum())", "", "23\n46\n"},
+	{"INTERFACE I { FUNC f(k Int) Int᛬ FUNC g() }᛬ CLASS A { v Int᛬ FUNC f(k Int) Int { RETURN SELF.v + k } FUNC g() { SELF.v = SELF.v + 1 } }᛬ CLASS B { FUNC f(k Int) Int { RETURN k * 2 } FUNC g() {} }᛬ VAR a []I = [A(1)᛫ B()]᛬ a[0].g()᛬ a[1].g()᛬ print(a[0].f(a[1].f(3)) + a[1].f(1))", "", "10\n"},
 	{"s := ᚛héllo᚜᛬ print(s < ᚛i᚜)᛬ print(s > ᚛i᚜)᛬ print(s <= s)᛬ print(s >= ᚛z᚜)", "", "true\nfalse\ntrue\nfalse\n"},
 }
 

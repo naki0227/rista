@@ -6,19 +6,10 @@ package check
 import (
 	"math"
 	"strconv"
-	"strings"
 
 	"github.com/naki0227/rista/internal/ast"
 	"github.com/naki0227/rista/internal/text"
 )
-
-// Error is a type or name error at a source position.
-type Error struct {
-	Pos ast.Pos
-	Msg string
-}
-
-func (e *Error) Error() string { return e.Pos.String() + ": " + e.Msg }
 
 // Info holds the results of checking a program.
 type Info struct {
@@ -29,6 +20,12 @@ type Info struct {
 	Funcs   map[string]*ast.FuncDecl  // every function, by name
 	Records map[string]ast.Type       // every STRUCT, by name
 	Classes map[string]*ast.ClassDecl // every CLASS, by name (class.go)
+	// Interfaces are every INTERFACE, by name, and Impls[k] the
+	// interfaces, in the order of their numbers, that the program converts
+	// an object of class k to (iface.go): the C++ classes derive from
+	// these, and the interpreter's dispatch tables hold them.
+	Interfaces map[string]*ast.InterfaceDecl
+	Impls      map[ast.Type][]ast.Type
 	// Table is the program's table of classes, records and maps keyed
 	// by a record (ast.Program.Table): their numbers belong to one
 	// program. It is never nil.
@@ -56,6 +53,9 @@ func Check(prog *ast.Program) (*Info, error) {
 	if err := c.declareStructs(prog.Stmts); err != nil {
 		return nil, err
 	}
+	if err := c.declareInterfaces(prog.Stmts); err != nil {
+		return nil, err
+	}
 	if err := c.declareClasses(prog.Stmts); err != nil {
 		return nil, err
 	}
@@ -70,12 +70,14 @@ func Check(prog *ast.Program) (*Info, error) {
 
 type checker struct {
 	info    *Info
-	scopes  []map[string]ast.Type     // innermost last
-	loops   int                       // number of enclosing FOR loops
-	fn      *ast.FuncDecl             // function being checked, nil at the top level
-	records map[string]ast.Type       // every STRUCT, by name (structs.go)
-	classes map[string]*ast.ClassDecl // every CLASS, by name (class.go)
-	self    *ast.ClassDecl            // the class of the method being checked, or nil (method.go)
+	scopes  []map[string]ast.Type         // innermost last
+	loops   int                           // number of enclosing FOR loops
+	fn      *ast.FuncDecl                 // function being checked, nil at the top level
+	records map[string]ast.Type           // every STRUCT, by name (structs.go)
+	classes map[string]*ast.ClassDecl     // every CLASS, by name (class.go)
+	self    *ast.ClassDecl                // the class of the method being checked, or nil (method.go)
+	ifaces  map[string]*ast.InterfaceDecl // every INTERFACE, by name (iface.go)
+
 }
 
 // stmts checks a statement list in a new scope.
@@ -98,22 +100,6 @@ func (c *checker) lookup(name string) (ast.Type, bool) {
 		}
 	}
 	return ast.Invalid, false
-}
-
-// errorf substitutes args for successive %s verbs. It avoids package fmt,
-// which would add reflection to the TinyGo WASM build.
-func errorf(pos ast.Pos, format string, args ...string) error {
-	var b strings.Builder
-	for {
-		i := strings.Index(format, "%s")
-		if i < 0 || len(args) == 0 {
-			b.WriteString(format)
-			return &Error{Pos: pos, Msg: b.String()}
-		}
-		b.WriteString(format[:i])
-		b.WriteString(args[0])
-		format, args = format[i+2:], args[1:]
-	}
 }
 
 func (c *checker) stmt(s ast.Stmt) error {
@@ -150,8 +136,8 @@ func (c *checker) stmt(s ast.Stmt) error {
 			}
 			if s.Inferred {
 				s.Type = t
-			} else if !ast.Assignable(t, s.Type) {
-				return errorf(s.Init.ExprPos(), "cannot initialize %s (%s) with a %s value", s.Name, c.str(s.Type), c.str(t))
+			} else if !c.assignable(t, s.Type) {
+				return errorf(s.Init.ExprPos(), "cannot initialize %s (%s) with a %s value%s", s.Name, c.str(s.Type), c.str(t), c.why(t, s.Type))
 			}
 		}
 		inner[s.Name] = s.Type
@@ -164,8 +150,8 @@ func (c *checker) stmt(s ast.Stmt) error {
 		if err != nil {
 			return err
 		}
-		if !ast.Assignable(t, want) {
-			return errorf(s.Value.ExprPos(), "cannot assign a %s value to %s (%s)", c.str(t), s.Name, c.str(want))
+		if !c.assignable(t, want) {
+			return errorf(s.Value.ExprPos(), "cannot assign a %s value to %s (%s)%s", c.str(t), s.Name, c.str(want), c.why(t, want))
 		}
 	case *ast.SetIndex:
 		want, err := c.typedExpr(s.Target)
@@ -179,8 +165,8 @@ func (c *checker) stmt(s ast.Stmt) error {
 		if err != nil {
 			return err
 		}
-		if !ast.Assignable(t, want) {
-			return errorf(s.Value.ExprPos(), "cannot assign a %s value to an element of type %s", c.str(t), c.str(want))
+		if !c.assignable(t, want) {
+			return errorf(s.Value.ExprPos(), "cannot assign a %s value to an element of type %s%s", c.str(t), c.str(want), c.why(t, want))
 		}
 	case *ast.SetField:
 		return c.setField(s)
@@ -195,6 +181,11 @@ func (c *checker) stmt(s ast.Stmt) error {
 			return errorf(s.Pos, "CLASS is only allowed at the top level, not inside a block")
 		}
 		return c.methodBodies(s)
+	case *ast.InterfaceDecl:
+		// declareInterfaces has checked it.
+		if len(c.scopes) != 1 || c.fn != nil {
+			return errorf(s.Pos, "INTERFACE is only allowed at the top level, not inside a block")
+		}
 	case *ast.Print:
 		t, err := c.typedExpr(s.Value)
 		if err != nil {
@@ -271,6 +262,9 @@ func (c *checker) exprType(e ast.Expr) (ast.Type, error) {
 			if _, isClass := c.classes[e.Name]; isClass {
 				return ast.Invalid, errorf(e.Pos, "%s is a CLASS; make an object of it with %s(...)", e.Name, e.Name)
 			}
+			if _, isIface := c.ifaces[e.Name]; isIface {
+				return ast.Invalid, errorf(e.Pos, "%s is an INTERFACE, not a value", e.Name)
+			}
 			return ast.Invalid, errorf(e.Pos, "undefined: %s", e.Name)
 		}
 		return t, nil
@@ -283,7 +277,7 @@ func (c *checker) exprType(e ast.Expr) (ast.Type, error) {
 	case *ast.MethodCall:
 		t, err := c.methodCall(e)
 		if err == nil && t == ast.Invalid {
-			return t, errorf(e.Pos, "%s.%s(...) has no value", c.class(c.info.Types[e.X]).Name, e.Name)
+			return t, errorf(e.Pos, "%s.%s(...) has no value", c.info.ObjectName(c.info.Types[e.X]), e.Name)
 		}
 		return t, err
 	case *ast.Unary:

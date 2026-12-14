@@ -1,0 +1,91 @@
+STRUCT P {
+    x Int᛬
+    y Int᛬
+}
+INTERFACE Named {
+    FUNC name() String᛬
+    FUNC rename(s String᛫ p P) String᛬
+}
+INTERFACE Counter {
+    FUNC add(k Int) Int᛬
+    FUNC name() String᛬
+}
+INTERFACE Link {
+    FUNC next() Link᛬
+    FUNC val() Int᛬
+}
+CLASS Box {
+    label String᛬
+    n Int᛬
+    FUNC name() String {
+        RETURN SELF.label᛬
+    }
+    FUNC rename(s String᛫ p P) String {
+        s = s + ᚛!᚜᛬
+        SELF.label = s + toString(p.x)᛬
+        RETURN SELF.label᛬
+    }
+    FUNC add(k Int) Int {
+        SELF.n = SELF.n + k᛬
+        RETURN SELF.n᛬
+    }
+}
+CLASS Node {
+    v Int᛬
+    nx Node᛬
+    FUNC next() Link {
+        IF SELF.nx == NIL {
+            RETURN NIL᛬
+        }
+        RETURN SELF.nx᛬
+    }
+    FUNC val() Int {
+        RETURN SELF.v᛬
+    }
+}
+CLASS Holder {
+    who Named᛬
+    many []Counter᛬
+    FUNC show() String {
+        IF SELF.who == NIL {
+            RETURN ᚛nobody᚜᛬
+        }
+        RETURN SELF.who.name()᛬
+    }
+}
+FUNC sum(l Link) Int {
+    s := 0᛬
+    FOR l != NIL {
+        s = s + l.val()᛬
+        l = l.next()᛬
+    }
+    RETURN s᛬
+}
+FUNC bump(c Counter᛫ k Int) Int {
+    RETURN c.add(k)᛬
+}
+b := Box(᚛box᚜᛫ 0)᛬
+VAR n Named = b᛬
+VAR c Counter᛬
+c = b᛬
+print(n.name() + ᚛ ᚜ + c.name())᛬
+print(n.rename(᚛new᚜᛫ P(7᛫ 8)))᛬
+print(b.label)᛬
+print(bump(b᛫ 5) + bump(c᛫ 1))᛬
+h := Holder(NIL᛫ [b᛫ Box(᚛other᚜᛫ 100)])᛬
+print(h.show())᛬
+h.who = b᛬
+print(h.show())᛬
+push(h.many᛫ b)᛬
+print(h.many[1].add(1) + h.many[2].add(0))᛬
+VAR m Map[String]Named᛬
+m[᚛a᚜] = b᛬
+m[᚛b᚜] = Box(᚛bee᚜᛫ 0)᛬
+print(m[᚛a᚜].name() + m[᚛b᚜].name())᛬
+print(get(m᛫ ᚛z᚜᛫ Box(᚛default᚜᛫ 0)).name())᛬
+print(get(m᛫ ᚛a᚜᛫ NIL) == n)᛬
+VAR lm Map[Int][]Link᛬
+lm[1] = [Node(1᛫ Node(2᛫ Node(3᛫ NIL)))]᛬
+print(sum(lm[1][0]))᛬
+VAR none Link᛬
+print(sum(none))᛬

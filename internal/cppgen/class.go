@@ -51,6 +51,9 @@ func ObjectType(name string) string { return "o_" + strings.ReplaceAll(name, "_"
 // any class.
 func (g *gen) classes(prog *ast.Program) (decls, defs string) {
 	var d, b strings.Builder
+	idecls, idefs := g.interfaces(prog) // the bases of the classes (iface.go)
+	d.WriteString(idecls)
+	b.WriteString(idefs)
 	for _, s := range prog.Stmts {
 		c, ok := s.(*ast.ClassDecl)
 		if !ok {
@@ -58,12 +61,16 @@ func (g *gen) classes(prog *ast.Program) (decls, defs string) {
 		}
 		g.arrays, g.objects = true, true
 		d.WriteString("struct " + ClassName(c.Name) + ";\nusing " + ObjectType(c.Name) + " = " + ClassName(c.Name) + "*;\n")
-		b.WriteString("struct " + ClassName(c.Name) + " {\n")
+		bases := g.bases(c)
+		b.WriteString("struct " + ClassName(c.Name) + bases + " {\n")
 		for _, f := range c.Fields {
 			g.uses(f.Type)
 			b.WriteString("    " + g.cppType(f.Type) + " " + fieldName(f.Name) + ";\n")
 		}
-		for _, m := range c.Methods { // member functions keep the struct an aggregate
+		if bases != "" { // no aggregate
+			b.WriteString(g.constructor(c))
+		}
+		for _, m := range c.Methods { // member functions keep the struct an aggregate (without a base)
 			b.WriteString("    " + g.methodSignature(m, "", false) + ";\n")
 		}
 		b.WriteString("};\n\n")

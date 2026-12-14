@@ -7,7 +7,8 @@ import (
 	"github.com/naki0227/rista/internal/lexicon"
 )
 
-// findClasses numbers every CLASS at the top level of src 1, 2, ... before
+// findClasses numbers every CLASS and every INTERFACE (段階 4; apart from
+// the classes) at the top level of src 1, 2, ... before
 // the parser reads it (ADR 0024, 段階 1): a class may name itself and
 // classes declared after it in its fields, and a variable may have a class
 // type before the class is declared. Unlike a STRUCT, a class needs no
@@ -26,19 +27,23 @@ func (p *parser) findClasses(unit, src string, pk *lexicon.Pack) {
 			depth++
 		case t.Kind == Op && t.Text == "}":
 			depth--
-		case t.Kind == KwClass && depth == 0:
+		case (t.Kind == KwClass || t.Kind == KwInterface) && depth == 0:
 			n := l.Next()
 			if _, dup := p.classes[n.Text]; n.Kind != Ident || dup {
 				break
 			}
-			if tb := p.table; len(tb.Classes) < ast.MaxClasses {
+			tb := p.table
+			if t.Kind == KwInterface && len(tb.Interfaces) < ast.MaxInterfaces { // iface.go
+				tb.Interfaces = append(tb.Interfaces, n.Text)
+				p.classes[n.Text] = ast.InterfaceType(len(tb.Interfaces))
+			} else if t.Kind == KwClass && len(tb.Classes) < ast.MaxClasses {
 				tb.Classes = append(tb.Classes, n.Text)
 				p.classes[n.Text] = ast.ClassType(len(tb.Classes))
 			} else {
 				if p.over == nil {
-					p.over = map[string]bool{}
+					p.over = map[string]Kind{}
 				}
-				p.over[n.Text] = true
+				p.over[n.Text] = t.Kind
 			}
 		}
 	}
@@ -58,15 +63,12 @@ func (p *parser) classDecl() (*ast.ClassDecl, error) {
 		return nil, p.unexpected("class name")
 	}
 	d.Name, d.NamePos = p.tok.Text, p.tok.Pos
-	if _, dup := p.records[d.Name]; dup {
-		return nil, &Error{Pos: d.NamePos, Msg: d.Name + " is already declared as a STRUCT"}
-	}
-	if p.declared[d.Name] {
-		return nil, &Error{Pos: d.NamePos, Msg: "CLASS " + d.Name + " is already declared"}
+	if err := p.declareObject(d.Name, d.NamePos); err != nil {
+		return nil, err
 	}
 	d.Type = p.classes[d.Name]
-	if d.Type == ast.Invalid {
-		return nil, tooManyClasses(d.NamePos)
+	if !d.Type.IsClass() {
+		return nil, tooMany(d.NamePos, KwClass)
 	}
 	p.declared[d.Name] = true
 	p.next()
@@ -153,18 +155,18 @@ func (p *parser) selfStmt() (ast.Stmt, error) {
 	return p.assignTo(self)
 }
 
-// namedType reads the name of a declared STRUCT or of a CLASS of the
-// program as a type.
+// namedType reads the name of a declared STRUCT or of a CLASS or an
+// INTERFACE of the program as a type.
 func (p *parser) namedType() (ast.Type, error) {
 	t, ok := p.records[p.tok.Text]
 	if !ok {
 		t, ok = p.classes[p.tok.Text]
 	}
-	if !ok && p.over[p.tok.Text] {
-		return ast.Invalid, tooManyClasses(p.tok.Pos)
+	if k := p.over[p.tok.Text]; !ok && k != 0 {
+		return ast.Invalid, tooMany(p.tok.Pos, k)
 	}
 	if !ok {
-		return ast.Invalid, &Error{Pos: p.tok.Pos, Msg: "undefined type " + p.tok.Text + " (declare it with STRUCT before it is used, or with CLASS)"}
+		return ast.Invalid, &Error{Pos: p.tok.Pos, Msg: "undefined type " + p.tok.Text + " (declare it with STRUCT before it is used, or with CLASS or INTERFACE)"}
 	}
 	p.next()
 	return t, nil
@@ -180,12 +182,37 @@ func (p *parser) isTypeName() bool {
 	return ok || p.isRecordName()
 }
 
-// isClassName reports whether the current token names a CLASS.
+// isClassName reports whether the current token names a CLASS or an
+// INTERFACE.
 func (p *parser) isClassName() bool {
 	_, ok := p.classes[p.tok.Text]
 	return p.tok.Kind == Ident && ok
 }
 
-func tooManyClasses(pos ast.Pos) error {
-	return &Error{Pos: pos, Msg: "too many CLASSes in one program (at most " + strconv.Itoa(ast.MaxClasses) + ")"}
+// tooMany is the diagnostic of a CLASS (k is KwClass) or an INTERFACE past
+// the limit of one program.
+func tooMany(pos ast.Pos, k Kind) error {
+	what := "CLASSes"
+	if k == KwInterface {
+		what = "INTERFACEs" // as many as classes (ast.MaxInterfaces)
+	}
+	return &Error{Pos: pos, Msg: "too many " + what + " in one program (at most " + strconv.Itoa(ast.MaxClasses) + ")"}
+}
+
+// declareObject rejects the name of a CLASS or an INTERFACE that a STRUCT,
+// a CLASS or an INTERFACE already has.
+func (p *parser) declareObject(name string, pos ast.Pos) error {
+	kind := "CLASS"
+	if _, dup := p.records[name]; dup {
+		return &Error{Pos: pos, Msg: name + " is already declared as a STRUCT"}
+	}
+	if !p.declared[name] {
+		return nil
+	}
+	if p.classes[name].IsInterface() { // the kind of the first declaration
+		kind = "INTERFACE"
+	} else {
+		kind = "CLASS"
+	}
+	return &Error{Pos: pos, Msg: kind + " " + name + " is already declared"}
 }

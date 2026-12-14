@@ -5,8 +5,7 @@ import "strconv"
 // A class (ADR 0024, 段階 1; CLASS) is a reference to an object with named
 // fields that change in place. Its Type is keyed (keyed.go) with the kind
 // keyedObject, which no heap, set or map uses, and from bit kindShift on a
-// number whose bit 0 is 0 for a class (1 is kept for the interfaces of
-// 段階 4) and whose other bits are the class's number in the program. Such
+// number whose bit 0 is 0 for a class (1 for an interface; iface.go) and whose other bits are the class's number in the program. Such
 // a Type stays below 1<<23, so []Node, Map[Int]Node and the value of any
 // map can hold a class.
 //
@@ -62,8 +61,10 @@ func (t Type) className(tb *Table) string {
 }
 
 // Assignable reports whether a value of type from can be stored where a
-// value of type to is wanted: the same type, or NIL where an object is.
-func Assignable(from, to Type) bool { return from == to || from == Nil && to.IsClass() }
+// value of type to is wanted: the same type, or NIL where an object is
+// (a class or an interface). Package check adds the conversion of an
+// object to an interface its class satisfies, which needs the program.
+func Assignable(from, to Type) bool { return from == to || from == Nil && to.IsObject() }
 
 // ClassDecl is `CLASS Name { f T ᛬ g U ᛬ FUNC m(...) R { ... } }` (ADR
 // 0024): its fields, then its methods (段階 2; method.go). It may appear

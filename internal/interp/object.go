@@ -171,8 +171,20 @@ const selfName = "SELF"
 // for NIL, then the method is called with the receiver as its argument 0
 // (ADR 0024, 6 and 8). SELF is never NIL, so a call on SELF is not
 // checked.
+//
+// On a value of an interface type (段階 4; iface.go) the call is
+// opCallIface of a new interface call site instead.
 func (c *compiler) methodCall(e *ast.MethodCall) bool {
-	d := c.info.Class(c.info.Types[e.X]).Method(e.Name)
+	t := c.info.Types[e.X]
+	op, a := opCall, int32(0)
+	var d *ast.FuncDecl
+	if t.IsInterface() {
+		op = opCallIface
+		a, d = c.site(e, t)
+	} else {
+		d = c.info.Class(t).Method(e.Name)
+		a = c.method(d)
+	}
 	c.emit(opCount, 0, e.Pos)
 	c.expr(e.X)
 	for _, a := range e.Args {
@@ -181,7 +193,7 @@ func (c *compiler) methodCall(e *ast.MethodCall) bool {
 	if _, self := e.X.(*ast.SelfExpr); !self {
 		c.emit(opCheckNil, int32(len(e.Args)), e.Pos)
 	}
-	c.emit(opCall, c.method(d), e.Pos)
+	c.emit(op, a, e.Pos)
 	c.adjust(-int32(len(d.Params)) - 2)
 	if d.Result == ast.Invalid {
 		return false

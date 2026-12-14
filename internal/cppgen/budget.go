@@ -81,7 +81,7 @@ func (g *gen) zeroValue(b *block, t ast.Type, pos ast.Pos) string {
 		return "rista_new<" + g.cppType(elemType(t)) + ">()"
 	case t.IsRecord():
 		return g.cppType(t) + "{}"
-	case t.IsClass():
+	case t.IsObject():
 		return "nullptr"
 	case t == ast.Bool:
 		return "false"

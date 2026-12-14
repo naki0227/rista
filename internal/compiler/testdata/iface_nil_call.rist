@@ -1,0 +1,9 @@
+INTERFACE Shape { FUNC area(k Int) Int }
+CLASS Sq {
+    s Int᛬
+    FUNC area(k Int) Int { RETURN SELF.s * k }
+}
+FUNC say(s String) Int { print(s)᛬ RETURN 1 }
+VAR a []Shape = [Sq(3)᛫ NIL]᛬
+print(a[0].area(2))᛬
+print(a[1].area(say(᚛the argument comes before the check᚜)))

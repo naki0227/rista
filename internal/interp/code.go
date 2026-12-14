@@ -20,6 +20,7 @@ const (
 	opIter                      // count one FOR iteration
 	opCount                     // count one call of a declared function and push the value it keeps of its caller
 	opCall                      // call function a; its arguments are on the stack
+	opCallIface                 // call the method of interface call site a on the receiver below its arguments (iface.go)
 	opReturn                    // leave function a
 	opReturnValue               // leave function a with the top as its value
 	opNoReturn                  // the end of a function with a value; the checker makes it unreachable
@@ -208,6 +209,8 @@ type program struct {
 	consts  []value
 	fields  []field    // the fields that opField, the opWiths, opObjField and opObjSet name (record.go)
 	classes []class    // the classes that opNew makes (object.go)
+	sites   []site     // the interface calls of opCallIface (iface.go)
+	impls   [][]impl   // impls[k-1] are the interfaces that the objects of class k are converted to, with their methods
 	table   *ast.Table // the records and keyed maps of the program (check.Info.Table)
 	funcs   []function
 	main    function // the top level; it starts at instruction 0

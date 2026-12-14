@@ -134,14 +134,16 @@ func TestCircleCodeEqualsLinear(t *testing.T) {
 	}
 }
 
-// hasClass reports whether src declares a CLASS.
+// hasClass reports whether src declares a CLASS or an INTERFACE, which a
+// magic circle cannot hold yet.
 func hasClass(src string) bool {
 	prog, err := syntax.Parse(src)
 	if err != nil {
 		return false
 	}
 	for _, s := range prog.Stmts {
-		if _, ok := s.(*ast.ClassDecl); ok {
+		switch s.(type) {
+		case *ast.ClassDecl, *ast.InterfaceDecl:
 			return true
 		}
 	}

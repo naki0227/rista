@@ -124,11 +124,11 @@ func (w *shower) value(v value, t ast.Type) {
 			w.value(field{ints: int32(ints), strs: int32(strs), t: f.Type}.get(v.a, w.tb), f.Type)
 		}
 		w.put("}")
-	case t.IsClass(): // one level, without the fields: an object may hold itself (ADR 0024, 段階 2 numbers them)
+	case t.IsObject(): // one level, without the fields: an object may hold itself (ADR 0024, 段階 2 numbers them)
 		if v.a == nil {
 			w.put("NIL")
-		} else {
-			w.put(t.Name(w.tb) + "{…}")
+		} else { // the class of the object, also where an interface is (段階 4)
+			w.put(v.a.elem.Name(w.tb) + "{…}")
 		}
 	case t == ast.String:
 		s := v.s.get()

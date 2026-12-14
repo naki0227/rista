@@ -90,8 +90,8 @@ func (c *checker) returnStmt(r *ast.Return) error {
 	if err != nil {
 		return err
 	}
-	if !ast.Assignable(t, want) {
-		return errorf(r.Value.ExprPos(), "cannot return a %s value from %s, which returns %s", c.str(t), c.fnName(), c.str(want))
+	if !c.assignable(t, want) {
+		return errorf(r.Value.ExprPos(), "cannot return a %s value from %s, which returns %s%s", c.str(t), c.fnName(), c.str(want), c.why(t, want))
 	}
 	return nil
 }
@@ -107,6 +107,9 @@ func (c *checker) call(e *ast.Call) (ast.Type, error) {
 	}
 	if d, ok := c.classes[e.Name]; ok {
 		return c.constructObject(e, d)
+	}
+	if _, ok := c.ifaces[e.Name]; ok {
+		return ast.Invalid, errorf(e.Pos, "%s is an INTERFACE and makes no objects; make an object of a CLASS that has its methods", e.Name)
 	}
 	d, ok := c.info.Funcs[e.Name]
 	if !ok {
@@ -133,8 +136,8 @@ func (c *checker) args(pos ast.Pos, name string, args []ast.Expr, d *ast.FuncDec
 		if err != nil {
 			return err
 		}
-		if !ast.Assignable(t, want) {
-			return errorf(a.ExprPos(), "argument %s of %s must be %s, got %s", strconv.Itoa(i+1), name, c.str(want), c.str(t))
+		if !c.assignable(t, want) {
+			return errorf(a.ExprPos(), "argument %s of %s must be %s, got %s%s", strconv.Itoa(i+1), name, c.str(want), c.str(t), c.why(t, want))
 		}
 	}
 	return nil

@@ -111,6 +111,9 @@ func (m *machine) run() error {
 			}
 			stack[sp] = value{} // for opCall
 			sp++
+		case opCallIface: // the method of the receiver's class, then as opCall
+			in.a = p.dispatch(stack, sp, in.a)
+			fallthrough
 		case opCall:
 			f := &p.funcs[in.a]
 			callee := sp - int(f.params)

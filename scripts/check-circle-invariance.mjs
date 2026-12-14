@@ -30,8 +30,8 @@ for (const dir of ["examples/", "examples/atcoder/"]) {
   for (const file of files) {
     const name = `${dir}${file}`;
     const src = await readFile(new URL(name, root), "utf8");
-    // A magic circle cannot hold a CLASS yet (ADR 0024, 段階 5): such an example has no circle to compare.
-    if (/^CLASS /m.test(src)) continue;
+    // A magic circle cannot hold a CLASS or an INTERFACE yet (ADR 0024, 段階 5): such an example has no circle to compare.
+    if (/^(CLASS|INTERFACE) /m.test(src)) continue;
     extra[name] = src;
     const input = new URL(name.replace(/\.rist$/, ".in"), root);
     extraInputs[name] = await readFile(input, "utf8").catch(() => "");

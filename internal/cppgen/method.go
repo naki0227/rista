@@ -42,7 +42,7 @@ func (g *gen) methodDefs(c *ast.ClassDecl) string {
 		}
 		body := &block{indent: 1}
 		g.stmts(body, m.Body.Stmts)
-		defs.WriteString(g.methodSignature(m, c.Name, true) + " {\n" + body.String() + "}\n\n")
+		defs.WriteString(g.methodSignature(m, c.Name, true) + " {\n" + g.copyIns(m) + body.String() + "}\n\n")
 	}
 	g.self = nil
 	return defs.String()
@@ -53,7 +53,7 @@ func (g *gen) methodDefs(c *ast.ClassDecl) string {
 // statement.
 func (g *gen) methodCall(b *block, e *ast.MethodCall, value bool) string {
 	t := g.info.Types[e.X]
-	d := g.info.Class(t).Method(e.Name)
+	d := g.methodOf(t, e.Name) // a virtual call on an interface (iface.go)
 	recv := g.expr(b, e.X)
 	_, self := e.X.(*ast.SelfExpr)
 	if !self { // pinned before the arguments are evaluated

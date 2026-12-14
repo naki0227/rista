@@ -109,7 +109,7 @@ func (c *compiler) binary(e *ast.Binary) {
 	}
 	operand := c.info.Types[e.X] // both operands have this type, but NIL
 	switch {
-	case ok && (operand.IsClass() || operand == ast.Nil): // object.go
+	case ok && (operand.IsObject() || operand == ast.Nil): // object.go
 		op += opEqObject - opEq
 	case ok && operand.IsRecord(): // record.go, record_order.go
 		op += opEqRecord - opEq

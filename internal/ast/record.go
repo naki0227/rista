@@ -52,11 +52,13 @@ type Record struct {
 // several goroutines at once. A nil *Table is the table of a program
 // without classes, records or maps keyed by a record.
 type Table struct {
-	// Classes[n-1] is the name of class n of the program.
-	Classes []string
-	records []*Record // records[n-1] is record n
-	pairs   [][2]Type // pairs[n-1] is the key and value of keyed map n
-	maps    map[[2]Type]Type
+	// Classes[n-1] is the name of class n of the program, and
+	// Interfaces[n-1] that of interface n (iface.go).
+	Classes    []string
+	Interfaces []string
+	records    []*Record // records[n-1] is record n
+	pairs      [][2]Type // pairs[n-1] is the key and value of keyed map n
+	maps       map[[2]Type]Type
 }
 
 // RecordOf adds the record with this name and these fields to the table

@@ -72,6 +72,9 @@ func (c *checker) methodCall(e *ast.MethodCall) (ast.Type, error) {
 	if x == ast.Nil {
 		return ast.Invalid, errorf(e.Pos, "NIL has no methods")
 	}
+	if x.IsInterface() {
+		return c.ifaceCall(e, x)
+	}
 	if !x.IsClass() {
 		return ast.Invalid, errorf(e.Pos, "a %s value has no methods", c.str(x))
 	}

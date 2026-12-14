@@ -1,0 +1,84 @@
+INTERFACE Monoid {
+    FUNC op(a Int᛫ b Int) Int᛬
+    FUNC e() Int᛬
+}
+CLASS MinOp {
+    FUNC op(a Int᛫ b Int) Int {
+        RETURN min(a᛫ b)᛬
+    }
+    FUNC e() Int {
+        RETURN 9223372036854775807᛬
+    }
+}
+CLASS Seg {
+    m Monoid᛬
+    size Int᛬
+    t []Int᛬
+    FUNC update(i Int᛫ x Int) {
+        i = i + SELF.size᛬
+        SELF.t[i] = x᛬
+        FOR i > 1 {
+            i = i >> 1᛬
+            SELF.t[i] = SELF.m.op(SELF.t[2 * i]᛫ SELF.t[2 * i + 1])᛬
+        }
+    }
+    FUNC query(l Int᛫ r Int) Int {
+        res := SELF.m.e()᛬
+        l = l + SELF.size᛬
+        r = r + SELF.size᛬
+        FOR l < r {
+            IF l & 1 == 1 {
+                res = SELF.m.op(res᛫ SELF.t[l])᛬
+                l = l + 1᛬
+            }
+            IF r & 1 == 1 {
+                r = r - 1᛬
+                res = SELF.m.op(res᛫ SELF.t[r])᛬
+            }
+            l = l >> 1᛬
+            r = r >> 1᛬
+        }
+        RETURN res᛬
+    }
+}
+FUNC newSeg(m Monoid᛫ a []Int) Seg {
+    size := 1᛬
+    FOR size < len(a) {
+        size = size * 2᛬
+    }
+    s := Seg(m᛫ size᛫ fill(2 * size᛫ m.e()))᛬
+    VAR i Int᛬
+    FOR i < len(a) {
+        s.t[size + i] = a[i]᛬
+        i = i + 1᛬
+    }
+    i = size - 1᛬
+    FOR i >= 1 {
+        s.t[i] = m.op(s.t[2 * i]᛫ s.t[2 * i + 1])᛬
+        i = i - 1᛬
+    }
+    RETURN s᛬
+}
+n := readInt()᛬
+q := readInt()᛬
+VAR a []Int᛬
+VAR i Int᛬
+FOR i < n {
+    push(a᛫ readInt())᛬
+    i = i + 1᛬
+}
+seg := newSeg(MinOp()᛫ a)᛬
+VAR out []String᛬
+i = 0᛬
+FOR i < q {
+    k := readInt()᛬
+    l := readInt()᛬
+    r := readInt()᛬
+    IF k == 1 {
+        seg.update(l᛫ r)᛬
+    } ELSE {
+        push(out᛫ toString(seg.query(l᛫ r)))᛬
+    }
+    i = i + 1᛬
+}
+print(join(out᛫ ᚛\n᚜))᛬

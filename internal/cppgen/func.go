@@ -31,14 +31,22 @@ func (g *gen) signature(d *ast.FuncDecl, unused bool) string {
 	return g.resultType(d.Result) + " " + FuncName(d.Name) + g.params(d, unused)
 }
 
-// params returns the parameter list of d, as signature describes it.
+// params returns the parameter list of d, as signature describes it. A
+// method of an INTERFACE (no body) receives every such parameter as a
+// const reference, and so does a method that implements one (iface.go),
+// as v_p_in when its body assigns it.
 func (g *gen) params(d *ast.FuncDecl, unused bool) string {
-	set := assigned(d.Body.Stmts, map[string]bool{})
+	var set map[string]bool
+	if d.Body != nil {
+		set = assigned(d.Body.Stmts, map[string]bool{})
+	}
 	params := make([]string, len(d.Params))
 	for i, p := range d.Params {
 		params[i] = g.cppType(p.Type) + " " + Name(p.Name)
-		if (p.Type == ast.String || p.Type.IsRef() || p.Type.IsRecord()) && !set[p.Name] {
+		if byRef(p.Type) && !set[p.Name] {
 			params[i] = "const " + g.cppType(p.Type) + "& " + Name(p.Name)
+		} else if byRef(p.Type) && g.uniform[d] {
+			params[i] = "const " + g.cppType(p.Type) + "& " + Name(p.Name) + "_in"
 		}
 		if unused {
 			params[i] = "[[maybe_unused]] " + params[i]

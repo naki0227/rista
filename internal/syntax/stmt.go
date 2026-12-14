@@ -51,7 +51,7 @@ func ParseStmtIn(unit, src string, pk *lexicon.Pack) (ast.Stmt, error) {
 // endsWithBlock reports whether s ends with "}", so it needs no ᛬ after it.
 func endsWithBlock(s ast.Stmt) bool {
 	switch s.(type) {
-	case *ast.Block, *ast.If, *ast.For, *ast.FuncDecl, *ast.StructDecl, *ast.ClassDecl:
+	case *ast.Block, *ast.If, *ast.For, *ast.FuncDecl, *ast.StructDecl, *ast.ClassDecl, *ast.InterfaceDecl:
 		return true
 	}
 	return false
@@ -180,6 +180,8 @@ func (p *parser) stmt() (ast.Stmt, error) {
 		return p.structDecl()
 	case start.Kind == KwClass:
 		return p.classDecl()
+	case start.Kind == KwInterface:
+		return p.interfaceDecl()
 	case start.Kind == KwReturn:
 		return p.returnStmt()
 	case start.Kind == KwSelf:
