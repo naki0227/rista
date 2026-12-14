@@ -202,7 +202,10 @@ func (g *gen) arrayLit(b *block, e *ast.ArrayLit) string {
 // evaluated in that order, then the index is checked by the store.
 func (g *gen) setIndex(b *block, s *ast.SetIndex) {
 	g.arrays = true
-	x := g.expr(b, s.Target.X)
+	x, ok := g.fieldRef(b, s.Target.X, s.Target.Index, s.Value) // class.go: a field is not copied
+	if !ok {
+		x = g.expr(b, s.Target.X)
+	}
 	i := g.expr(b, s.Target.Index)
 	v := g.expr(b, s.Value)
 	if m := g.info.Types[s.Target.X]; m.IsMap() {

@@ -119,6 +119,9 @@ func (g *gen) hasCall(es ...ast.Expr) bool {
 // in place and ref is true; otherwise the text is g.expr(b, e). An element
 // of a Bool array is read as a bool value, never as a vector<bool> proxy.
 func (g *gen) elem(b *block, e ast.Expr, later ...ast.Expr) (text string, ref bool) {
+	if text, ok := g.fieldRef(b, e, later...); ok {
+		return text, true
+	}
 	ix, ok := e.(*ast.Index)
 	if !ok || !g.info.Types[ix.X].IsArray() || g.hasCall(later...) {
 		return g.expr(b, e), false

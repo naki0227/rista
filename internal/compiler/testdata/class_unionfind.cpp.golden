@@ -216,126 +216,117 @@ struct c_UF {
 o_UF f_newUF(std::int64_t v_n);
 
 std::int64_t c_UF::f_find([[maybe_unused]] std::int64_t v_x) {
-    const rista_array<std::int64_t> t1 = this->m_par;
-    const std::int64_t t2 = rista_get<std::int64_t>(t1, v_x, "5:20");
-    if (t2 < 0LL) {
+    const std::int64_t t1 = rista_get<std::int64_t>(this->m_par, v_x, "5:20");
+    if (t1 < 0LL) {
         return v_x;
     }
-    const rista_array<std::int64_t> t3 = this->m_par;
-    const std::int64_t t4 = rista_get<std::int64_t>(t3, v_x, "6:32");
-    const std::int64_t t5 = this->f_find(t4);
-    [[maybe_unused]] std::int64_t v_r = t5;
-    const rista_array<std::int64_t> t6 = this->m_par;
-    rista_set<std::int64_t>(t6, v_x, v_r, "7:17");
+    const std::int64_t t2 = rista_get<std::int64_t>(this->m_par, v_x, "6:32");
+    const std::int64_t t3 = this->f_find(t2);
+    [[maybe_unused]] std::int64_t v_r = t3;
+    rista_set<std::int64_t>(this->m_par, v_x, v_r, "7:17");
     return v_r;
 }
 
 bool c_UF::f_unite([[maybe_unused]] std::int64_t v_a, [[maybe_unused]] std::int64_t v_b) {
-    const std::int64_t t7 = this->f_find(v_a);
-    v_a = t7;
-    const std::int64_t t8 = this->f_find(v_b);
-    v_b = t8;
+    const std::int64_t t4 = this->f_find(v_a);
+    v_a = t4;
+    const std::int64_t t5 = this->f_find(v_b);
+    v_b = t5;
     if (v_a == v_b) {
         return false;
     }
-    const rista_array<std::int64_t> t9 = this->m_par;
-    const std::int64_t t10 = rista_get<std::int64_t>(t9, v_a, "14:20");
-    const rista_array<std::int64_t> t11 = this->m_par;
-    const std::int64_t t12 = rista_get<std::int64_t>(t11, v_b, "14:34");
-    if (t10 > t12) {
+    const std::int64_t t6 = rista_get<std::int64_t>(this->m_par, v_a, "14:20");
+    const std::int64_t t7 = rista_get<std::int64_t>(this->m_par, v_b, "14:34");
+    if (t6 > t7) {
         [[maybe_unused]] std::int64_t v_t = v_a;
         v_a = v_b;
         v_b = v_t;
     }
-    const rista_array<std::int64_t> t13 = this->m_par;
-    const rista_array<std::int64_t> t14 = this->m_par;
-    const std::int64_t t15 = rista_get<std::int64_t>(t14, v_a, "15:31");
-    const rista_array<std::int64_t> t16 = this->m_par;
-    const std::int64_t t17 = rista_get<std::int64_t>(t16, v_b, "15:45");
-    const std::int64_t t18 = rista_add(t15, t17, "15:35");
-    rista_set<std::int64_t>(t13, v_a, t18, "15:17");
-    const rista_array<std::int64_t> t19 = this->m_par;
-    rista_set<std::int64_t>(t19, v_b, v_a, "16:17");
-    const std::int64_t t20 = this->m_groups;
-    const std::int64_t t21 = rista_sub(t20, 1LL, "17:35");
-    this->m_groups = t21;
+    const std::int64_t t8 = rista_get<std::int64_t>(this->m_par, v_a, "15:31");
+    const std::int64_t t9 = rista_get<std::int64_t>(this->m_par, v_b, "15:45");
+    const std::int64_t t10 = rista_add(t8, t9, "15:35");
+    rista_set<std::int64_t>(this->m_par, v_a, t10, "15:17");
+    rista_set<std::int64_t>(this->m_par, v_b, v_a, "16:17");
+    const std::int64_t t11 = this->m_groups;
+    const std::int64_t t12 = rista_sub(t11, 1LL, "17:35");
+    this->m_groups = t12;
     return true;
 }
 
 bool c_UF::f_same([[maybe_unused]] std::int64_t v_a, [[maybe_unused]] std::int64_t v_b) {
-    const std::int64_t t22 = this->f_find(v_a);
-    const std::int64_t t23 = this->f_find(v_b);
-    return (t22 == t23);
+    const std::int64_t t13 = this->f_find(v_a);
+    const std::int64_t t14 = this->f_find(v_b);
+    return (t13 == t14);
 }
 
 std::int64_t c_UF::f_size([[maybe_unused]] std::int64_t v_x) {
-    const rista_array<std::int64_t> t24 = this->m_par;
-    const std::int64_t t25 = this->f_find(v_x);
-    const std::int64_t t26 = rista_get<std::int64_t>(t24, t25, "21:44");
-    const std::int64_t t27 = rista_neg(t26, "21:35");
-    return t27;
+    const rista_array<std::int64_t> t15 = this->m_par;
+    const std::int64_t t16 = this->f_find(v_x);
+    const std::int64_t t17 = rista_get<std::int64_t>(t15, t16, "21:44");
+    const std::int64_t t18 = rista_neg(t17, "21:35");
+    return t18;
 }
 
 o_UF f_newUF([[maybe_unused]] std::int64_t v_n) {
-    const std::int64_t t28 = rista_neg(1LL, "23:42");
-    const rista_array<std::int64_t> t29 = rista_fill<std::int64_t>(v_n, t28, "23:34");
-    const o_UF t30 = rista_new_object<c_UF>(10LL, "23:31", t29, v_n);
-    return t30;
+    const std::int64_t t19 = rista_neg(1LL, "23:42");
+    const rista_array<std::int64_t> t20 = rista_fill<std::int64_t>(v_n, t19, "23:34");
+    const o_UF t21 = rista_new_object<c_UF>(10LL, "23:31", t20, v_n);
+    return t21;
 }
 
 int main() {
     std::ios::sync_with_stdio(false);
     std::cin.tie(nullptr);
-    const o_UF t31 = f_newUF(8LL);
-    [[maybe_unused]] o_UF v_u = t31;
+    const o_UF t22 = f_newUF(8LL);
+    [[maybe_unused]] o_UF v_u = t22;
+    const o_UF t23 = v_u;
+    const bool t24 = rista_obj(t23, "25:8")->f_unite(0LL, 1LL);
+    std::cout << (t24 ? "true" : "false") << '\n';
+    const o_UF t25 = v_u;
+    const bool t26 = rista_obj(t25, "26:8")->f_unite(1LL, 0LL);
+    std::cout << (t26 ? "true" : "false") << '\n';
+    const o_UF t27 = v_u;
+    rista_obj(t27, "27:2")->f_unite(2LL, 3LL);
+    const o_UF t28 = v_u;
+    rista_obj(t28, "28:2")->f_unite(3LL, 4LL);
+    const o_UF t29 = v_u;
+    rista_obj(t29, "29:2")->f_unite(1LL, 4LL);
+    const o_UF t30 = v_u;
+    const bool t31 = rista_obj(t30, "30:8")->f_same(0LL, 4LL);
+    std::cout << (t31 ? "true" : "false") << '\n';
     const o_UF t32 = v_u;
-    const bool t33 = rista_obj(t32, "25:8")->f_unite(0LL, 1LL);
+    const bool t33 = rista_obj(t32, "31:8")->f_same(0LL, 5LL);
     std::cout << (t33 ? "true" : "false") << '\n';
     const o_UF t34 = v_u;
-    const bool t35 = rista_obj(t34, "26:8")->f_unite(1LL, 0LL);
-    std::cout << (t35 ? "true" : "false") << '\n';
-    const o_UF t36 = v_u;
-    rista_obj(t36, "27:2")->f_unite(2LL, 3LL);
-    const o_UF t37 = v_u;
-    rista_obj(t37, "28:2")->f_unite(3LL, 4LL);
-    const o_UF t38 = v_u;
-    rista_obj(t38, "29:2")->f_unite(1LL, 4LL);
-    const o_UF t39 = v_u;
-    const bool t40 = rista_obj(t39, "30:8")->f_same(0LL, 4LL);
-    std::cout << (t40 ? "true" : "false") << '\n';
-    const o_UF t41 = v_u;
-    const bool t42 = rista_obj(t41, "31:8")->f_same(0LL, 5LL);
-    std::cout << (t42 ? "true" : "false") << '\n';
-    const o_UF t43 = v_u;
-    const std::int64_t t44 = rista_obj(t43, "32:8")->f_size(2LL);
-    std::cout << t44 << '\n';
-    const std::int64_t t45 = rista_obj(v_u, "33:8")->m_groups;
-    std::cout << t45 << '\n';
+    const std::int64_t t35 = rista_obj(t34, "32:8")->f_size(2LL);
+    std::cout << t35 << '\n';
+    const std::int64_t t36 = rista_obj(v_u, "33:8")->m_groups;
+    std::cout << t36 << '\n';
     [[maybe_unused]] o_UF v_v = v_u;
-    const o_UF t46 = v_v;
-    rista_obj(t46, "35:2")->f_unite(6LL, 7LL);
-    const std::int64_t t47 = rista_obj(v_u, "36:8")->m_groups;
-    std::cout << t47 << '\n';
+    const o_UF t37 = v_v;
+    rista_obj(t37, "35:2")->f_unite(6LL, 7LL);
+    const std::int64_t t38 = rista_obj(v_u, "36:8")->m_groups;
+    std::cout << t38 << '\n';
     [[maybe_unused]] std::int64_t v_i = 0;
-    const o_UF t48 = f_newUF(100000LL);
-    [[maybe_unused]] o_UF v_big = t48;
+    const o_UF t39 = f_newUF(100000LL);
+    [[maybe_unused]] o_UF v_big = t39;
     for (;;) {
         if (!(v_i < 99999LL)) {
             break;
         }
-        const o_UF t49 = v_big;
-        const std::int64_t t50 = rista_add(v_i, 1LL, "39:32");
-        rista_obj(t49, "39:20")->f_unite(v_i, t50);
-        const std::int64_t t51 = rista_add(v_i, 1LL, "39:44");
-        v_i = t51;
+        const o_UF t40 = v_big;
+        const std::int64_t t41 = rista_add(v_i, 1LL, "39:32");
+        rista_obj(t40, "39:20")->f_unite(v_i, t41);
+        const std::int64_t t42 = rista_add(v_i, 1LL, "39:44");
+        v_i = t42;
     }
-    const o_UF t52 = v_big;
-    const std::int64_t t53 = rista_obj(t52, "40:10")->f_size(0LL);
-    std::cout << t53 << '\n';
-    const o_UF t54 = v_big;
-    const std::int64_t t55 = rista_obj(t54, "41:10")->f_find(99999LL);
-    const o_UF t56 = v_big;
-    const std::int64_t t57 = rista_obj(t56, "41:29")->f_find(0LL);
-    std::cout << ((t55 == t57) ? "true" : "false") << '\n';
+    const o_UF t43 = v_big;
+    const std::int64_t t44 = rista_obj(t43, "40:10")->f_size(0LL);
+    std::cout << t44 << '\n';
+    const o_UF t45 = v_big;
+    const std::int64_t t46 = rista_obj(t45, "41:10")->f_find(99999LL);
+    const o_UF t47 = v_big;
+    const std::int64_t t48 = rista_obj(t47, "41:29")->f_find(0LL);
+    std::cout << ((t46 == t48) ? "true" : "false") << '\n';
     return 0;
 }
