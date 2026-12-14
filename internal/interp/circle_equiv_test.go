@@ -77,7 +77,10 @@ func circlePrograms(t *testing.T, dirs []string) map[string]string {
 	t.Helper()
 	files := examplePaths(t, dirs)
 	srcs := map[string]string{"nested": `FUNC f(a Int᛫ b Bool) Int { IF b { RETURN a } ELSE IF a > 0 { RETURN 1 } ELSE { {} } RETURN 0 }᛬
-VAR i Int᛬ FOR i < 3 { i = i + 1᛬ IF i == 2 { CONTINUE } FOR { BREAK } }᛬ print(f(i᛫ TRUE))`}
+VAR i Int᛬ FOR i < 3 { i = i + 1᛬ IF i == 2 { CONTINUE } FOR { BREAK } }᛬ print(f(i᛫ TRUE))`,
+		// Every rectangle and segment is parsed on its own, into the one table of the program.
+		"keyed": `STRUCT P { x Int᛬ y Int }᛬ STRUCT Q { p P }᛬ FUNC g(a Map[P]Int᛫ q Q) Int { RETURN a[q.p] }᛬
+VAR m Map[P]Int᛬ m[P(1᛫ 2)] = 3᛬ n := m᛬ VAR s Set[Q]᛬ add(s᛫ Q(P(1᛫ 2)))᛬ print(g(n᛫ first(s)))`}
 	for _, f := range files {
 		b, err := os.ReadFile(f)
 		if err != nil {
