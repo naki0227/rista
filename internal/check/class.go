@@ -86,11 +86,12 @@ func (c *checker) constructObject(e *ast.Call, d *ast.ClassDecl) (ast.Type, erro
 		return ast.Invalid, errorf(e.Pos, "%s has %s field(s), got %s value(s)", d.Name, strconv.Itoa(len(d.Fields)), strconv.Itoa(len(e.Args)))
 	}
 	for i, a := range e.Args {
-		at, err := c.expr(a)
+		f := d.Fields[i]
+		at, err := c.exprAs(a, f.Type)
 		if err != nil {
 			return ast.Invalid, err
 		}
-		if f := d.Fields[i]; !ast.Assignable(at, f.Type) {
+		if !ast.Assignable(at, f.Type) {
 			return ast.Invalid, errorf(a.ExprPos(), "field %s of %s is %s, got %s", f.Name, d.Name, f.Type.String(), at.String())
 		}
 	}
@@ -136,4 +137,49 @@ func (c *checker) fieldRoot(s *ast.Selector) bool {
 		return c.info.Types[x.X] != ast.String
 	}
 	return false
+}
+
+// onlyNil reports whether x is NIL or an array literal of only such
+// elements, whose type only the place of x can say.
+func onlyNil(x ast.Expr) bool {
+	switch x := x.(type) {
+	case *ast.NilLit:
+		return true
+	case *ast.ArrayLit:
+		for _, y := range x.Elems {
+			if !onlyNil(y) {
+				return false
+			}
+		}
+		return len(x.Elems) > 0
+	}
+	return false
+}
+
+// exprAs checks e at a place that needs a want value (VAR with a type,
+// assignment, argument, return value, an element of an array literal), so
+// that an array literal of NIL takes its class from want (ADR 0024). The
+// caller still checks that the type is assignable to want.
+func (c *checker) exprAs(e ast.Expr, want ast.Type) (ast.Type, error) {
+	lit, ok := e.(*ast.ArrayLit)
+	if !ok || !want.IsArray() {
+		return c.expr(e)
+	}
+	t, err := c.arrayLit(lit, want.Elem())
+	if err == nil {
+		c.info.Types[e] = t
+	}
+	return t, err
+}
+
+// typedExprAs is typedExpr at a place that needs a want value (exprAs).
+func (c *checker) typedExprAs(e ast.Expr, want ast.Type) (ast.Type, error) {
+	t, err := c.exprAs(e, want)
+	if err != nil {
+		return ast.Invalid, err
+	}
+	if _, _, err := c.constant(e); err != nil {
+		return ast.Invalid, err
+	}
+	return t, nil
 }

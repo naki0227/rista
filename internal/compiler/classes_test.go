@@ -155,3 +155,30 @@ func TestClassRecordCopy(t *testing.T) {
 		t.Errorf("Run = %q, %v", out, err)
 	}
 }
+
+// TestClassNilArrayLiteral: an array literal of NIL takes the class from
+// where its type is known (VAR with a type, assignment, argument, return
+// value, push), also inside another array literal; with nothing to say the
+// class, it is still an error (review of the stage 1 branch).
+func TestClassNilArrayLiteral(t *testing.T) {
+	const n = "CLASS C { x Int᛬ k []C }᛬ "
+	src := n + "VAR a []C = [NIL]᛬ a = [NIL᛫ NIL]᛬ FUNC f(a []C) Int { RETURN len(a) }᛬ FUNC g() [][]C { RETURN [[NIL]] }᛬ " +
+		"b := [[C(1᛫ [NIL])]᛫ [NIL]]᛬ VAR d [][]C᛬ push(d᛫ [NIL᛫ NIL᛫ NIL])᛬ d[0] = [NIL]᛬ b[0][0].k = [NIL᛫ NIL]᛬ " +
+		"VAR m Map[Int][]C᛬ m[1] = [NIL]᛬ print(len(a) + f([NIL]) + len(g()[0]) + len(b[1]) + len(d[0]) + len(b[0][0].k) + len(m[1]))᛬ print(b[1][0] == NIL)"
+	c, err := Compile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := c.Run(); out != "9\ntrue\n" || err != nil {
+		t.Errorf("Run = %q, %v", out, err)
+	}
+	for _, tc := range []struct{ src, want string }{
+		{n + "a := [[NIL]]", "1:32: NIL needs a type"},
+		{n + "VAR a []Int = [NIL]", "1:41: NIL needs a type"},
+		{n + "VAR a [][]Int = [[NIL]]", "1:44: NIL needs a type"},
+	} {
+		if _, err := Compile(tc.src); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("Compile(%q) = %v, want %s", tc.src, err, tc.want)
+		}
+	}
+}

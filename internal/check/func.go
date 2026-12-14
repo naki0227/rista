@@ -85,7 +85,7 @@ func (c *checker) returnStmt(r *ast.Return) error {
 	if want == ast.Invalid {
 		return errorf(r.Value.ExprPos(), "%s returns no value", c.fn.Name)
 	}
-	t, err := c.typedExpr(r.Value)
+	t, err := c.typedExprAs(r.Value, want)
 	if err != nil {
 		return err
 	}
@@ -118,11 +118,12 @@ func (c *checker) call(e *ast.Call) (ast.Type, error) {
 		return ast.Invalid, errorf(e.Pos, "%s takes %s argument(s), got %s", e.Name, strconv.Itoa(len(d.Params)), strconv.Itoa(len(e.Args)))
 	}
 	for i, a := range e.Args {
-		t, err := c.expr(a)
+		want := d.Params[i].Type
+		t, err := c.exprAs(a, want)
 		if err != nil {
 			return ast.Invalid, err
 		}
-		if want := d.Params[i].Type; !ast.Assignable(t, want) {
+		if !ast.Assignable(t, want) {
 			return ast.Invalid, errorf(a.ExprPos(), "argument %s of %s must be %s, got %s", strconv.Itoa(i+1), e.Name, want.String(), t.String())
 		}
 	}

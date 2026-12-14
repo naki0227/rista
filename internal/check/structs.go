@@ -79,7 +79,7 @@ func (c *checker) setField(s *ast.SetField) error {
 		}
 		return errorf(s.Target.Pos, "cannot assign to a field of this value: assign to a field of a variable, of an element or of an object")
 	}
-	t, err := c.typedExpr(s.Value)
+	t, err := c.typedExprAs(s.Value, want)
 	if err != nil {
 		return err
 	}

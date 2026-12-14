@@ -133,7 +133,7 @@ func (c *checker) stmt(s ast.Stmt) error {
 			return err
 		}
 		if s.Init != nil {
-			t, err := c.typedExpr(s.Init)
+			t, err := c.typedExprAs(s.Init, s.Type)
 			if err != nil {
 				return err
 			}
@@ -152,7 +152,7 @@ func (c *checker) stmt(s ast.Stmt) error {
 		if !ok {
 			return errorf(s.Pos, "undefined: %s", s.Name)
 		}
-		t, err := c.typedExpr(s.Value)
+		t, err := c.typedExprAs(s.Value, want)
 		if err != nil {
 			return err
 		}
@@ -167,7 +167,7 @@ func (c *checker) stmt(s ast.Stmt) error {
 		if c.info.Types[s.Target.X] == ast.String {
 			return errorf(s.Target.Pos, "cannot assign to a character of a String: a String does not change (make a new one with + or join)")
 		}
-		t, err := c.typedExpr(s.Value)
+		t, err := c.typedExprAs(s.Value, want)
 		if err != nil {
 			return err
 		}
@@ -282,7 +282,7 @@ func (c *checker) exprType(e ast.Expr) (ast.Type, error) {
 	case *ast.Selector:
 		return c.selector(e)
 	case *ast.ArrayLit:
-		return c.arrayLit(e)
+		return c.arrayLit(e, ast.Invalid)
 	}
 	panic("check: unknown expression")
 }

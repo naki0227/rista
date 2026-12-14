@@ -43,12 +43,18 @@ func (c *checker) index(e *ast.Index) (ast.Type, error) {
 }
 
 // arrayLit checks [a ᛫ b ...]: every element has the type of the first.
-func (c *checker) arrayLit(e *ast.ArrayLit) (ast.Type, error) {
-	// The element type is that of the first element that is not NIL
-	// (ADR 0024): [NIL ᛫ n] is an array of the class of n.
+// The element type is that of the first element that is not NIL or an
+// array literal of only NIL (ADR 0024): [NIL ᛫ n] is an array of the class
+// of n. When every element is such, the element type is hint, the type
+// the place of the literal gives its elements (exprAs), if hint is a class
+// or an array; ast.Invalid means that the place says nothing.
+func (c *checker) arrayLit(e *ast.ArrayLit, hint ast.Type) (ast.Type, error) {
 	elem := ast.Nil
 	types := make([]ast.Type, len(e.Elems))
 	for i, x := range e.Elems {
+		if onlyNil(x) {
+			continue
+		}
 		t, err := c.expr(x)
 		if err != nil {
 			return ast.Invalid, err
@@ -59,7 +65,19 @@ func (c *checker) arrayLit(e *ast.ArrayLit) (ast.Type, error) {
 		}
 	}
 	if elem == ast.Nil {
-		return ast.Invalid, errorf(e.Pos, nilNeedsType)
+		if !hint.IsClass() && !hint.IsArray() {
+			return ast.Invalid, errorf(e.Pos, nilNeedsType)
+		}
+		elem = hint
+	}
+	for i, x := range e.Elems {
+		if onlyNil(x) {
+			t, err := c.exprAs(x, elem)
+			if err != nil {
+				return ast.Invalid, err
+			}
+			types[i] = t
+		}
 	}
 	for i, t := range types {
 		if !ast.Assignable(t, elem) {

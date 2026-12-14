@@ -132,7 +132,11 @@ func (c *checker) arrayCall(e *ast.Call) (ast.Type, error) {
 	}
 	types := make([]ast.Type, len(e.Args))
 	for i, a := range e.Args {
-		t, err := c.expr(a)
+		want := ast.Invalid // push(a ᛫ [NIL]) takes the class from a (ADR 0024)
+		if i == 1 && e.Name == "push" && types[0].IsArray() {
+			want = types[0].Elem()
+		}
+		t, err := c.exprAs(a, want)
 		if err != nil {
 			return ast.Invalid, err
 		}
