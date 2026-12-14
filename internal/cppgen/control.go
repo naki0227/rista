@@ -92,6 +92,8 @@ func (g *gen) control(b *block, s ast.Stmt) {
 		}
 	case *ast.CallStmt:
 		b.add("%s;", g.args(b, s.Call))
+	case *ast.MethodCallStmt:
+		g.methodCall(b, s.Call, false)
 	default:
 		panic("cppgen: unknown statement")
 	}

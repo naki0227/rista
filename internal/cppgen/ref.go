@@ -77,6 +77,10 @@ func (g *gen) hasCall(es ...ast.Expr) bool {
 			if g.info.Funcs[e.Name] != nil || !unchanging[e.Name] || g.hasCall(e.Args...) {
 				return true
 			}
+		case *ast.MethodCall:
+			// A method may change any array its object or its arguments
+			// reach (ADR 0024, 7.5): always a call.
+			return true
 		case *ast.Unary:
 			if g.hasCall(e.X) {
 				return true
@@ -97,7 +101,7 @@ func (g *gen) hasCall(es ...ast.Expr) bool {
 			if g.hasCall(e.Elems...) {
 				return true
 			}
-		case *ast.IntLit, *ast.FloatLit, *ast.BoolLit, *ast.StringLit, *ast.NilLit, *ast.Ident:
+		case *ast.IntLit, *ast.FloatLit, *ast.BoolLit, *ast.StringLit, *ast.NilLit, *ast.Ident, *ast.SelfExpr:
 			// Leaves: nothing to evaluate that could change an array.
 		default:
 			// An expression kind added later counts as a call until it

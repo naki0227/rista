@@ -28,6 +28,11 @@ func (g *gen) resultType(t ast.Type) string {
 // the String while the call runs; an element of an array is passed by
 // reference only when the callee cannot reach the array (argRef).
 func (g *gen) signature(d *ast.FuncDecl, unused bool) string {
+	return g.resultType(d.Result) + " " + FuncName(d.Name) + g.params(d, unused)
+}
+
+// params returns the parameter list of d, as signature describes it.
+func (g *gen) params(d *ast.FuncDecl, unused bool) string {
 	set := assigned(d.Body.Stmts, map[string]bool{})
 	params := make([]string, len(d.Params))
 	for i, p := range d.Params {
@@ -39,7 +44,7 @@ func (g *gen) signature(d *ast.FuncDecl, unused bool) string {
 			params[i] = "[[maybe_unused]] " + params[i]
 		}
 	}
-	return g.resultType(d.Result) + " " + FuncName(d.Name) + "(" + strings.Join(params, ", ") + ")"
+	return "(" + strings.Join(params, ", ") + ")"
 }
 
 // funcs returns prototypes and definitions of every function, in source
@@ -49,6 +54,10 @@ func (g *gen) signature(d *ast.FuncDecl, unused bool) string {
 func (g *gen) funcs(prog *ast.Program) string {
 	var protos, defs strings.Builder
 	for _, s := range prog.Stmts {
+		if c, ok := s.(*ast.ClassDecl); ok {
+			defs.WriteString(g.methodDefs(c))
+			continue
+		}
 		d, ok := s.(*ast.FuncDecl)
 		if !ok {
 			continue
@@ -63,7 +72,7 @@ func (g *gen) funcs(prog *ast.Program) string {
 		g.stmts(body, d.Body.Stmts)
 		defs.WriteString(g.signature(d, true) + " {\n" + body.String() + "}\n\n")
 	}
-	if protos.Len() == 0 {
+	if defs.Len() == 0 {
 		return ""
 	}
 	return protos.String() + "\n" + defs.String()
@@ -117,6 +126,9 @@ func (g *gen) args(b *block, e *ast.Call) string {
 	if helper, ok := readers[e.Name]; ok {
 		g.need(helper)
 		return helper + "(" + cString(e.Pos.String()) + ")"
+	}
+	if g.self != nil { // a method of the class could hide the function (method.go)
+		return "::" + FuncName(e.Name) + "(" + strings.Join(args, ", ") + ")"
 	}
 	return FuncName(e.Name) + "(" + strings.Join(args, ", ") + ")"
 }

@@ -1,0 +1,32 @@
+STRUCT P { x Int᛬ y Int }
+CLASS Stack {
+    items []Int᛬
+    name String᛬
+    at P᛬
+    FUNC push(x Int) { push(SELF.items᛫ x) }
+    FUNC pop() Int { RETURN pop(SELF.items) }
+    FUNC len() Int { RETURN len(SELF.items) }
+    FUNC twice() Int { RETURN double(SELF.len()) }
+    FUNC double() Int { RETURN 0 - 1 }
+    FUNC me() Stack { RETURN SELF }
+    FUNC rename(s String) Stack { SELF.name = s᛬ RETURN SELF }
+    FUNC move(dx Int) P { SELF.at.x = SELF.at.x + dx᛬ RETURN SELF.at }
+    FUNC is(o Stack) Bool { RETURN SELF == o }
+}
+FUNC double(n Int) Int { RETURN n * 2 }
+VAR none []Int᛬
+s := Stack(none᛫ ᚛s᚜᛫ P(1᛫ 2))᛬
+s.push(4)᛬
+s.push(5)᛬
+s.me().push(6)᛬
+print(s.len())᛬
+print(s.pop() + s.pop())᛬
+print(s.twice())᛬
+print(s.double())᛬
+print(s.rename(᚛t᚜).rename(s.name + ᚛u᚜).name)᛬
+p := s.move(3)᛬
+p.x = 100᛬
+print(s.at.x)᛬
+print(s.move(1).x)᛬
+print(s.is(s.me()) && !s.is(Stack(none᛫ ᚛᚜᛫ p)))᛬
+print(none)

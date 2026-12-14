@@ -1,0 +1,41 @@
+CLASS UF {
+    par []Int᛬
+    groups Int᛬
+    FUNC find(x Int) Int {
+        IF SELF.par[x] < 0 { RETURN x }᛬
+        r := SELF.find(SELF.par[x])᛬
+        SELF.par[x] = r᛬
+        RETURN r᛬
+    }
+    FUNC unite(a Int᛫ b Int) Bool {
+        a = SELF.find(a)᛬
+        b = SELF.find(b)᛬
+        IF a == b { RETURN FALSE }᛬
+        IF SELF.par[a] > SELF.par[b] { t := a᛬ a = b᛬ b = t }᛬
+        SELF.par[a] = SELF.par[a] + SELF.par[b]᛬
+        SELF.par[b] = a᛬
+        SELF.groups = SELF.groups - 1᛬
+        RETURN TRUE᛬
+    }
+    FUNC same(a Int᛫ b Int) Bool { RETURN SELF.find(a) == SELF.find(b) }
+    FUNC size(x Int) Int { RETURN -SELF.par[SELF.find(x)] }
+}
+FUNC newUF(n Int) UF { RETURN UF(fill(n᛫ -1)᛫ n) }
+u := newUF(8)᛬
+print(u.unite(0᛫ 1))᛬
+print(u.unite(1᛫ 0))᛬
+u.unite(2᛫ 3)᛬
+u.unite(3᛫ 4)᛬
+u.unite(1᛫ 4)᛬
+print(u.same(0᛫ 4))᛬
+print(u.same(0᛫ 5))᛬
+print(u.size(2))᛬
+print(u.groups)᛬
+v := u᛬
+v.unite(6᛫ 7)᛬
+print(u.groups)᛬
+VAR i Int᛬
+big := newUF(100000)᛬
+FOR i < 99999 { big.unite(i᛫ i + 1)᛬ i = i + 1 }᛬
+print(big.size(0))᛬
+print(big.find(99999) == big.find(0))

@@ -1,0 +1,39 @@
+CLASS Seg {
+    size Int᛬
+    t []Int᛬
+    FUNC update(i Int᛫ x Int) {
+        i = i + SELF.size᛬
+        SELF.t[i] = x᛬
+        FOR i > 1 {
+            i = i >> 1᛬
+            SELF.t[i] = min(SELF.t[2 * i]᛫ SELF.t[2 * i + 1])᛬
+        }
+    }
+    FUNC query(l Int᛫ r Int) Int {
+        res := 9223372036854775807᛬
+        l = l + SELF.size᛬
+        r = r + SELF.size᛬
+        FOR l < r {
+            IF l & 1 == 1 { res = min(res᛫ SELF.t[l])᛬ l = l + 1 }᛬
+            IF r & 1 == 1 { r = r - 1᛬ res = min(res᛫ SELF.t[r]) }᛬
+            l = l >> 1᛬
+            r = r >> 1᛬
+        }
+        RETURN res᛬
+    }
+}
+FUNC newSeg(a []Int) Seg {
+    size := 1᛬
+    FOR size < len(a) { size = size * 2 }᛬
+    s := Seg(size᛫ fill(2 * size᛫ 9223372036854775807))᛬
+    VAR i Int᛬
+    FOR i < len(a) { s.update(i᛫ a[i])᛬ i = i + 1 }᛬
+    RETURN s᛬
+}
+s := newSeg([5᛫ 3᛫ 8᛫ 6᛫ 1᛫ 9᛫ 2])᛬
+print(s.query(0᛫ 7))᛬
+print(s.query(0᛫ 4))᛬
+print(s.query(5᛫ 7))᛬
+s.update(4᛫ 10)᛬
+print(s.query(2᛫ 6))᛬
+print(s.query(3᛫ 3))

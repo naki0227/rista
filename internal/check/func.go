@@ -60,13 +60,14 @@ func (c *checker) funcBody(d *ast.FuncDecl) error {
 	}
 	scopes, loops, fn := c.scopes, c.loops, c.fn
 	c.scopes, c.loops, c.fn = []map[string]ast.Type{params}, 0, d
+	name := c.fnName()
 	err := c.stmts(d.Body.Stmts)
 	c.scopes, c.loops, c.fn = scopes, loops, fn
 	if err != nil {
 		return err
 	}
 	if d.Result != ast.Invalid && !terminates(d.Body) {
-		return errorf(d.Pos, "missing RETURN at the end of %s, which returns %s", d.Name, c.str(d.Result))
+		return errorf(d.Pos, "missing RETURN at the end of %s, which returns %s", name, c.str(d.Result))
 	}
 	return nil
 }
@@ -78,19 +79,19 @@ func (c *checker) returnStmt(r *ast.Return) error {
 	want := c.fn.Result
 	if r.Value == nil {
 		if want != ast.Invalid {
-			return errorf(r.Pos, "RETURN needs a %s value in %s", c.str(want), c.fn.Name)
+			return errorf(r.Pos, "RETURN needs a %s value in %s", c.str(want), c.fnName())
 		}
 		return nil
 	}
 	if want == ast.Invalid {
-		return errorf(r.Value.ExprPos(), "%s returns no value", c.fn.Name)
+		return errorf(r.Value.ExprPos(), "%s returns no value", c.fnName())
 	}
 	t, err := c.typedExprAs(r.Value, want)
 	if err != nil {
 		return err
 	}
 	if !ast.Assignable(t, want) {
-		return errorf(r.Value.ExprPos(), "cannot return a %s value from %s, which returns %s", c.str(t), c.fn.Name, c.str(want))
+		return errorf(r.Value.ExprPos(), "cannot return a %s value from %s, which returns %s", c.str(t), c.fnName(), c.str(want))
 	}
 	return nil
 }
@@ -112,22 +113,31 @@ func (c *checker) call(e *ast.Call) (ast.Type, error) {
 		if _, isVar := c.lookup(e.Name); isVar {
 			return ast.Invalid, errorf(e.Pos, "%s is a variable, not a function", e.Name)
 		}
+		if c.self != nil && c.self.Method(e.Name) != nil {
+			return ast.Invalid, errorf(e.Pos, "undefined: %s (a method of %s is called as SELF.%s(...))", e.Name, c.self.Name, e.Name)
+		}
 		return ast.Invalid, errorf(e.Pos, "undefined: %s", e.Name)
 	}
-	if len(e.Args) != len(d.Params) {
-		return ast.Invalid, errorf(e.Pos, "%s takes %s argument(s), got %s", e.Name, strconv.Itoa(len(d.Params)), strconv.Itoa(len(e.Args)))
+	return d.Result, c.args(e.Pos, e.Name, e.Args, d)
+}
+
+// args checks the arguments of a call at pos of the function or method d,
+// which diagnostics call name.
+func (c *checker) args(pos ast.Pos, name string, args []ast.Expr, d *ast.FuncDecl) error {
+	if len(args) != len(d.Params) {
+		return errorf(pos, "%s takes %s argument(s), got %s", name, strconv.Itoa(len(d.Params)), strconv.Itoa(len(args)))
 	}
-	for i, a := range e.Args {
+	for i, a := range args {
 		want := d.Params[i].Type
 		t, err := c.exprAs(a, want)
 		if err != nil {
-			return ast.Invalid, err
+			return err
 		}
 		if !ast.Assignable(t, want) {
-			return ast.Invalid, errorf(a.ExprPos(), "argument %s of %s must be %s, got %s", strconv.Itoa(i+1), e.Name, c.str(want), c.str(t))
+			return errorf(a.ExprPos(), "argument %s of %s must be %s, got %s", strconv.Itoa(i+1), name, c.str(want), c.str(t))
 		}
 	}
-	return d.Result, nil
+	return nil
 }
 
 // terminates reports whether s never completes normally: it returns, or

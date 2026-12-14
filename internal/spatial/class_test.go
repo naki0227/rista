@@ -43,3 +43,21 @@ func TestTreeClassNames(t *testing.T) {
 		t.Errorf("LowerDiagram error = %v, want the CLASS error of ADR 0024", err)
 	}
 }
+
+// TestTreeClassMethods: a CLASS with methods (ADR 0024, 段階 2) is still
+// refused by the magic circle with the same error, whatever its methods
+// hold, and a method call at the top level goes into the tree as text.
+func TestTreeClassMethods(t *testing.T) {
+	prog, err := syntax.Parse("CLASS Node { v Int᛬ next Node᛬ FUNC sum() Int { IF SELF.next == NIL { RETURN SELF.v }᛬ RETURN SELF.v + SELF.next.sum() } }᛬ n := Node(1᛫ NIL)᛬ n.sum()᛬ print(n.sum())")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree := FromProgram(prog)
+	if got := tree.Items[2].Text; got != "n.sum()" {
+		t.Errorf("item 2 = %q", got)
+	}
+	_, err = LowerDiagram(layoutForTest(tree))
+	if err == nil || !strings.Contains(err.Error(), "cannot hold a CLASS yet") {
+		t.Errorf("LowerDiagram error = %v, want the CLASS error of ADR 0024", err)
+	}
+}

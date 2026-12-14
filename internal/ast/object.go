@@ -70,15 +70,17 @@ func (t Type) className(classes []string) string {
 // value of type to is wanted: the same type, or NIL where an object is.
 func Assignable(from, to Type) bool { return from == to || from == Nil && to.IsClass() }
 
-// ClassDecl is `CLASS Name { f T ᛬ g U }` (ADR 0024, 段階 1: fields only).
-// It may appear only among the top-level statements; a class is visible in
-// the whole program, before and after its declaration. Type is the class
-// type, which the parser makes.
+// ClassDecl is `CLASS Name { f T ᛬ g U ᛬ FUNC m(...) R { ... } }` (ADR
+// 0024): its fields, then its methods (段階 2; method.go). It may appear
+// only among the top-level statements; a class is visible in the whole
+// program, before and after its declaration. Type is the class type,
+// which the parser makes.
 type ClassDecl struct {
 	Pos     Pos
 	Name    string
 	NamePos Pos
 	Fields  []FieldDecl
+	Methods []*FuncDecl
 	Type    Type
 }
 

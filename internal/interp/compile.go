@@ -16,6 +16,11 @@ type compiler struct {
 	info  *check.Info
 	prog  *program
 	index map[string]int32 // declared functions, by name
+	// decls are the functions of prog.funcs, then the methods (ADR 0024,
+	// 段階 2), and selfs[i] the class of decls[i] when it is a method,
+	// whose first parameter is SELF, or Invalid.
+	decls []*ast.FuncDecl
+	selfs []ast.Type
 
 	// The function being compiled.
 	fn     int32            // its index in prog.funcs; unused at the top level
@@ -47,16 +52,28 @@ func compileWith(prog *ast.Program, info *check.Info, dbg *debugInfo) *program {
 	if debugBuild {
 		c.dbg = dbg
 	}
-	var decls []*ast.FuncDecl
 	for _, s := range prog.Stmts {
 		if d, ok := s.(*ast.FuncDecl); ok {
-			c.index[d.Name] = int32(len(decls))
-			decls = append(decls, d)
+			c.index[d.Name] = int32(len(c.decls))
+			c.decls = append(c.decls, d)
+			c.selfs = append(c.selfs, ast.Invalid)
 			if debugBuild && c.dbg != nil {
 				c.dbg.funcs = append(c.dbg.funcs, d.Name)
 			}
 		}
 	}
+	for _, s := range prog.Stmts { // the methods follow the functions
+		if k, ok := s.(*ast.ClassDecl); ok {
+			for _, d := range k.Methods {
+				c.decls = append(c.decls, d)
+				c.selfs = append(c.selfs, k.Type)
+				if debugBuild && c.dbg != nil { // the frame of a method shows as Node.sum
+					c.dbg.funcs = append(c.dbg.funcs, k.Name+"."+d.Name)
+				}
+			}
+		}
+	}
+	decls := c.decls
 	c.prog.funcs = make([]function, len(decls))
 
 	c.begin(0)
@@ -71,7 +88,11 @@ func compileWith(prog *ast.Program, info *check.Info, dbg *debugInfo) *program {
 		if debugBuild && c.dbg != nil {
 			c.dbg.fn = int32(i) + 1
 		}
-		for _, p := range d.Params {
+		params := d.Params
+		if t := c.selfs[i]; t != ast.Invalid { // SELF is argument 0 of a method (ADR 0024, 8)
+			params = append([]ast.Param{{Name: selfSlot, Type: t}}, params...)
+		}
+		for _, p := range params {
 			slot := c.declare(p.Name)
 			if debugBuild && c.dbg != nil { // in scope from the entry on
 				c.dbg.declare(slot, entry, p.Name, p.Type)
@@ -87,7 +108,7 @@ func compileWith(prog *ast.Program, info *check.Info, dbg *debugInfo) *program {
 		if debugBuild && c.dbg != nil {
 			c.dbg.end(0, c.here())
 		}
-		c.prog.funcs[i] = function{entry: entry, params: int32(len(d.Params)), locals: c.locals, frame: c.locals + c.peak}
+		c.prog.funcs[i] = function{entry: entry, params: int32(len(params)), locals: c.locals, frame: c.locals + c.peak}
 	}
 	return c.prog
 }
@@ -251,6 +272,10 @@ func (c *compiler) stmt(s ast.Stmt) {
 		c.emit(opReturnValue, c.fn, s.Pos)
 	case *ast.CallStmt:
 		if c.call(s.Call) {
+			c.emit(opPop, 0, s.Call.Pos)
+		}
+	case *ast.MethodCallStmt:
+		if c.methodCall(s.Call) {
 			c.emit(opPop, 0, s.Call.Pos)
 		}
 	default:

@@ -31,6 +31,16 @@ func (c *checker) constant(e ast.Expr) (v int64, ok bool, err error) {
 			}
 		}
 		return 0, false, nil
+	case *ast.MethodCall:
+		if _, _, err := c.constant(e.X); err != nil {
+			return 0, false, err
+		}
+		for _, a := range e.Args {
+			if _, _, err := c.constant(a); err != nil {
+				return 0, false, err
+			}
+		}
+		return 0, false, nil
 	case *ast.Call:
 		for _, a := range e.Args {
 			if _, _, err := c.constant(a); err != nil {

@@ -121,8 +121,8 @@ func (p *parser) expectOp(text string) error {
 	return nil
 }
 
-// postfix reads an operand followed by any number of indexes `[i]` and
-// fields `.f`.
+// postfix reads an operand followed by any number of indexes `[i]`,
+// fields `.f` and method calls `.m(args)`.
 func (p *parser) postfix() (ast.Expr, error) {
 	x, err := p.primary()
 	if err != nil {
@@ -146,8 +146,17 @@ func (p *parser) indexes(x ast.Expr) (ast.Expr, error) {
 			if p.tok.Kind != Ident {
 				return nil, p.unexpected("field name")
 			}
-			e := &ast.Selector{Pos: dot.Pos, X: x, Name: p.tok.Text}
+			name := p.tok
 			p.next()
+			if p.isOp("(") { // x.m(args), a method call (ADR 0024, 段階 2)
+				m, err := p.methodArgs(dot, x, name)
+				if err != nil {
+					return nil, err
+				}
+				x = m
+				continue
+			}
+			e := &ast.Selector{Pos: dot.Pos, X: x, Name: name.Text}
 			if err := p.grow(e, dot.Pos, x); err != nil {
 				return nil, err
 			}
@@ -228,6 +237,9 @@ func (p *parser) primary() (ast.Expr, error) {
 	case t.Kind == KwNil:
 		p.next()
 		return &ast.NilLit{Pos: t.Pos}, nil
+	case t.Kind == KwSelf:
+		p.next()
+		return &ast.SelfExpr{Pos: t.Pos}, nil
 	case t.Kind == Ident:
 		p.next()
 		if p.isOp("(") {

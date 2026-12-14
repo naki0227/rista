@@ -167,12 +167,13 @@ type gen struct {
 	info      *check.Info
 	helpers   map[string]bool
 	temps     int
-	arrays    bool // the program uses arrays (ADR 0008)
-	algorithm bool // the program calls sort (ADR 0010)
-	heaps     bool // the program pushes, pops or reads the top of a heap (ADR 0015)
-	sets      bool // the program has a set (ADR 0015, set.go)
-	maps      bool // the program has a map (ADR 0015, map.go)
-	objects   bool // the program has a class (ADR 0024, class.go)
+	arrays    bool           // the program uses arrays (ADR 0008)
+	algorithm bool           // the program calls sort (ADR 0010)
+	heaps     bool           // the program pushes, pops or reads the top of a heap (ADR 0015)
+	sets      bool           // the program has a set (ADR 0015, set.go)
+	maps      bool           // the program has a map (ADR 0015, map.go)
+	objects   bool           // the program has a class (ADR 0024, class.go)
+	self      *ast.ClassDecl // the class of the method being generated, or nil (method.go)
 }
 
 // Name mangles a Rista identifier into a C++ identifier that cannot collide
@@ -283,6 +284,8 @@ func (g *gen) expr(b *block, e ast.Expr) string {
 		return stringLit(e)
 	case *ast.NilLit:
 		return "nullptr"
+	case *ast.SelfExpr:
+		return "this"
 	case *ast.Ident:
 		return Name(e.Name)
 	case *ast.Unary:
@@ -309,6 +312,8 @@ func (g *gen) expr(b *block, e ast.Expr) string {
 			return g.constructObject(b, e, d)
 		}
 		return g.call(b, e)
+	case *ast.MethodCall:
+		return g.methodCall(b, e, true)
 	case *ast.Selector:
 		return g.selector(b, e)
 	case *ast.Index:

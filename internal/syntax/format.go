@@ -63,10 +63,10 @@ func writeBlock(b *strings.Builder, blk *ast.Block, indent int, pk *lexicon.Pack
 	b.WriteByte('}')
 }
 
-// writeFields writes the head of a STRUCT or a CLASS and its fields, like
-// the statements of a block.
-func writeFields(b *strings.Builder, head string, fields []ast.FieldDecl, indent int, pk *lexicon.Pack, cls []string) {
-	if len(fields) == 0 {
+// writeFields writes the head of a STRUCT or a CLASS, its fields and the
+// methods of a CLASS (ADR 0024, 段階 2), like the statements of a block.
+func writeFields(b *strings.Builder, head string, fields []ast.FieldDecl, methods []*ast.FuncDecl, indent int, pk *lexicon.Pack, cls []string) {
+	if len(fields)+len(methods) == 0 {
 		b.WriteString(head + " {}")
 		return
 	}
@@ -74,6 +74,11 @@ func writeFields(b *strings.Builder, head string, fields []ast.FieldDecl, indent
 	for _, f := range fields {
 		b.WriteString(strings.Repeat("    ", indent+1) + f.Name + " " + typeText(f.Type, pk, cls))
 		b.WriteRune(StmtSep)
+		b.WriteByte('\n')
+	}
+	for _, m := range methods {
+		b.WriteString(strings.Repeat("    ", indent+1))
+		writeStmt(b, m, indent+1, pk, cls)
 		b.WriteByte('\n')
 	}
 	b.WriteString(strings.Repeat("    ", indent) + "}")
@@ -109,9 +114,9 @@ func writeStmt(b *strings.Builder, s ast.Stmt, indent int, pk *lexicon.Pack, cls
 	case *ast.SetField:
 		b.WriteString(FormatExprIn(s.Target, pk) + " = " + FormatExprIn(s.Value, pk))
 	case *ast.StructDecl:
-		writeFields(b, word(pk, lexicon.MStruct)+" "+s.Name, s.Fields, indent, pk, cls)
+		writeFields(b, word(pk, lexicon.MStruct)+" "+s.Name, s.Fields, nil, indent, pk, cls)
 	case *ast.ClassDecl:
-		writeFields(b, word(pk, lexicon.MClass)+" "+s.Name, s.Fields, indent, pk, cls)
+		writeFields(b, word(pk, lexicon.MClass)+" "+s.Name, s.Fields, s.Methods, indent, pk, cls)
 	case *ast.Print:
 		b.WriteString("print(" + FormatExprIn(s.Value, pk) + ")")
 	case *ast.Block:
@@ -141,6 +146,8 @@ func writeStmt(b *strings.Builder, s ast.Stmt, indent int, pk *lexicon.Pack, cls
 			b.WriteString(" " + FormatExprIn(s.Value, pk))
 		}
 	case *ast.CallStmt:
+		b.WriteString(FormatExprIn(s.Call, pk))
+	case *ast.MethodCallStmt:
 		b.WriteString(FormatExprIn(s.Call, pk))
 	case *ast.FuncDecl:
 		b.WriteString(pk.Form(lexicon.MFunc) + " " + s.Name + "(")
@@ -197,17 +204,12 @@ func FormatExprIn(e ast.Expr, pk *lexicon.Pack) string {
 		return word(pk, lexicon.MNil)
 	case *ast.Ident:
 		return e.Name
+	case *ast.SelfExpr:
+		return word(pk, lexicon.MSelf)
 	case *ast.Call:
-		var b strings.Builder
-		b.WriteString(e.Name + "(")
-		for i, a := range e.Args {
-			if i > 0 {
-				b.WriteString("᛫ ")
-			}
-			b.WriteString(FormatExprIn(a, pk))
-		}
-		b.WriteString(")")
-		return b.String()
+		return e.Name + formatArgs(e.Args, pk)
+	case *ast.MethodCall:
+		return operand(e.X, len(binaryLevels)+1, false, pk) + "." + e.Name + formatArgs(e.Args, pk)
 	case *ast.Index:
 		return operand(e.X, len(binaryLevels)+1, false, pk) + "[" + FormatExprIn(e.Index, pk) + "]"
 	case *ast.Selector:
@@ -230,6 +232,20 @@ func FormatExprIn(e ast.Expr, pk *lexicon.Pack) string {
 		return operand(e.X, level, false, pk) + " " + e.Op + " " + operand(e.Y, level, true, pk)
 	}
 	panic("syntax: unknown expression")
+}
+
+// formatArgs writes `(a᛫ b)`.
+func formatArgs(args []ast.Expr, pk *lexicon.Pack) string {
+	var b strings.Builder
+	b.WriteString("(")
+	for i, a := range args {
+		if i > 0 {
+			b.WriteString("᛫ ")
+		}
+		b.WriteString(FormatExprIn(a, pk))
+	}
+	b.WriteString(")")
+	return b.String()
 }
 
 // operand formats x inside an operator of the given precedence, adding
