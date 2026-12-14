@@ -42,12 +42,24 @@ func Check(packs []Pack) error {
 
 func checkRows(p Pack) error {
 	file := p.ID + ".tsv"
-	var have [lexicon.NumMeanings]bool
+	var have, pending [lexicon.NumMeanings]bool
 	for _, r := range p.Rows {
 		at := fmt.Sprintf("%s:%d", file, r.Line)
 		m, ok := lexicon.ParseMeaning(r.Get("meaning"))
 		if !ok {
 			return fmt.Errorf("%s: unknown meaning %q", at, r.Get("meaning"))
+		}
+		if r.Get("adoption") == "pending" {
+			// No spelling yet (ADR 0024, D0024-13): the meaning stays out of
+			// the table, and the converter and the formatter say so.
+			if err := checkPending(p, r, at); err != nil {
+				return err
+			}
+			if pending[m] {
+				return fmt.Errorf("%s: %s is marked pending twice", at, m.Name())
+			}
+			pending[m] = true
+			continue
 		}
 		switch r.Get("attestation") {
 		case "attested", "reconstructed", "coined":
@@ -93,9 +105,32 @@ func checkRows(p Pack) error {
 		have[m] = true
 	}
 	for m, ok := range have {
-		if !ok {
+		switch {
+		case ok && pending[m]:
+			return fmt.Errorf("%s: %s has a spelling and is marked pending; remove the pending row", file, lexicon.Meaning(m).Name())
+		case !ok && !pending[m]:
 			return fmt.Errorf("%s: no spelling for %s", file, lexicon.Meaning(m).Name())
 		}
+	}
+	return nil
+}
+
+// checkPending checks a row that says a meaning has no spelling in p yet:
+// the default pack spells every word, and the row has no form, no
+// transliteration and no attestation, so that nothing reads as a
+// spelling that nobody chose.
+func checkPending(p Pack, r Row, at string) error {
+	if p.ID == "latin" {
+		return fmt.Errorf("%s: the default pack latin spells every word; it cannot mark one pending", at)
+	}
+	if r.Get("form") != "" || r.Get("translit") != "" {
+		return fmt.Errorf("%s: a pending row has no form and no translit (leave both empty)", at)
+	}
+	if r.Get("attestation") != "-" {
+		return fmt.Errorf("%s: a pending row has attestation -, not %q", at, r.Get("attestation"))
+	}
+	if r.Get("note") == "" || r.Get("note") == "-" {
+		return fmt.Errorf("%s: a pending row says in note why there is no spelling yet", at)
 	}
 	return nil
 }
@@ -104,10 +139,10 @@ func checkRows(p Pack) error {
 func filled(s string) bool { return s != "" && s != "-" }
 
 // CheckSpellings applies the spelling rules of ADR 0016 (決定 7) to the
-// tables of packs: inside a pack every meaning has a spelling, the
-// spellings differ, also after transliteration, none is a predeclared
-// name, and each is a well-formed identifier of its pack made of letters
-// only; across packs, one spelling has one meaning.
+// tables of packs: the first pack (the default) spells every meaning;
+// inside a pack the spellings differ, also after transliteration, none is
+// a predeclared name, and each is a well-formed identifier of its pack
+// made of letters only; across packs, one spelling has one meaning.
 func CheckSpellings(packs []*lexicon.Pack) error {
 	type owner struct {
 		pack string
@@ -120,7 +155,12 @@ func CheckSpellings(packs []*lexicon.Pack) error {
 			f := p.Form(i)
 			at := fmt.Sprintf("pack %s, %s %q", p.ID, i.Name(), f)
 			if f == "" {
-				return fmt.Errorf("pack %s: no spelling for %s", p.ID, i.Name())
+				// Only a pack after the default may lack a word, and only
+				// through a pending row of its data file (checkPending).
+				if p == packs[0] {
+					return fmt.Errorf("pack %s: no spelling for %s", p.ID, i.Name())
+				}
+				continue
 			}
 			if f == "print" || check.IsBuiltin(f) {
 				return fmt.Errorf("%s: the spelling is a predeclared function", at)

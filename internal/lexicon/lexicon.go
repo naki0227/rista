@@ -30,6 +30,8 @@ const (
 	MFunc
 	MReturn
 	MStruct // ADR 0015, 4
+	MClass  // ADR 0024, 段階 1a
+	MNil
 	MTypeInt
 	MTypeBool
 	MTypeString
@@ -44,6 +46,7 @@ const (
 var meaningNames = [NumMeanings]string{
 	MVar: "VAR", MTrue: "TRUE", MFalse: "FALSE", MIf: "IF", MElse: "ELSE", MFor: "FOR",
 	MBreak: "BREAK", MContinue: "CONTINUE", MFunc: "FUNC", MReturn: "RETURN", MStruct: "STRUCT",
+	MClass: "CLASS", MNil: "NIL",
 	MTypeInt: "TYPE_INT", MTypeBool: "TYPE_BOOL", MTypeString: "TYPE_STRING", MTypeFloat: "TYPE_FLOAT",
 	MTypeHeap: "TYPE_HEAP", MTypeSet: "TYPE_SET", MTypeMap: "TYPE_MAP",
 }
@@ -126,7 +129,7 @@ func All() []*Pack {
 }
 
 // Form returns the spelling of m in p, or "" for a value that is not a
-// meaning.
+// meaning and for a meaning that p has no spelling of yet (Missing).
 func (p *Pack) Form(m Meaning) string {
 	if m >= NumMeanings {
 		return ""
@@ -134,8 +137,16 @@ func (p *Pack) Form(m Meaning) string {
 	return p.forms[m]
 }
 
+// Missing reports whether p has no spelling of m yet: its data file marks
+// the meaning pending (packs/younger.tsv for CLASS and NIL, ADR 0024,
+// D0024-13). A program that needs the word cannot be written in p.
+func (p *Pack) Missing(m Meaning) bool { return m < NumMeanings && p.forms[m] == "" }
+
 // Lookup returns the meaning that word spells in p.
 func (p *Pack) Lookup(word string) (Meaning, bool) {
+	if word == "" {
+		return 0, false
+	}
 	for m := range p.forms {
 		if p.forms[m] == word {
 			return Meaning(m), true

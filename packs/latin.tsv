@@ -12,6 +12,8 @@ CONTINUE	CONTINUE	CONTINUE	-	-	-	-	-	-	coined	-	adopted	既存の予約語
 FUNC	FUNC	FUNC	-	-	-	-	-	-	coined	-	adopted	既存の予約語
 RETURN	RETURN	RETURN	-	-	-	-	-	-	coined	-	adopted	既存の予約語
 STRUCT	STRUCT	STRUCT	-	-	-	-	-	-	coined	-	adopted	レコード（ADR 0015）
+CLASS	CLASS	CLASS	-	-	-	-	-	-	coined	-	adopted	クラス（ADR 0024）
+NIL	NIL	NIL	-	-	-	-	-	-	coined	-	adopted	クラスの 0 値（ADR 0024）
 TYPE_INT	Int	Int	-	-	-	-	-	-	coined	-	adopted	既存の型名
 TYPE_BOOL	Bool	Bool	-	-	-	-	-	-	coined	-	adopted	既存の型名
 TYPE_STRING	String	String	-	-	-	-	-	-	coined	-	adopted	既存の型名

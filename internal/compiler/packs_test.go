@@ -48,6 +48,9 @@ func TestPackEquivalence(t *testing.T) {
 		wantOut, wantErr := base.RunInput(input)
 		for _, p := range lexicon.All() {
 			text, err := syntax.Convert(src, lexicon.Latin(), p)
+			if syntax.NoSpellingYet(err) { // a CLASS in the younger pack (ADR 0024, D0024-13)
+				continue
+			}
 			if err != nil {
 				t.Errorf("%s to %s: %v", path, p.ID, err)
 				continue

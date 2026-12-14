@@ -1,6 +1,10 @@
 package syntax
 
-import "github.com/naki0227/rista/internal/lexicon"
+import (
+	"strings"
+
+	"github.com/naki0227/rista/internal/lexicon"
+)
 
 // Convert rewrites a program written in pack from with the reserved words
 // and type names of pack to (ADR 0016, 決定 5). Like Format, it lays the
@@ -22,6 +26,9 @@ func Convert(src string, from, to *lexicon.Pack) (string, error) {
 	}
 	l := NewLexerIn("", src, from)
 	for t := l.Next(); t.Kind != EOF; t = l.Next() {
+		if m, ok := from.Lookup(t.Text); ok && t.Kind != Ident && to.Missing(m) {
+			return "", &Error{Pos: t.Pos, Msg: "cannot convert to pack " + to.ID + ": " + m.Name() + noSpelling}
+		}
 		if t.Kind != Ident {
 			continue
 		}
@@ -30,6 +37,17 @@ func Convert(src string, from, to *lexicon.Pack) (string, error) {
 		}
 	}
 	return FormatIn(prog, to), nil
+}
+
+// noSpelling ends the diagnostic of a word that the target pack has no
+// spelling of yet (lexicon.Pack.Missing).
+const noSpelling = " has no spelling there yet (no spelling yet: ADR 0024, D0024-13)"
+
+// NoSpellingYet reports whether err is Convert's refusal of a word that
+// the target pack has no spelling of yet.
+func NoSpellingYet(err error) bool {
+	e, ok := err.(*Error)
+	return ok && strings.HasSuffix(e.Msg, noSpelling)
 }
 
 // clash says why name cannot stay an identifier in pack p, or "".

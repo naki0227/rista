@@ -115,6 +115,9 @@ func TestPackFixedPoint(t *testing.T) {
 	for path, src := range programs(t) {
 		for _, p := range lexicon.All() {
 			text, err := Convert(src, lexicon.Latin(), p)
+			if NoSpellingYet(err) { // a CLASS in the younger pack (ADR 0024, D0024-13)
+				continue
+			}
 			if err != nil {
 				t.Errorf("%s to %s: %v", path, p.ID, err)
 				continue
@@ -141,6 +144,9 @@ func TestConvertRoundTrip(t *testing.T) {
 			t.Fatal(err)
 		}
 		text, err := Convert(src, lexicon.Latin(), d)
+		if NoSpellingYet(err) { // a CLASS in the younger pack (ADR 0024, D0024-13)
+			continue
+		}
 		if err != nil {
 			t.Fatalf("%s: %v", path, err)
 		}
