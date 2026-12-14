@@ -134,7 +134,7 @@ func (c *compiler) classIndex(t ast.Type) int32 {
 			return int32(i)
 		}
 	}
-	c.prog.classes = append(c.prog.classes, class{t: t, layout: classLayout(c.info.Classes[t.ClassName()])})
+	c.prog.classes = append(c.prog.classes, class{t: t, layout: classLayout(c.info.Class(t))})
 	return int32(len(c.prog.classes) - 1)
 }
 

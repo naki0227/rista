@@ -89,27 +89,33 @@ func (t Type) Base() Type { return t &^ dimsMask }
 var typeNames = [...]string{"invalid", "Int", "Bool", "String", "Float", "Heap[Int]", "Heap[Float]", "Heap[String]",
 	"Set[Int]", "Set[Float]", "Set[String]"}
 
-func (t Type) String() string {
+// String writes t in the Latin names. A class, whose name only its
+// program knows (object.go), is written "class#n"; Name writes it.
+func (t Type) String() string { return t.Name(nil) }
+
+// Name is String with the class names of a program, classes[n-1] being the
+// name of class n (Program.Classes).
+func (t Type) Name(classes []string) string {
 	if t.IsArray() {
-		return "[]" + t.Elem().String()
+		return "[]" + t.Elem().Name(classes)
 	}
 	if t.IsMap() {
-		return "Map[" + t.MapKey().String() + "]" + t.MapVal().String()
+		return "Map[" + t.MapKey().Name(classes) + "]" + t.MapVal().Name(classes)
 	}
 	if t.IsRecord() {
 		return t.Record().Name
 	}
 	if t.IsClass() {
-		return t.ClassName()
+		return t.className(classes)
 	}
 	if t == Nil {
 		return "NIL"
 	}
 	if t.isKeyed(keyedHeap) {
-		return "Heap[" + t.HeapElem().String() + "]"
+		return "Heap[" + t.HeapElem().Name(classes) + "]"
 	}
 	if t.isKeyed(keyedSet) {
-		return "Set[" + t.SetElem().String() + "]"
+		return "Set[" + t.SetElem().Name(classes) + "]"
 	}
 	if t < 0 || int(t) >= len(typeNames) {
 		return "invalid"
@@ -120,6 +126,9 @@ func (t Type) String() string {
 // Program is a sequence of statements in the top-level scope.
 type Program struct {
 	Stmts []Stmt
+	// Classes[n-1] is the name of class n of the program (object.go):
+	// the parser numbers every CLASS of the program in its order.
+	Classes []string
 }
 
 // Stmt is a statement node.

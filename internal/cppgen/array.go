@@ -145,7 +145,7 @@ var arrayFuncs = map[string]string{
 func (g *gen) arrayCall(e *ast.Call, args []string) string {
 	g.arrays = true
 	if e.Name == "len" {
-		return "rista_size<" + cppType(elemType(g.info.Types[e.Args[0]])) + ">(" + args[0] + ")"
+		return "rista_size<" + g.cppType(elemType(g.info.Types[e.Args[0]])) + ">(" + args[0] + ")"
 	}
 	elem := elemType(g.info.Types[e.Args[0]])
 	switch e.Name {
@@ -155,7 +155,7 @@ func (g *gen) arrayCall(e *ast.Call, args []string) string {
 	case "pop", "push", "copy":
 		args = append(args, cString(e.Pos.String()))
 	}
-	return arrayFuncs[e.Name] + "<" + cppType(elem) + ">(" + strings.Join(args, ", ") + ")"
+	return arrayFuncs[e.Name] + "<" + g.cppType(elem) + ">(" + strings.Join(args, ", ") + ")"
 }
 
 // index emits a checked read of x[i] as its own statement: an element of
@@ -174,7 +174,7 @@ func (g *gen) index(b *block, e *ast.Index) string {
 		return t
 	}
 	g.arrays = true
-	b.add("const %s %s = rista_get<%s>(%s, %s, %s);", cppType(elem), t, cppType(elem), x, i, cString(e.Pos.String()))
+	b.add("const %s %s = rista_get<%s>(%s, %s, %s);", g.cppType(elem), t, g.cppType(elem), x, i, cString(e.Pos.String()))
 	return t
 }
 
@@ -190,7 +190,7 @@ func (g *gen) arrayLit(b *block, e *ast.ArrayLit) string {
 	b.charge(len(e.Elems)+arrays.ArrayCost, e.Pos)
 	t := g.temp()
 	typ := g.info.Types[e]
-	b.add("const %s %s = rista_make<%s>({%s});", cppType(typ), t, cppType(typ.Elem()), strings.Join(elems, ", "))
+	b.add("const %s %s = rista_make<%s>({%s});", g.cppType(typ), t, g.cppType(typ.Elem()), strings.Join(elems, ", "))
 	return t
 }
 
@@ -203,9 +203,9 @@ func (g *gen) setIndex(b *block, s *ast.SetIndex) {
 	v := g.expr(b, s.Value)
 	if m := g.info.Types[s.Target.X]; m.IsMap() {
 		g.maps = true
-		b.add("rista_map_put%s(%s, %s, %s, %s);", mapArgs(m), x, i, v, cString(s.Target.Pos.String()))
+		b.add("rista_map_put%s(%s, %s, %s, %s);", g.mapArgs(m), x, i, v, cString(s.Target.Pos.String()))
 		return
 	}
-	elem := cppType(g.info.Types[s.Target])
+	elem := g.cppType(g.info.Types[s.Target])
 	b.add("rista_set<%s>(%s, %s, %s, %s);", elem, x, i, v, cString(s.Target.Pos.String()))
 }

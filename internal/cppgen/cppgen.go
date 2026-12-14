@@ -182,21 +182,21 @@ func Name(name string) string {
 	return "v_" + strings.ReplaceAll(name, "_", "u_")
 }
 
-func cppType(t ast.Type) string {
+func (g *gen) cppType(t ast.Type) string {
 	if t.IsRecord() {
 		return RecordName(t.Record().Name)
 	}
 	if t.IsClass() {
-		return ObjectType(t.ClassName())
+		return ObjectType(g.info.Class(t).Name)
 	}
 	if t.IsMap() {
-		return "rista_map_ptr" + mapArgs(t)
+		return "rista_map_ptr" + g.mapArgs(t)
 	}
 	if t.IsSet() {
-		return "rista_set_ptr<" + cppType(t.SetElem()) + ">"
+		return "rista_set_ptr<" + g.cppType(t.SetElem()) + ">"
 	}
 	if t.IsRef() { // a heap is an array in heap order (heap.go)
-		return "rista_array<" + cppType(elemType(t)) + ">"
+		return "rista_array<" + g.cppType(elemType(t)) + ">"
 	}
 	switch t {
 	case ast.Bool:
@@ -219,7 +219,7 @@ func (g *gen) stmt(b *block, s ast.Stmt) {
 		} else {
 			init = g.zeroValue(b, s.Type, s.Pos)
 		}
-		b.add("[[maybe_unused]] %s %s = %s;", cppType(s.Type), Name(s.Name), init)
+		b.add("[[maybe_unused]] %s %s = %s;", g.cppType(s.Type), Name(s.Name), init)
 	case *ast.Assign:
 		if !g.appendTo(b, s) {
 			b.add("%s = %s;", Name(s.Name), g.expr(b, s.Value))
@@ -236,7 +236,7 @@ func (g *gen) stmt(b *block, s ast.Stmt) {
 			if t.Elem() == ast.String {
 				g.need("rista_put_string")
 			}
-			b.add("rista_print<%s>(%s);", cppType(t.Elem()), v)
+			b.add("rista_print<%s>(%s);", g.cppType(t.Elem()), v)
 			return
 		}
 		switch g.info.Types[s.Value] {

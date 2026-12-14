@@ -19,14 +19,14 @@ func Format(prog *ast.Program) string { return FormatIn(prog, lexicon.Latin()) }
 // positions.
 func FormatIn(prog *ast.Program, pk *lexicon.Pack) string {
 	var b strings.Builder
-	writeStmts(&b, prog.Stmts, 0, pk)
+	writeStmts(&b, prog.Stmts, 0, pk, prog.Classes)
 	return b.String()
 }
 
-func writeStmts(b *strings.Builder, stmts []ast.Stmt, indent int, pk *lexicon.Pack) {
+func writeStmts(b *strings.Builder, stmts []ast.Stmt, indent int, pk *lexicon.Pack, cls []string) {
 	for _, s := range stmts {
 		b.WriteString(strings.Repeat("    ", indent))
-		writeStmt(b, s, indent, pk)
+		writeStmt(b, s, indent, pk, cls)
 		if !endsWithBlock(s) {
 			b.WriteRune(StmtSep)
 		}
@@ -38,34 +38,41 @@ func writeStmts(b *strings.Builder, stmts []ast.Stmt, indent int, pk *lexicon.Pa
 // A statement with blocks spans several lines.
 func FormatStmt(s ast.Stmt) string { return FormatStmtIn(s, lexicon.Latin()) }
 
-// FormatStmtIn is FormatStmt in pack pk.
-func FormatStmtIn(s ast.Stmt, pk *lexicon.Pack) string {
+// FormatStmtIn is FormatStmt in pack pk. A statement alone has no class
+// names, which belong to its program (ast.Program.Classes), so a class
+// type in it is written class#n; FormatStmtClasses takes the names.
+func FormatStmtIn(s ast.Stmt, pk *lexicon.Pack) string { return FormatStmtClasses(s, pk, nil) }
+
+// FormatStmtClasses is FormatStmtIn with the class names cls of the
+// statement's program (ast.Program.Classes), as the magic-circle tree
+// formats a program one statement at a time (spatial.FromProgramIn).
+func FormatStmtClasses(s ast.Stmt, pk *lexicon.Pack, cls []string) string {
 	var b strings.Builder
-	writeStmt(&b, s, 0, pk)
+	writeStmt(&b, s, 0, pk, cls)
 	return b.String()
 }
 
-func writeBlock(b *strings.Builder, blk *ast.Block, indent int, pk *lexicon.Pack) {
+func writeBlock(b *strings.Builder, blk *ast.Block, indent int, pk *lexicon.Pack, cls []string) {
 	if len(blk.Stmts) == 0 {
 		b.WriteString("{}")
 		return
 	}
 	b.WriteString("{\n")
-	writeStmts(b, blk.Stmts, indent+1, pk)
+	writeStmts(b, blk.Stmts, indent+1, pk, cls)
 	b.WriteString(strings.Repeat("    ", indent))
 	b.WriteByte('}')
 }
 
 // writeFields writes the head of a STRUCT or a CLASS and its fields, like
 // the statements of a block.
-func writeFields(b *strings.Builder, head string, fields []ast.FieldDecl, indent int, pk *lexicon.Pack) {
+func writeFields(b *strings.Builder, head string, fields []ast.FieldDecl, indent int, pk *lexicon.Pack, cls []string) {
 	if len(fields) == 0 {
 		b.WriteString(head + " {}")
 		return
 	}
 	b.WriteString(head + " {\n")
 	for _, f := range fields {
-		b.WriteString(strings.Repeat("    ", indent+1) + f.Name + " " + typeText(f.Type, pk))
+		b.WriteString(strings.Repeat("    ", indent+1) + f.Name + " " + typeText(f.Type, pk, cls))
 		b.WriteRune(StmtSep)
 		b.WriteByte('\n')
 	}
@@ -83,14 +90,14 @@ func word(pk *lexicon.Pack, m lexicon.Meaning) string {
 	return pk.Form(m)
 }
 
-func writeStmt(b *strings.Builder, s ast.Stmt, indent int, pk *lexicon.Pack) {
+func writeStmt(b *strings.Builder, s ast.Stmt, indent int, pk *lexicon.Pack, cls []string) {
 	switch s := s.(type) {
 	case *ast.VarDecl:
 		if s.Inferred {
 			b.WriteString(s.Name + " := " + FormatExprIn(s.Init, pk))
 			return
 		}
-		b.WriteString(pk.Form(lexicon.MVar) + " " + s.Name + " " + typeText(s.Type, pk))
+		b.WriteString(pk.Form(lexicon.MVar) + " " + s.Name + " " + typeText(s.Type, pk, cls))
 		if s.Init != nil {
 			b.WriteString(" = " + FormatExprIn(s.Init, pk))
 		}
@@ -101,26 +108,26 @@ func writeStmt(b *strings.Builder, s ast.Stmt, indent int, pk *lexicon.Pack) {
 	case *ast.SetField:
 		b.WriteString(FormatExprIn(s.Target, pk) + " = " + FormatExprIn(s.Value, pk))
 	case *ast.StructDecl:
-		writeFields(b, word(pk, lexicon.MStruct)+" "+s.Name, s.Fields, indent, pk)
+		writeFields(b, word(pk, lexicon.MStruct)+" "+s.Name, s.Fields, indent, pk, cls)
 	case *ast.ClassDecl:
-		writeFields(b, word(pk, lexicon.MClass)+" "+s.Name, s.Fields, indent, pk)
+		writeFields(b, word(pk, lexicon.MClass)+" "+s.Name, s.Fields, indent, pk, cls)
 	case *ast.Print:
 		b.WriteString("print(" + FormatExprIn(s.Value, pk) + ")")
 	case *ast.Block:
-		writeBlock(b, s, indent, pk)
+		writeBlock(b, s, indent, pk, cls)
 	case *ast.If:
 		b.WriteString(pk.Form(lexicon.MIf) + " " + FormatExprIn(s.Cond, pk) + " ")
-		writeBlock(b, s.Then, indent, pk)
+		writeBlock(b, s.Then, indent, pk, cls)
 		if s.Else != nil {
 			b.WriteString(" " + pk.Form(lexicon.MElse) + " ")
-			writeStmt(b, s.Else, indent, pk)
+			writeStmt(b, s.Else, indent, pk, cls)
 		}
 	case *ast.For:
 		b.WriteString(pk.Form(lexicon.MFor) + " ")
 		if s.Cond != nil {
 			b.WriteString(FormatExprIn(s.Cond, pk) + " ")
 		}
-		writeBlock(b, s.Body, indent, pk)
+		writeBlock(b, s.Body, indent, pk, cls)
 	case *ast.Branch:
 		if s.Continue {
 			b.WriteString(pk.Form(lexicon.MContinue))
@@ -140,13 +147,13 @@ func writeStmt(b *strings.Builder, s ast.Stmt, indent int, pk *lexicon.Pack) {
 			if i > 0 {
 				b.WriteString("᛫ ")
 			}
-			b.WriteString(p.Name + " " + typeText(p.Type, pk))
+			b.WriteString(p.Name + " " + typeText(p.Type, pk, cls))
 		}
 		b.WriteString(") ")
 		if s.Result != ast.Invalid {
-			b.WriteString(typeText(s.Result, pk) + " ")
+			b.WriteString(typeText(s.Result, pk, cls) + " ")
 		}
-		writeBlock(b, s.Body, indent, pk)
+		writeBlock(b, s.Body, indent, pk, cls)
 	default:
 		panic("syntax: unknown statement")
 	}
@@ -235,18 +242,19 @@ func operand(x ast.Expr, parent int, right bool, pk *lexicon.Pack) string {
 	return text
 }
 
-// typeText writes a type with the type names of pack pk. ast.Type.String
-// gives the same text in the Latin names, for diagnostics.
-func typeText(t ast.Type, pk *lexicon.Pack) string {
+// typeText writes a type with the type names of pack pk and the class
+// names cls of the program (ast.Program.Classes). ast.Type.Name gives the
+// same text in the Latin names, for diagnostics.
+func typeText(t ast.Type, pk *lexicon.Pack, cls []string) string {
 	switch {
 	case t.IsArray():
-		return "[]" + typeText(t.Elem(), pk)
+		return "[]" + typeText(t.Elem(), pk, cls)
 	case t.IsMap():
-		return pk.Form(lexicon.MTypeMap) + "[" + typeText(t.MapKey(), pk) + "]" + typeText(t.MapVal(), pk)
+		return pk.Form(lexicon.MTypeMap) + "[" + typeText(t.MapKey(), pk, cls) + "]" + typeText(t.MapVal(), pk, cls)
 	case t.IsHeap():
-		return pk.Form(lexicon.MTypeHeap) + "[" + typeText(t.HeapElem(), pk) + "]"
+		return pk.Form(lexicon.MTypeHeap) + "[" + typeText(t.HeapElem(), pk, cls) + "]"
 	case t.IsSet():
-		return pk.Form(lexicon.MTypeSet) + "[" + typeText(t.SetElem(), pk) + "]"
+		return pk.Form(lexicon.MTypeSet) + "[" + typeText(t.SetElem(), pk, cls) + "]"
 	}
 	switch t {
 	case ast.Int:
@@ -258,5 +266,5 @@ func typeText(t ast.Type, pk *lexicon.Pack) string {
 	case ast.Float:
 		return pk.Form(lexicon.MTypeFloat)
 	}
-	return t.String() // "invalid"
+	return t.Name(cls) // a CLASS, or "invalid"
 }

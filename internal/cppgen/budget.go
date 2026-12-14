@@ -72,15 +72,15 @@ func (g *gen) zeroValue(b *block, t ast.Type, pos ast.Pos) string {
 	switch {
 	case t.IsMap():
 		b.charge(arrays.ArrayCost, pos)
-		return "rista_map_new" + mapArgs(t) + "()"
+		return "rista_map_new" + g.mapArgs(t) + "()"
 	case t.IsSet():
 		b.charge(arrays.ArrayCost, pos)
-		return "rista_set_new<" + cppType(t.SetElem()) + ">()"
+		return "rista_set_new<" + g.cppType(t.SetElem()) + ">()"
 	case t.IsRef():
 		b.charge(arrays.ArrayCost, pos)
-		return "rista_new<" + cppType(elemType(t)) + ">()"
+		return "rista_new<" + g.cppType(elemType(t)) + ">()"
 	case t.IsRecord():
-		return cppType(t) + "{}"
+		return g.cppType(t) + "{}"
 	case t.IsClass():
 		return "nullptr"
 	case t == ast.Bool:

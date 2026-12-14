@@ -27,7 +27,7 @@ func (c *compiler) path(e *ast.Selector) (f field, x ast.Expr, obj *ast.Selector
 		}
 		if t := c.info.Types[sel.X]; t.IsClass() {
 			c.classIndex(t)
-			at := c.prog.classes[c.classIndex(t)].layout.fields[c.info.Classes[t.ClassName()].Field(sel.Name)]
+			at := c.prog.classes[c.classIndex(t)].layout.fields[c.info.Class(t).Field(sel.Name)]
 			if at.t.IsRecord() || !stored(at.t) {
 				f.ints += at.ints
 				f.strs += at.strs

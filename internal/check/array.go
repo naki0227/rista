@@ -24,7 +24,7 @@ func (c *checker) index(e *ast.Index) (ast.Type, error) {
 		return c.mapIndex(e, x)
 	}
 	if !x.IsArray() && x != ast.String {
-		return ast.Invalid, errorf(e.Pos, "cannot index a %s value", x.String())
+		return ast.Invalid, errorf(e.Pos, "cannot index a %s value", c.str(x))
 	}
 	i, err := c.expr(e.Index)
 	if err != nil {
@@ -32,12 +32,12 @@ func (c *checker) index(e *ast.Index) (ast.Type, error) {
 	}
 	if x == ast.String {
 		if i != ast.Int {
-			return ast.Invalid, errorf(e.Index.ExprPos(), "string index must be Int, got %s", i.String())
+			return ast.Invalid, errorf(e.Index.ExprPos(), "string index must be Int, got %s", c.str(i))
 		}
 		return ast.String, nil
 	}
 	if i != ast.Int {
-		return ast.Invalid, errorf(e.Index.ExprPos(), "array index must be Int, got %s", i.String())
+		return ast.Invalid, errorf(e.Index.ExprPos(), "array index must be Int, got %s", c.str(i))
 	}
 	return x.Elem(), nil
 }
@@ -85,7 +85,7 @@ func (c *checker) arrayLit(e *ast.ArrayLit, hint ast.Type) (ast.Type, error) {
 			if first == ast.Nil {
 				first = elem
 			}
-			return ast.Invalid, errorf(e.Elems[i].ExprPos(), "array element %s is %s, but the first element is %s", strconv.Itoa(i+1), t.String(), first.String())
+			return ast.Invalid, errorf(e.Elems[i].ExprPos(), "array element %s is %s, but the first element is %s", strconv.Itoa(i+1), c.str(t), c.str(first))
 		}
 	}
 	if dims(elem) >= maxDims {

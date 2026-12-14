@@ -44,7 +44,7 @@ func (g *gen) structs(prog *ast.Program) string {
 		}
 		b.WriteString("struct " + RecordName(d.Name) + " {\n")
 		for _, f := range d.Fields {
-			b.WriteString("    " + cppType(f.Type) + " " + fieldName(f.Name) + "{};\n")
+			b.WriteString("    " + g.cppType(f.Type) + " " + fieldName(f.Name) + "{};\n")
 		}
 		// The defaulted <=> compares the fields in order, as the
 		// interpreter orders records (ADR 0015, stage 3), and gives ==.
@@ -66,7 +66,7 @@ func (g *gen) selector(b *block, e *ast.Selector) string {
 		return text
 	}
 	t := g.temp()
-	b.add("const %s %s = %s;", cppType(g.info.Types[e]), t, text)
+	b.add("const %s %s = %s;", g.cppType(g.info.Types[e]), t, text)
 	return t
 }
 
@@ -76,7 +76,7 @@ func (g *gen) construct(b *block, e *ast.Call) string {
 	for i, a := range e.Args {
 		args[i] = g.expr(b, a)
 	}
-	return cppType(g.info.Types[e]) + "{" + strings.Join(args, ", ") + "}"
+	return g.cppType(g.info.Types[e]) + "{" + strings.Join(args, ", ") + "}"
 }
 
 // setField emits x.f = v: the record below the fields is reached, in the
@@ -109,11 +109,11 @@ func (g *gen) setField(b *block, s *ast.SetField) {
 		if m := g.info.Types[x.X]; m.IsMap() {
 			g.maps = true
 			g.helpers["rista_map_ref"] = true
-			b.add("rista_map_ref%s(%s, %s, %s)%s = %s;", mapArgs(m), a, i, cString(x.Pos.String()), path, v)
+			b.add("rista_map_ref%s(%s, %s, %s)%s = %s;", g.mapArgs(m), a, i, cString(x.Pos.String()), path, v)
 			return
 		}
 		k := g.temp()
-		b.add("const std::size_t %s = rista_index<%s>(%s, %s, %s);", k, cppType(g.info.Types[x]), a, i, cString(x.Pos.String()))
+		b.add("const std::size_t %s = rista_index<%s>(%s, %s, %s);", k, g.cppType(g.info.Types[x]), a, i, cString(x.Pos.String()))
 		b.add("(*%s)[%s]%s = %s;", a, k, path, v)
 	default:
 		panic("cppgen: a field of a value that is not stored")

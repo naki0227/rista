@@ -61,7 +61,7 @@ func (g *gen) classes(prog *ast.Program) (decls, defs string) {
 		b.WriteString("struct " + ClassName(c.Name) + " {\n")
 		for _, f := range c.Fields {
 			g.uses(f.Type)
-			b.WriteString("    " + cppType(f.Type) + " " + fieldName(f.Name) + ";\n")
+			b.WriteString("    " + g.cppType(f.Type) + " " + fieldName(f.Name) + ";\n")
 		}
 		b.WriteString("};\n\n")
 	}
@@ -96,7 +96,7 @@ func (g *gen) objectPath(e *ast.Selector) (path string, x ast.Expr, obj *ast.Sel
 func (g *gen) objectField(b *block, e *ast.Selector, path string, x ast.Expr, obj *ast.Selector) string {
 	o := g.expr(b, x)
 	t := g.temp()
-	b.add("const %s %s = rista_obj(%s, %s)%s;", cppType(g.info.Types[e]), t, o, cString(obj.Pos.String()), path)
+	b.add("const %s %s = rista_obj(%s, %s)%s;", g.cppType(g.info.Types[e]), t, o, cString(obj.Pos.String()), path)
 	return t
 }
 
@@ -115,11 +115,11 @@ func (g *gen) constructObject(b *block, e *ast.Call, d *ast.ClassDecl) string {
 	for i, a := range e.Args {
 		v := g.expr(b, a)
 		if g.info.Types[a] == ast.Nil { // a pointer, not std::nullptr_t, for T{...}
-			v = "static_cast<" + cppType(d.Fields[i].Type) + ">(nullptr)"
+			v = "static_cast<" + g.cppType(d.Fields[i].Type) + ">(nullptr)"
 		}
 		args = append(args, v)
 	}
 	t := g.temp()
-	b.add("const %s %s = rista_new_object<%s>(%s);", cppType(d.Type), t, ClassName(d.Name), strings.Join(args, ", "))
+	b.add("const %s %s = rista_new_object<%s>(%s);", g.cppType(d.Type), t, ClassName(d.Name), strings.Join(args, ", "))
 	return t
 }

@@ -119,7 +119,7 @@ func (g *gen) setCall(e *ast.Call, args []string) string {
 	case "first", "last", "add", "keys":
 		args = append(args, cString(e.Pos.String()))
 	}
-	return "rista_set_" + name + "<" + cppType(g.info.Types[e.Args[0]].SetElem()) + ">(" + strings.Join(args, ", ") + ")"
+	return "rista_set_" + name + "<" + g.cppType(g.info.Types[e.Args[0]].SetElem()) + ">(" + strings.Join(args, ", ") + ")"
 }
 
 // uses notes that the program needs the helpers of a type that a variable,

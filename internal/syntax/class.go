@@ -1,16 +1,22 @@
 package syntax
 
 import (
+	"strconv"
+
 	"github.com/naki0227/rista/internal/ast"
 	"github.com/naki0227/rista/internal/lexicon"
 )
 
-// findClasses registers the name of every CLASS at the top level of src
-// before the parser reads it (ADR 0024, 段階 1): a class may name itself and
+// findClasses numbers every CLASS at the top level of src 1, 2, ... before
+// the parser reads it (ADR 0024, 段階 1): a class may name itself and
 // classes declared after it in its fields, and a variable may have a class
 // type before the class is declared. Unlike a STRUCT, a class needs no
-// declaration before it is used. Errors (a name declared twice, a table
-// that is full) are reported where the declaration is parsed.
+// declaration before it is used. The numbers and names belong to this
+// program alone (ast.Program.Classes; ast/object.go). Errors (a name
+// declared twice, more than ast.MaxClasses classes) are reported where
+// the declaration is parsed; a name past the limit is kept in over, so
+// that a use before its CLASS is reported as one class too many rather
+// than as an undefined type.
 func (p *parser) findClasses(unit, src string, pk *lexicon.Pack) {
 	l := NewLexerIn(unit, src, pk)
 	depth := 0
@@ -21,10 +27,18 @@ func (p *parser) findClasses(unit, src string, pk *lexicon.Pack) {
 		case t.Kind == Op && t.Text == "}":
 			depth--
 		case t.Kind == KwClass && depth == 0:
-			if n := l.Next(); n.Kind == Ident {
-				if c := ast.ClassOf(n.Text); c != ast.Invalid {
-					p.classes[n.Text] = c
+			n := l.Next()
+			if _, dup := p.classes[n.Text]; n.Kind != Ident || dup {
+				break
+			}
+			if len(p.names) < ast.MaxClasses {
+				p.names = append(p.names, n.Text)
+				p.classes[n.Text] = ast.ClassType(len(p.names))
+			} else {
+				if p.over == nil {
+					p.over = map[string]bool{}
 				}
+				p.over[n.Text] = true
 			}
 		}
 	}
@@ -50,7 +64,7 @@ func (p *parser) classDecl() (*ast.ClassDecl, error) {
 	}
 	d.Type = p.classes[d.Name]
 	if d.Type == ast.Invalid {
-		return nil, &Error{Pos: d.NamePos, Msg: "too many different CLASS names have been compiled; reload to start again"}
+		return nil, tooManyClasses(d.NamePos)
 	}
 	p.declared[d.Name] = true
 	p.next()
@@ -90,6 +104,9 @@ func (p *parser) namedType() (ast.Type, error) {
 	if !ok {
 		t, ok = p.classes[p.tok.Text]
 	}
+	if !ok && p.over[p.tok.Text] {
+		return ast.Invalid, tooManyClasses(p.tok.Pos)
+	}
 	if !ok {
 		return ast.Invalid, &Error{Pos: p.tok.Pos, Msg: "undefined type " + p.tok.Text + " (declare it with STRUCT before it is used, or with CLASS)"}
 	}
@@ -111,4 +128,8 @@ func (p *parser) isTypeName() bool {
 func (p *parser) isClassName() bool {
 	_, ok := p.classes[p.tok.Text]
 	return p.tok.Kind == Ident && ok
+}
+
+func tooManyClasses(pos ast.Pos) error {
+	return &Error{Pos: pos, Msg: "too many CLASSes in one program (at most " + strconv.Itoa(ast.MaxClasses) + ")"}
 }
