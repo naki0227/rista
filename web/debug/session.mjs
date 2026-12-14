@@ -19,7 +19,7 @@ const names = {
   stop: "ristaDebugStop",
 };
 // The debug build registers the functions of the page's build too (cmd/rista-wasm/main.go).
-const pageNames = ["ristaEvaluate", "ristaEvaluateCircle", "ristaCircleTree", "ristaConvert", "ristaPacks"];
+const pageNames = ["ristaEvaluate", "ristaEvaluateCircle", "ristaCircleTree", "ristaConvert", "ristaPacks", "ristaCollections"];
 
 // instantiate makes an instance of module and returns its functions. The page's functions on
 // globalThis are put back as they were, and the debugger's are taken off it: only the returned

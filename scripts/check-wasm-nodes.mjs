@@ -25,6 +25,14 @@ import assert from "node:assert/strict";
 // arrays of before, no collection came after the build. The tree uses most of the element budget,
 // so the rest of the garbage is Strings, whose budget is separate.
 //
+// After the structure is made, the program reads one Int of its input and goes on only if it is 1
+// (gate): with the input 0 it stops there and prints nothing. checkNodes runs it both ways, each in
+// a new instance, and reads the number of collections of the instance before and after the run
+// (ristaCollections, cmd/rista-wasm/main.go). Up to the gate the two runs are the same program with
+// the same input of the same length in the same fresh instance, so they collect alike; the run that
+// goes on has to collect more, and what it collects more comes after the structure was finished,
+// while all of it is alive. Without the garbage (or with too little of it) the counts are equal.
+//
 // rist turns ; into ᛬ and , into ᛫, so the one String literal is written with \u169b and \u169c.
 const rist = (text) => text.replaceAll(";", "᛬").replaceAll(",", "᛫");
 
@@ -45,6 +53,9 @@ FOR k < 7000 {
     k = k + 1;
 }`;
 
+const gate = `IF readInt() == 1 {
+${churn}`;
+
 // A list of a million nodes, made at the front, then walked from the head and summed.
 const classList = rist(`CLASS Node {
     val Int;
@@ -59,7 +70,7 @@ FOR i < 1000000 {
     head = Node(i + 3, head);
     i = i + 4;
 }
-${churn}
+${gate}
 VAR c Int;
 VAR t Int;
 p := head;
@@ -75,7 +86,8 @@ FOR p != NIL {
     c = c + 4;
 }
 print(c);
-print(t)`);
+print(t);
+}`);
 
 const arrayList = rist(`VAR val []Int;
 VAR next []Int;
@@ -93,7 +105,7 @@ FOR i < 1000000 {
     head = i + 3;
     i = i + 4;
 }
-${churn}
+${gate}
 VAR c Int;
 VAR t Int;
 p := head;
@@ -109,7 +121,8 @@ FOR p >= 0 {
     c = c + 4;
 }
 print(c);
-print(t)`);
+print(t);
+}`);
 
 // A complete binary tree of a million nodes (the children of node i are 2i+1 and 2i+2) whose keys
 // come from a linear congruential generator. With objects, the array that builds it is dropped:
@@ -141,7 +154,7 @@ FOR i < 1000000 {
     i = i + 1;
 }
 ${drop}
-${churn}
+${gate}
 VAR c Int;
 VAR t Int;
 st := [${root}];
@@ -165,7 +178,8 @@ FOR len(st) > 0 {
     }).join("\n    ")}
 }
 print(c);
-print(t)`);
+print(t);
+}`);
 
 const classTree = tree({
   decl: `CLASS Tree {
@@ -205,19 +219,41 @@ const treeOutput = "1000000\n499676091104\n";
 
 export const nodePrograms = { classList, arrayList, classTree, arrayTree };
 
-// Returns how long each program took, for the log of the run.
-export async function checkNodes(loadRista, url) {
+// run runs source with input in a new instance and returns its result and how many collections
+// the instance ran during it. The instance is not replaced after the run (web/recycle.mjs), so the
+// count after it is that instance's.
+async function run(loadRista, url, source, input) {
+  const rista = await loadRista(url, { recycleBytes: Infinity });
+  const before = rista.collections();
+  const result = rista.run(source, input);
+  return { result, collections: rista.collections() - before };
+}
+
+// Returns how long each program took and how many collections came after its structure was made,
+// for the log of the run. With afterBuild, that number must not be 0. check-wasm.mjs asks it of the
+// TinyGo build only: the collector of standard Go runs when the heap has grown by as much as was
+// alive after the last collection (GOGC=100), and after the list of objects (122 MB alive in that
+// build, 2026-12-14) that is more than the arrays and Strings above can make within the limits of
+// a run (ADR 0005). The numbers of that build are in the log all the same.
+export async function checkNodes(loadRista, url, { afterBuild: required = true } = {}) {
   const ms = {};
+  const afterBuild = {};
   for (const [name, source, output] of [
     ["classList", classList, listOutput],
     ["arrayList", arrayList, listOutput],
     ["classTree", classTree, treeOutput],
     ["arrayTree", arrayTree, treeOutput],
   ]) {
-    const { runMs, ...result } = (await loadRista(url)).run(source);
+    const built = await run(loadRista, url, source, "0");
+    const { runMs: builtMs, ...builtResult } = built.result;
+    assert.deepEqual(builtResult, { output: "" }, `${name}: a million nodes, made only`);
+    const whole = await run(loadRista, url, source, "1");
+    const { runMs, ...result } = whole.result;
     assert.deepEqual(result, { output }, `${name}: a million nodes`);
     ms[name] = Math.round(runMs);
     assert.ok(runMs < 20000, `${name}: a million nodes took ${ms[name]} ms`);
+    afterBuild[name] = whole.collections - built.collections;
+    assert.ok(!required || afterBuild[name] > 0, `${name}: no collection after the million nodes were made (${built.collections} while making them, ${whole.collections} in all)`);
   }
-  return ms;
+  return { ms, afterBuild };
 }

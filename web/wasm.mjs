@@ -8,6 +8,8 @@ const names = {
   circleTree: "ristaCircleTree",
   convert: "ristaConvert",
   packs: "ristaPacks",
+  // How many collections the instance has run; only the checks read it (scripts/check-wasm-nodes.mjs).
+  collections: "ristaCollections",
 };
 
 // start makes an instance of the compiled module and runs its main, which registers the functions
@@ -84,6 +86,10 @@ export async function loadRista(wasmURL, options = {}) {
     // packs lists the packs, the default first: [{id, script, draft}].
     packs() {
       return call("packs");
+    },
+    // The number of collections that the current instance has run so far (for the checks).
+    collections() {
+      return call("collections");
     },
     // The memory of the current instance in bytes, how many instances replaced the first, and a
     // promise that resolves once none is being made (for the checks and the page's data attributes).

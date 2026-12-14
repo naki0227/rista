@@ -8,6 +8,7 @@ import (
 	"github.com/naki0227/rista/internal/ast"
 	"github.com/naki0227/rista/internal/compiler"
 	"github.com/naki0227/rista/internal/lexicon"
+	"github.com/naki0227/rista/internal/pace"
 	"github.com/naki0227/rista/internal/spatial"
 	"github.com/naki0227/rista/internal/syntax"
 )
@@ -61,6 +62,12 @@ func main() {
 	// Language packs (ADR 0016): convert between them and list them.
 	js.Global().Set("ristaConvert", register(convert))
 	js.Global().Set("ristaPacks", register(packs))
+	// ristaCollections returns how many collections the instance has run so
+	// far. The page does not use it; the checks read it before and after a
+	// run (scripts/check-wasm-nodes.mjs).
+	js.Global().Set("ristaCollections", js.FuncOf(func(js.Value, []js.Value) any {
+		return int(pace.Collections())
+	}))
 	// The step debugger, only in the build with the tag ristadebug (ADR 0018).
 	registerDebug()
 	select {}

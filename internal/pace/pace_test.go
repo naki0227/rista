@@ -1,6 +1,9 @@
 package pace
 
-import "testing"
+import (
+	"runtime"
+	"testing"
+)
 
 func TestCollected(t *testing.T) {
 	const heap = 64 << 20
@@ -42,5 +45,13 @@ func TestCollected(t *testing.T) {
 				t.Errorf("%s: step %d returned %v, want %v", tt.name, i, got, s.want)
 			}
 		}
+	}
+}
+
+func TestCollectionsCounts(t *testing.T) {
+	before := Collections()
+	runtime.GC()
+	if after := Collections(); after <= before {
+		t.Fatalf("Collections() = %d after runtime.GC(), %d before", after, before)
 	}
 }
