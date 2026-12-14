@@ -5,14 +5,16 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
 
 // layoutSource is a program with a STRUCT inside a CLASS, array fields of
 // Int, of a STRUCT and of objects, an INTERFACE field and a class behind
-// that interface (which gets a base in C++). The four %s are the array
-// fields of the one Box it makes; layoutVariants changes only those.
+// that interface (which gets a base in C++). The first three %s are the
+// array fields of the one Box it makes and the fourth is an Int argument of
+// op; layoutVariants changes only those.
 const layoutSource = `STRUCT P {
     x Int᛬
     name String᛬
@@ -43,8 +45,8 @@ print(b.total())᛬
 print(b.m.op(%s᛫ 2))᛬
 `
 
-// layoutVariants are the array fields of layoutSource: empty, short and
-// long arrays, and different contents.
+// layoutVariants fill the placeholders of layoutSource: empty, short and
+// long arrays with different contents, and an Int argument of op.
 var layoutVariants = [][4]string{
 	{"fill(0᛫ 0)", "fill(0᛫ P(0᛫ ᚛᚜))", "fill(0᛫ none)", "1"},
 	{"[1᛫ 2᛫ 3]", "[P(2᛫ ᚛b᚜)]", "[Box(P(3᛫ ᚛c᚜)᛫ ᚛d᚜᛫ [4]᛫ [P(5᛫ ᚛e᚜)]᛫ fill(0᛫ none)᛫ MinOp()᛫ NIL)]", "-7"},
@@ -139,18 +141,17 @@ static_assert(sizeof(rista_array<std::int64_t>) == sizeof(rista_array<r_P>));
 // them (ADR 0024 7.7, D0024-15 (a): the layout does not depend on the
 // lengths of arrays). It adds nothing to the generated code. Like the
 // other tests that run the C++ compiler, it runs only when RISTA_CPP_DIFF
-// is set (its name matches the -run pattern of the CI job cpp), and it
-// skips when the compiler ($CXX, else c++) is not found.
+// is a positive number (its name matches the -run pattern of the CI job
+// cpp), and it fails rather than skips when the compiler ($CXX, else c++)
+// cannot be run, so a missing compiler in CI does not pass silently.
 func TestCPPDifferentialLayout(t *testing.T) {
-	if os.Getenv("RISTA_CPP_DIFF") == "" {
+	n, _ := strconv.Atoi(os.Getenv("RISTA_CPP_DIFF"))
+	if n <= 0 {
 		t.Skip("set RISTA_CPP_DIFF=<count> to run")
 	}
 	cxx := os.Getenv("CXX")
 	if cxx == "" {
 		cxx = "c++"
-	}
-	if _, err := exec.LookPath(cxx); err != nil {
-		t.Skipf("no C++ compiler %q: %v", cxx, err)
 	}
 	dir := t.TempDir()
 	var first string
