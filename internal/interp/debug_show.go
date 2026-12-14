@@ -119,6 +119,12 @@ func (w *shower) value(v value, t ast.Type) {
 			w.value(field{ints: int32(ints), strs: int32(strs), t: f.Type}.get(v.a), f.Type)
 		}
 		w.put("}")
+	case t.IsClass(): // one level, without the fields: an object may hold itself (ADR 0024, 段階 2 numbers them)
+		if v.a == nil {
+			w.put("NIL")
+		} else {
+			w.put(t.ClassName() + "{…}")
+		}
 	case t == ast.String:
 		s := v.s.get()
 		if limit := w.left * text.Width; len(s) > limit {

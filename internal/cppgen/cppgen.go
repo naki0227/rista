@@ -20,7 +20,8 @@ import (
 // Generate returns the C++ source for prog.
 func Generate(prog *ast.Program, info *check.Info) string {
 	g := &gen{info: info, helpers: map[string]bool{}}
-	structs := g.structs(prog)
+	classDecls, classDefs := g.classes(prog)
+	structs := classDecls + g.structs(prog) + classDefs
 	funcs := g.funcs(prog)
 	body := &block{indent: 1}
 	for _, s := range prog.Stmts {
@@ -45,6 +46,9 @@ func Generate(prog *ast.Program, info *check.Info) string {
 	}
 	if g.heaps {
 		b.WriteString("#include <functional>\n") // std::greater
+	}
+	if g.objects {
+		b.WriteString("#include <deque>\n") // the objects of each class (class.go)
 	}
 	if g.maps {
 		b.WriteString("#include <map>\n")
@@ -71,6 +75,9 @@ func Generate(prog *ast.Program, info *check.Info) string {
 	}
 	if floats {
 		b.WriteString("#include <system_error>\n")
+	}
+	if g.objects {
+		b.WriteString("#include <utility>\n") // std::forward
 	}
 	if reads {
 		b.WriteString("#include <iterator>\n")
@@ -104,6 +111,9 @@ func Generate(prog *ast.Program, info *check.Info) string {
 		}
 		if g.arrays {
 			b.WriteString(arrayHelper)
+		}
+		if g.objects {
+			b.WriteString(classHelper)
 		}
 		if g.sets {
 			b.WriteString(setHelper)
@@ -159,6 +169,7 @@ type gen struct {
 	heaps     bool // the program pushes, pops or reads the top of a heap (ADR 0015)
 	sets      bool // the program has a set (ADR 0015, set.go)
 	maps      bool // the program has a map (ADR 0015, map.go)
+	objects   bool // the program has a class (ADR 0024, class.go)
 }
 
 // Name mangles a Rista identifier into a C++ identifier that cannot collide
@@ -171,6 +182,9 @@ func Name(name string) string {
 func cppType(t ast.Type) string {
 	if t.IsRecord() {
 		return RecordName(t.Record().Name)
+	}
+	if t.IsClass() {
+		return ObjectType(t.ClassName())
 	}
 	if t.IsMap() {
 		return "rista_map_ptr" + mapArgs(t)
@@ -206,6 +220,8 @@ func (g *gen) stmt(b *block, s ast.Stmt) {
 			init = "rista_new<" + cppType(elemType(s.Type)) + ">()"
 		case s.Type.IsRecord():
 			init = cppType(s.Type) + "{}"
+		case s.Type.IsClass():
+			init = "nullptr"
 		case s.Type == ast.Bool:
 			init = "false"
 		case s.Type == ast.String:
@@ -223,8 +239,8 @@ func (g *gen) stmt(b *block, s ast.Stmt) {
 		g.setIndex(b, s)
 	case *ast.SetField:
 		g.setField(b, s)
-	case *ast.StructDecl:
-		// Emitted before the functions by structs.
+	case *ast.StructDecl, *ast.ClassDecl:
+		// Emitted before the functions by structs and classes.
 	case *ast.Print:
 		v := g.operand(b, s.Value) // an element is printed in place (ref.go)
 		if t := g.info.Types[s.Value]; t.IsArray() {
@@ -276,6 +292,8 @@ func (g *gen) expr(b *block, e ast.Expr) string {
 		return "false"
 	case *ast.StringLit:
 		return stringLit(e)
+	case *ast.NilLit:
+		return "nullptr"
 	case *ast.Ident:
 		return Name(e.Name)
 	case *ast.Unary:
@@ -297,6 +315,9 @@ func (g *gen) expr(b *block, e ast.Expr) string {
 	case *ast.Call:
 		if _, ok := g.info.Records[e.Name]; ok {
 			return g.construct(b, e)
+		}
+		if d, ok := g.info.Classes[e.Name]; ok {
+			return g.constructObject(b, e, d)
 		}
 		return g.call(b, e)
 	case *ast.Selector:

@@ -15,6 +15,8 @@ func (c *compiler) expr(e ast.Expr) {
 		c.constant(fval(c.info.Floats[e]), e.Pos)
 	case *ast.BoolLit:
 		c.emit(opInt, int32(boolean(e.Value).i), e.Pos)
+	case *ast.NilLit: // value{}, whose a is nil (object.go)
+		c.emit(opInt, 0, e.Pos)
 	case *ast.StringLit:
 		c.constant(value{s: box(c.info.Strs[e])}, e.Pos)
 	case *ast.Ident:
@@ -101,8 +103,10 @@ func (c *compiler) binary(e *ast.Binary) {
 		c.expr(e.X)
 		c.expr(e.Y)
 	}
-	operand := c.info.Types[e.X] // both operands have this type
+	operand := c.info.Types[e.X] // both operands have this type, but NIL
 	switch {
+	case ok && (operand.IsClass() || operand == ast.Nil): // object.go
+		op += opEqObject - opEq
 	case ok && operand.IsRecord(): // record.go, record_order.go
 		op += opEqRecord - opEq
 	case ok && operand == ast.String:
@@ -129,6 +133,10 @@ func (c *compiler) call(e *ast.Call) bool {
 	i, ok := c.index[e.Name]
 	if t, isRecord := c.info.Records[e.Name]; isRecord {
 		c.construct(e, t)
+		return true
+	}
+	if d, isClass := c.info.Classes[e.Name]; isClass {
+		c.constructObject(e, d.Type)
 		return true
 	}
 	if !ok { // predeclared; no function can take these names

@@ -67,7 +67,8 @@ func (g *gen) hasCall(es ...ast.Expr) bool {
 	for _, e := range es {
 		switch e := e.(type) {
 		case *ast.Call:
-			if _, ok := g.info.Records[e.Name]; ok { // makes a record
+			_, isClass := g.info.Classes[e.Name]
+			if _, ok := g.info.Records[e.Name]; ok || isClass { // makes a record or an object
 				if g.hasCall(e.Args...) {
 					return true
 				}
@@ -96,7 +97,7 @@ func (g *gen) hasCall(es ...ast.Expr) bool {
 			if g.hasCall(e.Elems...) {
 				return true
 			}
-		case *ast.IntLit, *ast.FloatLit, *ast.BoolLit, *ast.StringLit, *ast.Ident:
+		case *ast.IntLit, *ast.FloatLit, *ast.BoolLit, *ast.StringLit, *ast.NilLit, *ast.Ident:
 			// Leaves: nothing to evaluate that could change an array.
 		default:
 			// An expression kind added later counts as a call until it
@@ -150,7 +151,8 @@ func (g *gen) operand(b *block, e ast.Expr, later ...ast.Expr) string {
 // G-11), this must return false for those calls.
 func (g *gen) argRef(e *ast.Call) bool {
 	for _, a := range e.Args {
-		if g.info.Types[a].IsRef() {
+		// An object reaches arrays through its fields (ADR 0024).
+		if t := g.info.Types[a]; t.IsRef() || t.IsClass() {
 			return false
 		}
 	}

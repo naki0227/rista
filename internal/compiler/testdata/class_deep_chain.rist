@@ -1,0 +1,21 @@
+CLASS Link {
+    n Int᛬
+    next Link᛬
+}
+VAR head Link᛬
+VAR i Int᛬
+FOR i < 1000000 {
+    head = Link(i + 3᛫ Link(i + 2᛫ Link(i + 1᛫ Link(i᛫ head))))᛬
+    i = i + 4
+}᛬
+print(head.n)᛬
+VAR count Int᛬
+VAR sum Int᛬
+p := head᛬
+FOR p != NIL {
+    sum = sum + p.n % 7 + p.next.n % 7 + p.next.next.n % 7 + p.next.next.next.n % 7᛬
+    p = p.next.next.next.next᛬
+    count = count + 4
+}᛬
+print(count)᛬
+print(sum)

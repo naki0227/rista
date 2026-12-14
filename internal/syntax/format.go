@@ -56,6 +56,33 @@ func writeBlock(b *strings.Builder, blk *ast.Block, indent int, pk *lexicon.Pack
 	b.WriteByte('}')
 }
 
+// writeFields writes the head of a STRUCT or a CLASS and its fields, like
+// the statements of a block.
+func writeFields(b *strings.Builder, head string, fields []ast.FieldDecl, indent int, pk *lexicon.Pack) {
+	if len(fields) == 0 {
+		b.WriteString(head + " {}")
+		return
+	}
+	b.WriteString(head + " {\n")
+	for _, f := range fields {
+		b.WriteString(strings.Repeat("    ", indent+1) + f.Name + " " + typeText(f.Type, pk))
+		b.WriteRune(StmtSep)
+		b.WriteByte('\n')
+	}
+	b.WriteString(strings.Repeat("    ", indent) + "}")
+}
+
+// word is the spelling of m in pk. A word that pk has no spelling of yet
+// (lexicon.Pack.Missing: CLASS and NIL in the younger pack, ADR 0024,
+// D0024-13) is written in the Latin pack, which pk does not read back:
+// Convert refuses such a program before it formats it.
+func word(pk *lexicon.Pack, m lexicon.Meaning) string {
+	if pk.Missing(m) {
+		return lexicon.Latin().Form(m)
+	}
+	return pk.Form(m)
+}
+
 func writeStmt(b *strings.Builder, s ast.Stmt, indent int, pk *lexicon.Pack) {
 	switch s := s.(type) {
 	case *ast.VarDecl:
@@ -74,14 +101,9 @@ func writeStmt(b *strings.Builder, s ast.Stmt, indent int, pk *lexicon.Pack) {
 	case *ast.SetField:
 		b.WriteString(FormatExprIn(s.Target, pk) + " = " + FormatExprIn(s.Value, pk))
 	case *ast.StructDecl:
-		// The fields are written like the statements of a block.
-		b.WriteString(pk.Form(lexicon.MStruct) + " " + s.Name + " {\n")
-		for _, f := range s.Fields {
-			b.WriteString(strings.Repeat("    ", indent+1) + f.Name + " " + typeText(f.Type, pk))
-			b.WriteRune(StmtSep)
-			b.WriteByte('\n')
-		}
-		b.WriteString(strings.Repeat("    ", indent) + "}")
+		writeFields(b, word(pk, lexicon.MStruct)+" "+s.Name, s.Fields, indent, pk)
+	case *ast.ClassDecl:
+		writeFields(b, word(pk, lexicon.MClass)+" "+s.Name, s.Fields, indent, pk)
 	case *ast.Print:
 		b.WriteString("print(" + FormatExprIn(s.Value, pk) + ")")
 	case *ast.Block:
@@ -163,6 +185,8 @@ func FormatExprIn(e ast.Expr, pk *lexicon.Pack) string {
 		return pk.Form(lexicon.MFalse)
 	case *ast.StringLit:
 		return QuoteString(e.Value)
+	case *ast.NilLit:
+		return word(pk, lexicon.MNil)
 	case *ast.Ident:
 		return e.Name
 	case *ast.Call:

@@ -1,0 +1,19 @@
+CLASS Wide {
+    a Int᛬
+    b Int᛬
+    c Int᛬
+    d Int᛬
+    e Int᛬
+    f Int᛬
+    g Int᛬
+    h Int᛬
+    k Int᛬
+    next Wide᛬
+}
+VAR tail Wide᛬
+VAR i Int᛬
+FOR i < 999990 {
+    tail = Wide(i᛫ 0᛫ 0᛫ 0᛫ 0᛫ 0᛫ 0᛫ 0᛫ 0᛫ tail)᛬
+    i = i + 1
+}᛬
+print(i)

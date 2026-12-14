@@ -44,16 +44,30 @@ func (c *checker) index(e *ast.Index) (ast.Type, error) {
 
 // arrayLit checks [a ᛫ b ...]: every element has the type of the first.
 func (c *checker) arrayLit(e *ast.ArrayLit) (ast.Type, error) {
-	var elem ast.Type
+	// The element type is that of the first element that is not NIL
+	// (ADR 0024): [NIL ᛫ n] is an array of the class of n.
+	elem := ast.Nil
+	types := make([]ast.Type, len(e.Elems))
 	for i, x := range e.Elems {
 		t, err := c.expr(x)
 		if err != nil {
 			return ast.Invalid, err
 		}
-		if i == 0 {
+		types[i] = t
+		if elem == ast.Nil {
 			elem = t
-		} else if t != elem {
-			return ast.Invalid, errorf(x.ExprPos(), "array element %s is %s, but the first element is %s", strconv.Itoa(i+1), t.String(), elem.String())
+		}
+	}
+	if elem == ast.Nil {
+		return ast.Invalid, errorf(e.Pos, nilNeedsType)
+	}
+	for i, t := range types {
+		if !ast.Assignable(t, elem) {
+			first := types[0]
+			if first == ast.Nil {
+				first = elem
+			}
+			return ast.Invalid, errorf(e.Elems[i].ExprPos(), "array element %s is %s, but the first element is %s", strconv.Itoa(i+1), t.String(), first.String())
 		}
 	}
 	if dims(elem) >= maxDims {

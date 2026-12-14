@@ -122,6 +122,14 @@ const (
 	opLeRecord
 	opGeRecord
 
+	// Objects (ADR 0024, 段階 1; object.go). The a of opObjField and
+	// opObjSet is a field of prog.fields.
+	opNew      // pop a value for every field of class a of prog.classes and push the new object; the compiler counts its effect
+	opObjField // replace the object by its field a, or fail on NIL
+	opObjSet   // pop v and the object; set its field a to v, or fail on NIL
+	opEqObject // the same object
+	opNeObject
+
 	opStmt // a statement starts; only in code for the step debugger, where builtin may pause the run (debug_tables.go)
 
 	// Strings (ADR 0006, ADR 0012); they run in textOp.
@@ -158,7 +166,7 @@ func effect(op opcode) int32 {
 	switch op {
 	case opCount, opInt, opConst, opLoad, opLoadShare, opAppendLoad, opArray, opEmptyArray, opNewSet, opReadInt, opReadString, opReadLine, opReadFloat:
 		return 1
-	case opHalt, opStmt, opJump, opIter, opField, opReturn, opNoReturn, opNot, opNeg, opNegFloat, opBitNot, opAlloc,
+	case opHalt, opStmt, opJump, opIter, opField, opObjField, opReturn, opNoReturn, opNot, opNeg, opNegFloat, opBitNot, opAlloc,
 		opLen, opPopArray, opCopy, opHeapPop, opHeapTop, opSetKeys, opSetFirst, opSetLast, opToFloat, opToInt, opSqrt, opAbs, opAbsFloat,
 		opLenString, opChars, opOrd, opChr, opToString, opParseInt, opParseFloat:
 		return 0
@@ -168,9 +176,9 @@ func effect(op opcode) int32 {
 		opEq, opNe, opLt, opGt, opLe, opGe, opIndex, opMapIndex,
 		opAppend, opPrint, opWrite, opFill, opMin, opMax, opSort, opReverse, opSetHas,
 		opConcat, opEqString, opNeString, opLtString, opGtString, opLeString, opGeString,
-		opIndexString, opJoin, opToFixed, opWith, opEqRecord, opNeRecord, opLtRecord, opGtRecord, opLeRecord, opGeRecord:
+		opIndexString, opJoin, opToFixed, opWith, opEqObject, opNeObject, opEqRecord, opNeRecord, opLtRecord, opGtRecord, opLeRecord, opGeRecord:
 		return -1
-	case opPush, opHeapPush, opSetAdd, opSetDelete, opSetBound, opMapGet, opSlice:
+	case opPush, opHeapPush, opSetAdd, opSetDelete, opSetBound, opMapGet, opSlice, opObjSet:
 		return -2
 	case opSetIndex, opMapStore, opMapWith, opIndexWith:
 		return -3
@@ -194,10 +202,11 @@ type function struct {
 
 // program is the code of a whole program.
 type program struct {
-	code   []instr
-	pos    []ast.Pos // pos[i] is where a failure of code[i] is reported
-	consts []value
-	fields []field // the fields that opField and the opWiths name (record.go)
-	funcs  []function
-	main   function // the top level; it starts at instruction 0
+	code    []instr
+	pos     []ast.Pos // pos[i] is where a failure of code[i] is reported
+	consts  []value
+	fields  []field // the fields that opField, the opWiths, opObjField and opObjSet name (record.go)
+	classes []class // the classes that opNew makes (object.go)
+	funcs   []function
+	main    function // the top level; it starts at instruction 0
 }

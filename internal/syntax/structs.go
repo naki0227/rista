@@ -15,6 +15,9 @@ func (p *parser) structDecl() (*ast.StructDecl, error) {
 		return nil, p.unexpected("record name")
 	}
 	d.Name, d.NamePos = p.tok.Text, p.tok.Pos
+	if _, isClass := p.classes[d.Name]; isClass {
+		return nil, &Error{Pos: d.NamePos, Msg: d.Name + " is already declared as a CLASS"}
+	}
 	if _, dup := p.records[d.Name]; dup {
 		return nil, &Error{Pos: d.NamePos, Msg: "STRUCT " + d.Name + " is already declared"}
 	}
@@ -43,6 +46,9 @@ func (p *parser) structDecl() (*ast.StructDecl, error) {
 		if err != nil {
 			return nil, err
 		}
+		if t.Base().IsClass() || t.IsMap() && t.MapVal().Base().IsClass() {
+			return nil, &Error{Pos: at, Msg: "a STRUCT cannot hold " + t.String() + ": a CLASS is a reference, and a STRUCT holds plain data only (ADR 0024)"}
+		}
 		if !ast.FieldAllowed(t) {
 			return nil, &Error{Pos: at, Msg: "a field cannot be " + t.String() + ": a STRUCT holds Int, Bool, String, Float and other STRUCTs only"}
 		}
@@ -65,16 +71,6 @@ func (p *parser) structDecl() (*ast.StructDecl, error) {
 	}
 	p.records[d.Name] = d.Type
 	return d, nil
-}
-
-// recordType reads the name of a declared record as a type.
-func (p *parser) recordType() (ast.Type, error) {
-	t, ok := p.records[p.tok.Text]
-	if !ok {
-		return ast.Invalid, &Error{Pos: p.tok.Pos, Msg: "undefined type " + p.tok.Text + " (declare it with STRUCT before it is used)"}
-	}
-	p.next()
-	return t, nil
 }
 
 // isRecordName reports whether the current token names a declared record.

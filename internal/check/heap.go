@@ -16,7 +16,12 @@ import "github.com/naki0227/rista/internal/ast"
 // not that of their values or that have no printed form yet.
 func noOutput(name string, pos ast.Pos, t ast.Type) error {
 	hint := "take its values out with pop"
-	if t.Base().IsRecord() {
+	if t == ast.Nil {
+		return errorf(pos, "cannot %s NIL", name)
+	}
+	if t.Base().IsClass() {
+		hint = name + " its fields, such as o.x"
+	} else if t.Base().IsRecord() {
 		hint = name + " its fields, such as p.x"
 	} else if t.IsSet() {
 		hint = name + " keys(s)"

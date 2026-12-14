@@ -1,0 +1,64 @@
+CLASS Node {
+    val Int᛬
+    next Node᛬
+}
+STRUCT P { x Int᛬ y Int }
+CLASS Box {
+    p P᛬
+    name String᛬
+    items []Int᛬
+}
+FUNC length(n Node) Int {
+    k := 0᛬
+    FOR n != NIL { k = k + 1᛬ n = n.next }᛬
+    RETURN k᛬
+}
+FUNC reversed(n Node) Node {
+    VAR r Node᛬
+    FOR n != NIL { next := n.next᛬ n.next = r᛬ r = n᛬ n = next }᛬
+    RETURN r᛬
+}
+FUNC show(n Node) {
+    FOR n != NIL { write(n.val)᛬ write(᚛ ᚜)᛬ n = n.next }᛬
+    print(᚛.᚜)᛬
+}
+VAR head Node᛬
+VAR i Int᛬
+FOR i < 5 { head = Node(i * i᛫ head)᛬ i = i + 1 }᛬
+show(head)᛬
+print(length(head))᛬
+head.next.next.val = 100᛬
+show(head)᛬
+head = reversed(head)᛬
+show(head)᛬
+second := head.next᛬
+second.val = -1᛬
+print(head.next.val)᛬
+print(second == head.next)᛬
+print(second != head && head.next.next.next.next.next == NIL)᛬
+b := Box(P(1᛫ 2)᛫ ᚛box᚜᛫ [7᛫ 8])᛬
+p := b.p᛬
+b.p.x = 9᛬
+print(p.x + b.p.x * 10)᛬
+b.p = P(3᛫ 4)᛬
+print(p.y + b.p.y * 10)᛬
+alias := b᛬
+alias.name = alias.name + ᚛!᚜᛬
+push(b.items᛫ 9)᛬
+print(b.name + toString(len(alias.items)))᛬
+nodes := [head᛫ NIL᛫ second]᛬
+same := copy(nodes)᛬
+same[0].val = 42᛬
+print(head.val)᛬
+print(same[1] == NIL && same[2] == second)᛬
+row := fill(3᛫ Node(5᛫ NIL))᛬
+row[0].val = 6᛬
+print(row[2].val)᛬
+VAR m Map[String]Node᛬
+m[᚛a᚜] = head᛬
+m[᚛b᚜] = NIL᛬
+m[᚛a᚜].val = 43᛬
+print(head.val)᛬
+print(get(m᛫ ᚛c᚜᛫ NIL) == NIL)᛬
+n2 := copy(m)᛬
+print(n2[᚛a᚜] == head)

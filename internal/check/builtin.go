@@ -106,7 +106,7 @@ func (c *checker) builtinCall(e *ast.Call, b builtin) (ast.Type, error) {
 		case mapValType:
 			want = val
 		}
-		if t != want {
+		if !ast.Assignable(t, want) {
 			return ast.Invalid, errorf(a.ExprPos(), "argument %s of %s must be %s, got %s", strconv.Itoa(i+1), e.Name, want.String(), t.String())
 		}
 	}
@@ -146,6 +146,9 @@ func (c *checker) arrayCall(e *ast.Call) (ast.Type, error) {
 		}
 		return ast.Int, nil
 	case "fill":
+		if types[1] == ast.Nil {
+			return ast.Invalid, errorf(e.Args[1].ExprPos(), nilNeedsType)
+		}
 		if types[0] != ast.Int {
 			return ast.Invalid, errorf(first, "argument 1 of fill must be Int (the length), got %s", types[0].String())
 		}
@@ -156,6 +159,9 @@ func (c *checker) arrayCall(e *ast.Call) (ast.Type, error) {
 	}
 	if e.Name == "top" && !types[0].IsHeap() {
 		return ast.Invalid, errorf(first, "argument 1 of top must be a heap, got %s%s", types[0].String(), orderedHint("top", types[0]))
+	}
+	if e.Name == "copy" && types[0].IsClass() {
+		return ast.Invalid, errorf(first, "copy cannot copy an object of %s: objects are shared, never copied (ADR 0024); make a new one with %s(...)", types[0].String(), types[0].String())
 	}
 	if !types[0].IsRef() || (types[0].IsSet() || types[0].IsMap()) && e.Name != "copy" {
 		what := "an array or a heap"
@@ -170,7 +176,7 @@ func (c *checker) arrayCall(e *ast.Call) (ast.Type, error) {
 	}
 	switch e.Name {
 	case "push":
-		if types[1] != elem {
+		if !ast.Assignable(types[1], elem) {
 			return ast.Invalid, errorf(e.Args[1].ExprPos(), "cannot push a %s value onto %s", types[1].String(), types[0].String())
 		}
 		return ast.Invalid, nil

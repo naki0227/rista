@@ -28,6 +28,7 @@ type Info struct {
 	Strs    map[*ast.StringLit]string // each literal as the interpreter stores a String (package text)
 	Funcs   map[string]*ast.FuncDecl  // every function, by name
 	Records map[string]ast.Type       // every STRUCT, by name
+	Classes map[string]*ast.ClassDecl // every CLASS, by name (class.go)
 	Reads   bool                      // the program calls a read function
 }
 
@@ -48,6 +49,9 @@ func Check(prog *ast.Program) (*Info, error) {
 	if err := c.declareStructs(prog.Stmts); err != nil {
 		return nil, err
 	}
+	if err := c.declareClasses(prog.Stmts); err != nil {
+		return nil, err
+	}
 	if err := c.declareFuncs(prog.Stmts); err != nil {
 		return nil, err
 	}
@@ -59,10 +63,11 @@ func Check(prog *ast.Program) (*Info, error) {
 
 type checker struct {
 	info    *Info
-	scopes  []map[string]ast.Type // innermost last
-	loops   int                   // number of enclosing FOR loops
-	fn      *ast.FuncDecl         // function being checked, nil at the top level
-	records map[string]ast.Type   // every STRUCT, by name (structs.go)
+	scopes  []map[string]ast.Type     // innermost last
+	loops   int                       // number of enclosing FOR loops
+	fn      *ast.FuncDecl             // function being checked, nil at the top level
+	records map[string]ast.Type       // every STRUCT, by name (structs.go)
+	classes map[string]*ast.ClassDecl // every CLASS, by name (class.go)
 }
 
 // stmts checks a statement list in a new scope.
@@ -124,14 +129,20 @@ func (c *checker) stmt(s ast.Stmt) error {
 		if _, ok := c.lookup(s.Name); ok {
 			return errorf(s.NamePos, "%s is already declared in an enclosing block", s.Name)
 		}
+		if err := c.knownClasses(s.Type, s.NamePos); err != nil {
+			return err
+		}
 		if s.Init != nil {
 			t, err := c.typedExpr(s.Init)
 			if err != nil {
 				return err
 			}
+			if s.Inferred && t == ast.Nil {
+				return errorf(s.Init.ExprPos(), nilNeedsType)
+			}
 			if s.Inferred {
 				s.Type = t
-			} else if t != s.Type {
+			} else if !ast.Assignable(t, s.Type) {
 				return errorf(s.Init.ExprPos(), "cannot initialize %s (%s) with a %s value", s.Name, s.Type.String(), t.String())
 			}
 		}
@@ -145,7 +156,7 @@ func (c *checker) stmt(s ast.Stmt) error {
 		if err != nil {
 			return err
 		}
-		if t != want {
+		if !ast.Assignable(t, want) {
 			return errorf(s.Value.ExprPos(), "cannot assign a %s value to %s (%s)", t.String(), s.Name, want.String())
 		}
 	case *ast.SetIndex:
@@ -160,7 +171,7 @@ func (c *checker) stmt(s ast.Stmt) error {
 		if err != nil {
 			return err
 		}
-		if t != want {
+		if !ast.Assignable(t, want) {
 			return errorf(s.Value.ExprPos(), "cannot assign a %s value to an element of type %s", t.String(), want.String())
 		}
 	case *ast.SetField:
@@ -169,6 +180,11 @@ func (c *checker) stmt(s ast.Stmt) error {
 		// declareStructs has recorded it.
 		if len(c.scopes) != 1 || c.fn != nil {
 			return errorf(s.Pos, "STRUCT is only allowed at the top level, not inside a block")
+		}
+	case *ast.ClassDecl:
+		// declareClasses has recorded it.
+		if len(c.scopes) != 1 || c.fn != nil {
+			return errorf(s.Pos, "CLASS is only allowed at the top level, not inside a block")
 		}
 	case *ast.Print:
 		t, err := c.typedExpr(s.Value)
@@ -227,6 +243,8 @@ func (c *checker) exprType(e ast.Expr) (ast.Type, error) {
 		return c.floatLit(e)
 	case *ast.BoolLit:
 		return ast.Bool, nil
+	case *ast.NilLit:
+		return ast.Nil, nil
 	case *ast.StringLit:
 		c.info.Strs[e] = text.Encode(e.Value)
 		return ast.String, nil
@@ -238,6 +256,9 @@ func (c *checker) exprType(e ast.Expr) (ast.Type, error) {
 			}
 			if _, isRecord := c.records[e.Name]; isRecord {
 				return ast.Invalid, errorf(e.Pos, "%s is a STRUCT; make a value of it with %s(...)", e.Name, e.Name)
+			}
+			if _, isClass := c.classes[e.Name]; isClass {
+				return ast.Invalid, errorf(e.Pos, "%s is a CLASS; make an object of it with %s(...)", e.Name, e.Name)
 			}
 			return ast.Invalid, errorf(e.Pos, "undefined: %s", e.Name)
 		}
@@ -291,6 +312,10 @@ func (c *checker) binary(e *ast.Binary) (ast.Type, error) {
 		}
 		return ast.Bool, nil
 	case "==", "!=":
+		// Two objects are equal when they are the same object (ADR 0024, 3).
+		if objects, err := compareObjects(e, x, y); objects || err != nil {
+			return ast.Bool, err
+		}
 		if err := compareRefs(e, x, y); err != nil {
 			return ast.Invalid, err
 		}

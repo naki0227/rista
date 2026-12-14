@@ -57,6 +57,9 @@ func (g *gen) structs(prog *ast.Program) string {
 // the record is an element read in place (ref.go), so the reference is
 // not used after anything that may change the array.
 func (g *gen) selector(b *block, e *ast.Selector) string {
+	if path, x, obj := g.objectPath(e); obj != nil {
+		return g.objectField(b, e, path, x, obj)
+	}
 	x, ref := g.elem(b, e.X)
 	text := x + "." + fieldName(e.Name)
 	if !ref {
@@ -80,6 +83,10 @@ func (g *gen) construct(b *block, e *ast.Call) string {
 // variable, the element or the map value, its index or key checked after
 // the value is evaluated, as the interpreter does.
 func (g *gen) setField(b *block, s *ast.SetField) {
+	if path, x, obj := g.objectPath(s.Target); obj != nil {
+		g.setObjectField(b, s, path, x, obj)
+		return
+	}
 	var names []string
 	var x ast.Expr = s.Target
 	for {

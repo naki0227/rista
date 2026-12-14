@@ -7,6 +7,7 @@ package interp
 import (
 	"strings"
 
+	"github.com/naki0227/rista/internal/arrays"
 	"github.com/naki0227/rista/internal/ast"
 	"github.com/naki0227/rista/internal/check"
 	"github.com/naki0227/rista/internal/pace"
@@ -38,7 +39,7 @@ type Limits struct {
 // values and one value for the call itself. A value takes 16 bytes in the
 // TinyGo WASM build (size_tinygo.go), so the stack stays within 16 MB; a
 // recursion with a few variables can be some hundred thousand calls deep.
-var DefaultLimits = Limits{Iterations: 1_000_000, Calls: 1_000_000, Output: 1 << 20, Stack: 1_000_000, Strings: 16 << 20, Elements: 1 << 24}
+var DefaultLimits = Limits{Iterations: 1_000_000, Calls: 1_000_000, Output: 1 << 20, Stack: 1_000_000, Strings: 16 << 20, Elements: arrays.DefaultElements}
 
 // Run executes prog with DefaultLimits and the given standard input.
 func Run(prog *ast.Program, info *check.Info, input string) (string, error) {

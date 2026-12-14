@@ -25,14 +25,14 @@ func (p *parser) typeIn(inMap bool) (ast.Type, error) {
 		}
 	}
 	if p.tok.Kind == Ident {
-		t, err := p.recordType()
+		t, err := p.namedType()
 		for ; err == nil && dims > 0; dims-- {
 			t = ast.ArrayOf(t)
 		}
 		return t, err
 	}
 	if p.tok.Kind != TypeName {
-		return ast.Invalid, p.unexpected("type Int, Float, Bool, String, Heap[T], Set[K], Map[K]V, []T or a STRUCT name")
+		return ast.Invalid, p.unexpected("type Int, Float, Bool, String, Heap[T], Set[K], Map[K]V, []T or a STRUCT or CLASS name")
 	}
 	var t ast.Type
 	var err error
@@ -64,7 +64,7 @@ func (p *parser) mapType() (ast.Type, error) {
 	if err != nil {
 		return ast.Invalid, err
 	}
-	if p.tok.Kind != TypeName && !p.isOp("[") && !p.isRecordName() {
+	if p.tok.Kind != TypeName && !p.isOp("[") && !p.isTypeName() {
 		return ast.Invalid, &Error{Pos: p.tok.Pos, Msg: "Map needs a value type: Map[K]V"}
 	}
 	v, err := p.typeIn(true)
@@ -135,11 +135,13 @@ func (p *parser) containerType(name string) (ast.Type, error) {
 		if t == ast.Invalid {
 			return t, &Error{Pos: p.tok.Pos, Msg: tooManyStructs}
 		}
+	case p.isClassName(): // an object has no order (ADR 0024, 3)
+		got = "a CLASS"
 	case p.tok.Kind == TypeName:
 		got = p.typeWord()
 		t = of(scalarType(got)) // Invalid for Bool
 	case p.tok.Kind == Ident: // not a STRUCT that is declared
-		_, err := p.recordType()
+		_, err := p.namedType()
 		return ast.Invalid, err
 	case !p.isOp("["):
 		return ast.Invalid, p.unexpected(which)
@@ -192,7 +194,7 @@ func (p *parser) funcDecl() (*ast.FuncDecl, error) {
 		d.Params = append(d.Params, param)
 	}
 	p.next() // ")"
-	if p.tok.Kind == TypeName || p.isOp("[") || p.isRecordName() {
+	if p.tok.Kind == TypeName || p.isOp("[") || p.isTypeName() {
 		t, err := p.typeName()
 		if err != nil {
 			return nil, err

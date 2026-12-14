@@ -126,6 +126,8 @@ func (m *machine) builtin(in instr) string {
 		return m.heapOp(in.op)
 	case opRecord, opField, opWith, opIndexWith, opEqRecord, opNeRecord:
 		return m.recordOp(in)
+	case opNew, opObjField, opObjSet, opEqObject, opNeObject:
+		return m.objectOp(in)
 	case opLtRecord, opGtRecord, opLeRecord, opGeRecord:
 		return m.orderRecords(in.op)
 	case opNewSet, opSetAdd, opSetDelete, opSetHas, opSetKeys, opSetFirst, opSetLast, opSetBound, opMapIndex, opMapStore, opMapGet, opMapWith:

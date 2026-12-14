@@ -101,6 +101,19 @@ ps=[P{x: 3 s: ᚛a᚜} P{x: 0 s: ᚛᚜}]`
 	}
 }
 
+// TestShowObjects: an object shows its class without its fields, which
+// may hold the object itself (ADR 0024, 段階 1), and NIL shows as NIL.
+func TestShowObjects(t *testing.T) {
+	src := `CLASS N { v Int᛬ next N }᛬ VAR z N᛬ n := N(1᛫ z)᛬ n.next = n᛬ ns := [n᛫ z]᛬
+print(0)`
+	want := `z=NIL
+n=N{…}
+ns=[N{…} NIL]`
+	if got := lastVars(t, src, 60); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
 // TestShowOrderedRecords: heaps, sets and maps of records (ADR 0015,
 // stage 3) show their records like an array does.
 func TestShowOrderedRecords(t *testing.T) {
