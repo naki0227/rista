@@ -1,0 +1,69 @@
+ᚢᛁᚦᛘᚢᛏ Shape {
+    ᚢᛁᚱᚴ area() ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+    ᚢᛁᚱᚴ name() ᛋᛏᚱᛁᚾᚴᛦ᛬
+}
+ᚴᚢᚾ Rect {
+    w ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+    h ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+    ᚢᛁᚱᚴ area() ᚼᛅᛁᛚᛏᛅᛚᛅ {
+        ᛋᚴᛁᛚᛅ ᛋᛁᛅᛚᚠᛦ.w * ᛋᛁᛅᛚᚠᛦ.h᛬
+    }
+    ᚢᛁᚱᚴ name() ᛋᛏᚱᛁᚾᚴᛦ {
+        ᛋᚴᛁᛚᛅ ᚛rect ᚜ + toString(ᛋᛁᛅᛚᚠᛦ.w) + ᚛x᚜ + toString(ᛋᛁᛅᛚᚠᛦ.h)᛬
+    }
+}
+ᚴᚢᚾ Square {
+    side ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+    ᚢᛁᚱᚴ area() ᚼᛅᛁᛚᛏᛅᛚᛅ {
+        ᛋᚴᛁᛚᛅ ᛋᛁᛅᛚᚠᛦ.side * ᛋᛁᛅᛚᚠᛦ.side᛬
+    }
+    ᚢᛁᚱᚴ name() ᛋᛏᚱᛁᚾᚴᛦ {
+        ᛋᚴᛁᛚᛅ ᚛square ᚜ + toString(ᛋᛁᛅᛚᚠᛦ.side)᛬
+    }
+    ᚢᛁᚱᚴ grow(d ᚼᛅᛁᛚᛏᛅᛚᛅ) {
+        ᛋᛁᛅᛚᚠᛦ.side = ᛋᛁᛅᛚᚠᛦ.side + d᛬
+    }
+}
+ᚴᚢᚾ Tri {
+    base ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+    height ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+    ᚢᛁᚱᚴ area() ᚼᛅᛁᛚᛏᛅᛚᛅ {
+        ᛋᚴᛁᛚᛅ ᛋᛁᛅᛚᚠᛦ.base * ᛋᛁᛅᛚᚠᛦ.height / 2᛬
+    }
+    ᚢᛁᚱᚴ name() ᛋᛏᚱᛁᚾᚴᛦ {
+        ᛋᚴᛁᛚᛅ ᚛triangle᚜᛬
+    }
+}
+ᚢᛁᚱᚴ total(shapes []Shape) ᚼᛅᛁᛚᛏᛅᛚᛅ {
+    ᛒᚱᛅᚢᛏᛅ sum ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+    ᛒᚱᛅᚢᛏᛅ i ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+    ᛘᛁᚦᛅᚾ i < len(shapes) {
+        sum = sum + shapes[i].area()᛬
+        i = i + 1᛬
+    }
+    ᛋᚴᛁᛚᛅ sum᛬
+}
+sq := Square(3)᛬
+ᛒᚱᛅᚢᛏᛅ shapes []Shape᛬
+push(shapes᛫ Rect(2᛫ 5))᛬
+push(shapes᛫ sq)᛬
+push(shapes᛫ Tri(4᛫ 3))᛬
+ᛒᚱᛅᚢᛏᛅ i ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+ᛘᛁᚦᛅᚾ i < len(shapes) {
+    print(shapes[i].name() + ᚛: ᚜ + toString(shapes[i].area()))᛬
+    i = i + 1᛬
+}
+print(total(shapes))᛬
+sq.grow(1)᛬
+print(shapes[1].name())᛬
+print(total(shapes))᛬
+ᛒᚱᛅᚢᛏᛅ big Shape᛬
+i = 0᛬
+ᛘᛁᚦᛅᚾ i < len(shapes) {
+    ᛁᚠ big == ᛁᚴᛁ || shapes[i].area() > big.area() {
+        big = shapes[i]᛬
+    }
+    i = i + 1᛬
+}
+print(big.name())᛬
+print(big == shapes[1])᛬

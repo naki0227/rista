@@ -1,0 +1,69 @@
+INTERFACE Shape {
+    FUNC area() Int᛬
+    FUNC name() String᛬
+}
+CLASS Rect {
+    w Int᛬
+    h Int᛬
+    FUNC area() Int {
+        RETURN SELF.w * SELF.h᛬
+    }
+    FUNC name() String {
+        RETURN ᚛rect ᚜ + toString(SELF.w) + ᚛x᚜ + toString(SELF.h)᛬
+    }
+}
+CLASS Square {
+    side Int᛬
+    FUNC area() Int {
+        RETURN SELF.side * SELF.side᛬
+    }
+    FUNC name() String {
+        RETURN ᚛square ᚜ + toString(SELF.side)᛬
+    }
+    FUNC grow(d Int) {
+        SELF.side = SELF.side + d᛬
+    }
+}
+CLASS Tri {
+    base Int᛬
+    height Int᛬
+    FUNC area() Int {
+        RETURN SELF.base * SELF.height / 2᛬
+    }
+    FUNC name() String {
+        RETURN ᚛triangle᚜᛬
+    }
+}
+FUNC total(shapes []Shape) Int {
+    VAR sum Int᛬
+    VAR i Int᛬
+    FOR i < len(shapes) {
+        sum = sum + shapes[i].area()᛬
+        i = i + 1᛬
+    }
+    RETURN sum᛬
+}
+sq := Square(3)᛬
+VAR shapes []Shape᛬
+push(shapes᛫ Rect(2᛫ 5))᛬
+push(shapes᛫ sq)᛬
+push(shapes᛫ Tri(4᛫ 3))᛬
+VAR i Int᛬
+FOR i < len(shapes) {
+    print(shapes[i].name() + ᚛: ᚜ + toString(shapes[i].area()))᛬
+    i = i + 1᛬
+}
+print(total(shapes))᛬
+sq.grow(1)᛬
+print(shapes[1].name())᛬
+print(total(shapes))᛬
+VAR big Shape᛬
+i = 0᛬
+FOR i < len(shapes) {
+    IF big == NIL || shapes[i].area() > big.area() {
+        big = shapes[i]᛬
+    }
+    i = i + 1᛬
+}
+print(big.name())᛬
+print(big == shapes[1])᛬

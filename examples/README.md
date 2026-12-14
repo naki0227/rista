@@ -1,6 +1,6 @@
 # 例
 
-線形表記の Rista のプログラム。どれも `rista run` で動き、`<名前>.out` がその出力（`<名前>.in` があれば、それを標準入力にしたときの出力）。`cmd/rista` の `TestExamples` が、正規の整形であること・終了コード 0・標準エラーが空・出力が `.out` と同じことを確かめる。ほかに、言語パックの往復（`latin` ⇄ `younger`）、魔法陣に描いたときの同値性と回転・拡大縮小での不変性、ステップ実行のデバッガ（ビルドタグ `ristadebug`）の試験も、ここのすべての例を読む。
+線形表記の Rista のプログラム。どれも `rista run` で動き、`<名前>.out` がその出力（`<名前>.in` があれば、それを標準入力にしたときの出力）。`cmd/rista` の `TestExamples` が、正規の整形であること・終了コード 0・標準エラーが空・出力が `.out` と同じことを確かめる。ほかに、言語パックの往復（`latin` ⇄ `younger`）、魔法陣に描いたときの同値性と回転・拡大縮小での不変性、ステップ実行のデバッガ（ビルドタグ `ristadebug`）の試験も、ここのすべての例を読む。ただし魔法陣はまだ `CLASS`・`INTERFACE` を描けない（ADR 0024 段階 5）ので、それを含む bst・shapes は魔法陣の試験と誤認識の評価（`internal/recogeval`）から外している。
 
 ```sh
 go run ./cmd/rista run examples/fizzbuzz.rist
@@ -19,6 +19,8 @@ go run ./cmd/rista run examples/dijkstra.rist < examples/dijkstra.in
 | [strings.rist](strings.rist) | — | 文字列の添字 `s[i]`、`slice`、`chars`・`reverse`・`join`（回文）、`ord`・`chr`（シーザー暗号）、`toString`・`toFixed`・`toInt`、文字列の順序の比較 |
 | [dijkstra.rist](dijkstra.rist) | [dijkstra.in](dijkstra.in) | 優先度つきキュー `Heap[Int]`（最小ヒープ）でダイクストラ法。辺を配列の配列に持ち、距離と頂点を1つの Int に詰めて `push`・`pop` する。届かない頂点も出す |
 | [wordcount.rist](wordcount.rist) | [wordcount.in](wordcount.in) | 順序つきの対応表 `Map[String]Int`（`m[k]`・`get`・`keys`・`first`・`last`）と集合 `Set[Int]`（`add`・`has`・`atLeast`・`keys`）。`readString` で語を読み、鍵の小さい順（コードポイント順）に出す |
+| [bst.rist](bst.rist) | [bst.in](bst.in) | `CLASS` のつながった構造: `Node`（欄 `key`・`left`・`right`）と、メソッド `insert`・`has`・`inorder` を持つ二分探索木 `BST`。`NIL` との比較、`[]Node` を積んだ繰り返しの中順の走査、`NIL` を受ける再帰関数 `height`、代入でオブジェクトを共有すること（`alias == t`）（ADR 0024 段階 1・2） |
+| [shapes.rist](shapes.rist) | — | `INTERFACE Shape`（`area`・`name`）を満たす 3 つのクラスを `[]Shape` に入れて呼び分ける。`sq.grow(1)` が配列の中の同じオブジェクトにも見えること、`NIL` から始める最大の探索、同一性の `==`（ADR 0024 段階 4） |
 
 AtCoder の典型問題（幅優先探索・Union-Find・セグメント木・bit DP など 16 本）は [atcoder/](atcoder/README.md) にある。`TestExamples` と `scripts/check-cpp.sh` は、そこの例もインタプリタと生成 C++ で確かめる（パックのゴールデン・魔法陣・デバッガの試験は、このディレクトリの例だけを読む）。見つけた不足は [docs/atcoder-gaps.md](../docs/atcoder-gaps.md)。
 
