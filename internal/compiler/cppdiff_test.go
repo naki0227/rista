@@ -31,26 +31,37 @@ func TestCPPDifferential(t *testing.T) {
 		seed = s
 	}
 	dir := t.TempDir()
-	skipped := 0
+	skipped, failing := 0, 0
 	defer func() {
-		t.Logf("%d programs, %d rejected at compile time (constant overflow, division by zero or shift count)", n, skipped)
+		t.Logf("%d programs compared (%d stopped with a run-time error); %d generated programs were rejected at compile time (constant overflow, division by zero or shift count) and replaced", n, failing, skipped)
 	}()
 	for i := 0; i < n; i++ {
-		g := &progGen{rng: rand.New(rand.NewSource(seed + int64(i))), records: i%2 == 1, collections: i%4 >= 2}
-		src := g.program()
-		c, err := Compile(src)
-		if err != nil && (strings.Contains(err.Error(), "constant integer overflow") || strings.Contains(err.Error(), "division by zero") ||
-			strings.Contains(err.Error(), "shift count out of range")) {
-			skipped++
-			continue
+		// A program the checker rejects is replaced by another with a derived seed, so that every one of
+		// the n slots reaches the comparison. The seed in a failure message is the one that was compared.
+		var src string
+		var c *Compiled
+		var err error
+		ps := seed + int64(i)
+		for try := 0; ; try++ {
+			ps = seed + int64(i) + int64(try)*1_000_003
+			g := &progGen{rng: rand.New(rand.NewSource(ps)), records: i%2 == 1, collections: i%4 >= 2}
+			src = g.program()
+			c, err = Compile(src)
+			if err != nil && try < 50 && (strings.Contains(err.Error(), "constant integer overflow") || strings.Contains(err.Error(), "division by zero") ||
+				strings.Contains(err.Error(), "shift count out of range")) {
+				skipped++
+				continue
+			}
+			break
 		}
 		if err != nil {
-			t.Fatalf("generated program does not compile: %v\n%s", err, src)
+			t.Fatalf("generated program (seed %d) does not compile: %v\n%s", ps, err, src)
 		}
 		wantOut, runErr := c.Run()
 		wantErr, wantStatus := "", 0
 		if runErr != nil {
 			wantErr, wantStatus = runErr.Error()+"\n", 1
+			failing++
 		}
 
 		cppPath := filepath.Join(dir, fmt.Sprintf("p%d.cpp", i))
@@ -76,7 +87,7 @@ func TestCPPDifferential(t *testing.T) {
 		}
 		if stdout.String() != wantOut || stderr.String() != wantErr || status != wantStatus {
 			t.Fatalf("program %d (seed %d) differs\nsource:\n%s\nC++: exit %d stdout %q stderr %q\ninterp: exit %d stdout %q stderr %q",
-				i, seed+int64(i), src, status, stdout.String(), stderr.String(), wantStatus, wantOut, wantErr)
+				i, ps, src, status, stdout.String(), stderr.String(), wantStatus, wantOut, wantErr)
 		}
 	}
 }
