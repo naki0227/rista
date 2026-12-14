@@ -81,3 +81,11 @@
 
 - PR #71 のマージ後にこのブランチを上に載せ直す。最初に見るファイル: `internal/cppgen/budget.go`。最初のコマンド: `RISTA_CPP_DIFF=40 go test -run TestCPPDifferentialBudget ./internal/compiler`。
 - `claude/classes-adr` の ADR 0024 に、D0024-17 (b) の実装済みを追記する。
+
+## レビューとマージ（2026-12-14 10:36Z、`date -u` で取得）
+
+- 社内レビュー（別のエージェント）で、インタプリタが数える場所をすべて C++ と照らし合わせた。上限の手前で 400 通りの大きさを試し、g++ と clang++ で比べ、評価順と短絡も確かめた。sanitizer と -Werror でもビルドした。再現できる誤りは無かった。
+- レビューが見つけた、この変更より前からある差: 生成 C++ は FOR の回数の上限（1,000,000）を数えない。インタプリタが FOR の上限で止まるプログラムが、C++ では要素の上限で止まることがある。TODO に記録した。
+- #71 の修正（クラスの表をプログラムごとに）をマージした。`cppType`・`mapArgs` が `gen` のメソッドになったので、`budget.go` の `zeroValue` を合わせた。
+- `go test ./...` と `sh scripts/check-cpp.sh`: 通った。
+- `sh tools/check.sh`: そのままでは、デバッガのブラウザ確認のちらつき（#73 で直す）で exit 1。#73 版のその試験だけを一時的に置いて流すと exit 0。試験は元に戻した。
