@@ -22,7 +22,7 @@ ADR 0024（オーナーの答え「おすすめで」で採用、2026-12-14。D0
 ## 理由と選ばなかった案
 
 - 型の表をクラスの名前で引く（ADR の「正準の綴り」ではなく）: 表はレコードと同じく全プログラムで共有し、`Type.String()` が表なしで名前を返せるため。欄はプログラムごとの `ClassDecl`・`check.Info.Classes` に持つ。違う欄の同名のクラスは同じ Type になるが、1 つのプログラムの中では名前が一意なので困らない。ADR と違う点なので段階 2 の前に見直す。
-- C++ の上限はオブジェクトだけを数える: インタプリタは配列も数えるので、同じプログラムでも C++ のほうが遅く止まる。D0024-17 の「同じ上限・同じ誤り」は満たすが、止まる位置は一致しないことがある。
+- C++ の上限はオブジェクトだけを数える: インタプリタは配列も数えるので、オブジェクトと配列を両方作るプログラムは、インタプリタだけが上限の誤りで止まり、C++ は最後まで走る（出力と終了コードが違う）。採用された D0024-17 (b) は「生成 C++ の数え方は配列の予算と共有」なので、**(b) の一部だけの実装で、決定からずれている**。生成 C++ には今まで配列の上限がなく（ADR 0008 で受け入れ済み）、配列も数えるには `push`・`fill`・`copy`・空の入れ物・`Heap`・`Set`・`Map` の鍵・文字列の分割・入力の配列など、インタプリタが数えるすべての所を C++ の補助関数に写し、位置を渡す引数を足す必要がある。クラス以外のすべてのプログラムの C++ が変わり、ADR 0008 の更新も要るので、段階 1 には混ぜず別の PR にする（次にの 1）。それまでは、配列の多いプログラムの上限の近くは差分テストの対象外。
 - C++ のポインタを `using o_X = c_X*` で包んだ: `const c_X*` が「指す先が const」になり、欄を書けなくなるため。
 - オブジェクトから読んだレコードは写す: レコードは値の意味（ADR 0015）なので、`p := o.p` の後の `o.p.x = 9` が `p` に見えてはいけない。
 
@@ -49,6 +49,18 @@ ADR 0024（オーナーの答え「おすすめで」で採用、2026-12-14。D0
 
 この環境には共通知識 Vault がないので参照も更新もしていない。
 
+## レビューへの対応
+
+- 実測日時: 2026-12-14T08:20Z〜（`date -u` で 08:32:08 に記録。終わりは下の確かめたことに書く）
+- `syntax.Convert` が文字列リテラルの中身（`᚛NIL᚜`）まで予約語として調べ、`CLASS`・`NIL` のないプログラムを新フサルクへ変換できなかった: 字句の種類がその語の種類（`meaningKinds`）と同じときだけ調べるよう直した。回帰試験は `TestClassFormat`。
+- 生成 C++ の `rista_object_count` に `[[maybe_unused]]` がなく、オブジェクトを作らないクラスのプログラムが clang の `-Wunneeded-internal-declaration`（`-Werror`）で通らなかった: 属性を付けた。ゴールデン `class_no_object` が、直す前は `CXX=clang++ sh scripts/check-cpp.sh` で落ちることを確かめた。
+- `[NIL]` が、クラスの型が決まる所（型つきの `VAR`・代入・引数・戻り値）でも「NIL needs a type」になった: 要素が全部 `NIL`（か `NIL` だけの配列リテラル）なら、置き場所の型から要素の型を決める（`check.exprAs`。`push` と外側の配列リテラルも）。試験は `TestClassNilArrayLiteral` とゴールデン `class_nil_array`。
+- C++ が配列を数えない件（D0024-17 (b) からのずれ）は直していない。理由は上の「理由と選ばなかった案」。
+- 確かめたこと（対応の後、08:32Z〜08:42Z）: `sh tools/check.sh` exit 0。`sh scripts/check-cpp.sh`（g++ 13.3）と `CXX=clang++ sh scripts/check-cpp.sh`（clang 18.1.3）がどちらも exit 0（C++ のゴールデン 101、例 26、魔法陣 5）。
+- WASM: `dist/rista.wasm` 512,775 → 515,670 バイト（+2,895、主に `exprAs`）。`dist/rista-debug.wasm` 551,201 バイト。段階 1 全体では 485,875 → 515,670（+29,795）。
+- 対応の終わり: 2026-12-14T08:42Z（`date -u`）。
+
 ## 次に
 
-段階 2（メソッドと `SELF`）。最初に ADR 0024 の段階 2 の節と `internal/check/class.go`・`internal/interp/object.go`・`internal/cppgen/class.go` を読む。`go test ./internal/compiler -run Class` から始める。
+1. 生成 C++ も配列を同じ予算で数える（D0024-17 (b) の残り。ADR 0008 の「生成 C++ には上限がない」を書き換える別の PR）。最初に `internal/interp/array.go` の `alloc`・`count` を呼ぶ所をすべて洗い出し、`internal/cppgen/array.go` の補助関数と突き合わせる。
+2. 段階 2（メソッドと `SELF`）。最初に ADR 0024 の段階 2 の節と `internal/check/class.go`・`internal/interp/object.go`・`internal/cppgen/class.go` を読む。`go test ./internal/compiler -run Class` から始める。

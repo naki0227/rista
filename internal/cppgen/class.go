@@ -15,9 +15,10 @@ import (
 // stays quiet) and a long chain is freed without recursion. NIL is nullptr.
 // Every object made counts 8 + the number of its fields against the same
 // budget as the interpreter's, and the program stops with the
-// interpreter's diagnostic once the budget is spent (D0024-17); the
-// interpreter also counts its arrays, so a program that makes many arrays
-// as well can stop earlier there.
+// interpreter's diagnostic once the budget is spent (D0024-17). Only
+// objects count here so far: the interpreter also counts its arrays, so a
+// program that makes many arrays as well stops there and runs on here.
+// Counting arrays too, as D0024-17 (b) decides, is still to do (TODO.md).
 
 // classHelper is emitted once when the program has a class, after the
 // helpers of arrays, whose rista_array_error it uses.
