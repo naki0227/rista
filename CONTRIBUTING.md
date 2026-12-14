@@ -64,9 +64,9 @@ CGO_ENABLED=1 go test -race ./...
 
 ```sh
 sh scripts/check-cpp.sh
-RISTA_CPP_DIFF=200 go test -run 'TestCPP(Input|Float|Builtin|Text|Heap|Set|Map|MapRef|Elem)?Differential|TestCPPSpeed' -v ./internal/compiler
+RISTA_CPP_DIFF=200 go test -run 'TestCPP(Input|Float|Builtin|Text|Heap|Set|Map|MapRef|Elem|Class)?Differential|TestCPPSpeed' -v ./internal/compiler
 CXX=clang++ sh scripts/check-cpp.sh
-CXX=clang++ RISTA_CPP_DIFF=200 RISTA_CPP_DIFF_SEED=100000 go test -run 'TestCPP(Float|Builtin|Text|Heap|Set|Map|MapRef|Elem)?Differential|TestCPPSpeed' -v ./internal/compiler
+CXX=clang++ RISTA_CPP_DIFF=200 RISTA_CPP_DIFF_SEED=100000 go test -run 'TestCPP(Float|Builtin|Text|Heap|Set|Map|MapRef|Elem|Class)?Differential|TestCPPSpeed' -v ./internal/compiler
 ```
 
 With `-tags ristadebug`, two more counts can be raised: `RISTA_DEBUG_GEN` / `RISTA_DEBUG_GEN_SEED` (random programs stepped by the debugger in `internal/compiler`, default 1000) and `RISTA_DEBUG_SCOPES` / `RISTA_DEBUG_SCOPES_SEED` (`internal/interp`, default 100). `tools/check.sh` runs them with the defaults.

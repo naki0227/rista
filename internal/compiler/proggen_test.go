@@ -24,6 +24,16 @@ type progGen struct {
 	// (proggen_collections_test.go); colls are those in scope.
 	collections bool
 	colls       []genColl
+	// classes makes programs with CLASS and INTERFACE
+	// (proggen_classes_test.go): types are the declarations, objs and
+	// oarrs the objects and arrays of objects in scope, and only methods
+	// numbered below callable may be called (no recursion but dn's).
+	classes  bool
+	types    genTypes
+	objs     []genObj
+	oarrs    []genObj
+	callable int
+	self     string // the class whose method is being generated, or ""
 }
 
 // genFunc is a generated function. Functions call only functions declared
@@ -32,6 +42,9 @@ type genFunc struct {
 	name   string
 	params []bool // true for Bool
 	result bool
+	// objs are the types of the parameters after params: a CLASS or an
+	// INTERFACE (only in programs with classes).
+	objs []string
 }
 
 var edgeInts = []string{"0", "1", "2", "3", "9223372036854775807", "9223372036854775806", "4611686018427387904", "3037000500"}
@@ -41,70 +54,14 @@ func (g *progGen) program() string {
 	if g.records {
 		b.WriteString(recordDecl)
 	}
+	if g.classes {
+		b.WriteString(g.classDecls())
+	}
 	for i := g.rng.Intn(3); i > 0; i-- {
 		b.WriteString(g.funcDecl())
 	}
 	g.list(&b, 0, 2+g.rng.Intn(8))
 	return b.String()
-}
-
-func (g *progGen) funcDecl() string {
-	f := genFunc{name: g.name("f"), result: g.rng.Intn(2) == 0}
-	ints, bools, recs, colls := g.ints, g.bools, g.recs, g.colls
-	g.ints, g.bools, g.recs, g.colls = nil, nil, nil, nil
-	var params []string
-	for i := g.rng.Intn(3); i > 0; i-- {
-		p := g.name("p")
-		isBool := g.rng.Intn(2) == 0
-		f.params = append(f.params, isBool)
-		if isBool {
-			params = append(params, p+" Bool")
-			g.bools = append(g.bools, p)
-		} else {
-			params = append(params, p+" Int")
-			g.ints = append(g.ints, p)
-		}
-	}
-	result := "Int"
-	if f.result {
-		result = "Bool"
-	}
-	g.inFunc = &f
-	var b strings.Builder
-	b.WriteString("FUNC " + f.name + "(" + strings.Join(params, "᛫ ") + ") " + result + " {\n")
-	g.list(&b, 1, g.rng.Intn(4))
-	b.WriteString("    RETURN " + g.value(f.result, 3) + "᛬\n}\n")
-	g.inFunc = nil
-	g.ints, g.bools, g.recs, g.colls = ints, bools, recs, colls
-	g.funcs = append(g.funcs, f)
-	return b.String()
-}
-
-func (g *progGen) value(isBool bool, depth int) string {
-	if isBool {
-		return g.boolExpr(depth)
-	}
-	return g.intExpr(depth)
-}
-
-// call returns a call of a declared function with the given result type,
-// or "" if there is none.
-func (g *progGen) call(isBool bool, depth int) string {
-	var fs []genFunc
-	for _, f := range g.funcs {
-		if f.result == isBool {
-			fs = append(fs, f)
-		}
-	}
-	if len(fs) == 0 || depth == 0 {
-		return ""
-	}
-	f := fs[g.rng.Intn(len(fs))]
-	args := make([]string, len(f.params))
-	for i, isBool := range f.params {
-		args[i] = g.value(isBool, depth-1)
-	}
-	return f.name + "(" + strings.Join(args, "᛫ ") + ")"
 }
 
 // list writes n statements at the given block depth.
@@ -119,9 +76,10 @@ func (g *progGen) list(b *strings.Builder, depth, n int) {
 // block writes { ... } with its own scope: names declared inside are
 // forgotten afterwards.
 func (g *progGen) block(depth int, prefix string) string {
-	ints, bools, recs, colls := len(g.ints), len(g.bools), len(g.recs), len(g.colls)
+	ints, bools, recs, colls, objs, oarrs := len(g.ints), len(g.bools), len(g.recs), len(g.colls), len(g.objs), len(g.oarrs)
 	defer func() {
 		g.ints, g.bools, g.recs, g.colls = g.ints[:ints], g.bools[:bools], g.recs[:recs], g.colls[:colls]
+		g.objs, g.oarrs = g.objs[:objs], g.oarrs[:oarrs]
 	}()
 	var b strings.Builder
 	b.WriteString("{\n")
@@ -178,6 +136,9 @@ func (g *progGen) stmt(depth int) string {
 	if g.collections && g.rng.Intn(4) == 0 {
 		return g.collStmt()
 	}
+	if g.classes && (g.rng.Intn(3) == 0 || g.self != "" && g.rng.Intn(2) == 0) {
+		return g.objStmt()
+	}
 	switch k := g.rng.Intn(5); {
 	case k == 0 || len(g.ints)+len(g.bools) == 0:
 		name := g.name("v")
@@ -213,6 +174,8 @@ func (g *progGen) intExpr(depth int) string {
 			return g.recs[g.rng.Intn(len(g.recs))] + ".a"
 		case len(g.colls) > 0 && g.rng.Intn(6) == 0:
 			return g.collInt()
+		case len(g.objs) > 0 && g.rng.Intn(5) == 0:
+			return g.objInt(depth)
 		case len(g.ints) > 0 && g.rng.Intn(5) < 3:
 			return g.ints[g.rng.Intn(len(g.ints))]
 		case g.rng.Intn(2) == 0:
@@ -272,6 +235,9 @@ func (g *progGen) boolExpr(depth int) string {
 	}
 	if len(g.colls) > 0 && depth > 0 && g.rng.Intn(6) == 0 {
 		return g.collBool(depth)
+	}
+	if len(g.objs) > 0 && depth > 0 && g.rng.Intn(5) == 0 {
+		return g.objBool(depth)
 	}
 	if depth == 0 || g.rng.Intn(4) == 0 {
 		if len(g.bools) > 0 && g.rng.Intn(2) == 0 {

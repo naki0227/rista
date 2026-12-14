@@ -26,7 +26,7 @@ func TestDebugMatchesRunGenerated(t *testing.T) {
 	}
 	ran, failed := 0, 0
 	for i := 0; i < n; i++ {
-		g := &progGen{rng: rand.New(rand.NewSource(seed + int64(i))), records: i%2 == 1, collections: i%4 >= 2}
+		g := &progGen{rng: rand.New(rand.NewSource(seed + int64(i))), records: i%2 == 1, collections: i%4 >= 2, classes: i%5 == 4}
 		src := g.program()
 		c, err := Compile(src)
 		if err != nil { // constant overflow and the like, as in TestCPPDifferential

@@ -64,9 +64,9 @@ CGO_ENABLED=1 go test -race ./...
 
 ```sh
 sh scripts/check-cpp.sh
-RISTA_CPP_DIFF=200 go test -run 'TestCPP(Input|Float|Builtin|Text|Heap|Set|Map|MapRef|Elem)?Differential|TestCPPSpeed' -v ./internal/compiler
+RISTA_CPP_DIFF=200 go test -run 'TestCPP(Input|Float|Builtin|Text|Heap|Set|Map|MapRef|Elem|Class)?Differential|TestCPPSpeed' -v ./internal/compiler
 CXX=clang++ sh scripts/check-cpp.sh
-CXX=clang++ RISTA_CPP_DIFF=200 RISTA_CPP_DIFF_SEED=100000 go test -run 'TestCPP(Float|Builtin|Text|Heap|Set|Map|MapRef|Elem)?Differential|TestCPPSpeed' -v ./internal/compiler
+CXX=clang++ RISTA_CPP_DIFF=200 RISTA_CPP_DIFF_SEED=100000 go test -run 'TestCPP(Float|Builtin|Text|Heap|Set|Map|MapRef|Elem|Class)?Differential|TestCPPSpeed' -v ./internal/compiler
 ```
 
 `check-cpp.sh` は `internal/compiler/testdata/*.cpp.golden` を `-std=c++20 -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-sanitize-recover=all` でコンパイルし、`.in` を標準入力にして実行し、`.out`・`.err`・終了コードが Go のインタプリタと同じか確かめる。続けて `cmd/rista` を `go build` し、`examples/*.rist` の生成 C++（`rista cpp`）を同じフラグでコンパイルし、`<name>.in` を標準入力にして実行し、標準出力が `examples/<name>.out` と同じで、標準エラーが空、終了コードが 0 か確かめる（`go` が要る。例 10 個の分で g++ 約 +9 秒、clang++ 約 +6 秒）。`RISTA_CPP_DIFF` は乱数で作るプログラムの数（未設定なら差分テストは skip）、`RISTA_CPP_DIFF_SEED` は最初の種。`RISTA_CPP_DIFF` があるときは `TestCPPSpeed` も動き、テストの中で作った大きな入力（`[]String` の 100×10,000 の迷路、20 万回呼ぶ String の引数、2×10^6 個の Int の読み取り）で生成 C++ を `-O2` で動かし、時間の上限（遅かったころの生成 C++ が超える値）を超えたら失敗する（[atcoder-gaps.md](atcoder-gaps.md) の G-3・G-4・G-8）。`CXX` はコンパイラ（既定は `c++`）。
@@ -96,7 +96,7 @@ go test ./...
 go build ./...
 ```
 
-`go test ./...` は、例を同じプロセスで動かす `TestExamples` に加えて、テストのバイナリ自身を `rista` として別プロセスで動かす `TestExamplesProcess`・`TestExitStatusProcess`（`cmd/rista/process_test.go`）を含み、OS の標準入出力と終了コードを通す。Linux arm64 では続けて `sh scripts/check-cpp.sh` と、`TestCPPSpeed` を除いた差分テスト（`RISTA_CPP_DIFF=200 go test -run 'TestCPP(Input|Float|Builtin|Text|Heap|Set|Map|MapRef|Elem)?Differential' -v ./internal/compiler`）を動かす。macOS の Apple clang では同じものを `CXX=clang++`・`MallocNanoZone=0` で実験として動かす（`cpp-macos`、失敗してもワークフローは通る。通るまでは `main` への push と手での実行だけ。libc++ の `double` の `std::from_chars` が無ければ失敗する見込みで、扱いは D0023-6）。`TestCPPSpeed` の時間の上限は Linux x86-64 で測った値なので、他の CPU では動かさない。
+`go test ./...` は、例を同じプロセスで動かす `TestExamples` に加えて、テストのバイナリ自身を `rista` として別プロセスで動かす `TestExamplesProcess`・`TestExitStatusProcess`（`cmd/rista/process_test.go`）を含み、OS の標準入出力と終了コードを通す。Linux arm64 では続けて `sh scripts/check-cpp.sh` と、`TestCPPSpeed` を除いた差分テスト（`RISTA_CPP_DIFF=200 go test -run 'TestCPP(Input|Float|Builtin|Text|Heap|Set|Map|MapRef|Elem|Class)?Differential' -v ./internal/compiler`）を動かす。macOS の Apple clang では同じものを `CXX=clang++`・`MallocNanoZone=0` で実験として動かす（`cpp-macos`、失敗してもワークフローは通る。通るまでは `main` への push と手での実行だけ。libc++ の `double` の `std::from_chars` が無ければ失敗する見込みで、扱いは D0023-6）。`TestCPPSpeed` の時間の上限は Linux x86-64 で測った値なので、他の CPU では動かさない。
 
 - 取り出しの改行は `.gitattributes`（`* text=auto eol=lf`）で LF に固定している。テストは `.out` やゴールデンをバイトで比べるので、Windows で `core.autocrlf=true` でも LF で取り出される必要がある。わざと CRLF を含む `internal/compiler/testdata/input.in` は `-text`。
 - macOS・Windows はこの文書の書き手の環境では動かせない。クロスコンパイル（`GOOS=windows`・`darwin`）の `go vet`・`go build`・`go test -c` が通ることだけを確かめた。実行の結果は GitHub の CI で初めてわかる。
