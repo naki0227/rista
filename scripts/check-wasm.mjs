@@ -249,12 +249,13 @@ async function checkVariant(directory) {
     // Code -> circle structure -> page layout -> lowering must give back the
     // same program and the same run, so the drawing is the program.
     // Every example of the page runs to the end with its input. The last
-    // ones (ADR 0015) are pinned; the TinyGo and Go builds must agree on all.
+    // ones (ADR 0015, ADR 0024) are pinned; the TinyGo and Go builds must agree on all.
     const { examples, inputs } = await import(new URL("examples.mjs", directory));
     const pinned = {
       heap: "0 3 1 4 7\n",
       set: "5\n1 3 5 9 12\n3 5\n9 9\n12 -1\n",
       map: "circle 1\nrune 2\n\u16b1\u16c1\u16ca\u16cf\u16a8 3\ntrue\n",
+      classes: "rect 10\nsquare 16\n26\n",
     };
     for (const [name, source] of Object.entries(examples)) {
       const run = rista.run(source, inputs[name] ?? "");
