@@ -1,0 +1,31 @@
+ᚴᚢᚾ Node {
+    val ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+    next Node᛬
+}
+ᛋᛘᛁᚦ P {
+    x ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+}
+ᚴᚢᚾ Box {
+    p P᛬
+    seen ᚢᚬᚱᛒᚢᚾ[ᚼᛅᛁᛚᛏᛅᛚᛅ]Node᛬
+}
+ᚢᛁᚱᚴ length(n Node) ᚼᛅᛁᛚᛏᛅᛚᛅ {
+    k := 0᛬
+    ᛘᛁᚦᛅᚾ n != ᛁᚴᛁ {
+        k = k + 1᛬
+        n = n.next᛬
+    }
+    ᛋᚴᛁᛚᛅ k᛬
+}
+ᛒᚱᛅᚢᛏᛅ head Node᛬
+i := 0᛬
+ᛘᛁᚦᛅᚾ i < 3 {
+    head = Node(i᛫ head)᛬
+    i = i + 1᛬
+}
+ᛒᚱᛅᚢᛏᛅ m ᚢᚬᚱᛒᚢᚾ[ᚼᛅᛁᛚᛏᛅᛚᛅ]Node᛬
+b := Box(P(7)᛫ m)᛬
+b.seen[1] = head᛬
+print(length(head))᛬
+print(b.seen[1].val + b.p.x)᛬
+print(head.next.next.next == ᛁᚴᛁ)᛬

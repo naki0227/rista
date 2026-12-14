@@ -138,8 +138,9 @@ func (p *Pack) Form(m Meaning) string {
 }
 
 // Missing reports whether p has no spelling of m yet: its data file marks
-// the meaning pending (packs/younger.tsv for CLASS and NIL, ADR 0024,
-// D0024-13). A program that needs the word cannot be written in p.
+// the meaning pending. No pack does now (packs/younger.tsv had CLASS and
+// NIL pending until 2026-12-14, D0024-13). A program that needs the word
+// cannot be written in p.
 func (p *Pack) Missing(m Meaning) bool { return m < NumMeanings && p.forms[m] == "" }
 
 // Lookup returns the meaning that word spells in p.

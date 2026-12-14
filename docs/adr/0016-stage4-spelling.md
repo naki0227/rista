@@ -532,3 +532,86 @@ ADR 0015 の 4 でレコード `STRUCT` が入り、予約語が 18 個になっ
   - færsla「レコード」（現代語）: 古ノルド語の辞書に見出しがなく、æ の綴りが一通りに決まらない。
   - grind「格子戸」・mót「型、刻印」・bálkr「仕切り、法の章」・skrá「巻物」: 意味が遠いか、短くてほかの語と近い。
 - **確かめられなかったこと**: Tölvuorðasafn 本体（Íðorðabanki）はボット対策で読めず、struct・record の公式な訳語は確かめていない。ルーン学者の確認は段階 4 の 17 語と同じく、まだ受けていない。
+
+## 追記（2026-12-14）: CLASS・NIL・SELF・INTERFACE の語
+
+ADR 0024（クラス、ブランチ `claude/classes-adr`）の新しい予約語は `CLASS`・`SELF`・`NIL`・`INTERFACE` の4つ。オーナーは 2026-12-14 に、綴りの委任（D0016-3・5・7・8・9）がこの4語にも及ぶと答えた（D0024-13）。段階 4・STRUCT と同じ手順（辞書 → 碑文 → 判断 7 の綴り → 判断 9 の順位と衝突検査）で選んだ。`CLASS`・`NIL` は段階 1 で予約語になったので `packs/younger.tsv` の `pending` 行を adopted にした。`SELF`・`INTERFACE` はまだ予約語でなく、パックの行は予約語（`lexicon.Meaning`）にしか書けないので、ここに **決定済み・未使用** として残し、ADR 0024 の段階 2（`SELF`）・段階 4（`INTERFACE`）で表に入れる。
+
+**使った資料**（どれもこの作業で取得して読んだ）
+- Zoëga の各ページ（https://norse.ulver.com/dct/zoega/<文字>.html。a〜yy の 30 ページ全部を取得）
+- Cleasby–Vigfusson v.html（https://norse.ulver.com/dct/cleasby/v.html）
+- Rundata-net の SQLite（https://rundata.info/ 、段階 4 と同じ版 `runes.b49815fc5a69.sqlite3?v=20261025-commons-reviewed-import`）。古ノルド語の正規化（normalisation_norse）で語を探し、翻字と英訳を読んだ。碑文のページ https://rundata.info/inscription/<id>/ でも確かめた。
+- Tölvuorðasafn の更新リスト（https://www.sky.is/index.php?id=2&view=category）
+
+**CLASS — kyn `ᚴᚢᚾ`（翻字 kun）を採用**
+- 状態: ON。RUN はない。予約語としての使い方は coined。
+- 出典: Zoëga k.html "kyn (gen. pl. kynja), n. (1) kin, kindred … (2) kind, sort, species; ískyldasta kyni, of the most befitting kind; alls kyns, of every kind … (3) gender"
+- 綴り（判断 7）: k→ᚴ、y→ᚢ、n→ᚾ。一通りに決まる。
+- 碑文: SRD の正規化に kyn の語は見つからなかった。あるのは人名 Kynmundar（Ög 136、Rök。正規化だけで、翻字の語は確かめていない）と、中世の Or Barnes21 の <kynæna>（読みが定まっていない）だけ。
+- 現代アイスランド語の計算機の「クラス」は klasi（Tölvuorðasafn "class variable klasabreyta"、"class method klasaaðgerð"）。klasi は古ノルド語の語根ではない（判断 3・9。Float で komma を採らなかったのと同じ）。現代語の kyn はふつう「性、性別」の意味なので、学ぶ人には「種類」の意味（Zoëga (2)）を辞書の画面で示す。
+- 同じ綴りの語（記録だけ。判断 9）: kyn「不思議、前兆」（Zoëga の 2 つ目の見出し）、kœnn「賢い」（Zoëga k.html）。見出し語だけの機械的な照合で、変化形（たとえば kunnr の女性形 kunn）は照らしていない。
+- 退けた候補
+  - ætt `ᛅᛏ`「血筋、家系; 方角」: Zoëga ae.html にある。TRUE `ᛋᛅᛏ` の末尾と一致し、距離 1（判断 9 の基準 1 に反する）。2 ルーンと短い。ADR 0024 の提案でも外していた。
+  - kind `ᚴᛁᚾᛏ`「種族; 生き物」: Zoëga "(1) kind, race … (2) creature, being"。衝突はない（最小距離 3）が、散文の用例は「生き物」が中心で、「種類、種」を見出しの意味に持つ kyn の方が近い。kyn を外すときの第一候補。
+  - flokkr `ᚠᛚᚢᚴᛦ`「一団、党」: 古ノルド語の意味は人の集まりで、「部類」は現代語の意味。
+  - klasi: 上のとおり、古ノルド語の語根でない。
+
+**NIL — ekki `ᛁᚴᛁ`（翻字 iki）を採用**
+- 状態: RUN・ON。NIL（オブジェクトがないこと）としての使い方は coined。
+- 出典:
+  - Zoëga e.html: "ekki, nom. and acc. neut. sing. of ‘engi’, nothing, nought; also used as adv., not, = eigi."
+  - Sö 174（ヴァイキング時代。Rundata にルーンの種類の記載なし）: "fluþu : kankiR : þaiR uiþ[ulkuR] : uiltu **iki** halta"、正規化 "vildu ekki halda"、英訳 "they ... would not hold" https://rundata.info/inscription/so-174/
+    - 翻字が `ᛁᚴᛁ` の翻字 iki とまったく同じ。ただし意味は副詞の「…ない」で、「何もない」ではない。
+  - N 648（中世、14 世紀前半）: "felag **eki** : er · mun:gatet"、正規化 "Ekki er mungátit"、英訳 "there is no beer" https://rundata.info/inscription/n-648/
+    - 綴りは eki（点つきの e）。「何もない、ない」の意味の例。
+  - ほかに Hs 7 "aki"（短枝、9 世紀）、Öl SAS1989;43 "eki"（950–1100）。
+- 綴り（判断 7）: e→ᛁ、kk→ᚴ（重子音は1文字）、i→ᛁ。一通りに決まる。
+- 同じ綴りの語: ekki 男「嘆き、悲しみ」（Zoëga e.html "ekki, m. heavy, sobbing, sorrow, grief"）。
+- 注意: 現代アイスランド語の論理学では ekki は否定「…でない」（段階 4 の FALSE の出典 "(P og ekki-P) er ósatt"）。Rista の否定は `!` で予約語ではないので衝突はしないが、学ぶ人には「ない（もの）」と説明する。
+- 退けた候補
+  - engi `ᛁᚾᚴᛁ`「だれも…ない、ひとつも…ない」: RUN（Sö 140 "**inki** : fuþiR : sun"、長枝、英訳 "No-one will bear a more able son"）で、意味も近い。しかし Set `ᛘᛁᚾᚴᛁ` の末尾と一致し、距離 1（判断 9 の基準 1 に反する）。
+  - tómr（中性 tómt `ᛏᚢᛘᛏ`）「空の」: Zoëga t.html "tómr, a. (1) empty"。衝突はない（最小距離 3）が、碑文を確かめておらず、意味は「空」で「ないこと」と少し違う。判断 9 の順位で RUN の ekki が先に来る。ekki を外すときの第一候補。
+  - núll: ラテン語からの借用で、古ノルド語の語根ではない。
+- **残る問題**: `ᛁᚴᛁ` は IF `ᛁᚠ` と Set `ᛘᛁᚾᚴᛁ` の両方と距離 2 になる（基準 1 には反しない。FUNC で fall を退けたときは、距離 2 の組が 2 つ増えることを理由の一つにしたが、そのときは判断 9 の順位も verk を選んでいた。今回は順位が RUN の ekki を選ぶので、順位を優先した）。認識の試験で IF・Set と取り違えが出たら tómt に替える。
+
+**SELF — sjálfr `ᛋᛁᛅᛚᚠᛦ`（翻字 sialfʀ）に決定・未使用**
+- 状態: RUN・ON。`SELF`（受け手）としての使い方は coined。
+- 出典:
+  - Zoëga s.html: "sjálfr, a. self; hann s., he himself; hón sjálf, she herself"
+  - Öl 39（ヴァイキング時代。ルーンの種類の記載なし）: "uikar × sun × ainiki × **sialfR** × raisti × stain"、英訳 "Víkarr, the only son raised the stone himself." https://rundata.info/inscription/ol-39/
+    - 翻字が `ᛋᛁᛅᛚᚠᛦ` とまったく同じ（主格、語末 R）。
+  - ほかに Sö 176 "sialbR"（短枝、10 世紀）、U 149・U 171・U 194 など多くの "sialfan"（対格）。U 887 は "selfr"（ᚱ）。
+- 綴り（判断 7）: s→ᛋ、j→ᛁ、á→ᛅ、l→ᛚ、f→ᚠ。語末の r はゲルマン祖語 \*selbaz の \*-z 由来で、直前が f（歯音でない）なので ᛦ。結果は碑文の綴りと同じ。
+- 衝突: 予約語・型名（CLASS・NIL を含む 20 語）との最小距離は 4。同じ綴りの見出し語は sjálfr だけ。
+- 退けた候補: sik `ᛋᛁᚴ`（再帰代名詞「自分を」）は RUN に多いが、3 ルーンで TRUE・IF・FUNC・STRUCT・NIL の5語と距離 2 になり、主格に立たない語でもある。
+- 現代アイスランド語の計算機用語で self・this を何と訳すかは確かめていない。
+
+**INTERFACE — viðmót `ᚢᛁᚦᛘᚢᛏ`（翻字 uiþmut）に決定・未使用**
+- 状態: ModIs（計算機の「インターフェース」）。CV に見出しがある。部品 við・mót は ON。`INTERFACE` としての使い方は coined。RUN はない。
+- 出典:
+  - Tölvuorðasafn の更新リスト: "search interface leitarviðmót"
+  - CV v.html: "við-mót, n. manners; blíðr, góðr í viðmóti."
+    - 用例に古い文献の略号がないので、古ノルド語の文献にある語か、CV の時代の語かは確かめていない。Zoëga には見出しがない。
+    - 意味「ふるまい、人への接し方」は、「外から見えるふるまいの決まり」という interface に近いと判断した。
+  - Zoëga m.html: "mót, n. (1) meeting … (3) joint, juncture"
+- 綴り（判断 7）: v→ᚢ、i→ᛁ、ð→ᚦ、m→ᛘ、ó→ᚢ、t→ᛏ。一通りに決まる。
+- 衝突: 20 語との最小距離は 4（FALSE）。先頭の ᚢᛁ は FUNC `ᚢᛁᚱᚴ` と同じ。同じ綴りの見出し語はない。
+- 退けた候補
+  - mót `ᛘᚢᛏ`「型、刻印; 出会い、継ぎ目」: RUN（N 598 "lofrikr · a · **mot** : þta"、英訳 "Lofríkr owns this stamp."、ヴァイキング時代。N 602・N A331 も同じ）。判断 9 の順位では RUN が先に来るが、碑文の意味は「刻印の型」で、オブジェクトを作る型（むしろ CLASS）に近く、interface（外から見える決まり）とは遠いと判断した。さらに 3 ルーンで、TRUE `ᛋᛅᛏ` と CLASS `ᚴᚢᚾ` の両方と距離 2 になる。**順位と意味の判断が分かれる所なので、ルーン学者・オーナーの確認を求める。**
+  - heit `ᚼᛅᛁᛏ`「誓い」: 「約束」は interface の比喩になるが、TRUE と距離 2 で、heiti「名前」・heita「呼ばれる」と紛れやすい。
+  - skil `ᛋᚴᛁᛚ`: RETURN `ᛋᚴᛁᛚᛅ` の先頭と一致し距離 1（基準 1 に反する）。計算機の用語としての使われ方も確かめていない。
+
+**衝突検査の結果**（`packs/younger.tsv` の 20 語に SELF・INTERFACE を足した 22 語。段階 4 と同じ検査を、表を読むスクリプトでやり直した）
+- 22 語はすべて違う綴りで、16 文字だけでできている。同じルーンが続く綴りはない。1〜2 ルーンの語は IF だけ。
+- 先頭・末尾・途中の一致は、前からの TRUE ⊂ FALSE（末尾）の 1 組だけ。新しい語によるものはない。
+- 距離 1 は前からの TRUE–FALSE だけ。距離 2 は前からの BREAK–RETURN と、新しい IF–NIL・Set–NIL の 3 組。
+- 新しい語の最小距離: CLASS 3（IF）、NIL 2（IF・Set）、SELF 4（IF）、INTERFACE 4（FALSE）。
+- `packdata.Check`（`go generate ./internal/lexicon` と `go test ./internal/lexicon/...`）: 同じ綴り・同じ翻字・組み込み関数の名前・識別子として正しいかの検査を通った。翻字は CLASS kun、NIL iki で、ほかの予約語・型名の翻字と重ならない。
+- Zoëga の全見出し語を判断 7 の規則で機械的にルーンに直して照らした（見出し語だけ。変化形・複合語の後半は見ていない。語末の r は ᚱ と ᛦ の両方で照らした）。同じ綴りの見出し: `ᚴᚢᚾ` = kyn・kœnn、`ᛁᚴᛁ` = ekki（2 つの見出し）、`ᛋᛁᛅᛚᚠᛦ` = sjálfr、`ᚢᛁᚦᛘᚢᛏ` = なし。照合の正しさは、既存の語（breyta、smíð、skila・skella、hrúga・hrukka）が段階 4 の記録どおりに出ることで確かめた。
+
+**確かめられなかったこと**
+- ルーン学者の確認は受けていない（段階 4 の 17 語・STRUCT と同じ）。
+- Sö 174・Öl 39・N 648 のルーンの種類（長枝か短枝か）は Rundata に記載がない。
+- viðmót が古い文献にあるか（CV に出典の略号がない）。ONP は開いていない。
+- Tölvuorðasafn 本体（Íðorðabanki）は段階 4 と同じく読めず、interface・class・null・self の公式な訳語は更新リストにある項（leitarviðmót、klasabreyta、klasaaðgerð）しか確かめていない。
+- 同じ綴りの語の照合は Zoëga の見出し語だけで、変化形は照らしていない。

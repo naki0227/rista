@@ -19,18 +19,12 @@ func TestRepositoryData(t *testing.T) {
 	if len(packs) != 2 || packs[1].ID != "younger" || packs[1].Status != "stable" {
 		t.Fatalf("packs = %+v", packs)
 	}
-	var pending []string
+	// Every word has a spelling: CLASS and NIL were the last pending rows,
+	// spelled on 2026-12-14 (D0024-13, ADR 0016 段階 4 の追記).
 	for _, r := range packs[1].Rows {
-		if r.Get("adoption") == "pending" { // no spelling yet (ADR 0024, D0024-13)
-			pending = append(pending, r.Get("meaning"))
-			continue
-		}
 		if r.Get("adoption") != "adopted" || r.Get("source") == "-" {
 			t.Errorf("younger.tsv:%d: adoption %q, source %q; every row of the stable pack is adopted with a source", r.Line, r.Get("adoption"), r.Get("source"))
 		}
-	}
-	if strings.Join(pending, " ") != "CLASS NIL" {
-		t.Errorf("younger.tsv: pending %v, want CLASS and NIL, whose spelling the owner has not settled (D0024-13)", pending)
 	}
 }
 
@@ -59,14 +53,16 @@ func row(m lexicon.Meaning, form, adoption string) Row {
 	return Row{Line: int(m) + 2, Fields: f}
 }
 
-// valid returns a latin pack and a younger draft that pass Check.
+// valid returns a latin pack and a younger draft that pass Check. The
+// draft leaves CLASS and NIL pending, so that the rules of a pending row
+// stay tested now that no row of packs/younger.tsv is pending.
 func valid() []Pack {
 	latin := Pack{ID: "latin", Script: "latin", Status: "stable", TitleJa: "ラテン", TitleEn: "Latin"}
 	draft := Pack{ID: "young", Script: "younger", Status: "draft", TitleJa: "試案", TitleEn: "Draft"}
 	younger, _ := lexicon.Get("younger")
 	for m := lexicon.Meaning(0); m < lexicon.NumMeanings; m++ {
 		latin.Rows = append(latin.Rows, row(m, lexicon.Latin().Form(m), "adopted"))
-		if younger.Missing(m) {
+		if m == lexicon.MClass || m == lexicon.MNil {
 			draft.Rows = append(draft.Rows, pendingRow(m))
 			continue
 		}
