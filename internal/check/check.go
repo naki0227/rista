@@ -59,6 +59,9 @@ func Check(prog *ast.Program) (*Info, error) {
 	if err := c.declareClasses(prog.Stmts); err != nil {
 		return nil, err
 	}
+	if err := c.ifaceClasses(prog.Stmts); err != nil {
+		return nil, err
+	}
 	if err := c.declareFuncs(prog.Stmts); err != nil {
 		return nil, err
 	}
