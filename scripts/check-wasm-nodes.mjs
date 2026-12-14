@@ -15,15 +15,15 @@ import assert from "node:assert/strict";
 // After the whole structure is made (for the tree, after the array is dropped, so that the nodes
 // are reachable only through the root) and before it is walked, the program drops garbage, so
 // that the collector runs while all the million objects are alive: 4,000 arrays of 1,000 Ints
-// (32 MB, 4,000,000 elements) and 7,000 Strings of 2,048 characters (43 MB as stored, 14,336,000
-// of the 16,777,216 characters). It has to be larger than what the heap has free when the
-// structure is finished, or nothing is collected over it. TinyGo doubles its heap; a build of the
-// page that printed every collection (2026-12-14, TinyGo 0.45.0) showed the heap at 125 MB after
-// the build of either structure and the next collection after about 3,660 (list) or 3,170 (tree)
-// of the arrays, or, without the arrays, after about 4,790 or 4,140 of the Strings: each half
-// alone was enough. The margin is checked against those steps (125 MB, then 251 MB).
-// With the 3,000 arrays of before, no collection came after the build. The tree uses most of the
-// element budget, so the rest of the garbage is Strings, whose budget is separate.
+// (32 MB, 4,032,000 elements with the cost of each array) and 7,000 Strings of 2,048 characters
+// (43 MB as stored, about 14.3 million of the 16,777,216 characters). It has to be larger than
+// what the heap has free when the structure is finished, or nothing is collected over it. TinyGo
+// doubles its heap: a build of the page that printed every collection (2026-12-14, TinyGo 0.45.0)
+// showed the heap at 125 MB after the build of either structure, and the next collection after
+// about 3,660 (list) or 3,170 (tree) of the arrays, or, without the arrays, after about 4,790 or
+// 4,140 of the Strings: each half alone was enough, so the margin is about twice. With the 3,000
+// arrays of before, no collection came after the build. The tree uses most of the element budget,
+// so the rest of the garbage is Strings, whose budget is separate.
 //
 // rist turns ; into ᛬ and , into ᛫, so the one String literal is written with \u169b and \u169c.
 const rist = (text) => text.replaceAll(";", "᛬").replaceAll(",", "᛫");
