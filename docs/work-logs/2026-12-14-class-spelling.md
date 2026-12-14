@@ -47,6 +47,15 @@
 - `sh tools/check.sh`: exit 0（09:28:02〜09:35:39。gofmt・vet・`go test ./...`・ristadebug・race・js/wasm の vet・TinyGo の試験・WASM のビルドと Node の検査・ブラウザの検査（Chromium 158、TinyGo 版と標準 Go 版の両方で実行され、飛ばしてはいない））。ログは作業環境の scratchpad の `cspell-check.log`。
 - WASM: `dist/rista.wasm` 515,702 バイト、`dist/rista-debug.wasm` 551,233 バイト。前の作業報告の値（515,670・551,201）より +32 バイト（表の文字列）。この作業では変更前を測り直していない。
 
+## レビュー対応（2026-12-14T09:41Z〜09:52Z、`date -u` で測った）
+
+- 指摘（nit）: NIL の行の `source` 列が Sö 174（https://rundata.info/inscription/so-174/）を指していたが、そこでの ekki は副詞「…ない」で、隣の `original_meaning` 列の「無、何もないこと」（Zoëga "nothing, nought"）の根拠ではなかった。辞書の意味を書く他の行（RUN の例を持つ STRUCT も含む）は辞書のページを `source` にしている。
+- 確かめた結果: 指摘のとおり。データの不整合で、コードの誤りではない。
+- 直したこと: `packs/younger.tsv` の NIL の `source` を https://norse.ulver.com/dct/zoega/e.html に変え、Sö 174 の URL は `note` の RUN の例に移した（「Zoëga e.html。」の重複は消した）。綴り・状態・他の列は変えていない。ADR 0016 段階 4 の追記は Zoëga e.html と Sö 174 を別々に書いていたので直す必要がなかった。
+- 試験を先に足さなかった理由: 出典の列は人が読むためのもので、`packdata.Check` は URL の形を見るだけで、意味と出典の対応は機械では確かめられない。
+- `go generate ./internal/lexicon`: 通過、生成した表に差分なし（出典は表に入らない）。
+- `sh tools/check.sh`: 1 回目（09:42:01〜09:47:08）は exit 1。標準 Go 版のデバッグ用ブラウザ検査（`scripts/check-debug-browser.mjs:226` の `waitStatus`）が 30 秒で時間切れになった。TinyGo 版の同じ検査はその前に通っていた。この変更は TSV の出典の列だけで、WASM にもページにも入らないので、時間切れはこの変更によるものではないと判断した（原因は確かめていない）。何も変えずに 2 回目（09:47:18〜09:51:38）を走らせて exit 0。
+
 ## 確かめていないこと
 
 - ルーン学者の確認（段階 4・STRUCT と同じく受けていない）。
