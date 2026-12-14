@@ -73,18 +73,6 @@ func newParser(unit, src string, pack *lexicon.Pack) *parser {
 	return newParserWith(unit, src, pack, nil)
 }
 
-// Scope is what the fragments of one program share when each is parsed on
-// its own, as a magic circle parses each segment and rectangle: the
-// program's table (ast.Program.Table), so that every fragment numbers its
-// records and keyed maps alike, and the STRUCTs declared so far, by name.
-type Scope struct {
-	Table   *ast.Table
-	Records map[string]ast.Type
-}
-
-// NewScope returns an empty Scope.
-func NewScope() *Scope { return &Scope{Table: &ast.Table{}, Records: map[string]ast.Type{}} }
-
 // newParserWith starts a parser for a fragment of the program of sc, or
 // of a program of its own if sc is nil. It knows the STRUCTs of sc and adds
 // to its table; the caller adds a STRUCT the fragment declares to
@@ -99,6 +87,19 @@ func newParserWith(unit, src string, pack *lexicon.Pack, sc *Scope) *parser {
 	if sc != nil {
 		for name, t := range sc.Records {
 			p.records[name] = t
+		}
+		if sc.declared == nil {
+			sc.declared = map[string]bool{}
+		}
+		p.declared = sc.declared // shared, so a second declaration in another fragment is refused
+		for name, t := range sc.classes {
+			p.classes[name] = t
+		}
+		for name, k := range sc.over {
+			if p.over == nil {
+				p.over = map[string]Kind{}
+			}
+			p.over[name] = k
 		}
 	}
 	p.findClasses(unit, src, pack)
