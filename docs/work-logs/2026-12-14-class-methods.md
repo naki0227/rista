@@ -96,3 +96,17 @@ ADR 0024（採用）の段階 2「メソッドと `SELF`」を実装する。オ
 - `CXX=clang++ sh scripts/check-cpp.sh`（clang 18.1.3）: exit 0。同じ数。
 - `RISTA_CPP_DIFF=200 go test -run TestCPPDifferential -timeout 30m ./internal/compiler`: ok（94 秒）。
 - `CGO_ENABLED=1 go test -race -tags ristadebug ./internal/...`: exit 0。
+
+## レビュー対応: フィールドの配列を参照で読む(2026-12-14T13:03:49Z、`date -u`)
+
+- 指摘(談話室 #3932): クラス版のセグ木が約 18% 遅い。`SELF.t[i]` を読むたびに shared_ptr をコピーしていた。
+- 直し方: `cppgen` の `fieldRef`(class.go)。配列を持つオブジェクトのフィールドを添字で読み書きするとき、その後に評価する式に呼び出しがなければ(`hasCall`、ref.go)、コピーせずに `this->m_t` を直接使う。SELF 以外のオブジェクトは、NIL の確認をしてからポインタを一時変数に置き、確認の順番を変えない。呼び出しがあるときは今までどおりコピーする。
+- 試験: 新しいゴールデン `class_field_ref` で、添字の中や代入の右辺のメソッドがフィールドを差し替えても、古い配列を読み書きすること、関数の引数でも同じこと、NIL のときの位置を固定した。
+- 確認:
+  - `go test ./...`: ok
+  - `sh scripts/check-cpp.sh`: g++ 13.3 と clang 18.1 のどちらも ok
+  - `sh tools/check.sh`: 1 回目は既知の check-debug-browser の揺れだけで失敗した(#73 で直す分)。#73 のスクリプトを一時的に入れた 2 回目は exit 0 で、スクリプトは元に戻した。
+- 速さ(`TestCPPSpeedClasses`、g++ -O2、N = Q = 2e5):
+  - Union-Find: 関数版 45.4 ms、クラス版 49.8 ms
+  - セグ木: 関数版 103.8 ms、クラス版 94.6 ms
+  - 直す前のクラス版は、それぞれ 59.5 ms と 119.6 ms だった。

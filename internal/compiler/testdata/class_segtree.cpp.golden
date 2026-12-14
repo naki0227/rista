@@ -233,59 +233,53 @@ void c_Seg::f_update([[maybe_unused]] std::int64_t v_i, [[maybe_unused]] std::in
     const std::int64_t t1 = this->m_size;
     const std::int64_t t2 = rista_add(v_i, t1, "5:15");
     v_i = t2;
-    const rista_array<std::int64_t> t3 = this->m_t;
-    rista_set<std::int64_t>(t3, v_i, v_x, "6:15");
+    rista_set<std::int64_t>(this->m_t, v_i, v_x, "6:15");
     for (;;) {
         if (!(v_i > 1LL)) {
             break;
         }
-        const std::int64_t t4 = rista_shr(v_i, 1LL, "8:19");
-        v_i = t4;
-        const rista_array<std::int64_t> t5 = this->m_t;
-        const rista_array<std::int64_t> t6 = this->m_t;
-        const std::int64_t t7 = rista_mul(2LL, v_i, "9:38");
-        const std::int64_t t8 = rista_get<std::int64_t>(t6, t7, "9:35");
-        const rista_array<std::int64_t> t9 = this->m_t;
-        const std::int64_t t10 = rista_mul(2LL, v_i, "9:53");
-        const std::int64_t t11 = rista_add(t10, 1LL, "9:57");
-        const std::int64_t t12 = rista_get<std::int64_t>(t9, t11, "9:50");
-        const std::int64_t t13 = (t8 <= t12 ? t8 : t12);
-        rista_set<std::int64_t>(t5, v_i, t13, "9:19");
+        const std::int64_t t3 = rista_shr(v_i, 1LL, "8:19");
+        v_i = t3;
+        const std::int64_t t4 = rista_mul(2LL, v_i, "9:38");
+        const std::int64_t t5 = rista_get<std::int64_t>(this->m_t, t4, "9:35");
+        const std::int64_t t6 = rista_mul(2LL, v_i, "9:53");
+        const std::int64_t t7 = rista_add(t6, 1LL, "9:57");
+        const std::int64_t t8 = rista_get<std::int64_t>(this->m_t, t7, "9:50");
+        const std::int64_t t9 = (t5 <= t8 ? t5 : t8);
+        rista_set<std::int64_t>(this->m_t, v_i, t9, "9:19");
     }
 }
 
 std::int64_t c_Seg::f_query([[maybe_unused]] std::int64_t v_l, [[maybe_unused]] std::int64_t v_r) {
     [[maybe_unused]] std::int64_t v_res = 9223372036854775807LL;
-    const std::int64_t t14 = this->m_size;
-    const std::int64_t t15 = rista_add(v_l, t14, "14:15");
-    v_l = t15;
-    const std::int64_t t16 = this->m_size;
-    const std::int64_t t17 = rista_add(v_r, t16, "15:15");
-    v_r = t17;
+    const std::int64_t t10 = this->m_size;
+    const std::int64_t t11 = rista_add(v_l, t10, "14:15");
+    v_l = t11;
+    const std::int64_t t12 = this->m_size;
+    const std::int64_t t13 = rista_add(v_r, t12, "15:15");
+    v_r = t13;
     for (;;) {
         if (!(v_l < v_r)) {
             break;
         }
         if ((v_l & 1LL) == 1LL) {
-            const rista_array<std::int64_t> t18 = this->m_t;
-            const std::int64_t t19 = rista_get<std::int64_t>(t18, v_l, "17:50");
-            const std::int64_t t20 = (v_res <= t19 ? v_res : t19);
-            v_res = t20;
-            const std::int64_t t21 = rista_add(v_l, 1LL, "17:62");
-            v_l = t21;
+            const std::int64_t t14 = rista_get<std::int64_t>(this->m_t, v_l, "17:50");
+            const std::int64_t t15 = (v_res <= t14 ? v_res : t14);
+            v_res = t15;
+            const std::int64_t t16 = rista_add(v_l, 1LL, "17:62");
+            v_l = t16;
         }
         if ((v_r & 1LL) == 1LL) {
-            const std::int64_t t22 = rista_sub(v_r, 1LL, "18:35");
-            v_r = t22;
-            const rista_array<std::int64_t> t23 = this->m_t;
-            const std::int64_t t24 = rista_get<std::int64_t>(t23, v_r, "18:61");
-            const std::int64_t t25 = (v_res <= t24 ? v_res : t24);
-            v_res = t25;
+            const std::int64_t t17 = rista_sub(v_r, 1LL, "18:35");
+            v_r = t17;
+            const std::int64_t t18 = rista_get<std::int64_t>(this->m_t, v_r, "18:61");
+            const std::int64_t t19 = (v_res <= t18 ? v_res : t18);
+            v_res = t19;
         }
-        const std::int64_t t26 = rista_shr(v_l, 1LL, "19:19");
-        v_l = t26;
-        const std::int64_t t27 = rista_shr(v_r, 1LL, "20:19");
-        v_r = t27;
+        const std::int64_t t20 = rista_shr(v_l, 1LL, "19:19");
+        v_l = t20;
+        const std::int64_t t21 = rista_shr(v_r, 1LL, "20:19");
+        v_r = t21;
     }
     return v_res;
 }
@@ -293,28 +287,28 @@ std::int64_t c_Seg::f_query([[maybe_unused]] std::int64_t v_l, [[maybe_unused]] 
 o_Seg f_newSeg([[maybe_unused]] const rista_array<std::int64_t>& v_a) {
     [[maybe_unused]] std::int64_t v_size = 1LL;
     for (;;) {
-        const std::int64_t t28 = rista_size<std::int64_t>(v_a);
-        if (!(v_size < t28)) {
+        const std::int64_t t22 = rista_size<std::int64_t>(v_a);
+        if (!(v_size < t22)) {
             break;
         }
-        const std::int64_t t29 = rista_mul(v_size, 2LL, "27:37");
-        v_size = t29;
+        const std::int64_t t23 = rista_mul(v_size, 2LL, "27:37");
+        v_size = t23;
     }
-    const std::int64_t t30 = rista_mul(2LL, v_size, "28:27");
-    const rista_array<std::int64_t> t31 = rista_fill<std::int64_t>(t30, 9223372036854775807LL, "28:20");
-    const o_Seg t32 = rista_new_object<c_Seg>(10LL, "28:10", v_size, t31);
-    [[maybe_unused]] o_Seg v_s = t32;
+    const std::int64_t t24 = rista_mul(2LL, v_size, "28:27");
+    const rista_array<std::int64_t> t25 = rista_fill<std::int64_t>(t24, 9223372036854775807LL, "28:20");
+    const o_Seg t26 = rista_new_object<c_Seg>(10LL, "28:10", v_size, t25);
+    [[maybe_unused]] o_Seg v_s = t26;
     [[maybe_unused]] std::int64_t v_i = 0;
     for (;;) {
-        const std::int64_t t33 = rista_size<std::int64_t>(v_a);
-        if (!(v_i < t33)) {
+        const std::int64_t t27 = rista_size<std::int64_t>(v_a);
+        if (!(v_i < t27)) {
             break;
         }
-        const o_Seg t34 = v_s;
-        const std::int64_t t35 = rista_get<std::int64_t>(v_a, v_i, "30:35");
-        rista_obj(t34, "30:23")->f_update(v_i, t35);
-        const std::int64_t t36 = rista_add(v_i, 1LL, "30:47");
-        v_i = t36;
+        const o_Seg t28 = v_s;
+        const std::int64_t t29 = rista_get<std::int64_t>(v_a, v_i, "30:35");
+        rista_obj(t28, "30:23")->f_update(v_i, t29);
+        const std::int64_t t30 = rista_add(v_i, 1LL, "30:47");
+        v_i = t30;
     }
     return v_s;
 }
@@ -323,25 +317,25 @@ int main() {
     std::ios::sync_with_stdio(false);
     std::cin.tie(nullptr);
     rista_charge(15LL, "33:13");
-    const rista_array<std::int64_t> t37 = rista_make<std::int64_t>({5LL, 3LL, 8LL, 6LL, 1LL, 9LL, 2LL});
-    const o_Seg t38 = f_newSeg(t37);
-    [[maybe_unused]] o_Seg v_s = t38;
+    const rista_array<std::int64_t> t31 = rista_make<std::int64_t>({5LL, 3LL, 8LL, 6LL, 1LL, 9LL, 2LL});
+    const o_Seg t32 = f_newSeg(t31);
+    [[maybe_unused]] o_Seg v_s = t32;
+    const o_Seg t33 = v_s;
+    const std::int64_t t34 = rista_obj(t33, "34:8")->f_query(0LL, 7LL);
+    std::cout << t34 << '\n';
+    const o_Seg t35 = v_s;
+    const std::int64_t t36 = rista_obj(t35, "35:8")->f_query(0LL, 4LL);
+    std::cout << t36 << '\n';
+    const o_Seg t37 = v_s;
+    const std::int64_t t38 = rista_obj(t37, "36:8")->f_query(5LL, 7LL);
+    std::cout << t38 << '\n';
     const o_Seg t39 = v_s;
-    const std::int64_t t40 = rista_obj(t39, "34:8")->f_query(0LL, 7LL);
-    std::cout << t40 << '\n';
-    const o_Seg t41 = v_s;
-    const std::int64_t t42 = rista_obj(t41, "35:8")->f_query(0LL, 4LL);
-    std::cout << t42 << '\n';
-    const o_Seg t43 = v_s;
-    const std::int64_t t44 = rista_obj(t43, "36:8")->f_query(5LL, 7LL);
-    std::cout << t44 << '\n';
-    const o_Seg t45 = v_s;
-    rista_obj(t45, "37:2")->f_update(4LL, 10LL);
-    const o_Seg t46 = v_s;
-    const std::int64_t t47 = rista_obj(t46, "38:8")->f_query(2LL, 6LL);
-    std::cout << t47 << '\n';
-    const o_Seg t48 = v_s;
-    const std::int64_t t49 = rista_obj(t48, "39:8")->f_query(3LL, 3LL);
-    std::cout << t49 << '\n';
+    rista_obj(t39, "37:2")->f_update(4LL, 10LL);
+    const o_Seg t40 = v_s;
+    const std::int64_t t41 = rista_obj(t40, "38:8")->f_query(2LL, 6LL);
+    std::cout << t41 << '\n';
+    const o_Seg t42 = v_s;
+    const std::int64_t t43 = rista_obj(t42, "39:8")->f_query(3LL, 3LL);
+    std::cout << t43 << '\n';
     return 0;
 }

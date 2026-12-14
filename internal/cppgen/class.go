@@ -103,6 +103,31 @@ func (g *gen) objectField(b *block, e *ast.Selector, path string, x ast.Expr, ob
 	return t
 }
 
+// fieldRef emits the object of e, a field of an object holding an array,
+// and returns C++ text that names the field in place, without copying
+// the shared_ptr (G-3, ref.go). It does so only when none of later, the
+// expressions evaluated before the text is used, has a call: nothing else
+// can replace the field in between. The object is checked for NIL at once
+// and kept in a temporary, so the order of the checks stays that of the
+// interpreter (the object, its check, then later). ok is false otherwise.
+func (g *gen) fieldRef(b *block, e ast.Expr, later ...ast.Expr) (text string, ok bool) {
+	sel, isSel := e.(*ast.Selector)
+	if !isSel || !g.info.Types[sel].IsArray() || g.hasCall(later...) {
+		return "", false
+	}
+	path, x, obj := g.objectPath(sel)
+	if obj == nil {
+		return "", false
+	}
+	o := g.checkedObject(b, x, obj.Pos)
+	if _, self := x.(*ast.SelfExpr); !self {
+		p := g.temp()
+		b.add("%s const %s = %s;", g.cppType(g.info.Types[x]), p, o)
+		o = p
+	}
+	return o + path, true
+}
+
 // checkedObject emits the object x and returns it checked for NIL at pos;
 // SELF is never NIL and is not checked (ADR 0024, 7.6).
 func (g *gen) checkedObject(b *block, x ast.Expr, pos ast.Pos) string {
