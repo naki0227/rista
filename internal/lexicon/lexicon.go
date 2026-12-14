@@ -32,7 +32,8 @@ const (
 	MStruct // ADR 0015, 4
 	MClass  // ADR 0024, 段階 1a
 	MNil
-	MSelf // ADR 0024, 段階 2
+	MSelf      // ADR 0024, 段階 2
+	MInterface // ADR 0024, 段階 4
 	MTypeInt
 	MTypeBool
 	MTypeString
@@ -47,7 +48,7 @@ const (
 var meaningNames = [NumMeanings]string{
 	MVar: "VAR", MTrue: "TRUE", MFalse: "FALSE", MIf: "IF", MElse: "ELSE", MFor: "FOR",
 	MBreak: "BREAK", MContinue: "CONTINUE", MFunc: "FUNC", MReturn: "RETURN", MStruct: "STRUCT",
-	MClass: "CLASS", MNil: "NIL", MSelf: "SELF",
+	MClass: "CLASS", MNil: "NIL", MSelf: "SELF", MInterface: "INTERFACE",
 	MTypeInt: "TYPE_INT", MTypeBool: "TYPE_BOOL", MTypeString: "TYPE_STRING", MTypeFloat: "TYPE_FLOAT",
 	MTypeHeap: "TYPE_HEAP", MTypeSet: "TYPE_SET", MTypeMap: "TYPE_MAP",
 }

@@ -341,7 +341,7 @@ Rista の中の衝突（CI で検査する）と、古ノルド語の別の語�
 | NIL | ekki | ᛁᚴᛁ | | | |
 
 - **STRUCT（2026-12-11 追加）**: ADR 0015 のレコードで予約語が 18 個になった。smíð「技の作品、構造物」を同じ手順で選んだ（[0016-stage4-spelling.md](0016-stage4-spelling.md) の追記）。FOR ᛘᛁᚦᛅᚾ と ᛘᛁᚦ を共有する。
-- **CLASS・NIL・SELF・INTERFACE（2026-12-14 追加）**: オーナーが綴りの委任を ADR 0024 の新しい予約語にも広げた（D0024-13）。同じ手順で、CLASS は kyn「種類、種」ᚴᚢᚾ、NIL は ekki「何もない」ᛁᚴᛁ（碑文 Sö 174 iki）を採り、`packs/younger.tsv` を adopted にした。まだ予約語でない SELF は sjálfr ᛋᛁᛅᛚᚠᛦ（碑文 Öl 39 sialfR）、INTERFACE は viðmót ᚢᛁᚦᛘᚢᛏ（現代アイスランド語の計算機の「インターフェース」）に決め、使う段階（ADR 0024 の段階 2・4）まで表には入れない（決定済み・未使用）。NIL ᛁᚴᛁ は IF ᛁᚠ・Set ᛘᛁᚾᚴᛁ と編集距離 2（[0016-stage4-spelling.md](0016-stage4-spelling.md) の追記 2026-12-14）。
+- **CLASS・NIL・SELF・INTERFACE（2026-12-14 追加）**: オーナーが綴りの委任を ADR 0024 の新しい予約語にも広げた（D0024-13）。同じ手順で、CLASS は kyn「種類、種」ᚴᚢᚾ、NIL は ekki「何もない」ᛁᚴᛁ（碑文 Sö 174 iki）を採り、`packs/younger.tsv` を adopted にした。まだ予約語でない SELF は sjálfr ᛋᛁᛅᛚᚠᛦ（碑文 Öl 39 sialfR）、INTERFACE は viðmót ᚢᛁᚦᛘᚢᛏ（現代アイスランド語の計算機の「インターフェース」）に決め、使う段階（ADR 0024 の段階 2・4）まで表には入れないことにした。SELF は段階 2、INTERFACE は段階 4（どちらも 2026-12-14）で予約語になり、`packs/younger.tsv` に adopted の行を足した。NIL ᛁᚴᛁ は IF ᛁᚠ・Set ᛘᛁᚾᚴᛁ と編集距離 2（[0016-stage4-spelling.md](0016-stage4-spelling.md) の追記 2026-12-14）。
 
 - **残る危険**: TRUE ᛋᛅᛏ と FALSE ᚢᛋᛅᛏ は1ルーンの差で、TRUE が FALSE の末尾と一致する。字句解析は最長一致なので線形の文では曖昧にならないが、手書きの認識では取り違えうる。ADR 0020 の確認（人がすべての要素を確かめるまで実行しない、オーナーの答え 2026-12-11）で止める。認識の試験で取り違えが出たら、FALSE を *rangt* ᚱᛅᚾᚴᛏ に替える。
 - **まだのこと**: ルーン学者のレビュー、短枝の正規化、古フサルクのパック（問い 10）、FUNC を公式の訳語 *fall* にするか（根拠の強さは verk と大差ない）。

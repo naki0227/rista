@@ -29,16 +29,17 @@ const (
 	KwFor    // FOR
 	KwBreak  // BREAK
 	KwContinue
-	KwFunc   // FUNC
-	KwReturn // RETURN
-	ItemSep  // ᛫ (U+16EB), the separator of parameters and arguments
-	String   // ᚛…᚜ literal; Text is the value with escapes resolved
-	BadToken // a malformed literal; Text is the diagnostic
-	Float    // 2.5, 1e-9 (ADR 0009)
-	KwStruct // STRUCT (ADR 0015, 4)
-	KwClass  // CLASS (ADR 0024, 段階 1)
-	KwNil    // NIL
-	KwSelf   // SELF (ADR 0024, 段階 2)
+	KwFunc      // FUNC
+	KwReturn    // RETURN
+	ItemSep     // ᛫ (U+16EB), the separator of parameters and arguments
+	String      // ᚛…᚜ literal; Text is the value with escapes resolved
+	BadToken    // a malformed literal; Text is the diagnostic
+	Float       // 2.5, 1e-9 (ADR 0009)
+	KwStruct    // STRUCT (ADR 0015, 4)
+	KwClass     // CLASS (ADR 0024, 段階 1)
+	KwNil       // NIL
+	KwSelf      // SELF (ADR 0024, 段階 2)
+	KwInterface // INTERFACE (ADR 0024, 段階 4)
 )
 
 // StmtSep is the statement separator rune of the linear notation.
@@ -54,7 +55,7 @@ var meaningKinds = [lexicon.NumMeanings]Kind{
 	lexicon.MIf: KwIf, lexicon.MElse: KwElse, lexicon.MFor: KwFor,
 	lexicon.MBreak: KwBreak, lexicon.MContinue: KwContinue,
 	lexicon.MFunc: KwFunc, lexicon.MReturn: KwReturn, lexicon.MStruct: KwStruct,
-	lexicon.MClass: KwClass, lexicon.MNil: KwNil, lexicon.MSelf: KwSelf,
+	lexicon.MClass: KwClass, lexicon.MNil: KwNil, lexicon.MSelf: KwSelf, lexicon.MInterface: KwInterface,
 	lexicon.MTypeInt: TypeName, lexicon.MTypeBool: TypeName, lexicon.MTypeString: TypeName,
 	lexicon.MTypeFloat: TypeName, lexicon.MTypeHeap: TypeName, lexicon.MTypeSet: TypeName,
 	lexicon.MTypeMap: TypeName,
