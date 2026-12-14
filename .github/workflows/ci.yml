@@ -104,7 +104,6 @@ jobs:
         if: matrix.cpp
         run: |
           c++ --version
-          sh scripts/arm-probe.sh
           sh scripts/check-cpp.sh
       - name: Differential test (interpreter vs generated C++), without TestCPPSpeed
         if: matrix.cpp

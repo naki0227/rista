@@ -57,7 +57,7 @@ func Generate(prog *ast.Program, info *check.Info) string {
 		b.WriteString("#include <set>\n")
 	}
 	if g.arrays {
-		b.WriteString("#include <initializer_list>\n#include <memory>\n")
+		b.WriteString("#include <initializer_list>\n#include <memory>\n#include <type_traits>\n")
 	}
 	usesString := func(code string) bool {
 		return strings.Contains(code, "std::string") || strings.Contains(code, "std::u32string")

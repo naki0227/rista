@@ -15,6 +15,14 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cxxflags='-std=c++20 -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-sanitize-recover=all'
 
+# On aarch64, ASan's fake stack for detect_stack_use_after_return made a 16M-element golden take
+# over 300 s on the ubuntu-24.04-arm runner, against 0.7 s with it off (measured 2026-12-14). There
+# it is off unless ASAN_OPTIONS is set; the x86-64 jobs keep it, so that check still runs in CI.
+if [ "$(uname -m)" = aarch64 ] && [ -z "${ASAN_OPTIONS:-}" ]; then
+    ASAN_OPTIONS=detect_stack_use_after_return=0
+    export ASAN_OPTIONS
+fi
+
 # Each golden runs under a time limit where timeout(1) exists, and one that takes long is named,
 # so that a hang on one platform shows which program it was instead of ending in the job's limit.
 limit=
