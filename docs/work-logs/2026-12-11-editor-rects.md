@@ -55,3 +55,9 @@
 ## 次回の最初
 
 `web/editor/rects.mjs` の `addField` で、欄の文字の長さに合わせて四角形の幅を広げるか、`scripts/check-editor-browser.mjs` に四角形のドラッグを足す。
+
+## レビュー対応（2026-12-14 08:48Z、`date -u` で取得）
+
+- 談話室 #3861・#3864: 「欄を足す」の既定の `x Int` は、すでに `x` という欄があると同じ名前の欄を作ってしまう、という指摘。
+- `rects.freshField` を足した。既定の欄は使われていない名前（`x`、`x2`、`x3`…）にする。試験を `check-editor-rects.mjs` に足した（直す前は関数が無いので失敗する）。
+- `sh tools/check.sh`: exit 0。

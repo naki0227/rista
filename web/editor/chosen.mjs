@@ -39,7 +39,6 @@ export function edits(it, id, text) {
 
 // A new rectangle: the text field gives the label when it starts with STRUCT, and one field to edit.
 const NEW_LABEL = "STRUCT Rec";
-const NEW_FIELD = "x Int";
 
 // attachRectButtons wires the buttons of rectangles. now() returns {d, it, id, text}: the present
 // drawing, what is chosen (find) and its ID, and the text field's value.
@@ -49,14 +48,14 @@ export function attachRectButtons($, apply, now) {
     const c = it.circle;
     const label = /^\s*STRUCT\s/.test(text) ? text : NEW_LABEL;
     // Half as large as a new child circle (radius / 4): a record of a line or two is small beside a block.
-    apply((d) => rects.addRect(d, c.id, freeAngle(d, c.id), c.radius / 8, label, [NEW_FIELD]), "四角形（STRUCT）を足");
+    apply((d) => rects.addRect(d, c.id, freeAngle(d, c.id), c.radius / 8, label, ["x Int"]), "四角形（STRUCT）を足");
   });
   $("add-field").addEventListener("click", () => {
     const { it, text } = now();
     // Choosing a rectangle or a field puts its label or text in the text field: adding that again
-    // would make a field of the label or a second field of the same name, so a new one is x Int.
+    // would make a field of the label or a second field of the same name, so a new one gets a fresh name.
     const again = !text || /^\s*STRUCT\s/.test(text) || it.rect.fields.some((f) => f.text === text);
-    apply((d) => rects.addField(d, it.rect.id, again ? NEW_FIELD : text), "欄を足");
+    apply((d) => rects.addField(d, it.rect.id, again ? rects.freshField(it.rect) : text), "欄を足");
   });
   for (const [button, step, label] of [["field-up", -1, "欄を上へ動か"], ["field-down", 1, "欄を下へ動か"]]) {
     $(button).addEventListener("click", () => {

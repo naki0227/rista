@@ -107,6 +107,9 @@ let checks = 0;
   refuses(() => rects.setRectLabel(d, r.id, "a\nb"), /U\+000A/);
   refuses(() => rects.setRectLabel(d, outer.id, "STRUCT X"), /no rectangle c1/);
   refuses(() => rects.setFieldText(d, "c1-1", "x Int"), /no field c1-1/);
+  // A new field never repeats a name: x Int, then x2 Int, skipping names already used.
+  assert.equal(rects.freshField(r), "x Int");
+  assert.equal(rects.freshField({ fields: [{ text: "x Int" }, { text: "x2  Bool" }] }), "x3 Int");
   // A field added at the bottom: the rectangle grows about its centre, and removing it gives back the drawing.
   const grown = rects.addField(d, r.id, "w Int");
   assert.deepEqual(written(grown), ["STRUCT Edge", "to Int", "cost Int", "w Int"]);

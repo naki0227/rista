@@ -210,3 +210,11 @@ export function removeRect(d, id) {
   rectOf(d, id);
   return commit(d, { ...structuredClone(d), rects: structuredClone(d.rects.filter((r) => r.id !== id)) });
 }
+
+// freshField is the text of a new field that no field of the rectangle uses yet: x Int, else x2 Int, x3 Int, ...
+export function freshField(rect) {
+  const used = new Set(rect.fields.map((f) => f.text.trim().split(/\s+/)[0]));
+  let name = "x";
+  for (let i = 2; used.has(name); i++) name = `x${i}`;
+  return `${name} Int`;
+}
