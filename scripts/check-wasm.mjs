@@ -275,6 +275,9 @@ async function checkVariant(directory) {
       `FUNC fact(n Int) Int { IF n <= 1 { RETURN 1 } RETURN n * fact(n - 1) }${sep} FUNC p(a Int\u16eb b Bool) { IF b { print(a) } }${sep} p(fact(10)\u16eb TRUE)${sep} FOR { BREAK }`,
       // A STRUCT is drawn as a rectangle (specification/spatial-grammar.md).
       `STRUCT Edge { to Int${sep} cost Int }${sep} FUNC w(e Edge) Int { RETURN e.cost }${sep} VAR h Heap[Edge]${sep} push(h\u16eb Edge(2\u16eb 5))${sep} push(h\u16eb Edge(1\u16eb 9))${sep} print(w(top(h)))`,
+      // A CLASS is a circle with its fields on the circumference and a circle per method; an INTERFACE a circle
+      // with a signature per segment (ADR 0024, 10). The variable before the class circle may have its type.
+      `VAR h Node${sep} INTERFACE Sum { FUNC sum() Int }${sep} CLASS Node { v Int${sep} next Node${sep} FUNC sum() Int { IF SELF.next == NIL { RETURN SELF.v }${sep} RETURN SELF.v + SELF.next.sum() } }${sep} h = Node(3\u16eb h)${sep} h = Node(5\u16eb h)${sep} VAR s Sum = h${sep} print(s.sum())${sep} print(h.next.next == NIL)`,
     ];
     for (const source of roundTrips) {
       const { tree, error } = rista.tree(source);

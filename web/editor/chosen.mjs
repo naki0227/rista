@@ -11,7 +11,7 @@ export function describe(it, id) {
   if (it.segment) return `文 ${id}`;
   if (it.field) return `欄 ${id}（四角形 ${it.rect.id}）`;
   if (it.rect) return `四角形 ${id}（${it.rect.label}）`;
-  return `円 ${id}${it.circle.label ? `（関数 ${it.circle.label}）` : ""}`;
+  return `円 ${id}${it.circle.label ? `（${it.circle.label}）` : ""}`;
 }
 
 // textOf is what the text field shows: a statement, a field, the label of a rectangle or the signature of

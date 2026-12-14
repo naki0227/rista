@@ -31,11 +31,10 @@ const run = (d, name) => {
 };
 const refuses = (fn, re, what) => check(() => assert.throws(fn, (e) => e instanceof EditError && re.test(e.message), what));
 
-// Round trips on every example, before and after turning, scaling and resizing; records draws a STRUCT.
-// A page example with a CLASS or an INTERFACE has no drawing yet (ADR 0024, 段階 5; check-circle-invariance.mjs
-// checks that its drawing is refused): a magic circle cannot hold one, and the text of a segment no newline.
+// Round trips on every example, before and after turning, scaling and resizing; records draws a STRUCT,
+// and classes a CLASS and an INTERFACE as circles (ADR 0024, 段階 5).
 const records = "STRUCT Edge { to Int᛬ cost Int }᛬ FUNC w(e Edge) Int { RETURN e.cost }᛬ VAR h Heap[Edge]᛬ push(h᛫ Edge(2᛫ 5))᛬ push(h᛫ Edge(1᛫ 9))᛬ print(w(top(h)))";
-for (const [name, code] of Object.entries({ ...examples, records }).filter(([, c]) => !/^(CLASS|INTERFACE) /m.test(c))) {
+for (const [name, code] of Object.entries({ ...examples, records })) {
   const { tree, error } = rista.tree(code);
   assert.equal(error, undefined, name);
   const drawing = layout(tree);
