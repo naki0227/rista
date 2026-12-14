@@ -65,7 +65,8 @@ func TestTreeClassMethods(t *testing.T) {
 // TestTreeRecordNames checks that the magic-circle tree writes records,
 // and maps keyed by them, by the names of the program's table
 // (ast.Program.Table), whose numbers belong to the program, and that
-// lowering the circle still reaches the STRUCT error.
+// lowering the circle, whose rectangles and segments are parsed one at a
+// time into one shared table, gives the same program back.
 func TestTreeRecordNames(t *testing.T) {
 	if _, err := syntax.Parse("STRUCT Q { s String }᛬ print(1)"); err != nil {
 		t.Fatal(err)
@@ -81,9 +82,13 @@ func TestTreeRecordNames(t *testing.T) {
 		if it.Child != nil {
 			texts = append(texts, it.Child.Label)
 		}
+		if it.Struct != nil {
+			texts = append(texts, it.Struct.Label)
+			texts = append(texts, it.Struct.Fields...)
+		}
 	}
 	all := strings.Join(texts, "\n")
-	for _, want := range []string{"p P", "FUNC f(q Q) Int", "VAR m Map[P][]Q"} {
+	for _, want := range []string{"STRUCT Q", "p P", "FUNC f(q Q) Int", "VAR m Map[P][]Q"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("tree texts lack %q:\n%s", want, all)
 		}
@@ -91,9 +96,8 @@ func TestTreeRecordNames(t *testing.T) {
 	if strings.Contains(all, "record#") || strings.Contains(all, "invalid") {
 		t.Errorf("tree texts hold a record number:\n%s", all)
 	}
-	_, err = LowerDiagram(layoutForTest(tree))
-	if err == nil || !strings.Contains(err.Error(), "cannot hold a STRUCT yet") {
-		t.Errorf("LowerDiagram error = %v, want the STRUCT error of ADR 0015", err)
+	if got, want := lowerDiagram(t, layoutForTest(tree)), syntax.Format(prog); got != want {
+		t.Errorf("round trip:\n%s\nwant:\n%s", got, want)
 	}
 }
 
