@@ -154,8 +154,15 @@ func (c *compiler) constructObject(e *ast.Call, t ast.Type) {
 }
 
 // selfSlot is the name of the variable of SELF in a method: argument 0.
-// No identifier can be spelled so, and the step debugger shows it as SELF.
-const selfSlot = "SELF"
+// It starts with NUL, which no identifier of any pack can contain: the
+// ASCII word SELF is a keyword only in the latin pack and an ordinary
+// identifier in the others (younger spells SELF ᛋᛁᛅᛚᚠᛦ), so a slot named
+// "SELF" was taken over by a parameter or local of that name. The step
+// debugger shows the slot as selfName.
+const selfSlot = "\x00SELF"
+
+// selfName is how the step debugger names the variable of SELF.
+const selfName = "SELF"
 
 // methodCall compiles x.m(a ᛫ b) and reports whether it leaves a value:
 // the call is counted (as a call of a function), then the receiver and

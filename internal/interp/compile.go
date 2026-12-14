@@ -95,7 +95,11 @@ func compileWith(prog *ast.Program, info *check.Info, dbg *debugInfo) *program {
 		for _, p := range params {
 			slot := c.declare(p.Name)
 			if debugBuild && c.dbg != nil { // in scope from the entry on
-				c.dbg.declare(slot, entry, p.Name, p.Type)
+				name := p.Name
+				if name == selfSlot {
+					name = selfName
+				}
+				c.dbg.declare(slot, entry, name, p.Type)
 			}
 		}
 		c.findOwners(d.Body.Stmts)

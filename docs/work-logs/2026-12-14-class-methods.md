@@ -73,3 +73,26 @@ ADR 0024（採用）の段階 2「メソッドと `SELF`」を実装する。オ
 - 段階 4 の `INTERFACE`（ADR 0024）。段階 3 の `STRUCT` のメソッドは任意。
 - C++ の `SELF.t[i]` が読み取りごとに shared_ptr を写す件（セグメント木で約 18%）。
 - 最初のファイル: `internal/check/method.go`、コマンド: `go test ./internal/compiler -run 'TestMethod|TestGolden'`。
+
+## レビュー対応（`date -u`: 検査開始 11:21:54Z、記録 11:41:06Z。作業の開始時刻は取っていない）
+
+### 指摘 1: younger の版で `SELF` という名前の引数・変数が受け手を隠す（直した）
+
+- 再現した。インタプリタは SELF を `"SELF"` という名前の変数（引数 0）に置いていた。`SELF` が予約語なのは latin の版だけで、younger の版（SELF は ᛋᛁᛅᛚᚠᛦ）では ASCII の `SELF` はふつうの識別子なので、メソッドの引数や `SELF := …` が同じ名前の変数になり、ᛋᛁᛅᛚᚠᛦ がその値を読んでいた。値の誤り（C++ は 7、インタプリタは 5 など）、Int を物として読む「the object is NIL」、Go の panic（`index out of range` in `getObject`）が出た。C++ は `this` なので正しかった。
+- 先に `TestMethodSelfNotShadowed`（`internal/compiler/methods_test.go`）を書き、panic で落ちることを確かめた。引数（物・空の CLASS・Int）、変数（Int・物・配列）の 6 通り。期待値は生成 C++（g++ -std=c++20、ASan/UBSan）の出力と同じ。
+- 直し方: 変数の名前を `"\x00SELF"` にした（`internal/interp/object.go`）。`compile.go` は 325 行（+4）で、目安の 300 行超えは上に書いたとおり次に分ける。NUL はどの版の識別子にも入らない。ステップ実行では今までどおり `SELF` と出す（`compile.go` で表示名だけ `selfName` に替える）。`TestMethodDebugFrames` は `-tags ristadebug` で通過。
+- 選ばなかった案: 全部の版で `SELF` を識別子として禁じる。younger の版で書ける名前を減らす言語の変更になり、ほかの latin の予約語（IF など）を younger で識別子に使えることと合わない。latin へ整形するときに「予約語なので名前を変えて」と断るのは今の決まりどおり。
+- レビューの再現（cls2-review-0 の c1〜c3、cls2-review-1 の y1〜y4）は全部インタプリタと C++ が同じ出力になった。
+
+### 小さな指摘: C++ の実行時エラーにファイル名がない（直さない）
+
+- C++ のゴールデンの `.err` は全部 `9:13: …` のように行と列だけで、ファイル名を出さないのは生成 C++ の今の決まり（インタプリタの CLI が名前を前に付ける）。メソッドで新しく出たものではないので、この PR では変えない。
+
+### 検査（直した後）
+
+- `gofmt -l internal/` 空。
+- `sh tools/check.sh`（11:21:54Z 開始）: exit 0。`dist/rista.wasm` 535,550 バイト（直す前 535,529、+21）、`dist/rista-debug.wasm` 571,799 バイト。`check-debug-browser.mjs` の揺れは出なかった。
+- `sh scripts/check-cpp.sh`（g++ 13.3）: exit 0。ゴールデン 114、例 28、魔法陣 5。
+- `CXX=clang++ sh scripts/check-cpp.sh`（clang 18.1.3）: exit 0。同じ数。
+- `RISTA_CPP_DIFF=200 go test -run TestCPPDifferential -timeout 30m ./internal/compiler`: ok（94 秒）。
+- `CGO_ENABLED=1 go test -race -tags ristadebug ./internal/...`: exit 0。

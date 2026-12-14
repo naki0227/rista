@@ -161,3 +161,41 @@ func TestMethodNilOrder(t *testing.T) {
 		t.Errorf("Run = %q, %v", out, err)
 	}
 }
+
+// TestMethodSelfNotShadowed: in the younger pack SELF is spelled ᛋᛁᛅᛚᚠᛦ,
+// so the ASCII word SELF is an ordinary identifier there. A parameter or
+// a local of that name must not take the place of the receiver in the
+// interpreter (review of 段階 2: it gave wrong values, "the object is
+// NIL" and a Go panic). The outputs are those of the generated C++, where
+// SELF is this.
+func TestMethodSelfNotShadowed(t *testing.T) {
+	p, ok := lexicon.Get("younger")
+	if !ok {
+		t.Fatal("no younger pack")
+	}
+	const cls = "ᚴᚢᚾ M { w ᚼᛅᛁᛚᛏᛅᛚᛅ᛬ }᛬ ᚴᚢᚾ E { }᛬ ᚴᚢᚾ N { a ᚼᛅᛁᛚᛏᛅᛚᛅ᛬ v ᚼᛅᛁᛚᛏᛅᛚᛅ᛬ " +
+		"ᚢᛁᚱᚴ get(SELF M) ᚼᛅᛁᛚᛏᛅᛚᛅ { ᛋᚴᛁᛚᛅ ᛋᛁᛅᛚᚠᛦ.a + SELF.w }᛬ " +
+		"ᚢᛁᚱᚴ get2(SELF E) ᚼᛅᛁᛚᛏᛅᛚᛅ { ᛋᚴᛁᛚᛅ ᛋᛁᛅᛚᚠᛦ.v }᛬ " +
+		"ᚢᛁᚱᚴ geti(SELF ᚼᛅᛁᛚᛏᛅᛚᛅ) ᚼᛅᛁᛚᛏᛅᛚᛅ { ᛋᚴᛁᛚᛅ ᛋᛁᛅᛚᚠᛦ.v + SELF }᛬ " +
+		"ᚢᛁᚱᚴ loc() ᚼᛅᛁᛚᛏᛅᛚᛅ { SELF := 100᛬ ᛋᚴᛁᛚᛅ ᛋᛁᛅᛚᚠᛦ.v + SELF }᛬ " +
+		"ᚢᛁᚱᚴ obj() ᚼᛅᛁᛚᛏᛅᛚᛅ { SELF := N(5᛫ 6)᛬ ᛋᚴᛁᛚᛅ ᛋᛁᛅᛚᚠᛦ.a * 10 + SELF.a }᛬ " +
+		"ᚢᛁᚱᚴ arr() ᚼᛅᛁᛚᛏᛅᛚᛅ { SELF := [1᛫ 2᛫ 3]᛬ ᛋᛁᛅᛚᚠᛦ.v = 99᛬ ᛋᚴᛁᛚᛅ ᛋᛁᛅᛚᚠᛦ.v + len(SELF) } }᛬ "
+	for _, tt := range []struct{ call, out string }{
+		{"print(n.get(M(99)))", "100\n"},
+		{"print(n.get2(E()))", "2\n"},
+		{"print(n.geti(10))", "12\n"},
+		{"print(n.loc())", "102\n"},
+		{"print(n.obj())", "15\n"},
+		{"print(n.arr())᛬ print(n.v)", "102\n99\n"},
+	} {
+		src := cls + "n := N(1᛫ 2)᛬ " + tt.call
+		c, err := CompileIn(src, p)
+		if err != nil {
+			t.Fatalf("%s: %v", tt.call, err)
+		}
+		out, err := c.Run()
+		if out != tt.out || err != nil {
+			t.Errorf("%s: Run = %q, %v; want %q", tt.call, out, err, tt.out)
+		}
+	}
+}
