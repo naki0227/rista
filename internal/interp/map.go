@@ -13,11 +13,11 @@ import (
 // element: an array, heap or set value is a reference, so m[k] = a shares
 // a, and copy(m) copies the values as copy copies the rows of an array.
 
-// mapKeyCost is what a new key of a map counts against the element limit:
-// its slot takes the key, the value and the links of the tree. Replacing
-// the value of a key that is there counts nothing; an array or other
-// object stored as a value was counted when it was made.
-const mapKeyCost = 3
+// mapKeyCost is what a new key of a map counts against the element limit
+// (arrays.MapKeyCost). Replacing the value of a key that is there counts
+// nothing; an array or other object stored as a value was counted when it
+// was made.
+const mapKeyCost = arrays.MapKeyCost
 
 // newCollection returns an empty set or map of type t.
 func newCollection(t ast.Type) *array {
