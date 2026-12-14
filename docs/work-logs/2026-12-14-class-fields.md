@@ -1,0 +1,54 @@
+# 2026-12-14 欄だけの `CLASS` と `NIL`（ADR 0024 の段階 1）
+
+- 実測日時: 2026-12-14T07:44Z〜08:16Z ごろ（`date -u`。開始 07:44:01、終わり 08:15:40）
+- ブランチ: `claude/class-fields`（origin/main の上）。ADR 0024 は `claude/classes-adr` にあり、このブランチにはないので ADR への追記はしていない
+
+## 目的
+
+ADR 0024（オーナーの答え「おすすめで」で採用、2026-12-14。D0024-13・D0024-16 は未決定）の段階 1「欄だけの CLASS」と、段階 1a のうち予約語を実装する。メソッド・`SELF` は段階 2。
+
+## 変えたこと
+
+- 言語: `CLASS 名前 { 欄 型᛬ ... }`（一番外側だけ、宣言より前から名前を使える）、`NIL`、`名前(値᛫ ...)`、`o.f`・`o.f = v`（クラスの型の式なら何でも左辺の根になる。`f().x = v` も）、同一性の `==`・`!=`、配列の要素・`Map` の値、`copy`・`fill` はオブジェクトを共有、`copy(o)` は誤り、0 値は `NIL`、`NIL` の欄の読み書きは位置つきの実行時エラー「the object is NIL」。仕様は `specification/language-spec.md` の「クラス（`CLASS`）と `NIL`」。
+- 型検査の誤り: `x := NIL`（「NIL needs a type」）、`STRUCT` の欄にクラス、順序・`sort`・`Heap`・`Set`・`Map` の鍵・`print`・`write`・`toString`、`copy(o)`、宣言のないクラス。
+- 字句・言語パック: `lexicon.MClass`・`MNil`。`packs/latin.tsv` に `CLASS`・`NIL`（coined、adopted）。`packs/younger.tsv` は綴りを空にした `pending` 行（D0024-13。ルーンの綴りは作らなかった。メモに未審査の候補だけ書いた）。採否の値 `pending` を `packdata` の検査に足した（最初のパックには書けない、綴りが空でなければ誤り）。新フサルクへの変換は「has no spelling there yet (no spelling yet: ADR 0024, D0024-13)」と断る（`syntax.NoSpellingYet`）。整形は綴りがないとラテン文字の綴りで書く。`go generate ./internal/lexicon` で表を作り直した。
+- 型: `ast.ClassOf`（頭 15・種類 3、クラス 4,095 個まで）、`ast.Nil`、`ast.Assignable`。
+- インタプリタ（`internal/interp/object.go`）: 命令 `opNew`・`opObjField`・`opObjSet`・`opEqObject`・`opNeObject`。オブジェクトは欄の配列で持ち、1 つを 8 + 欄の数の要素として配列の上限に数え、ペーサーを呼ぶ。
+- C++（`internal/cppgen/class.go`）: クラスごとの前方宣言 `struct c_X;` と `using o_X = c_X*;`、クラスごとの `std::deque` の置き場（プログラムの終わりに解放）、`rista_obj` の NIL 検査、`rista_new_object` で作った数の累計を 16,777,216 と比べる（D0024-17）。
+- 魔法陣: `CLASS` は「a magic circle cannot hold a CLASS yet」と断る。
+- ステップ実行の表示: `NIL` か `名前{…}`。
+- 試験: ゴールデン 7 つ（`class_list`・`class_bfs_tree`（親を指す木の BFS）・`class_cycle`（自分を指す輪）・`class_nil_read`・`class_nil_write`・`class_deep_chain`（10^6 個の鎖）・`class_budget`（上限の誤り））。`internal/compiler/classes_test.go` に否定の 53 例、整形の往復、`p := o.p᛬ o.p.x = 9᛬` で `p.x` が変わらないこと。`scripts/check-wasm.mjs` にクラスの例と NIL の誤り。誤りの文の変わった既存の試験を直した。
+
+## 理由と選ばなかった案
+
+- 型の表をクラスの名前で引く（ADR の「正準の綴り」ではなく）: 表はレコードと同じく全プログラムで共有し、`Type.String()` が表なしで名前を返せるため。欄はプログラムごとの `ClassDecl`・`check.Info.Classes` に持つ。違う欄の同名のクラスは同じ Type になるが、1 つのプログラムの中では名前が一意なので困らない。ADR と違う点なので段階 2 の前に見直す。
+- C++ の上限はオブジェクトだけを数える: インタプリタは配列も数えるので、同じプログラムでも C++ のほうが遅く止まる。D0024-17 の「同じ上限・同じ誤り」は満たすが、止まる位置は一致しないことがある。
+- C++ のポインタを `using o_X = c_X*` で包んだ: `const c_X*` が「指す先が const」になり、欄を書けなくなるため。
+- オブジェクトから読んだレコードは写す: レコードは値の意味（ADR 0015）なので、`p := o.p` の後の `o.p.x = 9` が `p` に見えてはいけない。
+
+## WASM の大きさ
+
+- `dist/rista.wasm`（TinyGo 0.45.0、go1.27.4、`-opt z`）: 485,875 → 512,775 バイト（+26,900、+5.5%）。
+- `dist/rista-debug.wasm`: 521,208 → 548,306 バイト（+27,098）。
+- どちらも変更前のブランチと変更後で `sh tools/check.sh` が出した値。ADR 0024 の大きさは段階ごとに測る目安で、上限ではない。
+
+## 確かめたこと
+
+- `gofmt -l internal cmd` 空、`go vet ./...` 通過、`go test ./...` 全部通過、`go test -tags ristadebug ./internal/interp/` 通過。
+- `sh tools/check.sh`: 1 回目は `scripts/check-debug-browser.mjs` の「paused deep in the recursion: NaN」で exit 1（一時停止の時刻による揺れ。その検査だけを 2 回続けて走らせて 2 回とも通過）。2 回目は exit 0。
+- `sh scripts/check-cpp.sh`: exit 0。C++ のゴールデン 99（クラスの 7 つを含む）、例 26、魔法陣 5 がすべて通過（g++ 13.3、AddressSanitizer・UBSan・LeakSanitizer）。10^6 個の鎖も漏れなく終わる。
+- クラスの 7 つのゴールデンは clang++ でも同じ旗で手で確かめた（出力・標準エラー・終了コードが一致）。
+
+## 確かめていないこと
+
+- macOS・Windows・arm64 の CI（CI で確かめる）。race の試験は `tools/check.sh` の中の `./internal/interp/...` だけ（通過）。
+- 新フサルクの綴り（D0024-13）。ルーン学者の審査。
+- Firefox・Safari での表示。
+
+## Vault
+
+この環境には共通知識 Vault がないので参照も更新もしていない。
+
+## 次に
+
+段階 2（メソッドと `SELF`）。最初に ADR 0024 の段階 2 の節と `internal/check/class.go`・`internal/interp/object.go`・`internal/cppgen/class.go` を読む。`go test ./internal/compiler -run Class` から始める。
