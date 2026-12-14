@@ -167,7 +167,7 @@ template <class T>
     std::cout << '\n';
 }
 
-std::int64_t rista_object_count = 0;
+[[maybe_unused]] std::int64_t rista_object_count = 0;
 
 template <class T, class... A>
 T* rista_new_object(std::int64_t cost, const char* pos, A&&... fields) {

@@ -21,7 +21,7 @@ import (
 
 // classHelper is emitted once when the program has a class, after the
 // helpers of arrays, whose rista_array_error it uses.
-const classHelper = `std::int64_t rista_object_count = 0;
+const classHelper = `[[maybe_unused]] std::int64_t rista_object_count = 0;
 
 template <class T, class... A>
 T* rista_new_object(std::int64_t cost, const char* pos, A&&... fields) {
