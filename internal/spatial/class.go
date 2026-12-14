@@ -18,7 +18,9 @@ import (
 // come before the methods. An INTERFACE is a circle directly inside the
 // outermost one with INTERFACE and its name at the centre and one method
 // signature per segment; it holds no circle, since its methods have no
-// body. The kind is given by the word at the centre, never guessed.
+// body. The kind is given by the word at the centre, never guessed. Each
+// segment holds exactly one field or one signature: a segment with ᛬, a
+// brace, a line break or no text is refused and named.
 
 // declareObjects numbers the CLASSes and INTERFACEs drawn directly inside
 // the outermost circle root, in reading order, before any text is parsed,
@@ -66,9 +68,16 @@ func (l *lowerer) object(n *node, parentDepth int, class bool) (ast.Stmt, error)
 		case it.seg == nil && (it.child.rect != nil || it.child.circle.Label == ""):
 			return nil, &Error{Circle: it.child.circle.ID, Msg: "only methods go inside a class circle: write a signature such as FUNC m(x Int) Int at the centre of each"}
 		case it.seg == nil:
+			if k := l.centre(it.child); k == syntax.KwClass || k == syntax.KwInterface {
+				return l.object(it.child, 1, k == syntax.KwClass) // refused: not directly inside the outermost circle
+			}
 			methods = append(methods, it.child)
 		case len(methods) > 0:
 			return nil, &Error{ID: it.seg.ID, Msg: "the fields of a CLASS come before its methods: write this field before circle " + methods[0].circle.ID + " in reading order"}
+		case strings.TrimSpace(it.seg.Text) == "" || strings.ContainsAny(it.seg.Text, "{}᛬\n"):
+			// One field or one signature per segment: a separator, a body or
+			// nothing at all would make the drawing of a program ambiguous.
+			return nil, &Error{ID: it.seg.ID, Msg: msg + strconv.Quote(it.seg.Text)}
 		default:
 			parts = append(parts, it.seg)
 		}
