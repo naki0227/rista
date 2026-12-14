@@ -47,10 +47,10 @@ func (p *parser) structDecl() (*ast.StructDecl, error) {
 			return nil, err
 		}
 		if t.Base().IsClass() || t.IsMap() && t.MapVal().Base().IsClass() {
-			return nil, &Error{Pos: at, Msg: "a STRUCT cannot hold " + t.String() + ": a CLASS is a reference, and a STRUCT holds plain data only (ADR 0024)"}
+			return nil, &Error{Pos: at, Msg: "a STRUCT cannot hold " + t.Name(p.names) + ": a CLASS is a reference, and a STRUCT holds plain data only (ADR 0024)"}
 		}
 		if !ast.FieldAllowed(t) {
-			return nil, &Error{Pos: at, Msg: "a field cannot be " + t.String() + ": a STRUCT holds Int, Bool, String, Float and other STRUCTs only"}
+			return nil, &Error{Pos: at, Msg: "a field cannot be " + t.Name(p.names) + ": a STRUCT holds Int, Bool, String, Float and other STRUCTs only"}
 		}
 		f.Type = t
 		d.Fields = append(d.Fields, f)

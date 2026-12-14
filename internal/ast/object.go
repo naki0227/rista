@@ -1,25 +1,37 @@
 package ast
 
+import "strconv"
+
 // A class (ADR 0024, 段階 1; CLASS) is a reference to an object with named
 // fields that change in place. Its Type is keyed (keyed.go) with the kind
 // keyedObject, which no heap, set or map uses, and from bit kindShift on a
 // number whose bit 0 is 0 for a class (1 is kept for the interfaces of
-// 段階 4) and whose other bits are the class's number in a table that
-// every program shares. Such a Type stays below 1<<23, so []Node,
-// Map[Int]Node and the value of any map can hold a class.
+// 段階 4) and whose other bits are the class's number in the program. Such
+// a Type stays below 1<<23, so []Node, Map[Int]Node and the value of any
+// map can hold a class.
 //
-// The table is keyed by the name alone: a class may name itself and other
-// classes in its fields, so its number must exist before its fields are
-// read (the parser registers every CLASS of a program before it reads the
-// first statement). The fields are not in the table. They belong to one
-// program (ClassDecl, and check.Info.Classes), so two programs, or two runs
-// of a page, may declare classes of one name with different fields; a
-// program has one class of each name, so within it a Type names one
-// declaration.
+// The number belongs to one program, not to the process: the parser
+// numbers the classes of a program 1, 2, ... in the order of their CLASS
+// (a class may name itself and other classes in its fields, so every
+// number exists before the first field is read), and Program.Classes
+// keeps their names. Two programs, or two runs of a page, may give one
+// number to different classes and one name different fields; nothing is
+// kept between compilations, so a long-lived process (the page while the
+// user types N, No, Nod, Node, or a test runner) never runs out of class
+// numbers. Only one program is bounded, to MaxClasses classes. A Type
+// alone therefore does not know its class's name: Name(classes) writes it
+// with the program's table (check.Info.TypeName), and String, which has
+// no table, writes "class#n". No table is shared, so there is nothing to
+// lock or to release.
+//
+// The keyed maps of keyed.go share one table of pairs (R, V) between
+// programs; a V that holds a class keeps only its number, which each
+// program reads with its own table, so two programs whose numbers
+// coincide share a pair and nothing more.
 
 const keyedObject = 3
 
-// MaxClasses is the number of class names the table can hold.
+// MaxClasses is the number of classes one program can declare.
 const MaxClasses = 1<<(23-kindShift-1) - 1
 
 // Nil is the type of the literal NIL, which has no class of its own: it is
@@ -28,38 +40,30 @@ const MaxClasses = 1<<(23-kindShift-1) - 1
 // check, so no test of the bits takes it for an array, a map or a class.
 const Nil Type = -100
 
-// ClassOf returns the type of the class called name, adding the name to
-// the table if it is new, or Invalid when the table is full.
-func ClassOf(name string) Type {
-	t := Invalid
-	records.lock.lock()
-	n, ok := records.classes[name]
-	switch {
-	case ok:
-		t = keyed(keyedObject, n<<1)
-	case len(records.classNames) < MaxClasses:
-		if records.classes == nil {
-			records.classes = map[string]Type{}
-		}
-		records.classNames = append(records.classNames, name)
-		n = Type(len(records.classNames))
-		records.classes[name] = n
-		t = keyed(keyedObject, n<<1)
+// ClassType returns the type of class n of a program, 1 <= n <=
+// MaxClasses, or Invalid for any other n.
+func ClassType(n int) Type {
+	if n < 1 || n > MaxClasses {
+		return Invalid
 	}
-	records.lock.unlock()
-	return t
+	return keyed(keyedObject, Type(n)<<1)
 }
 
 // IsClass reports whether t is a class type. An array of objects is an
 // array.
 func (t Type) IsClass() bool { return t.isKeyed(keyedObject) && t>>kindShift&1 == 0 }
 
-// ClassName returns the name of a class type.
-func (t Type) ClassName() string {
-	records.lock.lock()
-	name := records.classNames[t>>(kindShift+1)-1]
-	records.lock.unlock()
-	return name
+// ClassNumber returns n for the class type ClassType(n).
+func (t Type) ClassNumber() int { return int(t >> (kindShift + 1)) }
+
+// className is the name of class type t in classes, the names of a
+// program's classes (Program.Classes), or "class#n" when classes does not
+// have it.
+func (t Type) className(classes []string) string {
+	if n := t.ClassNumber(); n <= len(classes) {
+		return classes[n-1]
+	}
+	return "class#" + strconv.Itoa(t.ClassNumber())
 }
 
 // Assignable reports whether a value of type from can be stored where a

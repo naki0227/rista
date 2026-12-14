@@ -29,7 +29,10 @@ type Info struct {
 	Funcs   map[string]*ast.FuncDecl  // every function, by name
 	Records map[string]ast.Type       // every STRUCT, by name
 	Classes map[string]*ast.ClassDecl // every CLASS, by name (class.go)
-	Reads   bool                      // the program calls a read function
+	// ClassNames[n-1] is the name of class n of the program
+	// (ast.Program.Classes): class numbers belong to one program.
+	ClassNames []string
+	Reads      bool // the program calls a read function
 }
 
 // Check type-checks prog. Each block opens a scope. It fills in the type of `:=`
@@ -40,7 +43,7 @@ func Check(prog *ast.Program) (*Info, error) {
 	c := &checker{
 		info: &Info{
 			Types: map[ast.Expr]ast.Type{}, Ints: map[*ast.IntLit]int64{}, Floats: map[*ast.FloatLit]float64{},
-			Strs: map[*ast.StringLit]string{}, Funcs: map[string]*ast.FuncDecl{},
+			Strs: map[*ast.StringLit]string{}, Funcs: map[string]*ast.FuncDecl{}, ClassNames: prog.Classes,
 		},
 	}
 	if err := nesting(prog.Stmts, 0); err != nil {
@@ -143,7 +146,7 @@ func (c *checker) stmt(s ast.Stmt) error {
 			if s.Inferred {
 				s.Type = t
 			} else if !ast.Assignable(t, s.Type) {
-				return errorf(s.Init.ExprPos(), "cannot initialize %s (%s) with a %s value", s.Name, s.Type.String(), t.String())
+				return errorf(s.Init.ExprPos(), "cannot initialize %s (%s) with a %s value", s.Name, c.str(s.Type), c.str(t))
 			}
 		}
 		inner[s.Name] = s.Type
@@ -157,7 +160,7 @@ func (c *checker) stmt(s ast.Stmt) error {
 			return err
 		}
 		if !ast.Assignable(t, want) {
-			return errorf(s.Value.ExprPos(), "cannot assign a %s value to %s (%s)", t.String(), s.Name, want.String())
+			return errorf(s.Value.ExprPos(), "cannot assign a %s value to %s (%s)", c.str(t), s.Name, c.str(want))
 		}
 	case *ast.SetIndex:
 		want, err := c.typedExpr(s.Target)
@@ -172,7 +175,7 @@ func (c *checker) stmt(s ast.Stmt) error {
 			return err
 		}
 		if !ast.Assignable(t, want) {
-			return errorf(s.Value.ExprPos(), "cannot assign a %s value to an element of type %s", t.String(), want.String())
+			return errorf(s.Value.ExprPos(), "cannot assign a %s value to an element of type %s", c.str(t), c.str(want))
 		}
 	case *ast.SetField:
 		return c.setField(s)
@@ -191,7 +194,7 @@ func (c *checker) stmt(s ast.Stmt) error {
 		if err != nil {
 			return err
 		}
-		return noOutput("print", s.Value.ExprPos(), t)
+		return c.noOutput("print", s.Value.ExprPos(), t)
 	default:
 		return c.control(s)
 	}
@@ -204,7 +207,7 @@ func (c *checker) cond(keyword string, e ast.Expr) error {
 		return err
 	}
 	if t != ast.Bool {
-		return errorf(e.ExprPos(), "%s condition must be Bool, got %s", keyword, t.String())
+		return errorf(e.ExprPos(), "%s condition must be Bool, got %s", keyword, c.str(t))
 	}
 	return nil
 }
@@ -274,7 +277,7 @@ func (c *checker) exprType(e ast.Expr) (ast.Type, error) {
 		if err != nil {
 			return ast.Invalid, err
 		}
-		return unary(e, x)
+		return c.unary(e, x)
 	case *ast.Binary:
 		return c.binary(e)
 	case *ast.Index:
@@ -303,24 +306,24 @@ func (c *checker) binary(e *ast.Binary) (ast.Type, error) {
 		if x == y && (numeric(x) || x == ast.String) {
 			return x, nil
 		}
-		return ast.Invalid, errorf(e.Pos, "operator + needs two Int, two Float or two String operands, got %s and %s", x.String(), y.String())
+		return ast.Invalid, errorf(e.Pos, "operator + needs two Int, two Float or two String operands, got %s and %s", c.str(x), c.str(y))
 	case "-", "*", "/", "%", "<", ">", "<=", ">=", "&", "|", "^", "<<", ">>":
-		return arith(e, x, y)
+		return c.arith(e, x, y)
 	case "&&", "||":
 		if x != ast.Bool || y != ast.Bool {
-			return ast.Invalid, errorf(e.Pos, "operator %s needs Bool operands, got %s and %s", e.Op, x.String(), y.String())
+			return ast.Invalid, errorf(e.Pos, "operator %s needs Bool operands, got %s and %s", e.Op, c.str(x), c.str(y))
 		}
 		return ast.Bool, nil
 	case "==", "!=":
 		// Two objects are equal when they are the same object (ADR 0024, 3).
-		if objects, err := compareObjects(e, x, y); objects || err != nil {
+		if objects, err := c.compareObjects(e, x, y); objects || err != nil {
 			return ast.Bool, err
 		}
 		if err := compareRefs(e, x, y); err != nil {
 			return ast.Invalid, err
 		}
 		if x != y {
-			return ast.Invalid, errorf(e.Pos, "operator %s needs operands of the same type, got %s and %s", e.Op, x.String(), y.String())
+			return ast.Invalid, errorf(e.Pos, "operator %s needs operands of the same type, got %s and %s", e.Op, c.str(x), c.str(y))
 		}
 		return ast.Bool, nil // two records are equal when every field is
 	}

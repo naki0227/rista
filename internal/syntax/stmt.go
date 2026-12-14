@@ -20,7 +20,7 @@ func ParseIn(src string, pk *lexicon.Pack) (*ast.Program, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &ast.Program{Stmts: stmts}, nil
+	return &ast.Program{Stmts: stmts, Classes: p.names}, nil
 }
 
 // ParseStmt reads exactly one statement (an optional trailing ᛬ is allowed).

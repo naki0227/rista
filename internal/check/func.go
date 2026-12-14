@@ -66,7 +66,7 @@ func (c *checker) funcBody(d *ast.FuncDecl) error {
 		return err
 	}
 	if d.Result != ast.Invalid && !terminates(d.Body) {
-		return errorf(d.Pos, "missing RETURN at the end of %s, which returns %s", d.Name, d.Result.String())
+		return errorf(d.Pos, "missing RETURN at the end of %s, which returns %s", d.Name, c.str(d.Result))
 	}
 	return nil
 }
@@ -78,7 +78,7 @@ func (c *checker) returnStmt(r *ast.Return) error {
 	want := c.fn.Result
 	if r.Value == nil {
 		if want != ast.Invalid {
-			return errorf(r.Pos, "RETURN needs a %s value in %s", want.String(), c.fn.Name)
+			return errorf(r.Pos, "RETURN needs a %s value in %s", c.str(want), c.fn.Name)
 		}
 		return nil
 	}
@@ -90,7 +90,7 @@ func (c *checker) returnStmt(r *ast.Return) error {
 		return err
 	}
 	if !ast.Assignable(t, want) {
-		return errorf(r.Value.ExprPos(), "cannot return a %s value from %s, which returns %s", t.String(), c.fn.Name, want.String())
+		return errorf(r.Value.ExprPos(), "cannot return a %s value from %s, which returns %s", c.str(t), c.fn.Name, c.str(want))
 	}
 	return nil
 }
@@ -124,7 +124,7 @@ func (c *checker) call(e *ast.Call) (ast.Type, error) {
 			return ast.Invalid, err
 		}
 		if !ast.Assignable(t, want) {
-			return ast.Invalid, errorf(a.ExprPos(), "argument %s of %s must be %s, got %s", strconv.Itoa(i+1), e.Name, want.String(), t.String())
+			return ast.Invalid, errorf(a.ExprPos(), "argument %s of %s must be %s, got %s", strconv.Itoa(i+1), e.Name, c.str(want), c.str(t))
 		}
 	}
 	return d.Result, nil

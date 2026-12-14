@@ -21,7 +21,7 @@ func (c *checker) mapIndex(e *ast.Index, m ast.Type) (ast.Type, error) {
 		return ast.Invalid, err
 	}
 	if k != m.MapKey() {
-		return ast.Invalid, errorf(e.Index.ExprPos(), "map key must be %s, got %s", m.MapKey().String(), k.String())
+		return ast.Invalid, errorf(e.Index.ExprPos(), "map key must be %s, got %s", c.str(m.MapKey()), c.str(k))
 	}
 	return m.MapVal(), nil
 }

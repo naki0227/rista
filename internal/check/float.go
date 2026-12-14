@@ -38,14 +38,14 @@ func nonzeroDigits(s string) bool {
 func numeric(t ast.Type) bool { return t == ast.Int || t == ast.Float }
 
 // unary checks ! (Bool), ~ (Int) and the signs - and + (Int or Float).
-func unary(e *ast.Unary, x ast.Type) (ast.Type, error) {
+func (c *checker) unary(e *ast.Unary, x ast.Type) (ast.Type, error) {
 	switch {
 	case e.Op == "!" && x != ast.Bool:
-		return ast.Invalid, errorf(e.Pos, "operator ! needs a Bool operand, got %s", x.String())
+		return ast.Invalid, errorf(e.Pos, "operator ! needs a Bool operand, got %s", c.str(x))
 	case e.Op == "~" && x != ast.Int:
-		return ast.Invalid, errorf(e.Pos, "operator ~ needs an Int operand, got %s", x.String())
+		return ast.Invalid, errorf(e.Pos, "operator ~ needs an Int operand, got %s", c.str(x))
 	case e.Op != "!" && !numeric(x):
-		return ast.Invalid, errorf(e.Pos, "operator %s needs an Int or Float operand, got %s", e.Op, x.String())
+		return ast.Invalid, errorf(e.Pos, "operator %s needs an Int or Float operand, got %s", e.Op, c.str(x))
 	}
 	return x, nil
 }
@@ -54,14 +54,14 @@ func unary(e *ast.Unary, x ast.Type) (ast.Type, error) {
 // (also two Strings, by code point, ADR 0012) and %, the bit operators
 // and the shifts (two Ints, ADR 0010). Nothing is converted; toFloat(n)
 // and toInt(x) convert.
-func arith(e *ast.Binary, x, y ast.Type) (ast.Type, error) {
+func (c *checker) arith(e *ast.Binary, x, y ast.Type) (ast.Type, error) {
 	switch e.Op {
 	case "%", "&", "|", "^", "<<", ">>":
 		if x == ast.Bool && y == ast.Bool && (e.Op == "&" || e.Op == "|") {
 			return ast.Invalid, errorf(e.Pos, "operator %s needs Int operands, got Bool and Bool; use %s for Bool", e.Op, e.Op+e.Op)
 		}
 		if x != ast.Int || y != ast.Int {
-			return ast.Invalid, errorf(e.Pos, "operator %s needs Int operands, got %s and %s", e.Op, x.String(), y.String())
+			return ast.Invalid, errorf(e.Pos, "operator %s needs Int operands, got %s and %s", e.Op, c.str(x), c.str(y))
 		}
 		return ast.Int, nil
 	}
@@ -69,12 +69,12 @@ func arith(e *ast.Binary, x, y ast.Type) (ast.Type, error) {
 	case "<", ">", "<=", ">=":
 		// Records compare by their fields in order (ADR 0015, stage 3).
 		if x != y || !ast.Ordered(x) {
-			return ast.Invalid, errorf(e.Pos, "operator %s needs two Int, two Float, two String or two values of one STRUCT, got %s and %s", e.Op, x.String(), y.String())
+			return ast.Invalid, errorf(e.Pos, "operator %s needs two Int, two Float, two String or two values of one STRUCT, got %s and %s", e.Op, c.str(x), c.str(y))
 		}
 		return ast.Bool, nil
 	}
 	if x != y || !numeric(x) {
-		return ast.Invalid, errorf(e.Pos, "operator %s needs two Int or two Float operands, got %s and %s", e.Op, x.String(), y.String())
+		return ast.Invalid, errorf(e.Pos, "operator %s needs two Int or two Float operands, got %s and %s", e.Op, c.str(x), c.str(y))
 	}
 	return x, nil
 }

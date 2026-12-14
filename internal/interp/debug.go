@@ -109,7 +109,7 @@ func (s *Session) Frames(width, most int) []Frame {
 			// The ranges of the functions do not overlap, so pc alone
 			// picks the function; v.fn keeps that from being assumed.
 			if v.fn == fn && v.from <= int32(pc) && int32(pc) < v.to {
-				f.Vars = append(f.Vars, Var{Name: v.name, Type: v.typ.String(), Value: show(s.m.stack[base+int(v.slot)], v.typ, width)})
+				f.Vars = append(f.Vars, Var{Name: v.name, Type: v.typ.Name(s.dbg.classes), Value: showIn(s.m.stack[base+int(v.slot)], v.typ, width, s.dbg.classes)})
 			}
 		}
 		frames = append(frames, f)

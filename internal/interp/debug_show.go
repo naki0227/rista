@@ -28,8 +28,12 @@ import (
 //     fit are not visited.
 //   - A Heap, a Set and a Map with their size first (debug_collections.go).
 //   - A record as P{x: 1 name: ᚛a᚜}, its fields in the order of the STRUCT.
-func show(v value, t ast.Type, width int) string {
-	w := shower{left: max(width, 1)}
+func show(v value, t ast.Type, width int) string { return showIn(v, t, width, nil) }
+
+// showIn is show with the names of the program's classes, classes[n-1]
+// being that of class n (check.Info.ClassNames).
+func showIn(v value, t ast.Type, width int, classes []string) string {
+	w := shower{left: max(width, 1), classes: classes}
 	w.value(v, t)
 	if !w.cut {
 		return string(w.b)
@@ -48,6 +52,8 @@ type shower struct {
 	last int  // where the last character or escape in b starts
 	left int  // characters that still fit
 	cut  bool // some did not fit
+	// classes[n-1] is the name of class n of the program (showIn).
+	classes []string
 }
 
 // put writes s one character at a time.
@@ -123,7 +129,7 @@ func (w *shower) value(v value, t ast.Type) {
 		if v.a == nil {
 			w.put("NIL")
 		} else {
-			w.put(t.ClassName() + "{…}")
+			w.put(t.Name(w.classes) + "{…}")
 		}
 	case t == ast.String:
 		s := v.s.get()
