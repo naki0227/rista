@@ -56,7 +56,7 @@ func (c *checker) selector(e *ast.Selector) (ast.Type, error) {
 		return ast.Invalid, errorf(e.Pos, "NIL has no fields")
 	}
 	if !x.IsRecord() {
-		return ast.Invalid, errorf(e.Pos, "a %s value has no fields", x.String())
+		return ast.Invalid, errorf(e.Pos, "a %s value has no fields", c.str(x))
 	}
 	r := x.Record()
 	i := r.Field(e.Name)
@@ -84,7 +84,7 @@ func (c *checker) setField(s *ast.SetField) error {
 		return err
 	}
 	if !ast.Assignable(t, want) {
-		return errorf(s.Value.ExprPos(), "cannot assign a %s value to field %s (%s)", t.String(), s.Target.Name, want.String())
+		return errorf(s.Value.ExprPos(), "cannot assign a %s value to field %s (%s)", c.str(t), s.Target.Name, c.str(want))
 	}
 	return nil
 }
@@ -114,7 +114,7 @@ func (c *checker) construct(e *ast.Call, t ast.Type) (ast.Type, error) {
 			return ast.Invalid, err
 		}
 		if f := r.Fields[i]; at != f.Type {
-			return ast.Invalid, errorf(a.ExprPos(), "field %s of %s is %s, got %s", f.Name, r.Name, f.Type.String(), at.String())
+			return ast.Invalid, errorf(a.ExprPos(), "field %s of %s is %s, got %s", f.Name, r.Name, c.str(f.Type), c.str(at))
 		}
 	}
 	return t, nil

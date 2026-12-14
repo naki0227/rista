@@ -1,16 +1,20 @@
 package syntax
 
 import (
+	"strconv"
+
 	"github.com/naki0227/rista/internal/ast"
 	"github.com/naki0227/rista/internal/lexicon"
 )
 
-// findClasses registers the name of every CLASS at the top level of src
-// before the parser reads it (ADR 0024, 段階 1): a class may name itself and
+// findClasses numbers every CLASS at the top level of src 1, 2, ... before
+// the parser reads it (ADR 0024, 段階 1): a class may name itself and
 // classes declared after it in its fields, and a variable may have a class
 // type before the class is declared. Unlike a STRUCT, a class needs no
-// declaration before it is used. Errors (a name declared twice, a table
-// that is full) are reported where the declaration is parsed.
+// declaration before it is used. The numbers and names belong to this
+// program alone (ast.Program.Classes; ast/object.go). Errors (a name
+// declared twice, more than ast.MaxClasses classes) are reported where
+// the declaration is parsed.
 func (p *parser) findClasses(unit, src string, pk *lexicon.Pack) {
 	l := NewLexerIn(unit, src, pk)
 	depth := 0
@@ -21,9 +25,10 @@ func (p *parser) findClasses(unit, src string, pk *lexicon.Pack) {
 		case t.Kind == Op && t.Text == "}":
 			depth--
 		case t.Kind == KwClass && depth == 0:
-			if n := l.Next(); n.Kind == Ident {
-				if c := ast.ClassOf(n.Text); c != ast.Invalid {
-					p.classes[n.Text] = c
+			if n := l.Next(); n.Kind == Ident && len(p.names) < ast.MaxClasses {
+				if _, dup := p.classes[n.Text]; !dup {
+					p.names = append(p.names, n.Text)
+					p.classes[n.Text] = ast.ClassType(len(p.names))
 				}
 			}
 		}
@@ -50,7 +55,7 @@ func (p *parser) classDecl() (*ast.ClassDecl, error) {
 	}
 	d.Type = p.classes[d.Name]
 	if d.Type == ast.Invalid {
-		return nil, &Error{Pos: d.NamePos, Msg: "too many different CLASS names have been compiled; reload to start again"}
+		return nil, &Error{Pos: d.NamePos, Msg: "too many CLASSes in one program (at most " + strconv.Itoa(ast.MaxClasses) + ")"}
 	}
 	p.declared[d.Name] = true
 	p.next()

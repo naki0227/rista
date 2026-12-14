@@ -158,8 +158,8 @@ K rista_map_below(const rista_map_ptr<K, V>& m, const K& k, const K& none) {
 `
 
 // mapArgs returns the template arguments <K, V> of a map type.
-func mapArgs(t ast.Type) string {
-	return "<" + cppType(t.MapKey()) + ", " + cppType(t.MapVal()) + ">"
+func (g *gen) mapArgs(t ast.Type) string {
+	return "<" + g.cppType(t.MapKey()) + ", " + g.cppType(t.MapVal()) + ">"
 }
 
 // mapCall returns the C++ call of get, len or copy on a map, or of a
@@ -171,11 +171,11 @@ func (g *gen) mapCall(e *ast.Call, args []string) string {
 	case "len":
 		name = "size"
 	case "copy":
-		return "rista_deep" + mapArgs(g.info.Types[e.Args[0]]) + "(" + args[0] + ")"
+		return "rista_deep" + g.mapArgs(g.info.Types[e.Args[0]]) + "(" + args[0] + ")"
 	case "first", "last":
 		args = append(args, cString(e.Pos.String()))
 	}
-	return "rista_map_" + name + mapArgs(g.info.Types[e.Args[0]]) + "(" + strings.Join(args, ", ") + ")"
+	return "rista_map_" + name + g.mapArgs(g.info.Types[e.Args[0]]) + "(" + strings.Join(args, ", ") + ")"
 }
 
 // mapIndex emits m[k] as its own statement: the value, or the diagnostic
@@ -183,7 +183,7 @@ func (g *gen) mapCall(e *ast.Call, args []string) string {
 func (g *gen) mapIndex(b *block, e *ast.Index, x, k string) string {
 	g.arrays, g.maps = true, true
 	t := g.temp()
-	b.add("const %s %s = rista_map_at%s(%s, %s, %s);", cppType(g.info.Types[e]), t, mapArgs(g.info.Types[e.X]), x, k, cString(e.Pos.String()))
+	b.add("const %s %s = rista_map_at%s(%s, %s, %s);", g.cppType(g.info.Types[e]), t, g.mapArgs(g.info.Types[e.X]), x, k, cString(e.Pos.String()))
 	return t
 }
 

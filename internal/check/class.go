@@ -35,7 +35,7 @@ func (c *checker) declareClasses(stmts []ast.Stmt) error {
 		if _, dup := c.classes[d.Name]; dup {
 			return errorf(d.NamePos, "CLASS %s is already declared", d.Name)
 		}
-		if !d.Type.IsClass() || d.Type.ClassName() != d.Name {
+		if n := d.Type.ClassNumber(); !d.Type.IsClass() || n > len(c.info.ClassNames) || c.info.ClassNames[n-1] != d.Name {
 			return errorf(d.Pos, "CLASS %s has no class type", d.Name)
 		}
 		c.classes[d.Name] = d
@@ -60,14 +60,32 @@ func (c *checker) knownClasses(t ast.Type, pos ast.Pos) error {
 	if b.IsMap() {
 		b = b.MapVal().Base()
 	}
-	if b.IsClass() && c.classes[b.ClassName()] == nil {
-		return errorf(pos, "undefined type %s (declare it with STRUCT before it is used, or with CLASS)", b.ClassName())
+	if b.IsClass() && c.info.Class(b) == nil {
+		return errorf(pos, "undefined type %s (declare it with STRUCT before it is used, or with CLASS)", c.str(b))
 	}
 	return nil
 }
 
 // class returns the declaration of a class type.
-func (c *checker) class(t ast.Type) *ast.ClassDecl { return c.classes[t.ClassName()] }
+func (c *checker) class(t ast.Type) *ast.ClassDecl { return c.info.Class(t) }
+
+// Class returns the declaration of the class type t of the program, or
+// nil. The number in t means a class of this program only (ast/object.go).
+func (in *Info) Class(t ast.Type) *ast.ClassDecl {
+	if n := t.ClassNumber(); t.IsClass() && n <= len(in.ClassNames) {
+		if d := in.Classes[in.ClassNames[n-1]]; d != nil && d.Type == t {
+			return d
+		}
+	}
+	return nil
+}
+
+// TypeName writes t like ast.Type.String, with the names of the program's
+// classes.
+func (in *Info) TypeName(t ast.Type) string { return t.Name(in.ClassNames) }
+
+// str is TypeName, for diagnostics.
+func (c *checker) str(t ast.Type) string { return c.info.TypeName(t) }
 
 // objectField checks x.f on an object of class type x.
 func (c *checker) objectField(e *ast.Selector, x ast.Type) (ast.Type, error) {
@@ -92,7 +110,7 @@ func (c *checker) constructObject(e *ast.Call, d *ast.ClassDecl) (ast.Type, erro
 			return ast.Invalid, err
 		}
 		if !ast.Assignable(at, f.Type) {
-			return ast.Invalid, errorf(a.ExprPos(), "field %s of %s is %s, got %s", f.Name, d.Name, f.Type.String(), at.String())
+			return ast.Invalid, errorf(a.ExprPos(), "field %s of %s is %s, got %s", f.Name, d.Name, c.str(f.Type), c.str(at))
 		}
 	}
 	return d.Type, nil
@@ -101,7 +119,7 @@ func (c *checker) constructObject(e *ast.Call, d *ast.ClassDecl) (ast.Type, erro
 // compareObjects checks == and != when an operand is an object or NIL:
 // both are objects of one class, or one of them is NIL. It reports whether
 // the operands were objects.
-func compareObjects(e *ast.Binary, x, y ast.Type) (bool, error) {
+func (c *checker) compareObjects(e *ast.Binary, x, y ast.Type) (bool, error) {
 	xo, yo := x.IsClass() || x == ast.Nil, y.IsClass() || y == ast.Nil
 	switch {
 	case !xo && !yo:
@@ -111,7 +129,7 @@ func compareObjects(e *ast.Binary, x, y ast.Type) (bool, error) {
 	case x == y, x == ast.Nil && y.IsClass(), y == ast.Nil && x.IsClass():
 		return true, nil
 	}
-	return true, errorf(e.Pos, "operator %s needs operands of the same type, got %s and %s", e.Op, x.String(), y.String())
+	return true, errorf(e.Pos, "operator %s needs operands of the same type, got %s and %s", e.Op, c.str(x), c.str(y))
 }
 
 // fieldRoot reports whether x.f = v may write the field of the selector

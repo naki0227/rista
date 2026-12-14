@@ -94,7 +94,7 @@ func (g *gen) mathCall(e *ast.Call, args []string) string {
 			if t.Elem() == ast.String {
 				g.need("rista_put_string")
 			}
-			return "rista_write<" + cppType(t.Elem()) + ">(" + args[0] + ")"
+			return "rista_write<" + g.cppType(t.Elem()) + ">(" + args[0] + ")"
 		case t == ast.Bool:
 			return "std::cout << (" + args[0] + " ? \"true\" : \"false\")"
 		case t == ast.Float:

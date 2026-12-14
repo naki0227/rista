@@ -179,21 +179,21 @@ func Name(name string) string {
 	return "v_" + strings.ReplaceAll(name, "_", "u_")
 }
 
-func cppType(t ast.Type) string {
+func (g *gen) cppType(t ast.Type) string {
 	if t.IsRecord() {
 		return RecordName(t.Record().Name)
 	}
 	if t.IsClass() {
-		return ObjectType(t.ClassName())
+		return ObjectType(g.info.Class(t).Name)
 	}
 	if t.IsMap() {
-		return "rista_map_ptr" + mapArgs(t)
+		return "rista_map_ptr" + g.mapArgs(t)
 	}
 	if t.IsSet() {
-		return "rista_set_ptr<" + cppType(t.SetElem()) + ">"
+		return "rista_set_ptr<" + g.cppType(t.SetElem()) + ">"
 	}
 	if t.IsRef() { // a heap is an array in heap order (heap.go)
-		return "rista_array<" + cppType(elemType(t)) + ">"
+		return "rista_array<" + g.cppType(elemType(t)) + ">"
 	}
 	switch t {
 	case ast.Bool:
@@ -213,13 +213,13 @@ func (g *gen) stmt(b *block, s ast.Stmt) {
 		g.uses(s.Type)
 		switch {
 		case s.Type.IsMap():
-			init = "rista_map_new" + mapArgs(s.Type) + "()"
+			init = "rista_map_new" + g.mapArgs(s.Type) + "()"
 		case s.Type.IsSet():
-			init = "rista_set_new<" + cppType(s.Type.SetElem()) + ">()"
+			init = "rista_set_new<" + g.cppType(s.Type.SetElem()) + ">()"
 		case s.Type.IsRef():
-			init = "rista_new<" + cppType(elemType(s.Type)) + ">()"
+			init = "rista_new<" + g.cppType(elemType(s.Type)) + ">()"
 		case s.Type.IsRecord():
-			init = cppType(s.Type) + "{}"
+			init = g.cppType(s.Type) + "{}"
 		case s.Type.IsClass():
 			init = "nullptr"
 		case s.Type == ast.Bool:
@@ -230,7 +230,7 @@ func (g *gen) stmt(b *block, s ast.Stmt) {
 		if s.Init != nil {
 			init = g.expr(b, s.Init)
 		}
-		b.add("[[maybe_unused]] %s %s = %s;", cppType(s.Type), Name(s.Name), init)
+		b.add("[[maybe_unused]] %s %s = %s;", g.cppType(s.Type), Name(s.Name), init)
 	case *ast.Assign:
 		if !g.appendTo(b, s) {
 			b.add("%s = %s;", Name(s.Name), g.expr(b, s.Value))
@@ -247,7 +247,7 @@ func (g *gen) stmt(b *block, s ast.Stmt) {
 			if t.Elem() == ast.String {
 				g.need("rista_put_string")
 			}
-			b.add("rista_print<%s>(%s);", cppType(t.Elem()), v)
+			b.add("rista_print<%s>(%s);", g.cppType(t.Elem()), v)
 			return
 		}
 		switch g.info.Types[s.Value] {

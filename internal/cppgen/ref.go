@@ -123,7 +123,7 @@ func (g *gen) elem(b *block, e ast.Expr, later ...ast.Expr) (text string, ref bo
 	x, _ := g.elem(b, ix.X, append([]ast.Expr{ix.Index}, later...)...)
 	i := g.expr(b, ix.Index)
 	k := g.temp()
-	b.add("const std::size_t %s = rista_index<%s>(%s, %s, %s);", k, cppType(g.info.Types[ix]), x, i, cString(ix.Pos.String()))
+	b.add("const std::size_t %s = rista_index<%s>(%s, %s, %s);", k, g.cppType(g.info.Types[ix]), x, i, cString(ix.Pos.String()))
 	text = "(*" + x + ")[" + k + "]"
 	if g.info.Types[ix] == ast.Bool {
 		// std::vector<bool> gives a proxy, not a bool&: a proxy kept

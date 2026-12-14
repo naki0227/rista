@@ -14,7 +14,7 @@ import "github.com/naki0227/rista/internal/ast"
 // noOutput reports a value that print and write cannot show: an array of
 // arrays, and a heap, a set or a map or an array of them, whose order is
 // not that of their values or that have no printed form yet.
-func noOutput(name string, pos ast.Pos, t ast.Type) error {
+func (c *checker) noOutput(name string, pos ast.Pos, t ast.Type) error {
 	hint := "take its values out with pop"
 	if t == ast.Nil {
 		return errorf(pos, "cannot %s NIL", name)
@@ -37,7 +37,7 @@ func noOutput(name string, pos ast.Pos, t ast.Type) error {
 		}
 		hint = name + " each row"
 	}
-	return errorf(pos, "cannot %s %s; %s", name, t.String(), hint)
+	return errorf(pos, "cannot %s %s; %s", name, c.str(t), hint)
 }
 
 // compareRefs rejects == and != on arrays, heaps, sets and maps, whose

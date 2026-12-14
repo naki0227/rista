@@ -49,9 +49,6 @@ var records struct {
 	list  []*Record // list[n-1] is record n
 	maps  map[[2]Type]Type
 	pairs [][2]Type // pairs[n-1] is the key and value of keyed map n (keyed.go)
-
-	classes    map[string]Type // the number of each class name (object.go)
-	classNames []string        // classNames[n-1] is the name of class n
 }
 
 // RecordOf returns the type of the record with this name and these fields,
