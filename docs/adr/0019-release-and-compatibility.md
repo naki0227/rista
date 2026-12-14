@@ -14,7 +14,7 @@
 - **LICENSE ファイルが無い。** README は「実装言語・既存コードの再利用・ライセンスは未決定」とする。ライセンスの無いコードは、公開されていても第三者が使い・改変し・配布する権利がはっきりしない。
 - Go のモジュールは `github.com/naki0227/rista`、`go.mod` は `go 1.23.0`。Go のパッケージはすべて `internal/` の下にあり、外から import できる Go の API は無い。
 - `go build` は `runtime/debug.ReadBuildInfo` に疑似版（例 `v0.0.0-20261208134731-801bdab06114+dirty`）と VCS のリビジョンを刻む。`go run` や `-buildvcs=false` では `(devel)` になる。`rista version` はこれを表示する（この作業で追加）。
-- 配信は Cloudflare のドメインで、今は TinyGo 版と標準 Go 版の2つ（README には以前の TinyGo 比較用ページ `rista-wasm-tiny` へのリンクも残る）。手でデプロイしている。配信中のコミットは記録・表示していない（TODO の「公開ドメインへの再配信」の行は、デプロイ時点の HEAD を未確認とする）。
+- 配信は Cloudflare のドメインで、今は TinyGo 版と標準 Go 版の2つ（README には以前の TinyGo 比較用ページ `rista-wasm-tiny` へのリンクも残る）。手でデプロイしている。配信中のコミットは記録・表示していない（2026-12-14 からビルドしたページが自分のコミットを表示する。公開ドメインに出るのは次の手でのデプロイから。TODO の「公開ドメインへの再配信」の行は、デプロイ時点の HEAD を未確認とする）。
 - CI は3つの仕事（`check`・`race`・`cpp`）。TinyGo の WASM の大きさは表示するだけで、予算は無い（ADR 0018 の問い 1・8）。
 
 ### 互換性の対象になりうるもの
@@ -67,7 +67,7 @@
 ### 2. 版の示し方
 
 - 版のタグは `v0.y.z`（Go のモジュールの規則）。`rista version` はタグからビルドするとその版を出す（Go のツールチェーンの仕組み）。
-- ページはまだ版を表示しない。表示するなら、ビルド時に `index.html` に埋める（WASM の大きさを変えないため、WASM には入れない）。これは別の PR にする。
+- ページは、ビルドしたコミット（`git rev-parse --short=12 HEAD`、コミット前の変更があれば `+dirty`、git が無ければ `unknown`）を `scripts/build-wasm.sh` で `index.html` に埋めて見出しの下に出す（2026-12-14。WASM の大きさを変えないため、WASM には入れない）。タグを打つと決めたら、タグの名前を出すかは別に決める。
 
 ### 3. CHANGELOG
 
