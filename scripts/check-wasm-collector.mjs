@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 
+import { checkNodes } from "./check-wasm-nodes.mjs";
+
 // The checks of the garbage collector (ADR 0013, ADR 0014): a part of check-wasm.mjs with a file of
 // its own. loadRista(url) gives a new instance of the WASM at url, and sep separates statements.
 //
@@ -102,5 +104,7 @@ export async function checkCollector(loadRista, url, sep) {
     collectorMs.dijkstra = Math.round(runMs);
     assert.ok(runMs < 20000, `Dijkstra with 200,000 edges took ${collectorMs.dijkstra} ms`);
   }
+  // A list and a tree of a million objects, and the same with arrays (check-wasm-nodes.mjs).
+  Object.assign(collectorMs, await checkNodes(loadRista, url));
   return collectorMs;
 }

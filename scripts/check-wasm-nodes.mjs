@@ -1,0 +1,200 @@
+import assert from "node:assert/strict";
+
+// A million objects of a CLASS alive while the collector runs (ADR 0024, 8 and stage 6): a part of
+// check-wasm-collector.mjs with a file of its own. Each object is a small array with up to three
+// slices (internal/interp/object.go), so a million nodes are some million small allocations: the
+// shape of heap that made TinyGo's collector slow (ADR 0014, ADR 0015). The same list and tree
+// with arrays and indices instead of objects run too, so that the log shows what objects cost.
+//
+// Each program starts in a new instance, like the other programs of the collector. The sizes keep
+// within the limits of a run (ADR 0005): a million FOR iterations in all, so each loop makes or
+// visits four nodes (or three) per iteration; 16,777,216 elements, of which a node counts
+// 8 + its fields (ADR 0024, 11), so the list counts 10,000,000 and the tree 11,000,000 besides the
+// million references of the array that builds it. 3,000 dropped arrays of 1,000 Ints (24 MB) are
+// made while the whole structure is alive, before it is walked, so that the collector runs over it.
+//
+// rist turns ; into ᛬ and , into ᛫: the programs have no Strings.
+const rist = (text) => text.replaceAll(";", "᛬").replaceAll(",", "᛫");
+
+const churn = `VAR k Int;
+FOR k < 3000 {
+    b := fill(1000, 0);
+    k = k + 1;
+}`;
+
+// A list of a million nodes, made at the front, then walked from the head and summed.
+const classList = rist(`CLASS Node {
+    val Int;
+    next Node;
+}
+VAR head Node;
+VAR i Int;
+FOR i < 1000000 {
+    head = Node(i, head);
+    head = Node(i + 1, head);
+    head = Node(i + 2, head);
+    head = Node(i + 3, head);
+    i = i + 4;
+}
+${churn}
+VAR c Int;
+VAR t Int;
+p := head;
+FOR p != NIL {
+    t = t + p.val;
+    p = p.next;
+    t = t + p.val;
+    p = p.next;
+    t = t + p.val;
+    p = p.next;
+    t = t + p.val;
+    p = p.next;
+    c = c + 4;
+}
+print(c);
+print(t)`);
+
+const arrayList = rist(`VAR val []Int;
+VAR next []Int;
+head := -1;
+VAR i Int;
+FOR i < 1000000 {
+    push(val, i);
+    push(next, head);
+    push(val, i + 1);
+    push(next, i);
+    push(val, i + 2);
+    push(next, i + 1);
+    push(val, i + 3);
+    push(next, i + 2);
+    head = i + 3;
+    i = i + 4;
+}
+${churn}
+VAR c Int;
+VAR t Int;
+p := head;
+FOR p >= 0 {
+    t = t + val[p];
+    p = next[p];
+    t = t + val[p];
+    p = next[p];
+    t = t + val[p];
+    p = next[p];
+    t = t + val[p];
+    p = next[p];
+    c = c + 4;
+}
+print(c);
+print(t)`);
+
+// A complete binary tree of a million nodes (the children of node i are 2i+1 and 2i+2) whose keys
+// come from a linear congruential generator. With objects, the array that builds it is dropped:
+// afterwards the nodes are reachable only through the root. The walk keeps a stack and visits a
+// node and its two children in one iteration.
+const lcg = "x = (x * 1103515245 + 12345) % 2147483648;";
+const four = (make) => [0, 1, 2, 3].map((d) => `${lcg}\n    ${make(d === 0 ? "i" : `i + ${d}`, "x % 1000000")}`).join("\n    ");
+const tree = ({ decl, make, link, root, drop, isNode, key, left, right }) => rist(`${decl}
+VAR i Int;
+x := 1;
+FOR i < 1000000 {
+    ${four(make)}
+    i = i + 4;
+}
+i = 1;
+FOR i + 3 < 1000000 {
+    ${link("left", "(i - 1) / 2", "i")}
+    ${link("right", "i / 2", "i + 1")}
+    ${link("left", "(i + 1) / 2", "i + 2")}
+    ${link("right", "(i + 2) / 2", "i + 3")}
+    i = i + 4;
+}
+FOR i < 1000000 {
+    IF i % 2 == 1 {
+        ${link("left", "(i - 1) / 2", "i")}
+    } ELSE {
+        ${link("right", "(i - 1) / 2", "i")}
+    }
+    i = i + 1;
+}
+${drop}
+${churn}
+VAR c Int;
+VAR t Int;
+st := [${root}];
+FOR len(st) > 0 {
+    p := pop(st);
+    c = c + 1;
+    t = t + ${key("p")};
+    ${["left", "right"].map((side) => {
+      const q = side === "left" ? "l" : "r";
+      return `${q} := ${side === "left" ? left("p") : right("p")};
+    IF ${isNode(q)} {
+        c = c + 1;
+        t = t + ${key(q)};
+        IF ${isNode(left(q))} {
+            push(st, ${left(q)});
+        }
+        IF ${isNode(right(q))} {
+            push(st, ${right(q)});
+        }
+    }`;
+    }).join("\n    ")}
+}
+print(c);
+print(t)`);
+
+const classTree = tree({
+  decl: `CLASS Tree {
+    key Int;
+    left Tree;
+    right Tree;
+}
+nodes := fill(1000000, Tree(0, NIL, NIL));`,
+  make: (at, key) => `nodes[${at}] = Tree(${key}, NIL, NIL);`,
+  link: (side, parent, child) => `nodes[${parent}].${side} = nodes[${child}];`,
+  root: "root",
+  drop: "root := nodes[0];\nVAR none []Tree;\nnodes = none;",
+  isNode: (e) => `${e} != NIL`,
+  key: (e) => `${e}.key`,
+  left: (e) => `${e}.left`,
+  right: (e) => `${e}.right`,
+});
+
+const arrayTree = tree({
+  decl: `key := fill(1000000, 0);
+left := fill(1000000, -1);
+right := fill(1000000, -1);`,
+  make: (at, key) => `key[${at}] = ${key};`,
+  link: (side, parent, child) => `${side}[${parent}] = ${child};`,
+  root: "0",
+  drop: "",
+  isNode: (e) => `${e} >= 0`,
+  key: (e) => `key[${e}]`,
+  left: (e) => `left[${e}]`,
+  right: (e) => `right[${e}]`,
+});
+
+// The expected sums: 0 + 1 + ... + 999,999, and the million keys of the generator (from the same
+// generator in JavaScript, and from the native interpreter and the generated C++).
+const listOutput = "1000000\n499999500000\n";
+const treeOutput = "1000000\n499676091104\n";
+
+export const nodePrograms = { classList, arrayList, classTree, arrayTree };
+
+// Returns how long each program took, for the log of the run.
+export async function checkNodes(loadRista, url) {
+  const ms = {};
+  for (const [name, source, output] of [
+    ["classList", classList, listOutput],
+    ["arrayList", arrayList, listOutput],
+    ["classTree", classTree, treeOutput],
+    ["arrayTree", arrayTree, treeOutput],
+  ]) {
+    const { runMs, ...result } = (await loadRista(url)).run(source);
+    assert.deepEqual(result, { output }, `${name}: a million nodes`);
+    ms[name] = Math.round(runMs);
+    assert.ok(runMs < 20000, `${name}: a million nodes took ${ms[name]} ms`);
+  }
+  return ms;
+}
