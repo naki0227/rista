@@ -21,14 +21,14 @@
 4. 回帰テスト
 5. 配列でも固定レイアウト
 
-「ADR がある」と「ADR が採用された」は分けて書く。ADR の状態は各 ADR の「状態」の行と [owner-decisions.md](owner-decisions.md) から写した。
+「ADR がある」と「ADR が採用された」は分けて書く。ADR の状態は各 ADR の「状態」の行と [owner-decisions.md](owner-decisions.md) を見て要約した。表の「状態」の列は ADR の行をそのまま写したものではなく、括弧の中はこの報告の書き手の要約である。
 
 ## ADR の状態（Phase 4 に関わるもの）
 
-| ADR | 内容 | 状態（ADR の行のまま） | 残る問い（owner-decisions.md の ID） |
+| ADR | 内容 | 状態（要約） | 残る問い（owner-decisions.md の ID） |
 |---|---|---|---|
 | [0004](adr/0004-integer-semantics.md) | 整数のあふれ・除算 | accepted | D0004-1 |
-| [0005](adr/0005-execution-limits.md) | 実行の上限 | 採用（2026-12-14 の追記: 生成 C++ も要素の上限で同じ診断） | G-1・G-6・G-7（値と CLI の扱い） |
+| [0005](adr/0005-execution-limits.md) | 実行の上限 | 採用（2026-12-07、オーナーが決定）。状態の行とは別に、2026-12-14 の「追記」の節（生成 C++ も要素の上限で同じ診断で止まる） | G-1・G-6・G-7（値と CLI の扱い） |
 | [0006](adr/0006-strings.md) | 文字列型 | 一部採用（型の範囲は採用、記号・`len` の単位・上限は提案） | D0006-1〜4、X-STRUNIT |
 | [0007](adr/0007-standard-input.md) | 標準入力 | 一部採用 | D0007-1〜5 |
 | [0008](adr/0008-arrays.md) | 配列（参照の意味） | 一部採用（参照・`copy`・C++ の vector への参照は採用、細部は提案） | D0008-1〜7、X-MEM |
@@ -46,7 +46,7 @@
 
 ## 機能ごとの ADR・回帰テスト・残り
 
-テストの名前は、このブランチで `grep` して有るものだけを書いた。「ゴールデン」は `internal/compiler/testdata/<名前>.rist` と `.out`・`.err`・`.cpp.golden` の組で、`TestGolden`（出力・誤り・生成 C++ の文字列を比べる）と `scripts/check-cpp.sh`（全部の `.cpp.golden` を g++・clang で `-Werror`・ASan・UBSan つきでコンパイル・実行して `.out`・`.err` と比べる。CI のジョブ `cpp`）の両方で使う。ゴールデンは 121 組。「差分テスト」は CI の `RISTA_CPP_DIFF=200 go test -run 'TestCPP(Input|Float|Builtin|Text|Heap|Set|Map|MapRef|Elem|Class)?Differential|TestCPPSpeed'`（`.github/workflows/ci.yml`。正規表現は前方一致なので `TestCPPDifferentialBudget`・`TestCPPSpeedClasses` も入る）。
+テストの名前は、このブランチで `grep` して有るものだけを書いた。「ゴールデン」は `internal/compiler/testdata/<名前>.rist` と `.out`・`.err`・`.cpp.golden` の組で、`TestGolden`（出力・誤り・生成 C++ の文字列を比べる）と `scripts/check-cpp.sh`（全部の `.cpp.golden` を g++・clang で `-Werror`・ASan・UBSan つきでコンパイル・実行して `.out`・`.err` と比べる。CI のジョブ `cpp`）の両方で使う。ゴールデンは 121 組。「差分テスト」は CI の `RISTA_CPP_DIFF=200 go test -run 'TestCPP(Input|Float|Builtin|Text|Heap|Set|Map|MapRef|Elem|Class)?Differential|TestCPPSpeed'`（`.github/workflows/ci.yml`。`go test -run` の正規表現は先頭に固定されない部分一致なので `TestCPPDifferentialBudget`・`TestCPPSpeedClasses` も入る）。
 
 ### 配列
 
@@ -88,18 +88,19 @@
 
 - ADR: 0024（PR #64、採用）。実装は段階 1（#71）、1a 綴り（#72）、2 メソッドと `SELF`（#75）、4 `INTERFACE`（#77）、6 の一部（#78 乱択の差分テスト、#79 10^6 個の測定・例・ページの例）。
 - 回帰: ゴールデン `class_*`（15 組: `class_list`・`class_bfs_tree`・`class_cycle`・`class_deep_chain`・`class_methods`・`class_unionfind`・`class_segtree`・`class_nil_read`・`class_nil_write`・`class_method_nil` など）、`iface_*`（5 組: `iface_shapes`・`iface_identity`・`iface_nil_call`・`iface_places`・`iface_empty`）、`obj_pin_receiver`・`obj_pin_arg`（ADR 0024 段階 2 が名指しした評価順と別名の検査）。`TestClassErrors`・`TestClassFormat`・`TestClassRecordCopy`・`TestClassNilArrayLiteral`、`TestClassTablePerProgram` ほか 4 件、`TestMethodErrors`・`TestMethodFormat`・`TestMethodLimits`・`TestMethodNilOrder`・`TestMethodSelfNotShadowed`、`TestInterfaceConversionSites`（`assignable()` を通す所ごとの否定）・`TestInterfaceErrors`・`TestInterfaceVtables` ほか、`iface_review_test.go` の 5 件、`TestCPPClassDifferential`（CI の差分テスト）・`TestClassProgramsReachMethods`（`go test` で毎回。乱択のプログラムがメソッドと振り分けを動かす割合の下限）、`TestCPPSpeedClasses`、`internal/ast` の `TestClassType`・`TestInterfaceType`、例 `examples/bst.rist`・`shapes.rist`・`atcoder/unionfind_class.rist`・`segtree_rmq_class.rist`・`segtree_monoid.rist`（`TestExamples`）、パックのゴールデン `internal/syntax/testdata/packs/{latin,younger}/`、魔法陣が断ることの `internal/spatial/class_test.go`。
-- 残り: 段階 5（魔法陣のクラスと interface の円）が未着手で、魔法陣は `CLASS`・`INTERFACE` を断る。段階 3（`STRUCT` のメソッド）は任意で未着手。デバッガで欄の中身と初出順の番号を見せること。生成 C++ で `SELF.t[i]` が配列の `shared_ptr` を毎回写す分の遅さ（クラス版のセグメント木が関数版より約 18% 遅い。[作業報告](work-logs/2026-12-14-class-methods.md)・TODO の「クラス・配列」の行）。D0024-16（`CONST` をメソッドから見る）は `CONST` が無いので未実装（G-11）。段階 6 の `docs/atcoder-gaps.md` の更新はしていない（クラスの記述が無い）。
+- 残り: 段階 5（魔法陣のクラスと interface の円）が未着手で、魔法陣は `CLASS`・`INTERFACE` を断る。段階 3（`STRUCT` のメソッド）は任意で未着手。デバッガで欄の中身と初出順の番号を見せること。D0024-16（`CONST` をメソッドから見る）は `CONST` が無いので未実装（G-11）。段階 6 の `docs/atcoder-gaps.md` の更新はしていない（クラスの記述が無い）。
+- 直したもの（残りではない）: 生成 C++ で `SELF.t[i]` が配列の `shared_ptr` を読むたびに写していた件（クラス版のセグメント木が関数版より約 18% 遅かった）は、PR #75 のレビュー対応で直した。`internal/cppgen/class.go` の `fieldRef` が `this->m_t` を直接読み、ゴールデン `class_field_ref` が試す。測り直しはセグメント木で関数版 103.8 ms・クラス版 94.6 ms（直す前のクラス版は 119.6 ms。[作業報告](work-logs/2026-12-14-class-methods.md)の「レビュー対応」）。
 
 ### 所有と寿命
 
 - ADR: 0008（配列は参照、採用）、0024 の 7（PR #64、採用: 共有する参照、取り戻す時点は観測できない、C++ はクラスごとの置き場 `std::deque` で終了時に解放）。0015（レコードは値、`copy`・`fill` は共有）。
 - 回帰: ゴールデン `array_copy_shared`・`heap_share`・`set_share`・`map_share`・`class_cycle`（循環。LeakSanitizer が通る）・`class_deep_chain`（10^6 個の鎖。破棄でスタックがあふれない）・`obj_pin_receiver`・`obj_pin_arg`、`TestClassRecordCopy`。差分テスト（寿命が観測できないので二つの実装の出力が同じであること）。
-- 残り: 所有の注釈・move・借用は入れない（D0024-6・7・8 の答え）。並行性を入れるときに見直す（ADR 0024 の見直す条件）。
+- 残り: 所有の注釈・move・借用は入れない（ADR 0024 の 7 の本文。PR #64、採用）。並行性を入れるときに見直す（ADR 0024 の見直す条件）。
 
 ### 境界
 
 - ADR: 0008（添字）、0012（文字列の添字）、0015（無い鍵・空の入れ物）、0024 の 6・7.6（`NIL` の検査、受け手 → 引数 → `NIL` の順）。
-- 回帰: ゴールデン `array_index`・`text_index_negative`・`record_index_error`・`map_missing_key`・`map_missing_string`・`heap_pop_empty`・`heap_top_empty`・`set_first_empty`・`set_last_empty`・`map_first_empty`・`class_nil_read`・`class_nil_write`・`class_method_nil`・`iface_nil_call`・`eval_order`。`TestMethodNilOrder`、`internal/interp` の `TestMapMissingKey`・`TestErrorInArgument`。
+- 回帰: ゴールデン `array_index`・`text_index_negative`・`record_index_error`・`map_missing_key`・`map_missing_string`・`heap_pop_empty`・`heap_top_empty`・`set_first_empty`・`set_last_empty`・`map_first_empty`・`class_nil_read`・`class_nil_write`・`class_method_nil`・`iface_nil_call`。`TestMethodNilOrder`、`internal/interp` の `TestMapMissingKey`・`TestErrorInArgument`。評価順の `eval_order`（整数のあふれで評価順を見る）は実行意味の試験として「生成 C++ の安全」に挙げた。
 - 残り: 静的に null を除く型（`?C`）は入れない（D0024-3 の答え (a)）。
 
 ### GC
@@ -152,22 +153,22 @@ ADR 0024（PR #64）の 7.7 は、この条件を「クラスの欄の並びと�
 | 型の ADR | 一部 | 全機能に ADR がある。採用は 0024（PR #64、未マージ）と 0006・0008・0009 の一部、0004。0010・0012・0015 は提案のまま |
 | メモリの ADR | 一部 | 所有と寿命は 0024 の 7 で採用（PR #64）、配列の参照は 0008 で採用。GC の 0013・0014 は提案、メモリの上限（X-MEM・D0014-2）は未決定 |
 | 実行意味の ADR | 一部 | 0004・0005 は採用、0024 の 6（評価順と `NIL`）は採用（PR #64）。0010（優先順位）・0011・0012・0022 は提案 |
-| 回帰テスト | 満たす（PR スタックの上で） | 機能ごとにゴールデン（121 組）・否定テスト・差分テスト（CI）・ASan/UBSan の C++・GC の WASM の検査がある。`main` に入るのは #64・#69・#71〜#79 のマージ後。魔法陣のクラス（段階 5）は実装も試験も無い |
-| 配列でも固定レイアウト | 満たす（D0024-15 の (a) の意味で、PR スタックの上で） | クラス・`STRUCT` の欄の並びはコンパイル時に決まり、配列の欄は参照 1 つ（ゴールデンで固定）。`static_assert` の試験は無く、インタプリタの `STRUCT` の配列は連続しない。(b) の `[N]T` は対象外 |
+| 回帰テスト | 満たす（線形表記で、PR スタックの上で。合否は各 PR の CI と作業報告による） | 機能ごとにゴールデン（121 組）・否定テスト・差分テスト（CI）・ASan/UBSan の C++・GC の WASM の検査がある。合否はこのブランチで全部を動かして確かめたものではなく、各 PR の CI と作業報告に頼る（この作業で動かしたのは `go test ./...` だけ）。`main` に入るのは #64・#69・#71・#72・#74〜#79 のマージ後。ADR 0024 の 10 と段階 5 が求める、クラス・interface の線形表記と円の同値性（`circle_equiv_test.go`）と `check-wasm.mjs` の往復の検査は無い（魔法陣のクラスは実装も試験も無い） |
+| 配列でも固定レイアウト | 満たす（D0024-15 (a)、線形表記・インタプリタ・C++ について、PR スタックの上で） | クラス・`STRUCT` の欄の並びはコンパイル時に決まり、配列の欄は参照 1 つ（ゴールデンで固定）。`static_assert` の試験は無く、インタプリタの `STRUCT` の配列は値の連続ではなくポインタの列。ADR 0024 の 10 はこの条件を魔法陣にも結ぶ（「配列の欄は円周に `par []Int` と型だけ書く」）が、魔法陣は `CLASS` を断り、円の側（段階 5）は確かめていない。(b) の `[N]T` は対象外 |
 | 目的の範囲（配列/文字列/クラス/メソッド/所有権と寿命/境界/interface） | 一部 | 線形表記ではすべて動く。魔法陣はクラス・interface・`STRUCT` を断る（ADR 0024 段階 5、四角形の `STRUCT` は別の未マージのスタック） |
 | **Phase 4 全体** | **一部（未完了）** | 上の PR がマージされていない。採用されていない ADR と、オーナーの判断待ちが残る |
 
 ## 残る作業
 
-- PR #64・#69・#71〜#79 のレビューとマージ（マージはオーナーの操作）。マージの後、このブランチの `docs/owner-decisions.md` に D0024 の行が入ることを確かめる。
+- PR #64・#69・#71・#72・#74〜#79 のレビューとマージ（マージはオーナーの操作）。マージの後、このブランチの `docs/owner-decisions.md` に D0024 の行が入ることを確かめる。
 - ADR 0024 段階 5（魔法陣のクラスと interface）、任意の段階 3（`STRUCT` のメソッド）。
 - `docs/atcoder-gaps.md` にクラスで書けるようになったもの（Union-Find・セグメント木・二分探索木）を書く（ADR 0024 段階 6 の項目）。
-- デバッガで欄の中身と初出順の番号を見せる。生成 C++ の `SELF.t[i]` の速さ。
+- デバッガで欄の中身と初出順の番号を見せる。
 - 固定レイアウトを `static_assert` などで直接確かめる試験を足すか（任意。今はゴールデンの文字列だけ）。
 
 ## オーナーの判断待ち（Phase 4 に関わるもの）
 
-[owner-decisions.md](owner-decisions.md) と [TODO.md](../TODO.md) から写した。開発側は答えていない。
+[owner-decisions.md](owner-decisions.md) と [TODO.md](../TODO.md) から写した。開発側は答えていない。この報告の本文で「残り」に挙げた問いをすべて載せる。
 
 | ID | 問い（要約） | 出典 |
 |---|---|---|
@@ -181,9 +182,16 @@ ADR 0024（PR #64）の 7.7 は、この条件を「クラスの欄の並びと�
 | D0008-1〜7 | 配列の構文・関数・誤り・上限・表し方の細部 | [ADR 0008](adr/0008-arrays.md) |
 | D0011-2 | 反復回数・呼び出し回数の上限を上げるか（G-1 と同じ問い） | [ADR 0011](adr/0011-stack-machine.md) |
 | D0014-1 | TinyGo の公開されていない関数に頼ってよいか | [ADR 0014](adr/0014-collector-pacing.md) |
-| D0015-2〜11 | 入れ物の型の書き方・名前・無い鍵・最大ヒープ・上限など | [ADR 0015](adr/0015-collections.md) |
+| D0015-2〜11 | 入れ物の型の書き方・名前・無い鍵・最大ヒープ・上限など。うち D0015-7（WASM の大きさ）は X-WASM に束ねられ、その大きさの部分は PR #64 の owner-decisions.md で答え済み（このブランチには未記入） | [ADR 0015](adr/0015-collections.md) |
 | D0010-1〜4、D0012-1〜7、D0009-1〜7、D0006-1・2、D0007-1〜5 | 提案・一部採用の ADR の細部 | 各 ADR |
 | D0021-4 | ページのソースの大きさの上限 | [ADR 0021](adr/0021-page-wasm-reinstantiation.md) |
 | G-10・G-11 | 複合代入・`CONST`（D0024-16 の実装はこれを待つ） | [atcoder-gaps.md](atcoder-gaps.md) |
+| D0004-1 | 性能用に実行時の検査を外すモードを設けるか | [ADR 0004](adr/0004-integer-semantics.md) |
+| G-9 | 128 ビットの積か `mulMod` を組み込みに入れるか | [atcoder-gaps.md](atcoder-gaps.md#g-9-あふれは必ずエラー) |
+| G-16 | `gcd`・`lcm`・`powMod`、床の除算・非負の剰余を組み込みに入れるか（G-9 と一緒に） | [atcoder-gaps.md](atcoder-gaps.md#g-16-gcdlcmpowmod-が組み込みにない) |
+| G-15 | 両端キューを ADR 0015 の次の段階の候補にするか | [atcoder-gaps.md](atcoder-gaps.md#g-15-入れ物の制限) |
+| G-18 | Float の数学関数と Int の累乗を入れるか | [atcoder-gaps.md](atcoder-gaps.md#g-18-float-の数学関数がない) |
+| D0023-3 | Windows で生成 C++ を試すか | [ADR 0023](adr/0023-ci-browser-and-platforms.md) |
+| D0023-6 | Apple clang の libc++ で生成 C++ が通らないときの扱い | 同上 |
 
 ADR 0024 の問い（D0024-1〜17）と X-WASM の大きさの部分は 2026-12-14 に答え済み（PR #64）。X-WASM の (c)（別の遅延読み込みの WASM）は答えをもらっていない（PR #64 の owner-decisions.md）。
