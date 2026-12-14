@@ -89,3 +89,18 @@
 - #71 の修正（クラスの表をプログラムごとに）をマージした。`cppType`・`mapArgs` が `gen` のメソッドになったので、`budget.go` の `zeroValue` を合わせた。
 - `go test ./...` と `sh scripts/check-cpp.sh`: 通った。
 - `sh tools/check.sh`: そのままでは、デバッガのブラウザ確認のちらつき（#73 で直す）で exit 1。#73 版のその試験だけを一時的に置いて流すと exit 0。試験は元に戻した。
+- 11:23Z: CI の arm64 の job（ubuntu-24.04-arm）で、`scripts/check-cpp.sh` が何も出さずに 20 分の上限で取り消された。やり直しても同じだった（job 151574636879・151587946783）。#71 の head（be884ad）では同じ job が通っている。x86 の手元では、新しい予算のゴールデンは ASan つきで合わせて約 13 s、最大 351 MB だった。どのプログラムで止まるかを知るため、`check-cpp.sh` のゴールデンを 1 本ずつ `timeout 300` で動かし（`timeout` がある所だけ）、10 s 以上かかったものの名前と秒数を出すようにした。
+
+## arm64 CI の遅さ(2026-12-14T12:00:14Z、`date -u`)
+
+- 症状: ubuntu-24.04-arm の「Generated C++ compiles and runs (GCC)」が 2 回、ジョブの上限で止まった。各ゴールデンに `timeout 300` をかけて名前を出すようにしたところ、上限近くまで要素を使う予算ゴールデンだけが遅いとわかった。budget_arrays 123 s、budget_class_array 139 s、budget_collections 276 s で、budget_exact は 300 s を超えた。手元の x86-64(ASan+UBSan)では 1.5〜4.3 s で終わる。
+- 計測: 一時的なスクリプト(55be55d。この後のコミットで削除)で、arm 上の budget_exact を 60 s の上限つきで動かした。
+  - `-O0`: 354 ms
+  - `-O0 -fsanitize=undefined`: 789 ms
+  - `-O0 -fsanitize=address`: 60 s を超えた
+  - `-O1 -fsanitize=address`: 120 ms
+  - ASan に `ASAN_OPTIONS=detect_stack_use_after_return=0` を付けると 714 ms。`detect_leaks=0` だけでは 60 s を超えたまま。
+- 原因: aarch64 で、ASan の fake stack(detect_stack_use_after_return)が関数呼び出しの多い -O0 のコードを極端に遅くする。GCC は同じ 13.3.0。
+- 直し方: check-cpp.sh は aarch64 では、ASAN_OPTIONS が未設定のときだけ detect_stack_use_after_return=0 にする。x86-64 の C++ ジョブ(GCC と Clang)は今までどおりこの検査を有効にして動かす。
+- あわせて: `fill` の要素が数値(`std::is_arithmetic_v<T>`)のときは、要素ごとの `push_back` をやめて `std::vector<T>(n, v)` で一度に作る。budget_exact は手元で 2.1 s から 15 ms になった。予算の数え方と誤りのメッセージは変えていない。そのため配列を使うゴールデンには `#include <type_traits>` の 1 行が増えた。
+- 次回: CI の arm ジョブが通ったら、談話室スレッド 1 でレビューを頼む。

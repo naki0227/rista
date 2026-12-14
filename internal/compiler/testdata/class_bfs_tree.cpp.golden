@@ -8,6 +8,7 @@
 #include <deque>
 #include <initializer_list>
 #include <memory>
+#include <type_traits>
 #include <string>
 #include <vector>
 #include <utility>
@@ -162,6 +163,10 @@ rista_array<T> rista_fill(std::int64_t n, const T& v, const char* pos) {
         rista_budget_spent(pos);
     }
     rista_charge(n + 8, pos);
+    if constexpr (std::is_arithmetic_v<T>) {
+        // A number is its own copy: one allocation, without a call per element.
+        return std::make_shared<std::vector<T>>(static_cast<std::size_t>(n), v);
+    }
     rista_array<T> a = rista_new<T>();
     a->reserve(static_cast<std::size_t>(n));
     for (std::int64_t i = 0; i < n; ++i) {
