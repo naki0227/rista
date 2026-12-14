@@ -52,7 +52,9 @@ func (c *checker) index(e *ast.Index) (ast.Type, error) {
 // When hint is an interface, it is the element type, and every element
 // converts to it (ADR 0024, 5): [Sq(2) ᛫ Rect(2 ᛫ 3)] is a []Shape where
 // a []Shape is wanted. An element that is itself an array literal takes
-// the element of hint the same way.
+// the element of hint the same way. Otherwise no element converts, in
+// whatever order the elements come: with x a Shape, [x ᛫ Sq(1)] is as
+// wrong as [Sq(1) ᛫ x], since no place asks for a []Shape.
 func (c *checker) arrayLit(e *ast.ArrayLit, hint ast.Type) (ast.Type, error) {
 	elem := ast.Nil
 	if hint.IsInterface() {
@@ -88,10 +90,13 @@ func (c *checker) arrayLit(e *ast.ArrayLit, hint ast.Type) (ast.Type, error) {
 		}
 	}
 	for i, t := range types {
-		if !c.assignable(t, elem) && elem == hint && hint.IsInterface() {
-			return ast.Invalid, errorf(e.Elems[i].ExprPos(), "array element %s is %s, but the array holds %s%s", strconv.Itoa(i+1), c.str(t), c.str(elem), c.why(t, elem))
+		if hint.IsInterface() { // elem is hint
+			if !c.assignable(t, elem) {
+				return ast.Invalid, errorf(e.Elems[i].ExprPos(), "array element %s is %s, but the array holds %s%s", strconv.Itoa(i+1), c.str(t), c.str(elem), c.why(t, elem))
+			}
+			continue
 		}
-		if !c.assignable(t, elem) {
+		if !ast.Assignable(t, elem) { // no place to convert to: [x ᛫ Sq(1)] and [Sq(1) ᛫ x] are both wrong
 			first := types[0]
 			if first == ast.Nil {
 				first = elem

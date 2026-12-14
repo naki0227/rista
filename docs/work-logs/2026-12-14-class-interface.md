@@ -70,3 +70,27 @@ ADR 0024（採用）の段階 4「`INTERFACE`」を、構文・言語パック�
 
 - 魔法陣のクラスと interface（段階 5）、段階 3 の `STRUCT` のメソッド（任意）、乱数の差分試験の生成器にクラスと interface を足す。
 - 最初のファイル: `internal/check/iface.go`、コマンド: `go test ./internal/compiler -run 'TestInterface|TestGolden'`。
+
+## レビュー対応（2026-12-14 14:11〜14:30Z、`date -u`）
+
+2 つのレビュー（型検査の健全性、インタプリタと生成 C++ の一致）の指摘を確かめた。健全性の穴は報告されず、こちらでも見つからなかった。どの不具合も先に落ちる試験を書いてから直した（`internal/compiler/iface_review_test.go`。直す前は 4 つの試験がすべて落ちた）。
+
+- **欄のないクラスを、メソッドのない interface にだけ変えると、clang で生成 C++ が通らない（本当の不具合、中）。** 仮想関数がないので `struct c_A final : i_E {}` は集成体のままで、`T{}` が基底 `i_E` を外から初期化する。基底のデストラクタは protected なので clang は断る（GCC は通す）。直し方: 基底を持つクラスには、欄がなくても `c_A() {}` を必ず出す（`internal/cppgen/iface.go` の `constructor`）。試験 `TestInterfaceEmptyNoFields`、ゴールデン `iface_empty`（g++ と clang++ の両方で `-Werror` 付きで通り、出力も同じ）。レビューの t1・t7 も両方のコンパイラで通り、インタプリタと同じ出力になった。
+- **置き場所が型を決めない配列リテラルで、変換が要素の順で変わる（本当の不具合、小）。** `[x᛫ Sq(2)]`（`x` は `Shape`）は `[]Shape` として通り、`[Sq(2)᛫ x]` は断られていた。仕様は「置き場所が型を決める所だけで変換する」なので、置き場所のヒントが interface でないときは要素を `ast.Assignable` で比べるようにした（`internal/check/array.go`）。どちらの順でも「array element N is ..., but the first element is ...」になる。`VAR a []Shape = [...]` では 3 通りとも通る。試験 `TestInterfaceLiteralNoPlace`。仕様に一文を足した。
+- **`get` の既定値の配列リテラルに置き場所の型が届かない（本当の不具合、小）。** 仕様は `get` の既定値を変換の場所に挙げているのに、`builtinCall` が `c.expr` で調べていた。`Map` の値の型を置き場所として `exprAs` で調べるようにした（`internal/check/builtin.go`）。`[Sq(1)]` が `[]Shape`、`Map[Int][]Sq` の既定値 `[NIL᛫ NIL]` も通る（後者は段階 1 からあった穴）。試験 `TestInterfaceGetDefaultLiteral`。
+- **INTERFACE のメソッドの引数名を、使われている名前と比べていない（本当の不具合、小）。** 本体がないので害はないが、関数・クラスのメソッドの規則と違っていた。関数の登録の後に通る文の検査で、`funcBody` と同じく関数名・組み込み関数名・`STRUCT`・`CLASS`・`INTERFACE` の名前を断るようにした（`internal/check/iface.go` の `ifaceParams`）。試験 `TestInterfaceParamNames`。
+- **メソッドの中の `o == SELF`（`o` は interface）が断られる（不具合ではない）。** D0024-9 は「`==` は同一性」と答え済みで、ADR 0024 は多重継承でポインタがずれるため「クラスと interface をまたいだ比較は MVP では禁じる」としている。仕様どおり。回避は `VAR me I = SELF᛬`。
+
+確かめたこと（14:12〜14:30Z）:
+
+- `gofmt -l .` 空、`go vet ./...` 通過、`go test ./...` exit 0。
+- `CGO_ENABLED=1 go test -race ./internal/...`（14:12:03〜14:14:19Z）: exit 0。
+- `sh scripts/check-cpp.sh`（14:19:39〜14:22:22Z、g++ 13.3）: exit 0。ゴールデン 120、例 29、魔法陣 5。
+- `CXX=clang++ sh scripts/check-cpp.sh`（〜14:24:48Z、clang 18.1.3）: exit 0。同じ数。
+- `sh tools/check.sh`（14:24:48〜14:29:57Z）: exit 0、1 回目で通過（揺れは出なかった）。`dist/rista.wasm` 557,649 バイト（前の 557,026 から +623）。
+
+確かめていないこと: macOS（Apple clang）・Windows・arm64 の CI、乱数の差分試験での interface。`internal/check/check.go` は 339 → 341 行（前から 300 行超え）。
+
+Vault: この環境にないので参照も更新もしていない。
+
+次に: `go test ./internal/compiler -run 'TestInterface|TestGolden'`、最初のファイルは `internal/check/iface.go`。

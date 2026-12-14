@@ -65,6 +65,23 @@ func (c *checker) declareInterfaces(stmts []ast.Stmt) error {
 	return nil
 }
 
+// ifaceParams checks the names of the parameters of the methods of d as
+// funcBody checks those of a function or a method with a body: no name of
+// a function, a predeclared function, a STRUCT, a CLASS or an INTERFACE.
+func (c *checker) ifaceParams(d *ast.InterfaceDecl) error {
+	for _, m := range d.Methods {
+		for _, p := range m.Params {
+			if _, ok := c.info.Funcs[p.Name]; ok || predeclared(p.Name) {
+				return errorf(p.NamePos, "parameter %s has the name of a function", p.Name)
+			}
+			if err := c.nameInUse(p.Name, p.NamePos); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // Interface returns the declaration of the interface type t of the
 // program, or nil.
 func (in *Info) Interface(t ast.Type) *ast.InterfaceDecl {

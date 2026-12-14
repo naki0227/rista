@@ -87,11 +87,15 @@ func (c *checker) builtinCall(e *ast.Call, b builtin) (ast.Type, error) {
 	// if it takes one.
 	key, val := ast.Invalid, ast.Invalid
 	for i, a := range e.Args {
-		t, err := c.expr(a)
+		want := b.params[i]
+		place := ast.Invalid // the default of get is typed by the map, like an argument (exprAs)
+		if want == mapValType {
+			place = val
+		}
+		t, err := c.exprAs(a, place)
 		if err != nil {
 			return ast.Invalid, err
 		}
-		want := b.params[i]
 		switch want {
 		case anySet, anyOrdered, anyMap:
 			if msg := collection(want, t); msg != "" {

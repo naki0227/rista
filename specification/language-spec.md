@@ -105,10 +105,10 @@ print(shapes[0].name() + ᚛ ᚜ + toString(shapes[0].area()))
 ```
 
 - `INTERFACE 名前 { FUNC m(引数) 型᛬ ... }` は一番外側にだけ書き、メソッドの形（名前・引数の型・結果の型）だけを並べる。本体を書くと構文エラー「a method of an INTERFACE has no body: write only FUNC m(...) and give the body in a CLASS」。メソッドの名前は interface ごとに一意で、メソッドのない `INTERFACE E {}` も書ける。整形は本体のない `FUNC` のあとに `᛬` を書く。
-- 名前: `CLASS`・`INTERFACE`・`STRUCT`・変数・引数・関数の名前はどれも重ならない。`CLASS` と `INTERFACE` は本体より先に全部を登録するので、宣言より前から型として使える（`INTERFACE` のメソッドの引数に `CLASS`、`CLASS` の欄に `INTERFACE` など）。
+- 名前: `CLASS`・`INTERFACE`・`STRUCT`・変数・引数・関数の名前はどれも重ならない。本体のない `INTERFACE` のメソッドの引数も同じ規則で検査する。`CLASS` と `INTERFACE` は本体より先に全部を登録するので、宣言より前から型として使える（`INTERFACE` のメソッドの引数に `CLASS`、`CLASS` の欄に `INTERFACE` など）。
 - 満たす（D0024-5、構造的。`IMPLEMENTS` は書かない）: `CLASS` が interface のどのメソッドも同じ名前・同じ引数の型の列・同じ結果の型で持つとき、そのクラスのオブジェクトは interface の値に変わる。型は正確に一致しなければならない（共変・反変はない。`Float` を返すメソッドは `Int` を返すメソッドの代わりにならない）。クラスはほかのメソッドを持ってよい。
 - 変換は型検査の 1 つの関数（`check.assignable`）だけが決め、次のどの場所でも同じ規則と同じ理由の文で断る: `VAR` の初期値、代入、関数とメソッドの引数、組み込み関数の引数（`get` の既定値など）、`RETURN`、欄への代入、オブジェクトを作るときの欄、配列・`Map` の要素への代入、`push`、配列リテラルの要素（入れ子も）。満たさないときは「(Bad does not satisfy Shape: it has no method name)」「(... it has a method area of other parameter or result types)」を誤りの文の後ろに足す。
-- 変換するのは値だけで、配列の型は変わらない: `[]Sq` は `[]Shape` ではない。`fill(3᛫ Sq(1))` は `[]Sq` で、`[]Shape` がほしいときは `VAR a []Shape` に `push` するか、置き場所の型が `[]Shape` の配列リテラルに書く。
+- 変換するのは値だけで、配列の型は変わらない: `[]Sq` は `[]Shape` ではない。`fill(3᛫ Sq(1))` は `[]Sq` で、`[]Shape` がほしいときは `VAR a []Shape` に `push` するか、置き場所の型が `[]Shape` の配列リテラルに書く。置き場所が型を決めない配列リテラル（`print(len([x᛫ Sq(1)]))` など）では変換しない: 要素の型は最初の要素の型で、ほかの要素はちょうどその型（か `NIL`）でなければならず、`x` が `Shape` なら `[x᛫ Sq(1)]` も `[Sq(1)᛫ x]` も「array element 2 is ..., but the first element is ...」の型エラー（要素の順で結果が変わらない）。`get` の既定値の配列リテラルは `Map` の値の型を置き場所とする（`get(m᛫ k᛫ [Sq(1)])` は `m` が `Map[Int][]Shape` なら `[]Shape`）。
 - 戻す変換はない（D0024-6）: interface の値をクラスへ変える（「an INTERFACE value never converts back to a CLASS: there is no downcast, ADR 0024」）、型で分岐する、ほかの interface へ変える（「only an object of a CLASS converts to an INTERFACE」）ことはできない。
 - 0 値は `NIL`。`==`・`!=`（D0024-9）は同じ interface どうし・同じクラスどうし・`NIL` との比較で、同じオブジェクトかどうかを比べる。クラスと interface の比較は型エラー「operator == cannot compare a CLASS with an INTERFACE (Shape and Sq): ...」。
 - `x.m(...)` は、`x` が今指しているオブジェクトのクラスのメソッドを呼ぶ。評価順は段階 2 と同じく受け手、引数を左から右、`NIL` の検査、呼び出し。`NIL` は `.` の位置で実行時エラー「the object is NIL」（インタプリタと生成 C++ で同じ文・同じ位置）。呼び出しの上限・スタックの上限にも同じく数える。

@@ -182,10 +182,12 @@ func (c *checker) stmt(s ast.Stmt) error {
 		}
 		return c.methodBodies(s)
 	case *ast.InterfaceDecl:
-		// declareInterfaces has checked it.
+		// declareInterfaces has checked it but for the names of the
+		// parameters, which need the functions (ifaceParams).
 		if len(c.scopes) != 1 || c.fn != nil {
 			return errorf(s.Pos, "INTERFACE is only allowed at the top level, not inside a block")
 		}
+		return c.ifaceParams(s)
 	case *ast.Print:
 		t, err := c.typedExpr(s.Value)
 		if err != nil {

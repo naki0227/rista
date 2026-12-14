@@ -75,10 +75,13 @@ func (g *gen) bases(c *ast.ClassDecl) string {
 
 // constructor returns the constructor of the struct of class c, which has
 // a base (bases): it takes every field in order, as T{...} does for the
-// classes that are aggregates.
+// classes that are aggregates. A class without fields gets one too: its
+// bases may all be interfaces without methods, which leave it an
+// aggregate, and T{} would then initialize a base from outside, which its
+// protected destructor forbids (clang rejects it, GCC does not).
 func (g *gen) constructor(c *ast.ClassDecl) string {
 	if len(c.Fields) == 0 {
-		return ""
+		return "    " + ClassName(c.Name) + "() {}\n"
 	}
 	params := make([]string, len(c.Fields))
 	inits := make([]string, len(c.Fields))
