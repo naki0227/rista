@@ -132,6 +132,13 @@ func TestClassFormat(t *testing.T) {
 	if _, err := syntax.Convert("VAR x []Int᛬ print(len(x) == 0 && NIL == NIL)", lexicon.Latin(), runic); err == nil || !strings.Contains(err.Error(), "1:35: cannot convert to pack younger: NIL has no spelling") {
 		t.Errorf("Convert error = %v", err)
 	}
+	// A String whose text is the Latin spelling of such a word is not the
+	// word: the program converts (review of the stage 1 branch).
+	for _, src := range []string{"print(᚛NIL᚜)᛬ print(᚛CLASS᚜)", "VAR s String = ᚛NIL᚜᛬ print(s)"} {
+		if _, err := syntax.Convert(src, lexicon.Latin(), runic); err != nil {
+			t.Errorf("Convert(%q) = %v", src, err)
+		}
+	}
 }
 
 // TestClassRecordCopy is the regression of ADR 0024 (決定 8): a record read

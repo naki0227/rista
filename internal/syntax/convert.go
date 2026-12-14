@@ -26,7 +26,9 @@ func Convert(src string, from, to *lexicon.Pack) (string, error) {
 	}
 	l := NewLexerIn("", src, from)
 	for t := l.Next(); t.Kind != EOF; t = l.Next() {
-		if m, ok := from.Lookup(t.Text); ok && t.Kind != Ident && to.Missing(m) {
+		// Only the word itself: a String literal whose text spells a word
+		// is not the word, and an identifier is checked below.
+		if m, ok := from.Lookup(t.Text); ok && t.Kind == meaningKinds[m] && to.Missing(m) {
 			return "", &Error{Pos: t.Pos, Msg: "cannot convert to pack " + to.ID + ": " + m.Name() + noSpelling}
 		}
 		if t.Kind != Ident {
