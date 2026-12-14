@@ -105,3 +105,19 @@ func TestClassKeyedMapPair(t *testing.T) {
 		t.Errorf("field of the other program's class: %v", err)
 	}
 }
+
+// TestClassTableUsedBeforeOverLimit checks that a class past ast.MaxClasses
+// that is used before its CLASS is reported as one too many, not as an
+// undefined type.
+func TestClassTableUsedBeforeOverLimit(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("VAR z Z᛬ ")
+	for i := range ast.MaxClasses {
+		b.WriteString("CLASS C" + strconv.Itoa(i) + " { v Int }᛬ ")
+	}
+	b.WriteString("CLASS Z { v Int }᛬ print(1)")
+	_, err := Compile(b.String())
+	if want := "too many CLASSes in one program (at most " + strconv.Itoa(ast.MaxClasses) + ")"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("error = %v, want %q", err, want)
+	}
+}

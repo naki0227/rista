@@ -26,6 +26,7 @@ type parser struct {
 	classes  map[string]ast.Type // every CLASS of the source (class.go)
 	names    []string            // names[n-1] is the name of class n (ast.Program.Classes)
 	declared map[string]bool     // the CLASSes declared so far
+	over     map[string]bool     // CLASSes past ast.MaxClasses (class.go)
 }
 
 // maxDepth bounds the nesting of blocks, parentheses and operators so

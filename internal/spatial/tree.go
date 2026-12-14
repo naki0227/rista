@@ -30,32 +30,34 @@ type TreeItem struct {
 func FromProgram(prog *ast.Program) *Tree { return FromProgramIn(prog, lexicon.Latin()) }
 
 // FromProgramIn is FromProgram with the texts written in pack pk.
+// The class names of prog (ast.Program.Classes) go with every statement,
+// so a class type is written by its name, not its number.
 func FromProgramIn(prog *ast.Program, pk *lexicon.Pack) *Tree {
-	return fromStmts(prog.Stmts, pk)
+	return fromStmts(prog.Stmts, pk, prog.Classes)
 }
 
-func fromStmts(stmts []ast.Stmt, pk *lexicon.Pack) *Tree {
+func fromStmts(stmts []ast.Stmt, pk *lexicon.Pack, cls []string) *Tree {
 	t := &Tree{}
 	for _, s := range stmts {
-		t.Items = append(t.Items, fromStmt(s, pk)...)
+		t.Items = append(t.Items, fromStmt(s, pk, cls)...)
 	}
 	return t
 }
 
-func fromStmt(s ast.Stmt, pk *lexicon.Pack) []TreeItem {
+func fromStmt(s ast.Stmt, pk *lexicon.Pack, cls []string) []TreeItem {
 	switch s := s.(type) {
 	case *ast.Block:
-		return []TreeItem{{Child: fromStmts(s.Stmts, pk)}}
+		return []TreeItem{{Child: fromStmts(s.Stmts, pk, cls)}}
 	case *ast.If:
 		ifWord, elseWord := pk.Form(lexicon.MIf), pk.Form(lexicon.MElse)
-		items := []TreeItem{{Text: ifWord + " " + syntax.FormatExprIn(s.Cond, pk)}, {Child: fromStmts(s.Then.Stmts, pk)}}
+		items := []TreeItem{{Text: ifWord + " " + syntax.FormatExprIn(s.Cond, pk)}, {Child: fromStmts(s.Then.Stmts, pk, cls)}}
 		for e := s.Else; e != nil; {
 			switch el := e.(type) {
 			case *ast.If:
-				items = append(items, TreeItem{Text: elseWord + " " + ifWord + " " + syntax.FormatExprIn(el.Cond, pk)}, TreeItem{Child: fromStmts(el.Then.Stmts, pk)})
+				items = append(items, TreeItem{Text: elseWord + " " + ifWord + " " + syntax.FormatExprIn(el.Cond, pk)}, TreeItem{Child: fromStmts(el.Then.Stmts, pk, cls)})
 				e = el.Else
 			case *ast.Block:
-				items = append(items, TreeItem{Text: elseWord}, TreeItem{Child: fromStmts(el.Stmts, pk)})
+				items = append(items, TreeItem{Text: elseWord}, TreeItem{Child: fromStmts(el.Stmts, pk, cls)})
 				e = nil
 			}
 		}
@@ -65,12 +67,12 @@ func fromStmt(s ast.Stmt, pk *lexicon.Pack) []TreeItem {
 		if s.Cond != nil {
 			header += " " + syntax.FormatExprIn(s.Cond, pk)
 		}
-		return []TreeItem{{Text: header}, {Child: fromStmts(s.Body.Stmts, pk)}}
+		return []TreeItem{{Text: header}, {Child: fromStmts(s.Body.Stmts, pk, cls)}}
 	case *ast.FuncDecl:
-		body := fromStmts(s.Body.Stmts, pk)
-		sig := syntax.FormatStmtIn(&ast.FuncDecl{Name: s.Name, Params: s.Params, Result: s.Result, Body: &ast.Block{}}, pk)
+		body := fromStmts(s.Body.Stmts, pk, cls)
+		sig := syntax.FormatStmtClasses(&ast.FuncDecl{Name: s.Name, Params: s.Params, Result: s.Result, Body: &ast.Block{}}, pk, cls)
 		body.Label = strings.TrimSuffix(sig, " {}")
 		return []TreeItem{{Child: body}}
 	}
-	return []TreeItem{{Text: syntax.FormatStmtIn(s, pk)}}
+	return []TreeItem{{Text: syntax.FormatStmtClasses(s, pk, cls)}}
 }

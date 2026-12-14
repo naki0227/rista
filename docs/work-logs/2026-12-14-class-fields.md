@@ -90,6 +90,24 @@ ADR 0024（オーナーの答え「おすすめで」で採用、2026-12-14。D0
 
 - 対応の終わり: 2026-12-14T09:45Z（`date -u`）。
 
+## レビューへの対応 3（魔法陣のクラス名、上限を超えたクラスの誤り）
+
+- 始め: 2026-12-14T09:50Z ごろ（`date -u` の最初の実測は 09:53:49Z）。終わり: 2026-12-14T10:04Z（`date -u`）。
+- 指摘 1（important、直した）: 魔法陣の木（`spatial.FromProgramIn`。WASM の `ristaCircleTree` と `recogeval` が使う）は文を 1 つずつ `syntax.FormatStmtIn` で書くので、前の対応の後はクラスの型が `class#1` になり、木の文を読み直すと「undefined type class」で落ちて、ADR 0024 の「a magic circle cannot hold a CLASS yet」に届かなかった。前の対応の記録で「それを使う魔法陣はまだ `CLASS` を持てない」から差し支えないと書いたのは誤りだった（持てないことを伝える誤りに届くには、まず名前で読める必要がある）。再現試験 `internal/spatial/class_test.go` の `TestTreeClassNames` を先に書き、`next class#1`・`FUNC f(n class#1) Int` と「undefined type class」で落ちることを確かめた。直し方: `syntax.FormatStmtClasses(s, pk, cls)` を足し（`FormatStmtIn` は表なしでそれを呼ぶ）、`spatial.fromStmts`/`fromStmt` に `prog.Classes` を渡した。式には型が現れないので `FormatExprIn` は変えない。`FormatStmtIn` を使う所はほかにない（grep）。直した後は名前で書かれ、誤りは ADR 0024 のものになる。
+- 指摘 2（nit、直した）: 1 つのプログラムで 4,096 個目以降のクラスを `CLASS` より前に使うと「undefined type Z」になっていた。`findClasses` が上限を超えた名前を `parser.over` に残し、`namedType` がそれを見て「too many CLASSes in one program (at most 4095)」を返す。再現試験 `TestClassTableUsedBeforeOverLimit`（`internal/compiler/classtable_test.go`）を先に書き、落ちることを確かめてから直した。
+- 指摘 3（nit、変えない）: `Info.Class`/`TypeName` は番号を受け取ったプログラムのものとして読む。設計どおりで、型がプログラムをまたぐ道は（鍵つき Map の組の表も番号だけを持つので）ない、とレビュアーも確かめている。記録のみ。
+
+### 確かめたこと
+
+- `go test ./internal/spatial -run TestTreeClassNames` と `go test ./internal/compiler -run TestClassTableUsedBeforeOverLimit`: 直す前はどちらも失敗、直した後は通過。
+- `sh tools/check.sh`（09:53:49Z〜）: exit 0。
+- `sh scripts/check-cpp.sh`（g++）と `CXX=clang++ sh scripts/check-cpp.sh`: どちらも exit 0（例 26、魔法陣 5）。
+- 確かめていないこと: macOS・Windows・arm64 の CI。
+
+### WASM の大きさ
+
+- `dist/rista.wasm`: 517,214 → 518,143 バイト（+929）。`dist/rista-debug.wasm`: 552,962 → 553,891 バイト（+929）。どちらも前の対応の記録の値と、今回の `sh tools/check.sh` の出した値の差。
+
 ## 次に
 
 1. 生成 C++ も配列を同じ予算で数える（D0024-17 (b) の残り。ADR 0008 の「生成 C++ には上限がない」を書き換える別の PR）。最初に `internal/interp/array.go` の `alloc`・`count` を呼ぶ所をすべて洗い出し、`internal/cppgen/array.go` の補助関数と突き合わせる。

@@ -40,11 +40,15 @@ func FormatStmt(s ast.Stmt) string { return FormatStmtIn(s, lexicon.Latin()) }
 
 // FormatStmtIn is FormatStmt in pack pk. A statement alone has no class
 // names, which belong to its program (ast.Program.Classes), so a class
-// type in it is written class#n; the magic circles that format statements
-// one at a time hold no CLASS yet (ADR 0024), and FormatIn writes names.
-func FormatStmtIn(s ast.Stmt, pk *lexicon.Pack) string {
+// type in it is written class#n; FormatStmtClasses takes the names.
+func FormatStmtIn(s ast.Stmt, pk *lexicon.Pack) string { return FormatStmtClasses(s, pk, nil) }
+
+// FormatStmtClasses is FormatStmtIn with the class names cls of the
+// statement's program (ast.Program.Classes), as the magic-circle tree
+// formats a program one statement at a time (spatial.FromProgramIn).
+func FormatStmtClasses(s ast.Stmt, pk *lexicon.Pack, cls []string) string {
 	var b strings.Builder
-	writeStmt(&b, s, 0, pk, nil)
+	writeStmt(&b, s, 0, pk, cls)
 	return b.String()
 }
 
