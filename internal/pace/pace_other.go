@@ -2,6 +2,17 @@
 
 package pace
 
+import "runtime"
+
+// Collections returns the number of collections of the process so far, for
+// the checks of the WASM (scripts/check-wasm-nodes.mjs). It is called only
+// from outside a run: runtime.ReadMemStats stops the world.
+func Collections() uint32 {
+	var s runtime.MemStats
+	runtime.ReadMemStats(&s)
+	return s.NumGC
+}
+
 // Start is called before the run. It does nothing in this build.
 func (p *Pacer) Start() {}
 

@@ -122,5 +122,100 @@ ADR 0024 の 8「GC」は、1 オブジェクトが Go の割り当て最大 4 �
 ### 未確認・残り（レビュー対応）
 
 - 標準 Go の WASM ビルドで、作り終えた後に GC が走るかは計測していない（ネイティブの Go で確かめただけ）。
-- GC の回数を検査が自動で確かめるしくみ（GC の回数を出すビルドと検査）は入れていない。TinyGo の版を上げたときは、この報告の計測ビルドの手順で余裕を確かめ直す。
+- （レビュー対応 2 で解決）GC の回数を検査が自動で確かめるしくみ（GC の回数を出すビルドと検査）は入れていない。TinyGo の版を上げたときは、この報告の計測ビルドの手順で余裕を確かめ直す。
 - CI の runner での時間は測っていない。
+
+## レビュー対応 2: 作り終えた後に GC が走ったことを検査が自動で確かめる
+
+- 日時: 2026-12-14T17:34Z〜（`date -u`）。Vault は使えない環境なので参照していない。
+- 指摘（スレッド）: ごみを増やしたが、作り終えた後に GC が走ったことを確かめる自動の検査がない。計測ビルドで手で確かめただけ。
+
+### 選んだ方法と理由
+
+比べた案:
+
+- (a) WASM に小さな関数 `ristaCollections()`（インスタンスのこれまでの GC の回数）を足し、検査が実行の前後で読む。「作り終えた後」を見るには、1 つの実行の途中では JS から読めない（`ristaEvaluate` の 1 回の呼び出しが 1 本のプログラムで、途中で JS に戻らない。プログラムどうしは状態を共有しない）ので、同じプログラムを 2 回、別々の作りたてのインスタンスで動かして差を取る。
+  - 作る部分だけのプログラムと全体のプログラムを別の文字列にすると、コンパイルの割り当てが違い、ヒープの出発点がずれる。そこで 1 本のプログラムにし、作り終えた直後に `IF readInt() == 1 { ごみ・走査・出力 }` の門を置いた。入力 `0` と `1` は同じ長さなので、門までは同じプログラム・同じ入力の長さ・同じ作りたてのインスタンスで、割り当ては同じ順に同じだけ起き、GC も同じ所で走る。入力 `1` の実行が入力 `0` より多く GC を数えれば、その GC は門の後、すなわち 10^6 個ができあがった後に（木は配列を捨てて根からしかたどれなくなった後に）、全部が生きている間に走ったもの。`readInt` 自体は両方で走るので差に入らない。
+  - TinyGo の回数は `runtime.poolGCCount`（ペーサーと同じ。GC は世界を止めて走るので、数えた回数に途中のものは入らない）。4 本とも入力 `0`/`1` で 3/4・5/7・3/4・2/4 回で、既定・`--liftoff-only`・`--no-liftoff` と、続けて 2 回の実行で同じだった（決定的）。
+  - 費用: 検査が作る部分だけの実行を 4 本ぶん（`check-wasm.mjs` は TinyGo 版を 3 パス、標準 Go 版を 1 パス）多く動かす。その分だけの時間は測っていない。`check-wasm.mjs` 全体は 65 s（17:43:36Z〜17:44:41Z）。
+- (b) 回数を出すビルドタグ（`ristastack` と同じ形）の TinyGo ビルドを検査に足す: ページの WASM は変わらないが、TinyGo のビルドが 1 回増え（`-tags ristastack` の今のビルドで 9.2 s、タグなしで 9.3 s。同じ機械でキャッシュがある状態で 1 回ずつ）、標準 Go 版にも別のビルドが要る。検査は出荷するビルドではなく別のビルドで動く。
+- (c) 1 本の実行の中で GC を観測する方法（メモリの大きさ、出力など）: 実行の途中で JS に戻らないので、どれも実行の後にしか読めない。メモリが増えたことは GC が走った証拠にならない。
+
+決定: (a)。出荷するビルドそのもので確かめられ、ビルドは増えず、WASM の増分は TinyGo 版で 629 バイト。
+
+### 変更
+
+- `internal/pace`: `Collections()` を足した。TinyGo の WASM（`pace_blocks.go`）は `collections()`（`runtime.poolGCCount`）をそのまま返す。ほかのビルド（`pace_other.go`、標準 Go の WASM とホストの `go test`）は `runtime.ReadMemStats` の `NumGC`（世界を止めるので実行の外でだけ呼ぶ）。`pace_test.go` に `TestCollectionsCounts`（`runtime.GC()` の後に増える）。
+- `cmd/rista-wasm/main.go`: `ristaCollections` を登録（ページは使わない）。
+- `web/wasm.mjs`: `names` に `collections` を足し（前のインスタンスの関数は `start` が globalThis から外す）、`loadRista` の戻り値に `collections()`。`web/debug/session.mjs`: デバッグ用 WASM も同じ main なので、`pageNames` に `ristaCollections` を足し、デバッグのインスタンスの関数が globalThis に残らないようにした。
+- `scripts/check-wasm-nodes.mjs`: 4 本のプログラムに上の門を入れ、`checkNodes` が入力 `0`（出力は空）と `1`（今までと同じ出力と時間の上限）で別々の作りたてのインスタンスで動かし、差を `afterBuild` として返す。インスタンスは作り直さない（`recycleBytes: Infinity`）ので、後の回数は実行したインスタンスのもの。`afterBuild` が 0 なら失敗。`check-wasm-collector.mjs` はそれを `collectorMs.afterBuild` に出す。
+- `scripts/check-wasm.mjs`: 0 を失敗にするのは TinyGo 版だけ（`{ afterBuild: variant === "tinygo" }`）。理由は次の段。
+
+### 標準 Go 版では、リストを作り終えた後に GC が走らない（新しく分かったこと）
+
+- `check-wasm.mjs` は TinyGo 版（`dist`）と標準 Go 版（`dist-go`）の両方で `checkCollector` を動かす（`checkVariant` の中。確かめた）。そこで両方で失敗にするつもりだったが、標準 Go 版の `classList` は今のごみでも `afterBuild` が 0（作る部分だけ 3 回、全体 3 回。2 回の実行で同じ）。ほかは `arrayList` 4、`classTree` 1、`arrayTree` 3〜4。
+- 理由（`HeapAlloc`・`NextGC`・`TotalAlloc` を返すようにした計測ビルド、リポジトリには入れない）: 標準 Go の GC は、前の GC で生きていた量だけヒープが増えると走る（GOGC=100）。リストを作り終えたときヒープは 122 MB、次の GC は 244 MB で、122 MB のごみが要る。今のごみ（配列 31 MB・String 41 MB、`TotalAlloc` で測定）は 72 MB。木は作り終えて 137 MB・次が 201 MB で、64 MB に対して 72 MB なので走るが、余裕は約 1.1 倍しかない。
+- ADR 0005 の上限の内でごみを増やせるか: リストの要素の予算の残りは約 677 万で、Int の配列は 1 要素約 7.75 B、オブジェクトは約 10〜13 B（欄 0・1・2 個のクラスで測定）、`Set` の鍵は 2 要素で約 65 B、`Map` の鍵は 3 要素で約 97 B（どちらも 1 要素あたり約 32 B）。String は 16,777,216 文字で約 48 MB まで（`x`・`ᚱ`・絵文字で同じ大きさだった）。`Set`・`Map` なら予算の上では足りるが、`FOR` の反復の残り（リスト約 49 万回、木約 15 万回）と、TinyGo で 10^6 個が生きている間に作る小さな物が増えることの時間を測り直す必要があり、木は反復が足りない。このレビュー対応では、ごみの形は変えなかった。
+- そのため、標準 Go 版の数は `collectorMs.afterBuild` に出すだけにし、失敗にはしない。このことを `check-wasm-nodes.mjs` のコメントに書いた。10^6 個の上での GC の時間が問題になったのは TinyGo の GC（ADR 0014・0015）で、元のごみの目的も TinyGo 版。標準 Go 版でも確かめるかどうか（ごみを `Set`/`Map` に変える、または上限を変える）は判断が要るので、TODO の残りに書いた。
+
+### WASM の大きさ（`ls -l`、変更の前後で `sh scripts/build-wasm.sh` と `sh scripts/build-wasm.sh go`）
+
+| | 前 | 後 | 増分 |
+|---|---|---|---|
+| `dist/rista.wasm`（TinyGo） | 557,933 | 558,562 | +629 |
+| `dist/rista-debug.wasm` | 594,041 | 594,670 | +629 |
+| `dist-go/rista.wasm`（標準 Go） | 3,419,599 | 3,433,724 | +14,125 |
+| `dist-go/rista-debug.wasm` | 3,515,999 | 3,529,998 | +13,999 |
+
+- 標準 Go 版の増分のほとんどは `runtime.ReadMemStats`（その部分を 0 を返すだけにすると +816 バイト）。ほかに回数を読む公開の方法は `runtime/debug.ReadGCStats`（+20,358）と `runtime/metrics.Read`（+121,701）で、どちらも大きい。標準 Go の WASM で、関数の中で `runtime.GC()` を呼んで途中の GC を終わらせてから読む形も試したが、`classList` の数は変わらなかった（途中の GC が数え漏れているのではない）ので入れていない。
+
+### 前のごみで失敗することの確認（コミットしていない）
+
+- scratchpad に `check-wasm-nodes.mjs` を写し、ごみだけを前の形（1,000 個の Int の配列 3,000 個、String なし）に戻して、TinyGo 版の `dist` で `checkNodes` を動かした（17:42:23Z）: `classList: no collection after the million nodes were made (3 while making them, 3 in all)` で失敗。失敗にしない写しで 4 本の数を出すと、作る部分だけ/全体が 3/3・5/6・3/3・2/2（`afterBuild` は 0・1・0・0）。今のごみでは 3/4・5/7・3/4・2/4 で通る。前の計測ビルドでの結果（前のごみでは作り終えた後の GC が 0 回）と合う。
+
+### 検証（レビュー対応 2）
+
+- `gofmt -l cmd internal`: 何も出ない。`go vet ./...`: 通った。`go test ./...`: 全部 ok（17:43:08Z〜17:43:32Z）。
+- `node scripts/check-wasm.mjs`: 通った（17:43:36Z〜17:44:41Z）。`afterBuild` は TinyGo 版 1・2・1・2、標準 Go 版 0・4・1・3。
+- `sh tools/check.sh`: 1 回目（17:44:46Z〜17:49:52Z）は `check-debug-browser.mjs` が `dist`（TinyGo 版）で `paused deep in the recursion: NaN` で失敗した（ほかはそこまで全部通り、`check-wasm.mjs` も通った）。既知の揺れは `dist-go` で出るものとされていたが、同じ検査の同じ種類（一時停止の位置が時間に依る）と見て、1 回だけ回し直した。2 回目（17:50:10Z〜17:54:30Z）は終了コード 0。ブラウザの検査は Chromium 158.0.8127.88 で `dist`・`dist-go` の両方で動いた（skip ではない）。ログは scratchpad の `ccnt-check-run1.log`（1 回目）と `ccnt-check.log`（2 回目）。
+- その後 `check-wasm-nodes.mjs` のコメントを 1 か所直し、`node --check` と `node scripts/check-wasm.mjs`（17:54:44Z〜17:55:51Z、通った）を回し直した。`tools/check.sh` は回し直していない。
+
+### 未確認・残り（レビュー対応 2）
+
+- 標準 Go 版で 10^6 個の上の GC を求めるか（上の段）。判断が要る。
+- `check-debug-browser.mjs` の揺れが `dist` でも出た。今回の変更（`web/debug/session.mjs` の `pageNames` に 1 つ足しただけ）との関係は調べていない。
+- 作る部分だけの実行を足した分の検査の時間は分けて測っていない。CI の runner では回していない。
+- TinyGo の版を上げて作り終えたときのヒープが変わり、ごみが足りなくなれば、この検査が失敗して知らせる（前の段の「計測ビルドで確かめ直す」は要らなくなった）。
+
+### 次回の最初
+
+- `scripts/check-wasm-nodes.mjs` の `checkNodes` と、`node scripts/check-wasm.mjs` の出力の `collectorMs.afterBuild`。
+
+## レビュー対応 3: ee60a91 のレビュー（指摘は小さなものだけ）
+
+- 日時: 2026-12-14T18:01Z〜18:13Z（`date -u`）。Vault は使えない環境なので参照していない。
+- レビューの結論: 正しさの問題はない（TinyGo 版の回数は時間に依らず、ごみなしの写しでは `afterBuild` が 0/0/0/0 で偽の合格は出ない）。小さな指摘 5 つ。どれも動きを変えないので、先に失敗するテストは書いていない。
+
+### 指摘と対応
+
+- `check-wasm-nodes.mjs` の使わない `builtMs`: 消した（`runMs` を除いた残りを比べるのは同じ）。作る部分だけの時間は出力に足していない（足すと `collectorMs` の形が変わる。時間はレビューで測られている: TinyGo 約 1.8 s・標準 Go 約 6.0 s／パス）。
+- 前の段の「GC の回数を検査が自動で確かめるしくみは入れていない」: 「レビュー対応 2 で解決」と書き足した。
+- ADR 0019 の WASM の JS の API: `ristaCollections()` は検査のためだけで互換性の対象ではない、と書き足した。`ristaDebug*` は今回の範囲外として触れていない。
+- `TestCollectionsCounts` は標準 Go の道しか試していない、という指摘: 受けない。`tools/check.sh` は `tinygo test -target wasm ./internal/pace` を回し、そのビルドタグ（`tinygo info -target wasm`: `tinygo.wasm`・`gc.precise`・`tinygo.unicore`）では `pace_blocks.go`（`runtime.poolGCCount`）が使われる。`-run TestCollectionsCounts -v` で PASS を確かめた（18:01Z）。そのことをテストのコメントに書いた。
+- 大きさの目安: 変えていない（`check-wasm-nodes.mjs` は 259 行）。
+
+### `check-debug-browser.mjs` の揺れ
+
+- レビューの指摘どおり、揺れは `dist-go` だけでなく `dist` でも出る（前の報告の書き方は不十分だった）。
+- `sh tools/check.sh` は 2 回とも `dist` の `paused deep in the recursion: NaN` で止まった（1 回目 18:01:37Z〜18:05:49Z、2 回目 18:05:54Z〜18:09:51Z。ログは scratchpad の `ccnt-check2-run1.log`・`ccnt-check2.log`）。それより前の検査（`go test`・`tinygo test`・`check-wasm.mjs` など）は 2 回とも通った。`afterBuild` は TinyGo 版 1/2/1/2、標準 Go 版 0/4/1/3。
+- その検査だけを続けて回すと: `dist` 3 回中 1 回、`dist-go` 2 回中 1 回失敗（18:10Z）。`dist` で今の `session.mjs` 6 回中 1 回失敗、`dist/debug/session.mjs` だけ 32702c2 のもの（`ristaCollections` を外さない）にすると 6 回中 6 回失敗（18:11Z。戻した）。今回の `pageNames` の変更が揺れを生んでいるのではない。古い形で増えるのは、デバッグのインスタンスが globalThis に残るためと思われるが、調べていない。
+- `tools/check.sh` の止まった所より後（`check-editor-browser.mjs dist`、`check-browser.sh dist-go`（3 つのブラウザの検査）、末尾の `cmp`・`grep`・`test`）は別に回して通った（18:12:09Z〜18:12:28Z、ログ `ccnt-check2-rest.log`）。したがって `tools/check.sh` の 1 回の通しでは通っていない。
+
+### 未確認・残り（レビュー対応 3）
+
+- `check-debug-browser.mjs` の一時停止の位置の揺れを直すこと（時間に依らない待ち方にする）は別の作業。
+- 標準 Go 版で 10^6 個の上の GC を求めるかは、前の段のとおり判断が要る。
+
+### 次回の最初
+
+- `scripts/check-debug-browser.mjs` の 225〜231 行（一時停止の後の `#debug-frames`）。

@@ -294,7 +294,8 @@ async function checkVariant(directory) {
     }
     const meanRunMs = (performance.now() - start) / iterations;
 
-    const collectorMs = await checkCollector(loadRista, url, sep);
+    // Only TinyGo's collector must run over the million objects (check-wasm-nodes.mjs).
+    const collectorMs = await checkCollector(loadRista, url, sep, { afterBuild: variant === "tinygo" });
     const recycle = await checkRecycle(wasmModule, wasm, url, sep);
     return {
       results,
