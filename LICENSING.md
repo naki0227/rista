@@ -8,7 +8,7 @@ The owner chose the licenses on 2026-12-11 ([D0019-1](docs/owner-decisions.md)).
 | Documentation and specification: all Markdown files, such as `README.md`, `CONTRIBUTING.md`, this file, `docs/` and `specification/` | CC BY 4.0 | [LICENSE-docs](LICENSE-docs) |
 | Language pack data and dictionaries: `packs/*.tsv`, and the same data where it is generated or served (`internal/lexicon/zz_tables.go`, the page's `packs/<id>.json`) | CC BY 4.0 | [LICENSE-docs](LICENSE-docs) |
 
-Attribution for CC BY 4.0: "Rista contributors, https://github.com/naki0227/rista", with the license name and a note of any changes.
+Attribution for CC BY 4.0: "naki0227 and the Rista contributors, https://github.com/naki0227/rista", with the license name and a note of any changes.
 
 ## Material from others
 
@@ -24,4 +24,4 @@ These are not licensed by this project. Their own terms apply, and the attributi
 
 No separate contributor agreement is set up. Contributions are offered under the same license as the files they change, as GitHub's terms of service describe for public repositories (inbound = outbound).
 
-The copyright line "The Rista contributors" in [LICENSE](LICENSE) is a placeholder the owner may change.
+The copyright line in [LICENSE](LICENSE) is "naki0227 and the Rista contributors" (owner's answer, 2026-12-14). Contributors keep the copyright of their own changes and license them under the same terms.
