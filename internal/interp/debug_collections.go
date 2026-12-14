@@ -57,7 +57,7 @@ func (w *shower) collection(a *array, t ast.Type) {
 	w.put("{")
 	key, val := t.SetElem(), ast.Type(0)
 	if t.IsMap() {
-		key, val = t.MapKey(), t.MapVal()
+		key, val = t.MapKey(w.tb), t.MapVal(w.tb)
 	}
 	first := true
 	w.inorder(a, a.tree.root, func(n int32) {

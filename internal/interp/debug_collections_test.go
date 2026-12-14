@@ -56,7 +56,7 @@ e=(size 0) {}`
 // TestShowCollectionCut: a long Set or Map is cut at the width, after the
 // size, and only the keys that fit are visited, so a pause stays fast.
 func TestShowCollectionCut(t *testing.T) {
-	big, read := newSet(ast.Int), 0
+	big, read := newSet(ast.Int, ""), 0
 	for k := range 1 << 20 {
 		big.add(value{i: int64(k)}, &read)
 	}
@@ -74,7 +74,7 @@ func TestShowCollectionCut(t *testing.T) {
 	}
 	// The cut must not depend on the tree's shape: the walk visits the
 	// keys in order, whatever the root is.
-	m := newCollection(ast.MapOf(ast.Int, ast.String))
+	m := newCollection(ast.MapOf(ast.Int, ast.String), nil)
 	for _, k := range []int64{50, 20, 80, 10, 30, 70, 90} {
 		m.add(value{i: k}, &read)
 		m.tree.vals.push(value{s: box("")})

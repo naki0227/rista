@@ -19,13 +19,21 @@ import (
 // was made.
 const mapKeyCost = arrays.MapKeyCost
 
-// newCollection returns an empty set or map of type t.
-func newCollection(t ast.Type) *array {
-	if !t.IsMap() {
-		return newSet(t.SetElem())
+// newCollection returns an empty set or map of type t of the program
+// whose table is tb.
+func newCollection(t ast.Type, tb *ast.Table) *array {
+	k := t.SetElem()
+	if t.IsMap() {
+		k = t.MapKey(tb)
 	}
-	a := newSet(t.MapKey())
-	a.tree.vals = newArray(t.MapVal())
+	leaves := ""
+	if k.IsRecord() {
+		leaves = k.Record(tb).Leaves
+	}
+	a := newSet(k, leaves)
+	if t.IsMap() {
+		a.tree.vals = newArray(t.MapVal(tb))
+	}
 	return a
 }
 

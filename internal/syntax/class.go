@@ -12,7 +12,7 @@ import (
 // classes declared after it in its fields, and a variable may have a class
 // type before the class is declared. Unlike a STRUCT, a class needs no
 // declaration before it is used. The numbers and names belong to this
-// program alone (ast.Program.Classes; ast/object.go). Errors (a name
+// program alone (ast.Table.Classes; ast/object.go). Errors (a name
 // declared twice, more than ast.MaxClasses classes) are reported where
 // the declaration is parsed; a name past the limit is kept in over, so
 // that a use before its CLASS is reported as one class too many rather
@@ -31,9 +31,9 @@ func (p *parser) findClasses(unit, src string, pk *lexicon.Pack) {
 			if _, dup := p.classes[n.Text]; n.Kind != Ident || dup {
 				break
 			}
-			if len(p.names) < ast.MaxClasses {
-				p.names = append(p.names, n.Text)
-				p.classes[n.Text] = ast.ClassType(len(p.names))
+			if tb := p.table; len(tb.Classes) < ast.MaxClasses {
+				tb.Classes = append(tb.Classes, n.Text)
+				p.classes[n.Text] = ast.ClassType(len(tb.Classes))
 			} else {
 				if p.over == nil {
 					p.over = map[string]bool{}

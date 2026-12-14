@@ -26,14 +26,15 @@ type layout struct {
 	arrs       int32
 }
 
-// classLayout returns the layout of the class d.
-func classLayout(d *ast.ClassDecl) layout {
+// classLayout returns the layout of the class d of the program whose table
+// is tb.
+func classLayout(d *ast.ClassDecl, tb *ast.Table) layout {
 	var l layout
 	for _, f := range d.Fields {
 		at := field{ints: l.ints, strs: l.strs, t: f.Type}
 		switch {
 		case f.Type.IsRecord():
-			r := f.Type.Record()
+			r := f.Type.Record(tb)
 			l.ints += int32(r.Ints)
 			l.strs += int32(r.Strs)
 		case f.Type == ast.String:
@@ -54,7 +55,7 @@ func (f field) getObject(m *machine, o *array) value {
 	switch {
 	case f.t.IsRecord():
 		m.pacer.Step()
-		x := f.t.Record()
+		x := f.t.Record(m.prog.table)
 		i, s := int(f.ints), int(f.strs)
 		return value{a: &array{elem: f.t, ints: append([]int64(nil), o.ints[i:i+x.Ints]...), strs: append([]*str(nil), o.strs[s:s+x.Strs]...)}}
 	case f.t == ast.String:
@@ -138,7 +139,7 @@ func (c *compiler) classIndex(t ast.Type) int32 {
 			return int32(i)
 		}
 	}
-	c.prog.classes = append(c.prog.classes, class{t: t, layout: classLayout(c.info.Class(t))})
+	c.prog.classes = append(c.prog.classes, class{t: t, layout: classLayout(c.info.Class(t), c.info.Table)})
 	return int32(len(c.prog.classes) - 1)
 }
 

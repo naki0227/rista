@@ -15,8 +15,8 @@ func TestMapEncoding(t *testing.T) {
 			v := base
 			for d := 0; d <= 8; d++ {
 				m := MapOf(k, v)
-				if !m.IsMap() || m.IsArray() || m.IsSet() || m.IsHeap() || !m.IsRef() || m.MapKey() != k || m.MapVal() != v || m.Base() != m {
-					t.Fatalf("MapOf(%s, %s) = %d: map %v, key %s, value %s", k, v, int(m), m.IsMap(), m.MapKey(), m.MapVal())
+				if !m.IsMap() || m.IsArray() || m.IsSet() || m.IsHeap() || !m.IsRef() || m.MapKey(nil) != k || m.MapVal(nil) != v || m.Base() != m {
+					t.Fatalf("MapOf(%s, %s) = %d: map %v, key %s, value %s", k, v, int(m), m.IsMap(), m.MapKey(nil), m.MapVal(nil))
 				}
 				if want := "Map[" + k.String() + "]" + v.String(); m.String() != want {
 					t.Errorf("String = %q, want %q", m.String(), want)

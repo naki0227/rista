@@ -89,33 +89,33 @@ func (t Type) Base() Type { return t &^ dimsMask }
 var typeNames = [...]string{"invalid", "Int", "Bool", "String", "Float", "Heap[Int]", "Heap[Float]", "Heap[String]",
 	"Set[Int]", "Set[Float]", "Set[String]"}
 
-// String writes t in the Latin names. A class, whose name only its
-// program knows (object.go), is written "class#n"; Name writes it.
+// String writes t in the Latin names. A class or a record, whose name
+// only its program knows (Table), is written "class#n" or "record#n", and
+// so are the key and value of a map keyed by a record; Name writes them.
 func (t Type) String() string { return t.Name(nil) }
 
-// Name is String with the class names of a program, classes[n-1] being the
-// name of class n (Program.Classes).
-func (t Type) Name(classes []string) string {
+// Name is String with the table tb of t's program.
+func (t Type) Name(tb *Table) string {
 	if t.IsArray() {
-		return "[]" + t.Elem().Name(classes)
+		return "[]" + t.Elem().Name(tb)
 	}
 	if t.IsMap() {
-		return "Map[" + t.MapKey().Name(classes) + "]" + t.MapVal().Name(classes)
+		return "Map[" + t.MapKey(tb).Name(tb) + "]" + t.MapVal(tb).Name(tb)
 	}
 	if t.IsRecord() {
-		return t.Record().Name
+		return t.recordName(tb)
 	}
 	if t.IsClass() {
-		return t.className(classes)
+		return t.className(tb)
 	}
 	if t == Nil {
 		return "NIL"
 	}
 	if t.isKeyed(keyedHeap) {
-		return "Heap[" + t.HeapElem().Name(classes) + "]"
+		return "Heap[" + t.HeapElem().Name(tb) + "]"
 	}
 	if t.isKeyed(keyedSet) {
-		return "Set[" + t.SetElem().Name(classes) + "]"
+		return "Set[" + t.SetElem().Name(tb) + "]"
 	}
 	if t < 0 || int(t) >= len(typeNames) {
 		return "invalid"
@@ -126,9 +126,11 @@ func (t Type) Name(classes []string) string {
 // Program is a sequence of statements in the top-level scope.
 type Program struct {
 	Stmts []Stmt
-	// Classes[n-1] is the name of class n of the program (object.go):
-	// the parser numbers every CLASS of the program in its order.
-	Classes []string
+	// Table holds the names of the program's classes, its records and
+	// the pairs of its maps keyed by a record, which the parser numbers
+	// in the program (record.go, keyed.go, object.go). It is nil for a
+	// program without them.
+	Table *Table
 }
 
 // Stmt is a statement node.

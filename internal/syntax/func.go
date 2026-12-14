@@ -71,9 +71,9 @@ func (p *parser) mapType() (ast.Type, error) {
 	if err != nil {
 		return ast.Invalid, err
 	}
-	t := ast.MapOf(s.SetElem(), v)
-	if t == ast.Invalid { // the table of maps of records is full
-		return t, &Error{Pos: p.tok.Pos, Msg: tooManyStructs}
+	t := p.table.MapOf(s.SetElem(), v)
+	if t == ast.Invalid { // the program's table of maps of records is full
+		return t, &Error{Pos: p.tok.Pos, Msg: tooManyKeyedMaps}
 	}
 	return t, nil
 }

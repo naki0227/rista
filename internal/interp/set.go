@@ -29,7 +29,7 @@ func (m *machine) setOp(in instr) string {
 	read := 0
 	switch in.op {
 	case opNewSet: // or a new map
-		s[sp] = value{a: newCollection(ast.Type(in.a))}
+		s[sp] = value{a: newCollection(ast.Type(in.a), m.prog.table)}
 		m.sp = sp + 1
 		return m.alloc(0)
 	case opSetAdd:
@@ -105,7 +105,7 @@ func (m *machine) copySet(a *array) (*array, string) {
 		c.ints = make([]int64, 0, n)
 	}
 	a.walk(a.tree.root, c, vals)
-	build(c)
+	build(c, a.tree.leaves)
 	if vals == nil {
 		return c, ""
 	}

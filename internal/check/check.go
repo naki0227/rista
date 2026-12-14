@@ -29,10 +29,11 @@ type Info struct {
 	Funcs   map[string]*ast.FuncDecl  // every function, by name
 	Records map[string]ast.Type       // every STRUCT, by name
 	Classes map[string]*ast.ClassDecl // every CLASS, by name (class.go)
-	// ClassNames[n-1] is the name of class n of the program
-	// (ast.Program.Classes): class numbers belong to one program.
-	ClassNames []string
-	Reads      bool // the program calls a read function
+	// Table is the program's table of classes, records and maps keyed
+	// by a record (ast.Program.Table): their numbers belong to one
+	// program. It is never nil.
+	Table *ast.Table
+	Reads bool // the program calls a read function
 }
 
 // Check type-checks prog. Each block opens a scope. It fills in the type of `:=`
@@ -43,8 +44,11 @@ func Check(prog *ast.Program) (*Info, error) {
 	c := &checker{
 		info: &Info{
 			Types: map[ast.Expr]ast.Type{}, Ints: map[*ast.IntLit]int64{}, Floats: map[*ast.FloatLit]float64{},
-			Strs: map[*ast.StringLit]string{}, Funcs: map[string]*ast.FuncDecl{}, ClassNames: prog.Classes,
+			Strs: map[*ast.StringLit]string{}, Funcs: map[string]*ast.FuncDecl{}, Table: prog.Table,
 		},
+	}
+	if c.info.Table == nil {
+		c.info.Table = &ast.Table{}
 	}
 	if err := nesting(prog.Stmts, 0); err != nil {
 		return nil, err

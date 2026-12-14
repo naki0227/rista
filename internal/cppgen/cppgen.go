@@ -185,7 +185,7 @@ func Name(name string) string {
 
 func (g *gen) cppType(t ast.Type) string {
 	if t.IsRecord() {
-		return RecordName(t.Record().Name)
+		return RecordName(g.info.Record(t).Name)
 	}
 	if t.IsClass() {
 		return ObjectType(g.info.Class(t).Name)

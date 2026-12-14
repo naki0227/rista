@@ -20,8 +20,8 @@ func (c *checker) mapIndex(e *ast.Index, m ast.Type) (ast.Type, error) {
 	if err != nil {
 		return ast.Invalid, err
 	}
-	if k != m.MapKey() {
-		return ast.Invalid, errorf(e.Index.ExprPos(), "map key must be %s, got %s", c.str(m.MapKey()), c.str(k))
+	if k != m.MapKey(c.info.Table) {
+		return ast.Invalid, errorf(e.Index.ExprPos(), "map key must be %s, got %s", c.str(m.MapKey(c.info.Table)), c.str(k))
 	}
-	return m.MapVal(), nil
+	return m.MapVal(c.info.Table), nil
 }

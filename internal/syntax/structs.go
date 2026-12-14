@@ -1,6 +1,10 @@
 package syntax
 
-import "github.com/naki0227/rista/internal/ast"
+import (
+	"strconv"
+
+	"github.com/naki0227/rista/internal/ast"
+)
 
 // structDecl reads `STRUCT Name { f T ᛬ g U }` (ADR 0015, 4). A record is
 // declared at the top level before it is used, so a field cannot have the
@@ -46,11 +50,11 @@ func (p *parser) structDecl() (*ast.StructDecl, error) {
 		if err != nil {
 			return nil, err
 		}
-		if t.Base().IsClass() || t.IsMap() && t.MapVal().Base().IsClass() {
-			return nil, &Error{Pos: at, Msg: "a STRUCT cannot hold " + t.Name(p.names) + ": a CLASS is a reference, and a STRUCT holds plain data only (ADR 0024)"}
+		if t.Base().IsClass() || t.IsMap() && t.MapVal(p.table).Base().IsClass() {
+			return nil, &Error{Pos: at, Msg: "a STRUCT cannot hold " + t.Name(p.table) + ": a CLASS is a reference, and a STRUCT holds plain data only (ADR 0024)"}
 		}
 		if !ast.FieldAllowed(t) {
-			return nil, &Error{Pos: at, Msg: "a field cannot be " + t.Name(p.names) + ": a STRUCT holds Int, Bool, String, Float and other STRUCTs only"}
+			return nil, &Error{Pos: at, Msg: "a field cannot be " + t.Name(p.table) + ": a STRUCT holds Int, Bool, String, Float and other STRUCTs only"}
 		}
 		f.Type = t
 		d.Fields = append(d.Fields, f)
@@ -65,7 +69,7 @@ func (p *parser) structDecl() (*ast.StructDecl, error) {
 		return nil, &Error{Pos: p.tok.Pos, Msg: "STRUCT " + d.Name + " needs at least one field"}
 	}
 	p.next() // "}"
-	d.Type = ast.RecordOf(d.Name, fields)
+	d.Type = p.table.RecordOf(d.Name, fields)
 	if d.Type == ast.Invalid {
 		return nil, &Error{Pos: d.NamePos, Msg: tooManyStructs}
 	}
@@ -79,7 +83,10 @@ func (p *parser) isRecordName() bool {
 	return p.tok.Kind == Ident && ok
 }
 
-// tooManyStructs is the diagnostic when the shared tables of records
-// (package ast) are full, which only a page that compiles very many
-// different programs reaches.
-const tooManyStructs = "too many different STRUCTs have been compiled; reload to start again"
+// tooManyStructs and tooManyKeyedMaps are the diagnostics when the
+// program's table of records or of the pairs of maps keyed by a record
+// (ast.Table) is full.
+var (
+	tooManyStructs   = "too many STRUCTs in one program (at most " + strconv.Itoa(ast.MaxRecords) + ")"
+	tooManyKeyedMaps = "too many different Map types keyed by a STRUCT in one program (at most " + strconv.Itoa(ast.MaxRecords) + ")"
+)

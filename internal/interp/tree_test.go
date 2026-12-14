@@ -36,7 +36,7 @@ func FuzzTree(f *testing.F) {
 	f.Add([]byte("0001020Y090AC00700C2"))
 	f.Add([]byte("0$0108020007090AC0"))
 	f.Fuzz(func(t *testing.T, ops []byte) {
-		ints, strs := newSet(ast.Int), newSet(ast.String)
+		ints, strs := newSet(ast.Int, ""), newSet(ast.String, "")
 		var wantInts []int64
 		var wantStrs []string
 		read := 0
@@ -116,7 +116,7 @@ func FuzzTree(f *testing.F) {
 		for _, src := range []*array{ints, strs} {
 			c := newArray(src.elem)
 			src.walk(src.tree.root, c, nil)
-			build(c)
+			build(c, "")
 			checkTree(t, c, src.tree.count)
 			if c.tree.free != nilSlot || len(c.tree.height) != src.tree.count {
 				t.Fatalf("the copy has %d slots for %d keys", len(c.tree.height), src.tree.count)
@@ -225,7 +225,7 @@ func checkTree(t *testing.T, a *array, want int) {
 // slots, and checks the invariants and the height bound of an AVL tree.
 func TestTreeLarge(t *testing.T) {
 	const n = 100000
-	a := newSet(ast.Int)
+	a := newSet(ast.Int, "")
 	tr := a.tree
 	read := 0
 	for i := range n {

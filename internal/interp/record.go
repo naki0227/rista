@@ -25,18 +25,18 @@ type field struct {
 // arrays, heaps, sets, maps and objects by reference, and records.
 func stored(t ast.Type) bool { return t.IsRef() || t.IsRecord() || t.IsClass() }
 
-// zeroRecord returns the record of type t whose fields are all 0, FALSE
-// and the empty String.
-func zeroRecord(t ast.Type) *array {
-	r := t.Record()
+// zeroRecord returns the record of type t, whose program's table is tb,
+// whose fields are all 0, FALSE and the empty String.
+func zeroRecord(t ast.Type, tb *ast.Table) *array {
+	r := t.Record(tb)
 	return &array{elem: t, ints: make([]int64, r.Ints), strs: make([]*str, r.Strs)}
 }
 
-// get returns the field f of the record r.
-func (f field) get(r *array) value {
+// get returns the field f of the record r; tb is the table of the program.
+func (f field) get(r *array, tb *ast.Table) value {
 	switch {
 	case f.t.IsRecord():
-		x := f.t.Record()
+		x := f.t.Record(tb)
 		i, s := int(f.ints), int(f.strs)
 		return value{a: &array{elem: f.t, ints: r.ints[i : i+x.Ints : i+x.Ints], strs: r.strs[s : s+x.Strs : s+x.Strs]}}
 	case f.t == ast.String:
@@ -90,7 +90,7 @@ func (m *machine) recordOp(in instr) string {
 	switch in.op {
 	case opRecord: // the fields are the top values, the first lowest
 		t := ast.Type(in.a)
-		rec := t.Record()
+		rec := t.Record(m.prog.table)
 		n := len(rec.Fields)
 		m.pacer.Step()
 		r := &array{elem: t, ints: make([]int64, 0, rec.Ints), strs: make([]*str, 0, rec.Strs)}
@@ -114,7 +114,7 @@ func (m *machine) recordOp(in instr) string {
 		if f.t.IsRecord() { // a new array that shares the leaves
 			m.pacer.Step()
 		}
-		s[sp-1] = f.get(s[sp-1].a)
+		s[sp-1] = f.get(s[sp-1].a, m.prog.table)
 	case opWith: // the record, then the value
 		m.sp = sp - 1
 		s[sp-2] = value{a: m.with(s[sp-2].a, m.prog.fields[in.a], s[sp-1])}

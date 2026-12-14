@@ -77,9 +77,9 @@ func TestClassTableOneProgram(t *testing.T) {
 }
 
 // TestClassKeyedMapPair checks two programs whose maps keyed by a STRUCT
-// hold classes of one number but different names and fields: the table
-// of pairs (ast/keyed.go), which programs share, keeps only the number,
-// and each program reads the class with its own table.
+// hold classes of one number but different names and fields: both maps
+// are pair 1 of their program's table (ast/keyed.go), which keeps only
+// the class's number, and each program reads the class with its own table.
 func TestClassKeyedMapPair(t *testing.T) {
 	const k = "STRUCT K { k Int }᛬ "
 	a, err := Compile(k + "CLASS X { v Int }᛬ VAR m Map[K]X᛬ m[K(1)] = X(5)᛬ print(m[K(1)].v)")
@@ -90,8 +90,8 @@ func TestClassKeyedMapPair(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b.Info.ClassNames[0] != "Y" || a.Info.ClassNames[0] != "X" {
-		t.Fatalf("class tables %q, %q", a.Info.ClassNames, b.Info.ClassNames)
+	if b.Info.Table.Classes[0] != "Y" || a.Info.Table.Classes[0] != "X" {
+		t.Fatalf("class tables %q, %q", a.Info.Table.Classes, b.Info.Table.Classes)
 	}
 	for _, tt := range []struct {
 		c    *Compiled

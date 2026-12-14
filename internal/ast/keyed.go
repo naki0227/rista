@@ -4,8 +4,8 @@ package ast
 // Set[R], Map[R]V) has the head keyedHead and, from bit mapShift on, a
 // kind (heap, set or map) in two bits and a number in the bits above them.
 // For a heap or a set the number is that of the record's definition
-// (record.go). For a map it is the number of the pair (R, V) in a table
-// that every program shares, like the table of records: the record and V
+// (record.go). For a map it is the number of the pair (R, V) in the table
+// of its program (Table), like the number of a record: the record and V
 // together do not fit in one Type. Every such Type stays below 1<<23, so
 // it can be the value of a map, and the tests of IsHeap, IsSet, IsMap and
 // IsRef stay on the bits.
@@ -30,35 +30,35 @@ func (t Type) isKeyed(kind Type) bool {
 // keyedRecord returns the record type of a heap or a set of records.
 func (t Type) keyedRecord() Type { return recordHead + t>>kindShift<<mapShift }
 
-// keyedMapOf returns Map[k]v for a record k, adding the pair to the table
-// if it is new, or Invalid when the table is full.
-func keyedMapOf(k, v Type) Type {
-	key := [2]Type{k, v}
-	t := Invalid
-	records.lock.lock()
-	n, ok := records.maps[key]
-	switch {
-	case ok:
-		t = keyed(keyedMap, n)
-	case len(records.pairs) < MaxRecords:
-		if records.maps == nil {
-			records.maps = map[[2]Type]Type{}
-		}
-		records.pairs = append(records.pairs, key)
-		n = Type(len(records.pairs))
-		records.maps[key] = n
-		t = keyed(keyedMap, n)
+// keyedMapOf returns Map[k]v for a record k, adding the pair to tb if it
+// is new, or Invalid when tb is nil or already holds MaxRecords pairs.
+func (tb *Table) keyedMapOf(k, v Type) Type {
+	if tb == nil {
+		return Invalid
 	}
-	records.lock.unlock()
-	return t
+	key := [2]Type{k, v}
+	n, ok := tb.maps[key]
+	if !ok {
+		if len(tb.pairs) >= MaxRecords {
+			return Invalid
+		}
+		if tb.maps == nil {
+			tb.maps = map[[2]Type]Type{}
+		}
+		tb.pairs = append(tb.pairs, key)
+		n = Type(len(tb.pairs))
+		tb.maps[key] = n
+	}
+	return keyed(keyedMap, n)
 }
 
-// keyedPair returns the key and the value type of a map of records.
-func (t Type) keyedPair() [2]Type {
-	records.lock.lock()
-	p := records.pairs[t>>kindShift-1]
-	records.lock.unlock()
-	return p
+// keyedPair returns the key and the value type of a map of records in tb,
+// or two Invalids when tb does not have it.
+func (t Type) keyedPair(tb *Table) [2]Type {
+	if n := int(t >> kindShift); tb != nil && n >= 1 && n <= len(tb.pairs) {
+		return tb.pairs[n-1]
+	}
+	return [2]Type{}
 }
 
 // Ordered reports whether values of t have an order that sort, < and the

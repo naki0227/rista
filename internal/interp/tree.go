@@ -32,6 +32,7 @@ type tree struct {
 	free   int32 // the first free slot, or nilSlot
 	count  int
 	vals   *array // the values of a map, slot n at index n; nil for a set
+	leaves string // the order of the leaves of a record key (compareRecord), or ""
 	last   int32  // the slot of the key that the last add found or made
 }
 
@@ -43,14 +44,17 @@ type tree struct {
 // nilSlot is the slot of no node.
 const nilSlot int32 = -1
 
-// newSet returns an empty set of keys of type k.
-func newSet(k ast.Type) *array { return &array{elem: k, tree: &tree{root: nilSlot, free: nilSlot}} }
+// newSet returns an empty set of keys of type k; leaves is the order of
+// the leaves of k when it is a record (ast.Record.Leaves).
+func newSet(k ast.Type, leaves string) *array {
+	return &array{elem: k, tree: &tree{root: nilSlot, free: nilSlot, leaves: leaves}}
+}
 
 // cmp compares k with the key of slot n: negative if k comes first, zero if
 // they are equal.
 func (a *array) cmp(k value, n int32, read *int) int {
 	if stored(a.elem) { // records (record_order.go)
-		return compareRecord(k.a, a.arrs[n], read)
+		return compareRecord(k.a, a.arrs[n], a.tree.leaves, read)
 	}
 	if a.elem == ast.String {
 		x, y := k.s.get(), a.strs[n].get()
@@ -232,10 +236,10 @@ func (t *tree) fix(n int32) { t.height[n] = 1 + max(t.h(t.links[2*n]), t.h(t.lin
 
 // build makes the array a, whose keys are in order and distinct, a set:
 // the middle key is the root of each subtree, so the tree is as low as it
-// can be and has no free slot.
-func build(a *array) {
+// can be and has no free slot. leaves is as for newSet.
+func build(a *array, leaves string) {
 	n := a.len()
-	t := &tree{links: make([]int32, 2*n), height: make([]int8, n), free: nilSlot, count: n}
+	t := &tree{links: make([]int32, 2*n), height: make([]int8, n), free: nilSlot, count: n, leaves: leaves}
 	t.root = t.span(0, int32(n))
 	a.tree = t
 }

@@ -25,9 +25,9 @@ type debugInfo struct {
 	open  []int       // indices in vars of the variables in scope, by slot
 	funcs []string    // the names of the declared functions, by index
 	fn    int32       // the function being compiled: 0 the top level, i+1 funcs[i]
-	// classes[n-1] is the name of class n of the program, which shows
-	// types and objects (check.Info.ClassNames; ast/object.go).
-	classes []string
+	// table is the program's table of classes and records, which names
+	// and shows types, records and objects (check.Info.Table).
+	table *ast.Table
 }
 
 // stmtStart is the opStmt at pc, before the statement at pos.
@@ -47,7 +47,7 @@ type debugVar struct {
 // compileDebug is compile with an opStmt before every statement; it fills
 // dbg.
 func compileDebug(prog *ast.Program, info *check.Info, dbg *debugInfo) *program {
-	dbg.classes = info.ClassNames
+	dbg.table = info.Table
 	return compileWith(prog, info, dbg)
 }
 

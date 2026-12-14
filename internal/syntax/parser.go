@@ -24,7 +24,7 @@ type parser struct {
 	heights  map[ast.Expr]int    // height of each parsed expression; 0 if absent
 	records  map[string]ast.Type // the STRUCTs declared so far (structs.go)
 	classes  map[string]ast.Type // every CLASS of the source (class.go)
-	names    []string            // names[n-1] is the name of class n (ast.Program.Classes)
+	table    *ast.Table          // the program's classes, records and keyed maps (ast.Program.Table)
 	declared map[string]bool     // the CLASSes declared so far
 	over     map[string]bool     // CLASSes past ast.MaxClasses (class.go)
 }
@@ -71,7 +71,7 @@ func (p *parser) leave() { p.depth-- }
 
 func newParser(unit, src string, pack *lexicon.Pack) *parser {
 	p := &parser{lex: NewLexerIn(unit, src, pack), heights: map[ast.Expr]int{}, records: map[string]ast.Type{},
-		classes: map[string]ast.Type{}, declared: map[string]bool{}}
+		classes: map[string]ast.Type{}, declared: map[string]bool{}, table: &ast.Table{}}
 	p.findClasses(unit, src, pack)
 	p.next()
 	return p
