@@ -26,14 +26,15 @@ rista_set_ptr<K> rista_set_new() {
 }
 
 template <class K>
-rista_set_ptr<K> rista_deep(const rista_set_ptr<K>& s);
+rista_set_ptr<K> rista_deep(const rista_set_ptr<K>& s, const char* pos);
 
 `
 
 // setHelper is emitted after the helpers of arrays, whose rista_array and
 // rista_array_error it uses.
 const setHelper = `template <class K>
-rista_set_ptr<K> rista_deep(const rista_set_ptr<K>& s) {
+rista_set_ptr<K> rista_deep(const rista_set_ptr<K>& s, const char* pos) {
+    rista_charge(` + arrays.SetKeyCostText + ` * static_cast<std::int64_t>(s->size()) + ` + arrays.ArrayCostText + `, pos);
     return std::make_shared<std::set<K>>(*s);
 }
 
@@ -43,8 +44,10 @@ std::int64_t rista_set_size(const rista_set_ptr<K>& s) {
 }
 
 template <class K>
-void rista_set_add(const rista_set_ptr<K>& s, const K& k) {
-    s->insert(k);
+void rista_set_add(const rista_set_ptr<K>& s, const K& k, const char* pos) {
+    if (s->insert(k).second) {
+        rista_charge(` + arrays.SetKeyCostText + `, pos);
+    }
 }
 
 template <class K>
@@ -58,7 +61,8 @@ bool rista_set_has(const rista_set_ptr<K>& s, const K& k) {
 }
 
 template <class K>
-rista_array<K> rista_set_keys(const rista_set_ptr<K>& s) {
+rista_array<K> rista_set_keys(const rista_set_ptr<K>& s, const char* pos) {
+    rista_charge(static_cast<std::int64_t>(s->size()) + ` + arrays.ArrayCostText + `, pos);
     return std::make_shared<std::vector<K>>(s->begin(), s->end());
 }
 
@@ -112,7 +116,7 @@ func (g *gen) setCall(e *ast.Call, args []string) string {
 	switch name {
 	case "len":
 		name = "size"
-	case "first", "last":
+	case "first", "last", "add", "keys":
 		args = append(args, cString(e.Pos.String()))
 	}
 	return "rista_set_" + name + "<" + cppType(g.info.Types[e.Args[0]].SetElem()) + ">(" + strings.Join(args, ", ") + ")"

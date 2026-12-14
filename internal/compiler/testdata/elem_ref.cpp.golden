@@ -53,6 +53,21 @@ std::ostream& operator<<(std::ostream& out, const rista_utf8& v) {
     return out;
 }
 
+[[maybe_unused]] std::int64_t rista_elements = 0;
+
+[[maybe_unused]] [[noreturn]] void rista_budget_spent(const char* pos) {
+    std::cout.flush();
+    std::cerr << pos << ": array limit exceeded (more than 16777216 elements made in one run)\n";
+    std::exit(1);
+}
+
+[[maybe_unused]] inline void rista_charge(std::int64_t n, const char* pos) {
+    rista_elements += n;
+    if (rista_elements > INT64_C(16777216)) {
+        rista_budget_spent(pos);
+    }
+}
+
 template <class T>
 using rista_array = std::shared_ptr<std::vector<T>>;
 
@@ -96,7 +111,8 @@ std::int64_t rista_size(const rista_array<T>& a) {
 }
 
 template <class T>
-void rista_push(const rista_array<T>& a, const T& v) {
+void rista_push(const rista_array<T>& a, const T& v, const char* pos) {
+    rista_charge(1, pos);
     a->push_back(v);
 }
 
@@ -110,23 +126,25 @@ T rista_pop(const rista_array<T>& a, const char* pos) {
     return v;
 }
 
-// rista_deep copies a value; an array is copied with every array in it.
+// rista_deep copies a value; an array is copied with every array in it,
+// and each counts against the budget at pos (budget.go).
 template <class T>
-T rista_deep(const T& v);
+T rista_deep(const T& v, const char* pos);
 template <class T>
-rista_array<T> rista_deep(const rista_array<T>& a);
+rista_array<T> rista_deep(const rista_array<T>& a, const char* pos);
 
 template <class T>
-T rista_deep(const T& v) {
+T rista_deep(const T& v, const char*) {
     return v;
 }
 
 template <class T>
-rista_array<T> rista_deep(const rista_array<T>& a) {
+rista_array<T> rista_deep(const rista_array<T>& a, const char* pos) {
+    rista_charge(static_cast<std::int64_t>(a->size()) + 8, pos);
     rista_array<T> c = rista_new<T>();
     c->reserve(a->size());
     for (const T& v : *a) {
-        c->push_back(rista_deep(v));
+        c->push_back(rista_deep(v, pos));
     }
     return c;
 }
@@ -136,10 +154,14 @@ rista_array<T> rista_fill(std::int64_t n, const T& v, const char* pos) {
     if (n < 0) {
         rista_array_error(pos, "fill: the length " + std::to_string(n) + " is negative");
     }
+    if (n > INT64_C(16777216)) {
+        rista_budget_spent(pos);
+    }
+    rista_charge(n + 8, pos);
     rista_array<T> a = rista_new<T>();
     a->reserve(static_cast<std::size_t>(n));
     for (std::int64_t i = 0; i < n; ++i) {
-        a->push_back(rista_deep(v));
+        a->push_back(rista_deep(v, pos));
     }
     return a;
 }
@@ -207,7 +229,7 @@ std::u32string f_head(const std::u32string& v_s);
 std::u32string f_twice(std::u32string v_s);
 
 std::int64_t f_grow([[maybe_unused]] const rista_array<std::u32string>& v_a, [[maybe_unused]] std::int64_t v_n) {
-    rista_push<std::u32string>(v_a, std::u32string(U"grown"));
+    rista_push<std::u32string>(v_a, std::u32string(U"grown"), "1:36");
     return v_n;
 }
 
@@ -229,10 +251,14 @@ std::u32string f_twice([[maybe_unused]] std::u32string v_s) {
 int main() {
     std::ios::sync_with_stdio(false);
     std::cin.tie(nullptr);
+    rista_charge(10LL, "5:6");
     const rista_array<std::u32string> t2 = rista_make<std::u32string>({std::u32string(U"ab"), std::u32string(U"cd")});
     [[maybe_unused]] rista_array<std::u32string> v_g = t2;
+    rista_charge(10LL, "6:7");
     const rista_array<std::int64_t> t3 = rista_make<std::int64_t>({1LL, 2LL});
+    rista_charge(10LL, "6:15");
     const rista_array<std::int64_t> t4 = rista_make<std::int64_t>({3LL, 4LL});
+    rista_charge(10LL, "6:6");
     const rista_array<rista_array<std::int64_t>> t5 = rista_make<rista_array<std::int64_t>>({t3, t4});
     [[maybe_unused]] rista_array<rista_array<std::int64_t>> v_m = t5;
     [[maybe_unused]] std::int64_t v_y = 1LL;

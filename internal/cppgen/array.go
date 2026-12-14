@@ -56,7 +56,8 @@ std::int64_t rista_size(const rista_array<T>& a) {
 }
 
 template <class T>
-void rista_push(const rista_array<T>& a, const T& v) {
+void rista_push(const rista_array<T>& a, const T& v, const char* pos) {
+    rista_charge(1, pos);
     a->push_back(v);
 }
 
@@ -70,23 +71,25 @@ T rista_pop(const rista_array<T>& a, const char* pos) {
     return v;
 }
 
-// rista_deep copies a value; an array is copied with every array in it.
+// rista_deep copies a value; an array is copied with every array in it,
+// and each counts against the budget at pos (budget.go).
 template <class T>
-T rista_deep(const T& v);
+T rista_deep(const T& v, const char* pos);
 template <class T>
-rista_array<T> rista_deep(const rista_array<T>& a);
+rista_array<T> rista_deep(const rista_array<T>& a, const char* pos);
 
 template <class T>
-T rista_deep(const T& v) {
+T rista_deep(const T& v, const char*) {
     return v;
 }
 
 template <class T>
-rista_array<T> rista_deep(const rista_array<T>& a) {
+rista_array<T> rista_deep(const rista_array<T>& a, const char* pos) {
+    rista_charge(static_cast<std::int64_t>(a->size()) + ` + arrays.ArrayCostText + `, pos);
     rista_array<T> c = rista_new<T>();
     c->reserve(a->size());
     for (const T& v : *a) {
-        c->push_back(rista_deep(v));
+        c->push_back(rista_deep(v, pos));
     }
     return c;
 }
@@ -96,10 +99,14 @@ rista_array<T> rista_fill(std::int64_t n, const T& v, const char* pos) {
     if (n < 0) {
         rista_array_error(pos, "` + arrays.FillPrefix + `" + std::to_string(n) + "` + arrays.FillSuffix + `");
     }
+    if (n > INT64_C(` + arrays.DefaultElementsText + `)) {
+        rista_budget_spent(pos);
+    }
+    rista_charge(n + ` + arrays.ArrayCostText + `, pos);
     rista_array<T> a = rista_new<T>();
     a->reserve(static_cast<std::size_t>(n));
     for (std::int64_t i = 0; i < n; ++i) {
-        a->push_back(rista_deep(v));
+        a->push_back(rista_deep(v, pos));
     }
     return a;
 }
@@ -145,7 +152,7 @@ func (g *gen) arrayCall(e *ast.Call, args []string) string {
 	case "fill":
 		elem = g.info.Types[e.Args[1]]
 		args = append(args, cString(e.Pos.String()))
-	case "pop":
+	case "pop", "push", "copy":
 		args = append(args, cString(e.Pos.String()))
 	}
 	return arrayFuncs[e.Name] + "<" + cppType(elem) + ">(" + strings.Join(args, ", ") + ")"
@@ -171,13 +178,16 @@ func (g *gen) index(b *block, e *ast.Index) string {
 	return t
 }
 
-// arrayLit emits a new array holding the elements, left to right.
+// arrayLit emits a new array holding the elements, left to right, and
+// counts it against the budget once they are all evaluated, as the
+// interpreter does.
 func (g *gen) arrayLit(b *block, e *ast.ArrayLit) string {
 	g.arrays = true
 	elems := make([]string, len(e.Elems))
 	for i, x := range e.Elems {
 		elems[i] = g.expr(b, x)
 	}
+	b.charge(len(e.Elems)+arrays.ArrayCost, e.Pos)
 	t := g.temp()
 	typ := g.info.Types[e]
 	b.add("const %s %s = rista_make<%s>({%s});", cppType(typ), t, cppType(typ.Elem()), strings.Join(elems, ", "))
@@ -193,7 +203,7 @@ func (g *gen) setIndex(b *block, s *ast.SetIndex) {
 	v := g.expr(b, s.Value)
 	if m := g.info.Types[s.Target.X]; m.IsMap() {
 		g.maps = true
-		b.add("rista_map_put%s(%s, %s, %s);", mapArgs(m), x, i, v)
+		b.add("rista_map_put%s(%s, %s, %s, %s);", mapArgs(m), x, i, v, cString(s.Target.Pos.String()))
 		return
 	}
 	elem := cppType(g.info.Types[s.Target])

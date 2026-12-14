@@ -1,0 +1,19 @@
+VAR s Set[Int]᛬
+VAR m Map[Int][]Int᛬
+VAR i Int᛬
+FOR i < 1000 {
+    add(s᛫ i)᛬ add(s᛫ i)᛬
+    m[i] = [i]᛬ m[i] = [i᛫ i]᛬
+    i = i + 1
+}᛬
+t := ᚛ᚠᚢᚦᚨᚱᚲ᚜᛬
+VAR k Int᛬
+FOR k < 999999 {
+    c := copy(s)᛬
+    d := copy(m)᛬
+    e := keys(m)᛬
+    f := chars(t)᛬
+    IF k % 500 == 0 { print(k) }᛬
+    k = k + 1
+}᛬
+print(k)

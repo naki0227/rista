@@ -15,7 +15,8 @@ import (
 // heapHelper is emitted once when the program pushes, pops or reads the
 // top of a heap. Like every helper text it is a constant (textlib.go).
 const heapHelper = `template <class T>
-void rista_heap_push(const rista_array<T>& h, const T& v) {
+void rista_heap_push(const rista_array<T>& h, const T& v, const char* pos) {
+    rista_charge(1, pos);
     h->push_back(v);
     std::push_heap(h->begin(), h->end(), std::greater<>());
 }
@@ -56,7 +57,7 @@ func (g *gen) heapCall(e *ast.Call, args []string) string {
 	g.arrays, g.heaps = true, true
 	elem := cppType(g.info.Types[e.Args[0]].HeapElem())
 	if e.Name == "push" {
-		return "rista_heap_push<" + elem + ">(" + args[0] + ", " + args[1] + ")"
+		return "rista_heap_push<" + elem + ">(" + args[0] + ", " + args[1] + ", " + cString(e.Pos.String()) + ")"
 	}
 	return "rista_heap_" + e.Name + "<" + elem + ">(" + args[0] + ", " + cString(e.Pos.String()) + ")"
 }

@@ -51,6 +51,21 @@ std::ostream& operator<<(std::ostream& out, const rista_utf8& v) {
     return out;
 }
 
+[[maybe_unused]] std::int64_t rista_elements = 0;
+
+[[maybe_unused]] [[noreturn]] void rista_budget_spent(const char* pos) {
+    std::cout.flush();
+    std::cerr << pos << ": array limit exceeded (more than 16777216 elements made in one run)\n";
+    std::exit(1);
+}
+
+[[maybe_unused]] inline void rista_charge(std::int64_t n, const char* pos) {
+    rista_elements += n;
+    if (rista_elements > INT64_C(16777216)) {
+        rista_budget_spent(pos);
+    }
+}
+
 template <class K>
 using rista_set_ptr = std::shared_ptr<std::set<K>>;
 
@@ -60,7 +75,7 @@ rista_set_ptr<K> rista_set_new() {
 }
 
 template <class K>
-rista_set_ptr<K> rista_deep(const rista_set_ptr<K>& s);
+rista_set_ptr<K> rista_deep(const rista_set_ptr<K>& s, const char* pos);
 
 template <class K, class V>
 using rista_map_ptr = std::shared_ptr<std::map<K, V>>;
@@ -71,7 +86,7 @@ rista_map_ptr<K, V> rista_map_new() {
 }
 
 template <class K, class V>
-rista_map_ptr<K, V> rista_deep(const rista_map_ptr<K, V>& m);
+rista_map_ptr<K, V> rista_deep(const rista_map_ptr<K, V>& m, const char* pos);
 
 template <class T>
 using rista_array = std::shared_ptr<std::vector<T>>;
@@ -116,7 +131,8 @@ std::int64_t rista_size(const rista_array<T>& a) {
 }
 
 template <class T>
-void rista_push(const rista_array<T>& a, const T& v) {
+void rista_push(const rista_array<T>& a, const T& v, const char* pos) {
+    rista_charge(1, pos);
     a->push_back(v);
 }
 
@@ -130,23 +146,25 @@ T rista_pop(const rista_array<T>& a, const char* pos) {
     return v;
 }
 
-// rista_deep copies a value; an array is copied with every array in it.
+// rista_deep copies a value; an array is copied with every array in it,
+// and each counts against the budget at pos (budget.go).
 template <class T>
-T rista_deep(const T& v);
+T rista_deep(const T& v, const char* pos);
 template <class T>
-rista_array<T> rista_deep(const rista_array<T>& a);
+rista_array<T> rista_deep(const rista_array<T>& a, const char* pos);
 
 template <class T>
-T rista_deep(const T& v) {
+T rista_deep(const T& v, const char*) {
     return v;
 }
 
 template <class T>
-rista_array<T> rista_deep(const rista_array<T>& a) {
+rista_array<T> rista_deep(const rista_array<T>& a, const char* pos) {
+    rista_charge(static_cast<std::int64_t>(a->size()) + 8, pos);
     rista_array<T> c = rista_new<T>();
     c->reserve(a->size());
     for (const T& v : *a) {
-        c->push_back(rista_deep(v));
+        c->push_back(rista_deep(v, pos));
     }
     return c;
 }
@@ -156,10 +174,14 @@ rista_array<T> rista_fill(std::int64_t n, const T& v, const char* pos) {
     if (n < 0) {
         rista_array_error(pos, "fill: the length " + std::to_string(n) + " is negative");
     }
+    if (n > INT64_C(16777216)) {
+        rista_budget_spent(pos);
+    }
+    rista_charge(n + 8, pos);
     rista_array<T> a = rista_new<T>();
     a->reserve(static_cast<std::size_t>(n));
     for (std::int64_t i = 0; i < n; ++i) {
-        a->push_back(rista_deep(v));
+        a->push_back(rista_deep(v, pos));
     }
     return a;
 }
@@ -184,7 +206,8 @@ template <class T>
 }
 
 template <class K>
-rista_set_ptr<K> rista_deep(const rista_set_ptr<K>& s) {
+rista_set_ptr<K> rista_deep(const rista_set_ptr<K>& s, const char* pos) {
+    rista_charge(2 * static_cast<std::int64_t>(s->size()) + 8, pos);
     return std::make_shared<std::set<K>>(*s);
 }
 
@@ -194,8 +217,10 @@ std::int64_t rista_set_size(const rista_set_ptr<K>& s) {
 }
 
 template <class K>
-void rista_set_add(const rista_set_ptr<K>& s, const K& k) {
-    s->insert(k);
+void rista_set_add(const rista_set_ptr<K>& s, const K& k, const char* pos) {
+    if (s->insert(k).second) {
+        rista_charge(2, pos);
+    }
 }
 
 template <class K>
@@ -209,7 +234,8 @@ bool rista_set_has(const rista_set_ptr<K>& s, const K& k) {
 }
 
 template <class K>
-rista_array<K> rista_set_keys(const rista_set_ptr<K>& s) {
+rista_array<K> rista_set_keys(const rista_set_ptr<K>& s, const char* pos) {
+    rista_charge(static_cast<std::int64_t>(s->size()) + 8, pos);
     return std::make_shared<std::vector<K>>(s->begin(), s->end());
 }
 
@@ -262,10 +288,11 @@ K rista_set_below(const rista_set_ptr<K>& s, const K& k, const K& none) {
 }
 
 template <class K, class V>
-rista_map_ptr<K, V> rista_deep(const rista_map_ptr<K, V>& m) {
+rista_map_ptr<K, V> rista_deep(const rista_map_ptr<K, V>& m, const char* pos) {
+    rista_charge(3 * static_cast<std::int64_t>(m->size()) + 8, pos);
     rista_map_ptr<K, V> c = rista_map_new<K, V>();
     for (const auto& [k, v] : *m) {
-        c->emplace_hint(c->end(), k, rista_deep(v));
+        c->emplace_hint(c->end(), k, rista_deep(v, pos));
     }
     return c;
 }
@@ -280,11 +307,13 @@ V rista_map_at(const rista_map_ptr<K, V>& m, const K& k, const char* pos) {
 }
 
 template <class K, class V>
-void rista_map_put(const rista_map_ptr<K, V>& m, K k, const V& v) {
+void rista_map_put(const rista_map_ptr<K, V>& m, K k, const V& v, const char* pos) {
     if (k == K()) {
         k = K(); // -0 is stored as 0, as in the interpreter
     }
-    m->insert_or_assign(std::move(k), v);
+    if (m->insert_or_assign(std::move(k), v).second) {
+        rista_charge(3, pos);
+    }
 }
 
 template <class K, class V>
@@ -309,7 +338,8 @@ void rista_map_delete(const rista_map_ptr<K, V>& m, const K& k) {
 }
 
 template <class K, class V>
-rista_array<K> rista_map_keys(const rista_map_ptr<K, V>& m) {
+rista_array<K> rista_map_keys(const rista_map_ptr<K, V>& m, const char* pos) {
+    rista_charge(static_cast<std::int64_t>(m->size()) + 8, pos);
     rista_array<K> a = rista_new<K>();
     a->reserve(m->size());
     for (const auto& kv : *m) {
@@ -359,7 +389,8 @@ K rista_map_below(const rista_map_ptr<K, V>& m, const K& k, const K& none) {
 }
 
 template <class T>
-void rista_heap_push(const rista_array<T>& h, const T& v) {
+void rista_heap_push(const rista_array<T>& h, const T& v, const char* pos) {
+    rista_charge(1, pos);
     h->push_back(v);
     std::push_heap(h->begin(), h->end(), std::greater<>());
 }
@@ -396,37 +427,43 @@ std::u32string rista_join(const rista_array<std::u32string>& a, const std::u32st
 int main() {
     std::ios::sync_with_stdio(false);
     std::cin.tie(nullptr);
+    rista_charge(8LL, "1:1");
     [[maybe_unused]] rista_map_ptr<std::int64_t, rista_array<rista_array<std::int64_t>>> v_g = rista_map_new<std::int64_t, rista_array<rista_array<std::int64_t>>>();
     const rista_array<std::int64_t> t1 = rista_fill<std::int64_t>(3LL, 0LL, "2:16");
     const rista_array<rista_array<std::int64_t>> t2 = rista_fill<rista_array<std::int64_t>>(2LL, t1, "2:8");
-    rista_map_put<std::int64_t, rista_array<rista_array<std::int64_t>>>(v_g, 1LL, t2);
+    rista_map_put<std::int64_t, rista_array<rista_array<std::int64_t>>>(v_g, 1LL, t2, "2:2");
     const rista_array<rista_array<std::int64_t>> t3 = rista_map_at<std::int64_t, rista_array<rista_array<std::int64_t>>>(v_g, 1LL, "3:2");
     const rista_array<std::int64_t> t4 = rista_get<rista_array<std::int64_t>>(t3, 1LL, "3:5");
     rista_set<std::int64_t>(t4, 2LL, 7LL, "3:8");
     const rista_array<rista_array<std::int64_t>> t5 = rista_map_at<std::int64_t, rista_array<rista_array<std::int64_t>>>(v_g, 1LL, "4:8");
     const std::size_t t6 = rista_index<rista_array<std::int64_t>>(t5, 1LL, "4:11");
     rista_print<std::int64_t>((*t5)[t6]);
+    rista_charge(8LL, "5:1");
     [[maybe_unused]] rista_map_ptr<std::u32string, rista_array<std::int64_t>> v_h = rista_map_new<std::u32string, rista_array<std::int64_t>>();
+    rista_charge(8LL, "6:1");
     [[maybe_unused]] rista_array<std::int64_t> v_q = rista_new<std::int64_t>();
-    rista_map_put<std::u32string, rista_array<std::int64_t>>(v_h, std::u32string(U"q"), v_q);
+    rista_map_put<std::u32string, rista_array<std::int64_t>>(v_h, std::u32string(U"q"), v_q, "7:2");
     const rista_array<std::int64_t> t7 = rista_map_at<std::u32string, rista_array<std::int64_t>>(v_h, std::u32string(U"q"), "8:7");
-    rista_heap_push<std::int64_t>(t7, 3LL);
+    rista_heap_push<std::int64_t>(t7, 3LL, "8:1");
     const rista_array<std::int64_t> t8 = rista_map_at<std::u32string, rista_array<std::int64_t>>(v_h, std::u32string(U"q"), "9:7");
-    rista_heap_push<std::int64_t>(t8, 1LL);
+    rista_heap_push<std::int64_t>(t8, 1LL, "9:1");
     const rista_array<std::int64_t> t9 = rista_map_at<std::u32string, rista_array<std::int64_t>>(v_h, std::u32string(U"q"), "10:13");
     const std::int64_t t10 = rista_heap_pop<std::int64_t>(t9, "10:8");
     const std::int64_t t11 = rista_size<std::int64_t>(v_q);
+    rista_charge(10LL, "10:7");
     const rista_array<std::int64_t> t12 = rista_make<std::int64_t>({t10, t11});
     rista_print<std::int64_t>(t12);
+    rista_charge(8LL, "11:1");
     [[maybe_unused]] rista_map_ptr<std::int64_t, rista_set_ptr<std::u32string>> v_s = rista_map_new<std::int64_t, rista_set_ptr<std::u32string>>();
+    rista_charge(8LL, "12:1");
     [[maybe_unused]] rista_set_ptr<std::u32string> v_t = rista_set_new<std::u32string>();
-    rista_map_put<std::int64_t, rista_set_ptr<std::u32string>>(v_s, 0LL, v_t);
+    rista_map_put<std::int64_t, rista_set_ptr<std::u32string>>(v_s, 0LL, v_t, "13:2");
     const rista_set_ptr<std::u32string> t13 = rista_map_at<std::int64_t, rista_set_ptr<std::u32string>>(v_s, 0LL, "14:6");
-    rista_set_add<std::u32string>(t13, std::u32string(U"b"));
+    rista_set_add<std::u32string>(t13, std::u32string(U"b"), "14:1");
     const rista_set_ptr<std::u32string> t14 = rista_map_at<std::int64_t, rista_set_ptr<std::u32string>>(v_s, 0LL, "15:6");
-    rista_set_add<std::u32string>(t14, std::u32string(U"a"));
+    rista_set_add<std::u32string>(t14, std::u32string(U"a"), "15:1");
     const rista_set_ptr<std::u32string> t15 = rista_map_at<std::int64_t, rista_set_ptr<std::u32string>>(v_s, 0LL, "16:18");
-    const rista_array<std::u32string> t16 = rista_set_keys<std::u32string>(t15);
+    const rista_array<std::u32string> t16 = rista_set_keys<std::u32string>(t15, "16:12");
     const std::u32string t17 = rista_join(t16, std::u32string(U","));
     std::cout << rista_utf8{t17} << '\n';
     const rista_array<rista_array<std::int64_t>> t18 = rista_map_at<std::int64_t, rista_array<rista_array<std::int64_t>>>(v_g, 2LL, "17:2");

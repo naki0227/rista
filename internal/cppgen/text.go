@@ -129,7 +129,7 @@ func (g *gen) textCall(e *ast.Call, args []string) string {
 	case "chars":
 		g.arrays = true
 		g.need("rista_chars")
-		return "rista_chars(" + args[0] + ")"
+		return "rista_chars(" + args[0] + ", " + pos + ")"
 	case "join":
 		g.arrays = true
 		g.need("rista_join")

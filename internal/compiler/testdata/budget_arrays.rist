@@ -1,0 +1,8 @@
+print(᚛start᚜)᛬
+VAR keep []Int᛬
+VAR i Int᛬
+FOR i < 999999 {
+    keep = [i᛫ i᛫ i᛫ i᛫ i᛫ i᛫ i᛫ i᛫ i᛫ i]᛬
+    i = i + 1
+}᛬
+print(i)
