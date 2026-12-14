@@ -55,3 +55,32 @@
 ## 次回の最初
 
 `RISTA_CPP_DIFF=200 go test -run TestCPPClassDifferential -v ./internal/compiler`、続けて `internal/compiler/proggen_classes_test.go`。
+
+## レビュー対応（2026-12-14 15:59Z、`date -u`）
+
+レビュー（55fc4fd..4bbd635）の 4 点を確かめた。インタプリタと C++ の食い違い・製品コードの誤りの指摘は無く、指摘はどれも試験の網羅と分かりやすさについて。
+
+1. **生成したクラスのコードのほとんどが実行されない（中、受け入れて直した）**。最上位の文は 2〜9 個で、物は NIL が多く、受け手の 5 回に 4 回は `IF o != NIL` で守るため、メソッドが実際に動くプログラムは約 1/8、interface の振り分けは約 1/20、1 つの呼び出しが 2 つ以上のクラスに振り分けられるのは 2 万本に 5 本というレビューの数を、文面だけを数えていた前の報告（約 17%）は示していなかった。
+   - 先に失敗する試験: `TestClassProgramsReachMethods`（`cppclass_test.go`、C++ なしで 300 本をインタプリタで動かす、通常の `go test` で約 0.2 s）。直す前は 0/300 で失敗した（目印が無いので 0。直す前の実行の割合はレビューの計測を採る）。
+   - 直し方（`proggen_probe_test.go`、新規）: クラスのあるプログラムの最後に必ず「probe」を足す。メソッドのある各クラスの新しい物を、失敗しない引数（字句・`mkM()`・`NIL`・前に作った probe の物）だけで作り、満たす interface の型の変数に置く（4 回に 3 回）。`print(᚛probe᚜)` の後、2 つ以上のクラスが満たす interface があれば、それらの物の配列を回して 1 つの呼び出し位置から振り分け、2 回目の呼び出しの直前に `print(᚛poly᚜)` を出す。続けて各変数のメソッドをすべて字句の引数で呼ぶ（守りなし）。乱択の文は String を出さないので、出力の `probe` の行は「メソッドがこれから動く」、`poly` の行は「1 つの呼び出し位置が 1 つ目のクラスに振り分け終わり、2 つ目に振り分ける」ことを表す。
+   - クラスの無いプログラムは今までと同じ（probe は `classes` のときだけで、それ以外は乱数を引かない）。
+   - 計測（種 1・100000・200000・3000000 から各 2,000 本、比較する本数の数え方は `TestCPPClassDifferential` と同じ）: probe まで届く 53〜54%、`poly` 10.6〜11.3%。実行時エラーで止まる割合は約 41% から約 77% に上がった（probe のメソッドの本体が NIL の欄・あふれ・0 除算などで止まる。誤りの種類は NIL・添字・0 除算・あふれ・シフト量・鍵が無い・heap が空と散らばっている）。止まる位置と誤りも比べるので比較の価値は残るが、最後まで動くプログラムは約 59% から約 23% に減った。
+2. **`RISTA_CPP_DIFF=N` でクラスは ceil(N/2) 本だけ（低、仕様どおりとして残し、書き足した）**。1 本のコンパイルに約 1 s かかり、CI の 200 で GCC と Clang の時間を抑えるため。テストの記録の行に「(RISTA_CPP_DIFF/2)」を入れ、`docs/building.md`・`CONTRIBUTING.md` のコマンドの説明にも半分になることを書いた。別の環境変数にすることも考えたが、CI の 4 か所と文書の書き換えが増えるだけなので見送った。
+3. **クラスのコードに届いた本数の下限が無い（低、受け入れて直した）**。`classGenStats.floor`: 100 本以上比べたとき、probe まで届いた本数が 35% 未満、`poly` が 3% 未満なら失敗する。`TestCPPClassDifferential` と `TestClassProgramsReachMethods` の両方で使う。下限は計測値（54%・11%）より十分低く、別の種の 100 本でも偶然には落ちない幅にした（`poly` は 100 本で平均 11、標準偏差約 3.1）。生成と作り直しは `genClassProgram` にまとめた。
+4. **C++ は `-fsanitize=undefined` だけ（細かい点、変えない）**。`cppdiff_test.go` と同じ。物は解放しない `std::deque` に置くので AddressSanitizer で見つかるものは少ない。ゴールデンは `check-cpp.sh` が `address,undefined` で見ている。
+
+### レビュー対応の検証
+
+- `gofmt -l .`: 出力なし。`go vet ./...`: 問題なし。`go test ./...`: すべて ok（`internal/compiler` 19.5 s）。
+- `TestClassProgramsReachMethods`: 直す前 FAIL（0/300）、直した後 PASS（300 本、157 本が probe まで、41 本が `poly`）。
+- `RISTA_CPP_DIFF=500 go test -run TestCPPClassDifferential -v ./internal/compiler`: PASS（92.7 s）。250 本を比較、195 本が実行時エラー、133 本が probe まで、33 本が `poly`、作り直し 192 回（コンパイル時）、0 回（上限）。
+- `RISTA_CPP_DIFF=200 RISTA_CPP_DIFF_SEED=100000 …`: PASS（38.7 s）。100 本、71 本が実行時エラー、57 本が probe、15 本が `poly`。
+- `CXX=clang++ RISTA_CPP_DIFF=200 …`: PASS（29.8 s）。100 本、78 本が実行時エラー、51 本が probe、14 本が `poly`。
+- `go test -tags ristadebug -run TestDebugMatchesRunGenerated ./internal/compiler`: PASS。
+- `sh scripts/check-cpp.sh`: exit 0（ゴールデン 121、例 29、魔法陣 5。GCC 13.3）。
+- `sh tools/check.sh`: 1 回目は exit 1。`check-debug-browser.mjs` の標準 Go 版（`dist-go`）で `page.waitForFunction: Timeout 30000ms exceeded`（既知の揺れ。今回の変更は試験の生成器だけで WASM・ページに触れない）。2 回目はそのまま exit 0（16:02Z）。
+- 未確認: CI の runner での時間、AddressSanitizer での乱択の掃引、1,000 本規模の Clang。
+
+### 次回の最初（レビュー対応後）
+
+`go test -run TestClassProgramsReachMethods -v ./internal/compiler`、続けて `RISTA_CPP_DIFF=200 go test -run TestCPPClassDifferential -v ./internal/compiler`。

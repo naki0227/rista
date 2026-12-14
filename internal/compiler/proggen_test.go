@@ -61,6 +61,9 @@ func (g *progGen) program() string {
 		b.WriteString(g.funcDecl())
 	}
 	g.list(&b, 0, 2+g.rng.Intn(8))
+	if g.classes {
+		g.probe(&b) // proggen_probe_test.go
+	}
 	return b.String()
 }
 

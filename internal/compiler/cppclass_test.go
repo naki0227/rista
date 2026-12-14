@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -53,37 +54,20 @@ func TestCPPClassDifferential(t *testing.T) {
 		status              int
 	}
 	progs := make([]prog, n)
-	rejected, limited, failing := 0, 0, 0
+	var st classGenStats
 	for i := range progs {
 		p := &progs[i]
-		for try := 0; ; try++ {
-			p.seed = seed + int64(i) + int64(try)*1_000_003
-			g := &progGen{rng: rand.New(rand.NewSource(p.seed)), classes: true, records: i%3 == 1, collections: i%4 == 2}
-			p.src = g.program()
-			c, err := Compile(p.src)
-			if err != nil {
-				if try < 50 && (strings.Contains(err.Error(), "constant integer overflow") || strings.Contains(err.Error(), "division by zero") ||
-					strings.Contains(err.Error(), "shift count out of range")) {
-					rejected++
-					continue
-				}
-				t.Fatalf("generated program (seed %d) does not compile: %v\n%s", p.seed, err, p.src)
-			}
-			out, runErr := c.Run()
-			if runErr != nil && strings.Contains(runErr.Error(), "limit exceeded") && !strings.Contains(runErr.Error(), "array limit") && try < 50 {
-				limited++
-				continue
-			}
-			p.wantOut, p.cpp = out, c.CPP()
-			if runErr != nil {
-				p.wantErr, p.wantStatus = runErr.Error()+"\n", 1
-				failing++
-			}
-			break
+		var c *Compiled
+		var runErr error
+		p.seed, p.src, c, p.wantOut, runErr = genClassProgram(t, seed, i, &st)
+		p.cpp = c.CPP()
+		if runErr != nil {
+			p.wantErr, p.wantStatus = runErr.Error()+"\n", 1
 		}
 	}
-	t.Logf("%d programs compared (%d stopped with a run-time error); replaced: %d rejected at compile time (constant overflow, division by zero or shift count), %d stopped on a limit only the interpreter has",
-		n, failing, rejected, limited)
+	t.Logf("%d programs compared (RISTA_CPP_DIFF/2): %d stopped with a run-time error, %d ran a method of the probe, %d dispatched one call to two classes; replaced: %d rejected at compile time (constant overflow, division by zero or shift count), %d stopped on a limit only the interpreter has",
+		n, st.failing, st.probed, st.poly, st.rejected, st.limited)
+	st.floor(t, n)
 
 	dir := t.TempDir()
 	work := make(chan int)
@@ -128,4 +112,88 @@ func TestCPPClassDifferential(t *testing.T) {
 				i, p.seed, seed, 2*(i+1), p.src, p.status, p.out, p.errOut, p.wantStatus, p.wantOut, p.wantErr)
 		}
 	}
+}
+
+// classGenStats counts what genClassProgram made and what the
+// interpreter did with it.
+type classGenStats struct {
+	rejected, limited, failing, probed, poly int
+}
+
+// genClassProgram generates program i of a class run from seed, as
+// TestCPPClassDifferential compares it, and runs it in the interpreter. A
+// program the checker rejects for constant overflow, division by zero or
+// shift count, or that stops on a limit only the interpreter has (ADR
+// 0005; the array limit is shared), is replaced, at most 50 times.
+func genClassProgram(t *testing.T, seed int64, i int, st *classGenStats) (int64, string, *Compiled, string, error) {
+	for try := 0; ; try++ {
+		s := seed + int64(i) + int64(try)*1_000_003
+		g := &progGen{rng: rand.New(rand.NewSource(s)), classes: true, records: i%3 == 1, collections: i%4 == 2}
+		src := g.program()
+		c, err := Compile(src)
+		if err != nil {
+			if try < 50 && (strings.Contains(err.Error(), "constant integer overflow") || strings.Contains(err.Error(), "division by zero") ||
+				strings.Contains(err.Error(), "shift count out of range")) {
+				st.rejected++
+				continue
+			}
+			t.Fatalf("generated program (seed %d) does not compile: %v\n%s", s, err, src)
+		}
+		out, runErr := c.Run()
+		if runErr != nil && strings.Contains(runErr.Error(), "limit exceeded") && !strings.Contains(runErr.Error(), "array limit") && try < 50 {
+			st.limited++
+			continue
+		}
+		if runErr != nil {
+			st.failing++
+		}
+		lines := strings.Split(out, "\n")
+		if slices.Contains(lines, probeMark) {
+			st.probed++
+		}
+		if slices.Contains(lines, polyMark) {
+			st.poly++
+		}
+		return s, src, c, out, runErr
+	}
+}
+
+// floor fails when too few of n programs reach class code at run time, so
+// that the differential test cannot quietly compare only programs that
+// stop before their methods. Over 2,000 programs from each of the seeds 1,
+// 100000, 200000 and 3000000 the generator made 53–54% and 10.6–11.3%
+// (2026-12-14); the floors are far enough below that a run of 100
+// programs from another seed does not fail by chance. Runs of fewer than
+// 100 programs are too small to judge.
+func (st *classGenStats) floor(t *testing.T, n int) {
+	t.Helper()
+	if n < 100 {
+		return
+	}
+	if st.probed*100 < n*probeFloor {
+		t.Errorf("only %d of %d programs ran a method of the probe (want at least %d%%)", st.probed, n, probeFloor)
+	}
+	if st.poly*100 < n*polyFloor {
+		t.Errorf("only %d of %d programs dispatched one call to two classes (want at least %d%%)", st.poly, n, polyFloor)
+	}
+}
+
+// probeFloor and polyFloor are the least shares (in %) of compared class
+// programs that must run a method of the probe and dispatch one call to
+// two classes.
+const probeFloor, polyFloor = 35, 3
+
+// TestClassProgramsReachMethods runs the class programs of
+// TestCPPClassDifferential in the interpreter only, without a C++
+// compiler, and checks that enough of them run methods and interface
+// dispatch (review of 2026-12-14: before the probe, one program in eight
+// ran a method and polymorphic dispatch almost never ran).
+func TestClassProgramsReachMethods(t *testing.T) {
+	const n = 300
+	var st classGenStats
+	for i := 0; i < n; i++ {
+		genClassProgram(t, 1, i, &st)
+	}
+	t.Logf("%d programs: %d stopped with a run-time error, %d ran a method of the probe, %d dispatched one call to two classes", n, st.failing, st.probed, st.poly)
+	st.floor(t, n)
 }
