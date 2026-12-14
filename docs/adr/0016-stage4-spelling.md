@@ -535,7 +535,7 @@ ADR 0015 の 4 でレコード `STRUCT` が入り、予約語が 18 個になっ
 
 ## 追記（2026-12-14）: CLASS・NIL・SELF・INTERFACE の語
 
-ADR 0024（クラス、ブランチ `claude/classes-adr`）の新しい予約語は `CLASS`・`SELF`・`NIL`・`INTERFACE` の4つ。オーナーは 2026-12-14 に、綴りの委任（D0016-3・5・7・8・9）がこの4語にも及ぶと答えた（D0024-13）。段階 4・STRUCT と同じ手順（辞書 → 碑文 → 判断 7 の綴り → 判断 9 の順位と衝突検査）で選んだ。`CLASS`・`NIL` は段階 1 で予約語になったので `packs/younger.tsv` の `pending` 行を adopted にした。`SELF`・`INTERFACE` はまだ予約語でなく、パックの行は予約語（`lexicon.Meaning`）にしか書けないので、ここに **決定済み・未使用** として残し、ADR 0024 の段階 2（`SELF`）・段階 4（`INTERFACE`）で表に入れる。
+ADR 0024（クラス、ブランチ `claude/classes-adr`）の新しい予約語は `CLASS`・`SELF`・`NIL`・`INTERFACE` の4つ。オーナーは 2026-12-14 に、綴りの委任（D0016-3・5・7・8・9）がこの4語にも及ぶと答えた（D0024-13）。段階 4・STRUCT と同じ手順（辞書 → 碑文 → 判断 7 の綴り → 判断 9 の順位と衝突検査）で選んだ。`CLASS`・`NIL` は段階 1 で予約語になったので `packs/younger.tsv` の `pending` 行を adopted にした。`SELF`・`INTERFACE` はまだ予約語でなく、パックの行は予約語（`lexicon.Meaning`）にしか書けないので、ここに **決定済み・未使用** として残し、ADR 0024 の段階 2（`SELF`）・段階 4（`INTERFACE`）で表に入れる。`SELF` は ADR 0024 の段階 2（2026-12-14、ブランチ `claude/class-methods`）で予約語になり、下の出典のまま `packs/younger.tsv` に adopted の行を足した（`packdata.Check` の検査を通った）。
 
 **使った資料**（どれもこの作業で取得して読んだ）
 - Zoëga の各ページ（https://norse.ulver.com/dct/zoega/<文字>.html。a〜yy の 30 ページ全部を取得）
@@ -574,7 +574,7 @@ ADR 0024（クラス、ブランチ `claude/classes-adr`）の新しい予約語
   - núll: ラテン語からの借用で、古ノルド語の語根ではない。
 - **残る問題**: `ᛁᚴᛁ` は IF `ᛁᚠ` と Set `ᛘᛁᚾᚴᛁ` の両方と距離 2 になる（基準 1 には反しない。FUNC で fall を退けたときは、距離 2 の組が 2 つ増えることを理由の一つにしたが、そのときは判断 9 の順位も verk を選んでいた。今回は順位が RUN の ekki を選ぶので、順位を優先した）。認識の試験で IF・Set と取り違えが出たら tómt に替える。
 
-**SELF — sjálfr `ᛋᛁᛅᛚᚠᛦ`（翻字 sialfʀ）に決定・未使用**
+**SELF — sjálfr `ᛋᛁᛅᛚᚠᛦ`（翻字 sialfʀ）に決定（段階 2 で採用、2026-12-14）**
 - 状態: RUN・ON。`SELF`（受け手）としての使い方は coined。
 - 出典:
   - Zoëga s.html: "sjálfr, a. self; hann s., he himself; hón sjálf, she herself"

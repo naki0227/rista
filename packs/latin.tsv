@@ -14,6 +14,7 @@ RETURN	RETURN	RETURN	-	-	-	-	-	-	coined	-	adopted	既存の予約語
 STRUCT	STRUCT	STRUCT	-	-	-	-	-	-	coined	-	adopted	レコード（ADR 0015）
 CLASS	CLASS	CLASS	-	-	-	-	-	-	coined	-	adopted	クラス（ADR 0024）
 NIL	NIL	NIL	-	-	-	-	-	-	coined	-	adopted	クラスの 0 値（ADR 0024）
+SELF	SELF	SELF	-	-	-	-	-	-	coined	-	adopted	メソッドの受け手（ADR 0024 段階 2）
 TYPE_INT	Int	Int	-	-	-	-	-	-	coined	-	adopted	既存の型名
 TYPE_BOOL	Bool	Bool	-	-	-	-	-	-	coined	-	adopted	既存の型名
 TYPE_STRING	String	String	-	-	-	-	-	-	coined	-	adopted	既存の型名
