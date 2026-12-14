@@ -1,8 +1,6 @@
 package compiler
 
 import (
-	"bytes"
-	"errors"
 	"fmt"
 	"math/rand"
 	"os"
@@ -74,20 +72,10 @@ func TestCPPDifferential(t *testing.T) {
 		if out, err := build.CombinedOutput(); err != nil {
 			t.Fatalf("C++ build failed: %v\n%s\n%s", err, out, src)
 		}
-		var stdout, stderr bytes.Buffer
-		run := exec.Command(binPath)
-		run.Stdout, run.Stderr = &stdout, &stderr
-		status := 0
-		if err := run.Run(); err != nil {
-			var exit *exec.ExitError
-			if !errors.As(err, &exit) {
-				t.Fatal(err)
-			}
-			status = exit.ExitCode()
-		}
-		if stdout.String() != wantOut || stderr.String() != wantErr || status != wantStatus {
+		stdout, stderr, status := runBounded(t, binPath, "")
+		if stdout != wantOut || stderr != wantErr || status != wantStatus {
 			t.Fatalf("program %d (seed %d) differs\nsource:\n%s\nC++: exit %d stdout %q stderr %q\ninterp: exit %d stdout %q stderr %q",
-				i, ps, src, status, stdout.String(), stderr.String(), wantStatus, wantOut, wantErr)
+				i, ps, src, status, stdout, stderr, wantStatus, wantOut, wantErr)
 		}
 	}
 }

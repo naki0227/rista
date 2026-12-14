@@ -45,3 +45,6 @@
 - 記録に、比べた本数・そのうち実行時エラーで止まった本数・作り直した本数を出すようにした。
 - `RISTA_CPP_DIFF=300 go test -run TestCPPDifferential ./internal/compiler`: PASS（176 s）。300 本を比較し、そのうち 104 本が実行時エラーで止まった。作り直しは 258 回。
 - CI の「Generated C++ compiles and runs」が 15 分の上限で取り消された（2f58f2a）。作り直しのため、200 本すべてが C++ にビルドされるようになり、前の約 2 倍の本数になったため。前の実行は 11.5 分だった。上限を 25 分にした（09:04Z）。本数を減らして同じ時間に戻す案もあるが、比べる本数を保つほうを選んだ。
+- 談話室 #3890〜#3894 を受けて、取り消された CI のログ（job 151509610296）と通った回（run 49250373615）を比べた（09:24Z）。本数は同じ（200 本比較、180 回作り直し）。取り消された回は、どの試験も約 1.8 倍遅い runner だった（TestCPPDifferential 108 s 対 69 s）。そのうえ TestCPPTextDifferential が 08:55:57 から 8 分近く止まり、そこで 15 分に達した。いつもは 15〜30 s で終わる試験で、入力は決まった種で作られ、同じ入力で通った回もある。原因は特定できていない。
+- C++ のプログラムを1回動かすたびに 60 s の上限を付けた（`runBounded`、`cppinput_test.go`）。差分試験の全部が使う。上限に当たったら、プログラムと入力を出して失敗する。次に止まったら、どこで止まったかがわかる。
+- `RISTA_CPP_DIFF=200 go test -run 'TestCPP(Input|Float|Builtin|Text|Heap|Set|Map|MapRef|Elem)?Differential' ./internal/compiler`: PASS（301 s）。go vet・gofmt も通った。
