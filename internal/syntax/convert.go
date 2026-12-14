@@ -43,7 +43,7 @@ func Convert(src string, from, to *lexicon.Pack) (string, error) {
 
 // noSpelling ends the diagnostic of a word that the target pack has no
 // spelling of yet (lexicon.Pack.Missing).
-const noSpelling = " has no spelling there yet (no spelling yet: ADR 0024, D0024-13)"
+const noSpelling = " has no spelling there yet (no spelling yet: the pack marks the word pending)"
 
 // NoSpellingYet reports whether err is Convert's refusal of a word that
 // the target pack has no spelling of yet.

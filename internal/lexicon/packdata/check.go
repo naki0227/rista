@@ -50,8 +50,9 @@ func checkRows(p Pack) error {
 			return fmt.Errorf("%s: unknown meaning %q", at, r.Get("meaning"))
 		}
 		if r.Get("adoption") == "pending" {
-			// No spelling yet (ADR 0024, D0024-13): the meaning stays out of
-			// the table, and the converter and the formatter say so.
+			// No spelling yet (first used for CLASS and NIL, D0024-13): the
+			// meaning stays out of the table, and the converter and the
+			// formatter say so.
 			if err := checkPending(p, r, at); err != nil {
 				return err
 			}
