@@ -1,7 +1,7 @@
 # Phase 4（実用型）の終了報告
 
 - 日時: 2026-12-14T17:07Z〜（`date -u` で取得。検証の時刻は [作業報告](work-logs/2026-12-14-phase4-report.md)）
-- 対象: ブランチ `claude/phase4-report`（PR #79 `claude/class-collector` の上）。**判定の時点**: コード・試験の証拠は `claude/class-collector` のコミット `3839b13690f022ad5b437e5683fd8b3f72ed26e6`（PR #79 の head、CI はすべて成功）、ADR 0024 と D0024 の答えは `claude/classes-adr`（PR #64）のコミット `ff9bc196fdd0769f07df64ca648c094849633200` で読んだ。ブランチは動くので、後で確かめるときはこのコミットを見る。`main` では、下の「満たす」はまだ満たしていない。
+- 対象: ブランチ `claude/phase4-report`（PR #79 `claude/class-collector` の上）。**判定の時点**: コード・試験の証拠は `claude/class-collector` のコミット `6642993d5b675f3b8ef6fd5b8e642866d4a62468`（PR #79 の head）、ADR 0024 と D0024 の答えは `claude/classes-adr`（PR #64）のコミット `ff9bc196fdd0769f07df64ca648c094849633200` で読んだ。ブランチは動くので、後で確かめるときはこのコミットを見る。`main` では、下の「満たす」はまだ満たしていない。
 - **前提（重要）**: ここで挙げる証拠の多くは、まだ `main` にマージされていない PR のスタックにある。#64（ADR 0024）、#71（クラスの欄）、#72（綴り）、#74（C++ の配列の予算）、#75（メソッド）、#76（型の表）、#77（INTERFACE）、#78（乱択の差分テストのクラス）、#79（10^6 個のオブジェクト）と、取り込んだ #69（乱択の差分テストの入れ物）は、2026-12-14 に GitHub の API で見て、すべて open だった。#61〜#79 のどれもマージされていない。**Phase 4 は、これらがマージされたときに初めて「完了」と言える。** この報告の判定は「PR スタックの上での状態」である。
 - ADR 0024 はこのブランチに無い。本文は `git show origin/claude/classes-adr:docs/adr/0024-classes.md`（PR #64）で読んだ。以下では「ADR 0024（PR #64）」と書く。
 - 共通知識 Vault はこの作業環境では使えなかった（参照していない）。
@@ -106,7 +106,7 @@
 ### GC
 
 - ADR: 0013・0014（提案）、0024 の 7.3・段階 6。
-- 回帰: `internal/pace` の `TestFragmentedHeap`・`TestCollected`（`tools/check.sh` で TinyGo の WASM の中でも動かす）、`internal/interp` の `TestAllocationsCallThePacer`、`scripts/check-wasm-collector.mjs`（長い文字列・細切れの空き・ダイクストラ）と `scripts/check-wasm-nodes.mjs`（10^6 個のクラスの連結リストと完全二分木、上限 20 s。作り終えた後に GC が走ったことを `ristaCollections` の回数で確かめ、TinyGo 版では走らなければ失敗する。標準 Go 版は回数を記録するだけ。`tools/check.sh` が `scripts/check-wasm.mjs` から動かす）、`internal/pace` の `TestCollectionsCounts`。
+- 回帰: `internal/pace` の `TestFragmentedHeap`・`TestCollected`（`tools/check.sh` で TinyGo の WASM の中でも動かす）、`internal/interp` の `TestAllocationsCallThePacer`、`scripts/check-wasm-collector.mjs`（長い文字列・細切れの空き・ダイクストラ）と `scripts/check-wasm-nodes.mjs`（10^6 個のクラスの連結リストと完全二分木、上限 20 s。作り終えた後に GC が走ったことを `ristaCollections` の回数で確かめ、TinyGo 版では走らなければ失敗する。標準 Go 版の WASM は回数を数えない（`-1`）。`tools/check.sh` が `scripts/check-wasm.mjs` から動かす）、`internal/pace` の `TestCollectionsCounts`。
 - 測定（PR #79 の作業報告）: TinyGo の WASM でクラス版のリスト 0.69〜0.93 s・木 1.05〜1.37 s。ADR 0024 の見直す条件（時間の上限を超える）に当たらない。
 - 残り: 標準 Go 版の WASM でも作り終えた後の GC を求めるか（今のごみでは足りない。TODO の判断待ち）、D0014-1（TinyGo の公開されていない関数）、D0014-2（256 MB の後）、TinyGo 本体への報告。
 
@@ -148,7 +148,7 @@ ADR 0024（PR #64）の 7.7 は、この条件を「クラスの欄の並びと�
 
 ## 判定
 
-時点は上の「判定の時点」のコミット（`3839b13`・`ff9bc196`）。`main` の状態ではない。
+時点は上の「判定の時点」のコミット（`6642993`・`ff9bc196`）。`main` の状態ではない。
 
 | 終了条件の項目 | 判定 | 理由 |
 |---|---|---|

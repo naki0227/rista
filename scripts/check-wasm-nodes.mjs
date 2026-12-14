@@ -226,7 +226,9 @@ async function run(loadRista, url, source, input) {
   const rista = await loadRista(url, { recycleBytes: Infinity });
   const before = rista.collections();
   const result = rista.run(source, input);
-  return { result, collections: rista.collections() - before };
+  const after = rista.collections();
+  // -1 from a build that does not count (cmd/rista-wasm/collections_go.go).
+  return { result, collections: before < 0 || after < 0 ? -1 : after - before };
 }
 
 // Returns how long each program took and how many collections came after its structure was made,
@@ -234,7 +236,8 @@ async function run(loadRista, url, source, input) {
 // TinyGo build only: the collector of standard Go runs when the heap has grown by as much as was
 // alive after the last collection (GOGC=100), and after the list of objects (122 MB alive in that
 // build, 2026-12-14) that is more than the arrays and Strings above can make within the limits of
-// a run (ADR 0005). The numbers of that build are in the log all the same.
+// a run (ADR 0005). That build does not count its collections (ristaCollections gives -1, see
+// cmd/rista-wasm/collections_go.go), so its afterBuild is null in the log.
 export async function checkNodes(loadRista, url, { afterBuild: required = true } = {}) {
   const ms = {};
   const afterBuild = {};
@@ -253,7 +256,9 @@ export async function checkNodes(loadRista, url, { afterBuild: required = true }
     assert.deepEqual(result, { output }, `${name}: a million nodes`);
     ms[name] = Math.round(runMs);
     assert.ok(runMs < 20000, `${name}: a million nodes took ${ms[name]} ms`);
-    afterBuild[name] = whole.collections - built.collections;
+    const counted = built.collections >= 0 && whole.collections >= 0;
+    assert.ok(counted || !required, `${name}: this build does not count its collections`);
+    afterBuild[name] = counted ? whole.collections - built.collections : null;
     assert.ok(!required || afterBuild[name] > 0, `${name}: no collection after the million nodes were made (${built.collections} while making them, ${whole.collections} in all)`);
   }
   return { ms, afterBuild };

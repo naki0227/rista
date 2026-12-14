@@ -219,3 +219,11 @@ ADR 0024 の 8「GC」は、1 オブジェクトが Go の割り当て最大 4 �
 ### 次回の最初
 
 - `scripts/check-debug-browser.mjs` の 225〜231 行（一時停止の後の `#debug-frames`）。
+
+## レビュー対応 4（談話室スレッド 1 #4014〜#4016、2026-12-14T18:53:42Z）
+
+- 指摘: 標準 Go 版の WASM の +14 KB（`runtime.ReadMemStats`）は、数を失敗にしないのだから払う理由が薄い。
+- 対応: `cmd/rista-wasm` の `collectionCount` を build tag で分けた。TinyGo 版（`collections_tinygo.go`）は今までどおり `pace.Collections()`、標準 Go 版（`collections_go.go`）は `-1`（数えない）。`scripts/check-wasm-nodes.mjs` は `-1` を「数えない」と読み、そのビルドの `afterBuild` を `null` にする。`afterBuild` を求められたビルドが数えないなら失敗する。`internal/pace` の `Collections`（標準 Go の道）は `go test` の `TestCollectionsCounts` だけが使う。
+- サイズ: `dist-go/rista.wasm` 3,433,724 → 3,420,302 バイト（32702c2 の 3,419,599 から +703）。`dist/rista.wasm` は 558,562 バイトで変わらない。
+- 確認: `go build ./...`、`go vet ./cmd/...`、`GOOS=js GOARCH=wasm go vet ./cmd/rista-wasm`、`sh tools/check.sh` exit 0（2026-12-14T18:4x〜18:50Z。TinyGo の afterBuild 1/2/1/2、標準 Go は null）。最初の実行は新しいファイルに `js && wasm` の tag が無く、ネイティブの build で `main` が無いと落ちたので、tag を足して直した。
+- Vault はこの環境では使えない（参照・更新していない）。
