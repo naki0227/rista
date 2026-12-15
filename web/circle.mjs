@@ -134,7 +134,33 @@ export function renderCircle(svg, data, header = HEADER) {
       }
     });
   }
+  for (const rect of Array.isArray(data?.rects) ? data.rects : []) drawRect(svg, rect, radius);
   focus(svg, null);
+}
+
+function validRect(rect) {
+  const points = Array.isArray(rect?.corners) && rect.corners.length === 4 ? rect.corners : [];
+  return points.length === 4 && points.every((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)) && Array.isArray(rect.fields);
+}
+
+// drawRect draws a STRUCT rectangle: its outline, the label on the top line
+// and each field at its anchor. The text size follows the line spacing.
+function drawRect(svg, rect, outerRadius) {
+  if (!validRect(rect)) return;
+  const [a, b, , d] = rect.corners;
+  const size = Math.min(outerRadius * 0.075, (Math.hypot(d.x - a.x, d.y - a.y) / (rect.fields.length + 1)) * 0.7);
+  const g = svg.appendChild(element("g", { class: "rect struct", "data-id": String(rect.id ?? "") }));
+  g.append(element("polygon", { class: "ring", points: rect.corners.map((p) => `${p.x},${p.y}`).join(" ") }));
+  // The label sits on the top line, like the first field above the others.
+  const across = { x: (b.x - a.x) / 2, y: (b.y - a.y) / 2 };
+  const step = { x: (d.x - a.x) / (rect.fields.length + 1), y: (d.y - a.y) / (rect.fields.length + 1) };
+  g.append(element("text", { class: "label", x: a.x + across.x + step.x / 2, y: a.y + across.y + step.y / 2, "font-size": size, "text-anchor": "middle" }, String(rect.label ?? "")));
+  for (const f of rect.fields) {
+    if (!Number.isFinite(f?.x) || !Number.isFinite(f?.y)) continue;
+    const seg = { "data-id": String(f.id ?? "") };
+    g.append(element("circle", { class: "anchor", cx: f.x, cy: f.y, r: size * 0.2, ...seg }));
+    g.append(element("text", { class: "text", x: f.x + size * 0.5, y: f.y, "font-size": size, "text-anchor": "start", ...seg }, String(f.text)));
+  }
 }
 
 // focus fits the view to one drawn circle (by id) with its statements, or
