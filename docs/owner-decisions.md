@@ -321,6 +321,7 @@ TODO の出典は行の名前で示します（行番号は変わるため）。
 | T-4 | （操作）メンテナー用の共通 bootstrap の導入と検証 | — | — | [TODO](../TODO.md)（「メンテナー用共通bootstrapの導入・検証」） |
 | W-1 | CI に Playwright（ブラウザの検査）を入れるか（X-CI に関係） | なし | — | [作業報告](work-logs/2026-12-08-packs-page.md)（L73） |
 | W-2 | 辞書の出典を URL の列にするか、別の列を足すか（ADR 0016 決定 2 のデータの形） | なし | 辞書のリンク | [作業報告](work-logs/2026-12-08-packs-page.md)（L46・L90） |
+| W-3 | roadmap の Phase 4 の終了条件「型・メモリ・実行意味の ADR」の読み方。全部の ADR の採用を求めるか、型・メモリ・実行意味の中心の決定の採用で足りるとするか（2026-12-15 に足した問い） | なし | Phase 4 全体の判定（「中心の決定」なら達成、「全部の ADR」なら 0010〜0015・0022 などの提案の ADR が採用されるまで未完了） | [phase4-report.md](phase4-report.md)（「main での判定」） |
 
 ### AtCoder の不足（[atcoder-gaps.md](atcoder-gaps.md)、2026-12-08 の点検）
 

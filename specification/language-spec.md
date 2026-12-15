@@ -19,7 +19,7 @@
 
 ## クラス（`CLASS`）と `NIL`（段階 1: 欄だけ）
 
-ADR 0024（採用 2026-12-14。ブランチ `claude/classes-adr`）の段階 1 を実装した。メソッドと `SELF` は段階 2（下の節）、`INTERFACE` は段階 4（下の節）。
+[ADR 0024](../docs/adr/0024-classes.md)（採用 2026-12-14）の段階 1 を実装した。メソッドと `SELF` は段階 2（下の節）、`INTERFACE` は段階 4（下の節）。
 
 ```
 CLASS Node {
