@@ -5,6 +5,7 @@
 - **前提（重要）**: ここで挙げる証拠の多くは、まだ `main` にマージされていない PR のスタックにある。#64（ADR 0024）、#71（クラスの欄）、#72（綴り）、#74（C++ の配列の予算）、#75（メソッド）、#76（型の表）、#77（INTERFACE）、#78（乱択の差分テストのクラス）、#79（10^6 個のオブジェクト）と、取り込んだ #69（乱択の差分テストの入れ物）は、2026-12-14 に GitHub の API で見て、すべて open だった。#61〜#79 のどれもマージされていない。**Phase 4 は、これらがマージされたときに初めて「完了」と言える。** この報告の判定は「PR スタックの上での状態」である。
 - ADR 0024 はこのブランチに無い。本文は `git show origin/claude/classes-adr:docs/adr/0024-classes.md`（PR #64）で読んだ。以下では「ADR 0024（PR #64）」と書く。
 - 共通知識 Vault はこの作業環境では使えなかった（参照していない）。
+- 2026-12-15 に上の PR はすべて `main` にマージされた。`main`（`d31566d`）についての判定は末尾の「main での判定（2026-12-15 の追記）」にある。この節から「判定」までの本文は、判定の時点のまま変えていない。
 
 ## 終了条件と、その読み方
 
@@ -206,3 +207,50 @@ ADR 0024 の問い（D0024-1〜17）と X-WASM の大きさの部分は 2026-12-
 - 固定レイアウトの直接の試験を足した（ブランチ `claude/class-followups`、PR #81 の上）。`internal/compiler/cpplayout_test.go` の `TestLayoutDoesNotDependOnArrays` は、配列の長さと中身だけが違うプログラムが同じ構造体の定義を生成することを確かめる（コンパイラは要らない）。`TestCPPDifferentialLayout`（`RISTA_CPP_DIFF` が正の数のとき。他の C++ の試験と同じく、コンパイラが無ければ飛ばさず失敗する）は、生成 C++ の後ろに欄の型の `static_assert`（配列の欄は `shared_ptr<vector<T>>` 1 つ、`STRUCT` の欄は値、オブジェクトの欄はポインタ）と、`main` の前に `sizeof` を出して終わる初期化を足してコンパイルし、`r_P`・`c_MinOp`・`c_Box`・`i_Op` の大きさが同じことを確かめる。生成するコードは変えていない。`std::is_standard_layout` は処理系によるので求めていない。上の「`sizeof` を `static_assert` で固定する試験は無い」への答えとしては、欄の型を `static_assert` で固定し、`sizeof` は 3 通りの間で同じことを実行で比べる（`RISTA_CPP_DIFF` のとき）。`sizeof` の値そのものを `static_assert` で固定してはいない。文字列の比較はいつも動く。示すのは「同じコンパイラ・同じ標準ライブラリの中で、配列の長さを変えても大きさが同じ」ことだけで、コンパイラや標準ライブラリをまたいだ大きさ（ABI）の一致は保証しない（g++ と clang++ で同じ値が出たのは手元の確認で、試験の条件ではない）。
 - `docs/atcoder-gaps.md` にクラスの節を足した（ADR 0024 段階 6 の項目）。
 - 残りは上の「残る作業」から、段階 5・atcoder-gaps・`static_assert` の試験を除いたもの（PR のマージ、任意の段階 3、デバッガの欄の中身、手書きの中心の語の認識）。
+
+## main での判定（2026-12-15 の追記、`date -u` で 2026-12-15T10:08Z〜）
+
+上の本文と判定は「判定の時点」のコミットのまま変えない。ここでは同じ終了条件の 5 項目を、`main` の `d31566d`（PR #82 のマージ）で判定し直す。
+
+### 前提
+
+- 2026-12-15 に PR #61〜#83 がすべて `main` にマージされた（`git log --merges` で #61〜#83 のマージを確かめた。うちクラスのスタックは #64・#71・#72・#74〜#82、四角形 = `STRUCT` のスタックは #61・#63・#65〜#68・#70、乱択の差分テストの入れ物は #69）。上の「前提（重要）」と「残る作業」の「PR のマージ」は、これで済んだ。
+- ADR 0024 は `main` の [docs/adr/0024-classes.md](adr/0024-classes.md) にあり、D0024-1〜17 の答えは `main` の [owner-decisions.md](owner-decisions.md) にある（「答え済み」の行）。
+- 魔法陣の側: `internal/spatial/lower.go` から「a magic circle cannot hold a STRUCT yet」は消え（`grep` で無し）、四角形 = `STRUCT`（`internal/spatial/rect.go`）とクラスと interface の円（`internal/spatial/class.go`）が入った。`internal/interp/circle_equiv_test.go` の `TestCircleCodeEqualsLinear` は `examples/` と `examples/atcoder/` の全部（`bst.rist`・`shapes.rist`・`atcoder/unionfind_class.rist`（欄 `par []Int`）などクラスの例を含む）で、線形と魔法陣が同じ命令に下がることを試す。
+
+### この追記の作業で動かした検査（`main` の `d31566d`、go1.27.4 linux/amd64）
+
+| 検査 | 時刻（UTC） | 結果 |
+|---|---|---|
+| `gofmt -l .` | 10:09:15Z | 出力なし |
+| `go vet ./...` | 10:09Z | 通った |
+| `go test -count=1 ./...` | 10:09:17Z〜10:10:13Z | 全パッケージ ok（`internal/check`・`tools/packgen` は試験なし。`internal/compiler` 31.0 s、`internal/recogeval` 52.4 s） |
+| `sh scripts/check-cpp.sh`（g++ 13.3.0） | 10:14:22Z〜 | 終了コード 0。ゴールデン 121・例 32・魔法陣のファイル 9 |
+| `CXX=clang++ sh scripts/check-cpp.sh`（clang 18.1.3） | 〜10:20:02Z | 終了コード 0。同じ 121・32・9 |
+| `RISTA_CPP_DIFF=20 go test -count=1 -run "TestCPP(Class)?Differential\|TestCPPDifferentialLayout" -v ./internal/compiler`（g++） | 10:13:25Z〜10:14:10Z | ok。`TestCPPDifferentialBudget`・`TestCPPClassDifferential`・`TestCPPDifferential`・`TestCPPDifferentialLayout` が PASS |
+
+動かしていないもの: `tools/check.sh`（TinyGo と標準 Go の WASM、`check-wasm-nodes.mjs` を含む WASM の検査、ブラウザの E2E）、`go test -race`、CI と同じ `RISTA_CPP_DIFF=200` の全部の差分テストと `TestCPPSpeed`。`main` の `d31566d` の GitHub Actions は、この追記を書いた時点（10:20Z ごろ）で走っている途中で、結果を見ていない。
+
+### 判定（`main` の `d31566d`）
+
+ADR の 3 項目は、上の本文と同じく「Phase 4 の各機能に、背景・選択肢・決定を書いた ADR があり、型・メモリ・実行意味の中心の決定が採用されている」と読む。細部まで全部の ADR が採用されていることは求めない（終了条件の文は「ADR」とだけ言う）。オーナーが「全部の ADR の採用」と読むなら、下の 3 項目は「一部」になる。
+
+| 終了条件の項目 | 判定 | 理由 |
+|---|---|---|
+| 型の ADR | 満たす | 値の `STRUCT`（ADR 0015 の D0015-1、答え A）、参照の `CLASS`・`NIL`・メソッド・interface（ADR 0024、採用）、配列は参照（ADR 0008、一部採用）、整数（ADR 0004、accepted）が `main` にある。0006・0009 は一部採用、0010・0012・0015 の細部は提案（下のオーナーの判断待ち） |
+| メモリの ADR | 満たす | 所有と寿命（ADR 0024 の 7、採用。インタプリタは GC、C++ はクラスごとの置き場）、配列の参照（ADR 0008、採用部分）、生成 C++ の累積の予算（D0024-17 (b)、答え済み、PR #74）。GC の 0013・0014 は提案（実装済み）、X-MEM・D0014-2 は未決定 |
+| 実行意味の ADR | 満たす | ADR 0004・0005（採用）、ADR 0024 の 6（評価順と `NIL`、採用）。0010（優先順位）・0011・0012・0022 は提案（実装済み） |
+| 回帰テスト | 満たす（`main` で、この作業で動かした範囲） | 上の表の検査がすべて通った。ゴールデン 121 組（`internal/compiler/testdata`、うち `class_*`・`iface_*` 20 組）を `TestGolden` と g++・clang の `scripts/check-cpp.sh`（ASan・UBSan、`-Werror`）で、クラスの乱択の差分テスト `TestCPPClassDifferential`、魔法陣との同値 `TestCircleCodeEqualsLinear`。CI（`.github/workflows/ci.yml`）の差分テストの正規表現 `TestCPP(...\|Class)?Differential` は先頭に固定されない部分一致なので `TestCPPDifferentialLayout` も入る。WASM の検査は動かしていない（上） |
+| 配列でも固定レイアウト（D0024-15 (a)） | 満たす | `internal/compiler/cpplayout_test.go` の `TestLayoutDoesNotDependOnArrays`（配列の長さと中身だけが違うプログラムが同じ構造体の定義を生成する。`go test ./...` で通った）と `TestCPPDifferentialLayout`（欄の型の `static_assert` と、3 通りで `sizeof` が同じこと。上の表で PASS）。魔法陣でも配列の欄は円周に型だけ書き（`examples/atcoder/unionfind_class.rist` の `par []Int` が `TestCircleCodeEqualsLinear` を通る）、線形と同じ命令に下がる。示すのは同じコンパイラと標準ライブラリの中での一致で、ABI の一致は保証しない（上の 2026-12-14 の追記のとおり）。インタプリタの `STRUCT` の配列がポインタの列であることは変わらない（上の本文。D0024-15 (a) の違反とは読まない） |
+| 目的の範囲（配列/文字列/クラス/メソッド/所有権と寿命/境界/interface） | 満たす | 線形表記と魔法陣の両方で書ける（`STRUCT` は四角形、クラスと interface は円）。`STRUCT` のメソッド（段階 3）は D0024-10 の答えで任意 |
+| **Phase 4 全体** | **達成**（上の ADR の読み方で） | 5 項目すべてを `main` で満たす。下の残りは Phase 4 を止めない項目か、オーナーの判断 |
+
+### 残り（Phase 4 を止めない項目・オーナーの判断）
+
+- 魔法陣のクラスの円を紙で試すこと（ADR 0024 の「欠点」の「紙で試してから決まりにする」）。円周の欄と文の見分けやすさ、メソッドの子の円とブロックの取り違えは試しておらず、円の細部は試案のまま（[作業報告](work-logs/2026-12-14-circle-classes.md)）。
+- 円でも「欄はメソッドより前」を求めること（`internal/spatial/class.go` の誤り「the fields of a CLASS come before its methods」）。線形表記に合わせた実装上の選択で、オーナーの確認を受けていない。
+- D0024-10 の段階 3（`STRUCT` のメソッド、任意）と、その図の形（決まっていない）。
+- 標準 Go 版の WASM でも、10^6 個のノードを作った後に GC が走ることを検査で求めるか（今は TinyGo 版だけが求める。`scripts/check-wasm-nodes.mjs`。標準 Go 版は回数を数えず `-1`。GOGC=100 では今の形のごみが足りない。[TODO.md](../TODO.md) の判断待ち）。
+- 手書きの円の中心の `CLASS`・`INTERFACE` の認識と、エディタの雛形。デバッガで欄の中身と初出順の番号を見せること。
+- D0024-16（`CONST` をメソッドから見る）は `CONST`（G-11）が入るときに実装する。
+- 提案のままの ADR の細部と、上の「オーナーの判断待ち」の表の問い（この追記では答えていない）。

@@ -207,7 +207,7 @@ TODO「AtCoder の問題を解けるようにする」の点検。ABC によく�
 
 ## クラスと INTERFACE で変わったもの（ADR 0024 段階 6、2026-12-14）
 
-ADR 0024（PR #64、採用）の `CLASS`・メソッド・`SELF`・`INTERFACE` は PR #71・#72・#74〜#79・#81 で入った。どれも未マージのスタックで、`main` ではまだ書けない。このページの不足のうち、変わったものと変わらないものを、コードと例と測定から書く。
+ADR 0024（PR #64、採用）の `CLASS`・メソッド・`SELF`・`INTERFACE` は PR #71・#72・#74〜#79・#81 で入り、2026-12-15 に `main` にマージされた。このページの不足のうち、変わったものと変わらないものを、コードと例と測定から書く。
 
 - 状態を持つ道具を 1 つの値にまとめられる。Union-Find（[unionfind_class.rist](../examples/atcoder/unionfind_class.rist)、`CLASS UF` の欄 `par []Int` とメソッド `find`・`unite`）とセグメント木（[segtree_rmq_class.rist](../examples/atcoder/segtree_rmq_class.rist)、`CLASS Seg` の `update`・`query`）は、配列と大きさを関数の引数で持ち回らず、欄 `SELF.par`・`SELF.t` に持つ。入出力は関数版と同じ。G-11 のうち「共有の配列は引数で渡す」は、メソッドが `SELF` の欄を読むので書きやすくなった。トップレベルの変数と定数がメソッドからも見えないことは変わらない（法は欄か引数で渡す。D0024-16 は `CONST` が入るときに実装する。問い G-11 は残る）。
 - 演算を差し替えるセグメント木: [segtree_monoid.rist](../examples/atcoder/segtree_monoid.rist) は `INTERFACE Monoid`（`op`・`e`）を欄に持つ `Seg` で、AtCoder Library の `segtree<S, op, e>` に近い。利用者が書ける総称型はないので、値の型は例では Int に決まっている。
