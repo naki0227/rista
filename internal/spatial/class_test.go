@@ -100,3 +100,37 @@ func TestTreeRecordNames(t *testing.T) {
 		t.Errorf("round trip:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+// TestTreeInterface: an INTERFACE (ADR 0024, 段階 4) goes into the tree
+// as text with its method signatures and is refused by the magic circle
+// like a CLASS, whichever of the two comes first.
+func TestTreeInterface(t *testing.T) {
+	for _, src := range []string{
+		"INTERFACE Shape { FUNC area() Int }᛬ CLASS Sq { s Int᛬ FUNC area() Int { RETURN SELF.s } }᛬ VAR x Shape = Sq(2)᛬ print(x.area())",
+		"CLASS Sq { s Int᛬ FUNC area() Int { RETURN SELF.s } }᛬ INTERFACE Shape { FUNC area() Int }᛬ VAR x Shape = Sq(2)᛬ print(x.area())",
+	} {
+		prog, err := syntax.Parse(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tree := FromProgram(prog)
+		var all []string
+		for _, it := range tree.Items {
+			all = append(all, it.Text)
+		}
+		text := strings.Join(all, "\n")
+		for _, want := range []string{"FUNC area() Int᛬", "VAR x Shape = Sq(2)", "x.area()"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("tree texts lack %q:\n%s", want, text)
+			}
+		}
+		_, err = LowerDiagram(layoutForTest(tree))
+		want := "cannot hold a CLASS yet"
+		if strings.HasPrefix(src, "INTERFACE") {
+			want = "cannot hold an INTERFACE yet"
+		}
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("LowerDiagram error = %v, want %q", err, want)
+		}
+	}
+}

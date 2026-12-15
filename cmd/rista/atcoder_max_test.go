@@ -46,6 +46,7 @@ var maxCases = []struct {
 	{"prefix2d", maxPrefix2D, iterLimit, outLimit},
 	{"segtree_rmq", maxSegtreeRMQ, iterLimit, outLimit},
 	{"segtree_rmq_class", maxSegtreeRMQ, iterLimit, outLimit},
+	{"segtree_monoid", maxSegtreeRMQ, iterLimit, callLimit},
 	{"sortpairs", maxSortPairs, outLimit, ""},
 	{"toposort", maxToposort, outLimit, ""},
 	{"tsp_bitdp", maxTSP, iterLimit, ""},
@@ -57,6 +58,7 @@ const (
 	iterLimit  = "iteration limit exceeded"
 	outLimit   = "output limit exceeded"
 	arrayLimit = "array limit exceeded"
+	callLimit  = "call limit exceeded"
 	big        = 1 << 40
 )
 

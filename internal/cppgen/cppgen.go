@@ -167,13 +167,14 @@ type gen struct {
 	info      *check.Info
 	helpers   map[string]bool
 	temps     int
-	arrays    bool           // the program uses arrays (ADR 0008)
-	algorithm bool           // the program calls sort (ADR 0010)
-	heaps     bool           // the program pushes, pops or reads the top of a heap (ADR 0015)
-	sets      bool           // the program has a set (ADR 0015, set.go)
-	maps      bool           // the program has a map (ADR 0015, map.go)
-	objects   bool           // the program has a class (ADR 0024, class.go)
-	self      *ast.ClassDecl // the class of the method being generated, or nil (method.go)
+	arrays    bool                   // the program uses arrays (ADR 0008)
+	algorithm bool                   // the program calls sort (ADR 0010)
+	heaps     bool                   // the program pushes, pops or reads the top of a heap (ADR 0015)
+	sets      bool                   // the program has a set (ADR 0015, set.go)
+	maps      bool                   // the program has a map (ADR 0015, map.go)
+	objects   bool                   // the program has a class (ADR 0024, class.go)
+	self      *ast.ClassDecl         // the class of the method being generated, or nil (method.go)
+	uniform   map[*ast.FuncDecl]bool // the methods that implement a method of an interface (iface.go)
 }
 
 // Name mangles a Rista identifier into a C++ identifier that cannot collide
@@ -187,8 +188,8 @@ func (g *gen) cppType(t ast.Type) string {
 	if t.IsRecord() {
 		return RecordName(g.info.Record(t).Name)
 	}
-	if t.IsClass() {
-		return ObjectType(g.info.Class(t).Name)
+	if t.IsObject() { // a class or an interface (iface.go)
+		return ObjectType(g.info.ObjectName(t))
 	}
 	if t.IsMap() {
 		return "rista_map_ptr" + g.mapArgs(t)
@@ -229,7 +230,7 @@ func (g *gen) stmt(b *block, s ast.Stmt) {
 		g.setIndex(b, s)
 	case *ast.SetField:
 		g.setField(b, s)
-	case *ast.StructDecl, *ast.ClassDecl:
+	case *ast.StructDecl, *ast.ClassDecl, *ast.InterfaceDecl:
 		// Emitted before the functions by structs and classes.
 	case *ast.Print:
 		v := g.operand(b, s.Value) // an element is printed in place (ref.go)

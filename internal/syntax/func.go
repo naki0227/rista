@@ -138,6 +138,9 @@ func (p *parser) containerType(name string) (ast.Type, error) {
 		}
 	case p.isClassName(): // an object has no order (ADR 0024, 3)
 		got = "a CLASS"
+		if p.classes[p.tok.Text].IsInterface() {
+			got = "an INTERFACE"
+		}
 	case p.tok.Kind == TypeName:
 		got = p.typeWord()
 		t = of(scalarType(got)) // Invalid for Bool
@@ -165,6 +168,21 @@ func (p *parser) funcDecl() (*ast.FuncDecl, error) {
 	if p.depth > 0 {
 		return nil, &Error{Pos: p.tok.Pos, Msg: "FUNC is only allowed at the top level, not inside a block"}
 	}
+	d, err := p.funcHead()
+	if err != nil {
+		return nil, err
+	}
+	body, err := p.block()
+	if err != nil {
+		return nil, err
+	}
+	d.Body = body
+	return d, nil
+}
+
+// funcHead reads `FUNC name(p T ᛫ ...) [R]`, the head of a function or
+// a method, or a method of an INTERFACE (iface.go), which has no body.
+func (p *parser) funcHead() (*ast.FuncDecl, error) {
 	d := &ast.FuncDecl{Pos: p.tok.Pos}
 	p.next()
 	if p.tok.Kind != Ident {
@@ -202,11 +220,6 @@ func (p *parser) funcDecl() (*ast.FuncDecl, error) {
 		}
 		d.Result = t
 	}
-	body, err := p.block()
-	if err != nil {
-		return nil, err
-	}
-	d.Body = body
 	return d, nil
 }
 

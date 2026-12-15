@@ -535,7 +535,7 @@ ADR 0015 の 4 でレコード `STRUCT` が入り、予約語が 18 個になっ
 
 ## 追記（2026-12-14）: CLASS・NIL・SELF・INTERFACE の語
 
-ADR 0024（クラス、ブランチ `claude/classes-adr`）の新しい予約語は `CLASS`・`SELF`・`NIL`・`INTERFACE` の4つ。オーナーは 2026-12-14 に、綴りの委任（D0016-3・5・7・8・9）がこの4語にも及ぶと答えた（D0024-13）。段階 4・STRUCT と同じ手順（辞書 → 碑文 → 判断 7 の綴り → 判断 9 の順位と衝突検査）で選んだ。`CLASS`・`NIL` は段階 1 で予約語になったので `packs/younger.tsv` の `pending` 行を adopted にした。`SELF`・`INTERFACE` はまだ予約語でなく、パックの行は予約語（`lexicon.Meaning`）にしか書けないので、ここに **決定済み・未使用** として残し、ADR 0024 の段階 2（`SELF`）・段階 4（`INTERFACE`）で表に入れる。`SELF` は ADR 0024 の段階 2（2026-12-14、ブランチ `claude/class-methods`）で予約語になり、下の出典のまま `packs/younger.tsv` に adopted の行を足した（`packdata.Check` の検査を通った）。
+ADR 0024（クラス、ブランチ `claude/classes-adr`）の新しい予約語は `CLASS`・`SELF`・`NIL`・`INTERFACE` の4つ。オーナーは 2026-12-14 に、綴りの委任（D0016-3・5・7・8・9）がこの4語にも及ぶと答えた（D0024-13）。段階 4・STRUCT と同じ手順（辞書 → 碑文 → 判断 7 の綴り → 判断 9 の順位と衝突検査）で選んだ。`CLASS`・`NIL` は段階 1 で予約語になったので `packs/younger.tsv` の `pending` 行を adopted にした。`SELF`・`INTERFACE` はまだ予約語でなく、パックの行は予約語（`lexicon.Meaning`）にしか書けないので、ここに **決定済み・未使用** として残し、ADR 0024 の段階 2（`SELF`）・段階 4（`INTERFACE`）で表に入れる。`SELF` は ADR 0024 の段階 2（2026-12-14、ブランチ `claude/class-methods`）で予約語になり、下の出典のまま `packs/younger.tsv` に adopted の行を足した（`packdata.Check` の検査を通った）。`INTERFACE` も ADR 0024 の段階 4（2026-12-14、ブランチ `claude/class-interface`）で予約語になり、同じく下の出典のまま adopted の行を足した（`packdata.Check` の検査を通った）。latin の `INTERFACE` は coined。
 
 **使った資料**（どれもこの作業で取得して読んだ）
 - Zoëga の各ページ（https://norse.ulver.com/dct/zoega/<文字>.html。a〜yy の 30 ページ全部を取得）
@@ -586,7 +586,7 @@ ADR 0024（クラス、ブランチ `claude/classes-adr`）の新しい予約語
 - 退けた候補: sik `ᛋᛁᚴ`（再帰代名詞「自分を」）は RUN に多いが、3 ルーンで TRUE・IF・FUNC・STRUCT・NIL の5語と距離 2 になり、主格に立たない語でもある。
 - 現代アイスランド語の計算機用語で self・this を何と訳すかは確かめていない。
 
-**INTERFACE — viðmót `ᚢᛁᚦᛘᚢᛏ`（翻字 uiþmut）に決定・未使用**
+**INTERFACE — viðmót `ᚢᛁᚦᛘᚢᛏ`（翻字 uiþmut）に決定（段階 4 で採用、2026-12-14）**
 - 状態: ModIs（計算機の「インターフェース」）。CV に見出しがある。部品 við・mót は ON。`INTERFACE` としての使い方は coined。RUN はない。
 - 出典:
   - Tölvuorðasafn の更新リスト: "search interface leitarviðmót"

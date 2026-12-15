@@ -23,6 +23,10 @@ var classSpeedPairs = []struct {
 		func(r *rand.Rand) (string, string) { return unionFindCase(r, 200000, 200000) }},
 	{"segtree_rmq", "../../examples/atcoder/segtree_rmq.rist", "../../examples/atcoder/segtree_rmq_class.rist",
 		func(r *rand.Rand) (string, string) { return segtreeCase(r, 200000, 200000) }},
+	// The operation of the tree through an INTERFACE (段階 4): a virtual
+	// call for every op.
+	{"segtree_monoid", "../../examples/atcoder/segtree_rmq.rist", "../../examples/atcoder/segtree_monoid.rist",
+		func(r *rand.Rand) (string, string) { return segtreeCase(r, 200000, 200000) }},
 }
 
 // Limits of the comparison: the class version may take at most

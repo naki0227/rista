@@ -1,0 +1,16 @@
+INTERFACE Mark {}
+INTERFACE Seen {}
+CLASS Plain {}
+CLASS Busy {
+    FUNC m() Int { RETURN 1 }
+}
+VAR e Mark = Plain()᛬
+VAR f Mark = Busy()᛬
+VAR g Seen = Busy()᛬
+print(e == NIL)᛬
+print(f != NIL)᛬
+VAR h Mark = NIL᛬
+print(h == NIL)᛬
+h = f᛬
+print(h == f)᛬
+print(g != NIL)

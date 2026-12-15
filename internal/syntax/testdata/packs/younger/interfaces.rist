@@ -1,0 +1,91 @@
+ᛋᛘᛁᚦ P {
+    x ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+    y ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+}
+ᚢᛁᚦᛘᚢᛏ Named {
+    ᚢᛁᚱᚴ name() ᛋᛏᚱᛁᚾᚴᛦ᛬
+    ᚢᛁᚱᚴ rename(s ᛋᛏᚱᛁᚾᚴᛦ᛫ p P) ᛋᛏᚱᛁᚾᚴᛦ᛬
+}
+ᚢᛁᚦᛘᚢᛏ Counter {
+    ᚢᛁᚱᚴ add(k ᚼᛅᛁᛚᛏᛅᛚᛅ) ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+    ᚢᛁᚱᚴ name() ᛋᛏᚱᛁᚾᚴᛦ᛬
+}
+ᚢᛁᚦᛘᚢᛏ Link {
+    ᚢᛁᚱᚴ next() Link᛬
+    ᚢᛁᚱᚴ val() ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+}
+ᚴᚢᚾ Box {
+    label ᛋᛏᚱᛁᚾᚴᛦ᛬
+    n ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+    ᚢᛁᚱᚴ name() ᛋᛏᚱᛁᚾᚴᛦ {
+        ᛋᚴᛁᛚᛅ ᛋᛁᛅᛚᚠᛦ.label᛬
+    }
+    ᚢᛁᚱᚴ rename(s ᛋᛏᚱᛁᚾᚴᛦ᛫ p P) ᛋᛏᚱᛁᚾᚴᛦ {
+        s = s + ᚛!᚜᛬
+        ᛋᛁᛅᛚᚠᛦ.label = s + toString(p.x)᛬
+        ᛋᚴᛁᛚᛅ ᛋᛁᛅᛚᚠᛦ.label᛬
+    }
+    ᚢᛁᚱᚴ add(k ᚼᛅᛁᛚᛏᛅᛚᛅ) ᚼᛅᛁᛚᛏᛅᛚᛅ {
+        ᛋᛁᛅᛚᚠᛦ.n = ᛋᛁᛅᛚᚠᛦ.n + k᛬
+        ᛋᚴᛁᛚᛅ ᛋᛁᛅᛚᚠᛦ.n᛬
+    }
+}
+ᚴᚢᚾ Node {
+    v ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+    nx Node᛬
+    ᚢᛁᚱᚴ next() Link {
+        ᛁᚠ ᛋᛁᛅᛚᚠᛦ.nx == ᛁᚴᛁ {
+            ᛋᚴᛁᛚᛅ ᛁᚴᛁ᛬
+        }
+        ᛋᚴᛁᛚᛅ ᛋᛁᛅᛚᚠᛦ.nx᛬
+    }
+    ᚢᛁᚱᚴ val() ᚼᛅᛁᛚᛏᛅᛚᛅ {
+        ᛋᚴᛁᛚᛅ ᛋᛁᛅᛚᚠᛦ.v᛬
+    }
+}
+ᚴᚢᚾ Holder {
+    who Named᛬
+    many []Counter᛬
+    ᚢᛁᚱᚴ show() ᛋᛏᚱᛁᚾᚴᛦ {
+        ᛁᚠ ᛋᛁᛅᛚᚠᛦ.who == ᛁᚴᛁ {
+            ᛋᚴᛁᛚᛅ ᚛nobody᚜᛬
+        }
+        ᛋᚴᛁᛚᛅ ᛋᛁᛅᛚᚠᛦ.who.name()᛬
+    }
+}
+ᚢᛁᚱᚴ sum(l Link) ᚼᛅᛁᛚᛏᛅᛚᛅ {
+    s := 0᛬
+    ᛘᛁᚦᛅᚾ l != ᛁᚴᛁ {
+        s = s + l.val()᛬
+        l = l.next()᛬
+    }
+    ᛋᚴᛁᛚᛅ s᛬
+}
+ᚢᛁᚱᚴ bump(c Counter᛫ k ᚼᛅᛁᛚᛏᛅᛚᛅ) ᚼᛅᛁᛚᛏᛅᛚᛅ {
+    ᛋᚴᛁᛚᛅ c.add(k)᛬
+}
+b := Box(᚛box᚜᛫ 0)᛬
+ᛒᚱᛅᚢᛏᛅ n Named = b᛬
+ᛒᚱᛅᚢᛏᛅ c Counter᛬
+c = b᛬
+print(n.name() + ᚛ ᚜ + c.name())᛬
+print(n.rename(᚛new᚜᛫ P(7᛫ 8)))᛬
+print(b.label)᛬
+print(bump(b᛫ 5) + bump(c᛫ 1))᛬
+h := Holder(ᛁᚴᛁ᛫ [b᛫ Box(᚛other᚜᛫ 100)])᛬
+print(h.show())᛬
+h.who = b᛬
+print(h.show())᛬
+push(h.many᛫ b)᛬
+print(h.many[1].add(1) + h.many[2].add(0))᛬
+ᛒᚱᛅᚢᛏᛅ m ᚢᚬᚱᛒᚢᚾ[ᛋᛏᚱᛁᚾᚴᛦ]Named᛬
+m[᚛a᚜] = b᛬
+m[᚛b᚜] = Box(᚛bee᚜᛫ 0)᛬
+print(m[᚛a᚜].name() + m[᚛b᚜].name())᛬
+print(get(m᛫ ᚛z᚜᛫ Box(᚛default᚜᛫ 0)).name())᛬
+print(get(m᛫ ᚛a᚜᛫ ᛁᚴᛁ) == n)᛬
+ᛒᚱᛅᚢᛏᛅ lm ᚢᚬᚱᛒᚢᚾ[ᚼᛅᛁᛚᛏᛅᛚᛅ][]Link᛬
+lm[1] = [Node(1᛫ Node(2᛫ Node(3᛫ ᛁᚴᛁ)))]᛬
+print(sum(lm[1][0]))᛬
+ᛒᚱᛅᚢᛏᛅ none Link᛬
+print(sum(none))᛬

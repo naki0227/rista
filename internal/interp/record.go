@@ -23,7 +23,7 @@ type field struct {
 
 // stored reports whether the elements of an array of t are kept in arrs:
 // arrays, heaps, sets, maps and objects by reference, and records.
-func stored(t ast.Type) bool { return t.IsRef() || t.IsRecord() || t.IsClass() }
+func stored(t ast.Type) bool { return t.IsRef() || t.IsRecord() || t.IsObject() }
 
 // zeroRecord returns the record of type t, whose program's table is tb,
 // whose fields are all 0, FALSE and the empty String.

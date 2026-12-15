@@ -8,12 +8,12 @@ AtCoder Beginner Contest（ABC）によく出る型の問題を、Rista（`latin
 go run ./cmd/rista run examples/atcoder/grid_bfs.rist < examples/atcoder/grid_bfs.in
 ```
 
-入力は小さい。上限いっぱいの入力（N = 2×10^5 など）は、インタプリタでは実行の上限（反復 1,000,000 回・出力 1 MiB・配列 16,777,216 要素）に届くものが多いので、ファイルとしては置かない。代わりに `cmd/rista/atcoder_max_test.go` の `TestAtCoderMax` が、上限いっぱいの入力を固定の種で作り、18 本それぞれが最後まで動くか、どの上限で止まるかを確かめる（結果の表は atcoder-gaps.md の G-1）。数 MB の入力を作って数秒かかるので、環境変数をつけたときだけ動く（CI では飛ばす）:
+入力は小さい。上限いっぱいの入力（N = 2×10^5 など）は、インタプリタでは実行の上限（反復 1,000,000 回・出力 1 MiB・配列 16,777,216 要素）に届くものが多いので、ファイルとしては置かない。代わりに `cmd/rista/atcoder_max_test.go` の `TestAtCoderMax` が、上限いっぱいの入力を固定の種で作り、19 本それぞれが最後まで動くか、どの上限で止まるかを確かめる（結果の表は atcoder-gaps.md の G-1）。数 MB の入力を作って数秒かかるので、環境変数をつけたときだけ動く（CI では飛ばす）:
 
 ```sh
 RISTA_ATCODER_MAX=1 go test -count=1 ./cmd/rista -run TestAtCoderMax -v         # 既定の上限で、G-1 の表どおりか（約 4 秒）
 RISTA_ATCODER_MAX=next go test -count=1 ./cmd/rista -run TestAtCoderMax -v      # 止まった上限だけを外して、次に止まる上限が表どおりか（約 7 秒）
-RISTA_ATCODER_MAX=nolimits go test -count=1 ./cmd/rista -run TestAtCoderMax -v  # 上限を外して、18 本とも正しい出力か（約 9 秒）
+RISTA_ATCODER_MAX=nolimits go test -count=1 ./cmd/rista -run TestAtCoderMax -v  # 上限を外して、19 本とも正しい出力か（約 9 秒）
 ```
 
 例を足したり、例の書き方を変えたりしたら、このテストの表（`maxCases`）と生成器も直す。計測と、届く理由は [docs/atcoder-gaps.md](../../docs/atcoder-gaps.md) と [作業報告](../../docs/work-logs/2026-12-08-atcoder-audit.md)。
@@ -43,6 +43,7 @@ ulimit -s 65536   # 64 MB。このシェルとその子だけに効く
 | [bit_inversions.rist](bit_inversions.rist) | Fenwick 木（BIT） | 1〜N の順列の転倒数 | `i & -i` のビット演算 |
 | [segtree_rmq.rist](segtree_rmq.rist) | セグメント木 | 「1 i x」で a[i] を x に、「2 l r」で a[l..r) の最小値を答える | 非再帰のセグメント木。`>>`・`&`・`min` |
 | [segtree_rmq_class.rist](segtree_rmq_class.rist) | セグメント木（クラス） | segtree_rmq と同じ | `CLASS Seg` のメソッド `update`・`query`。生成 C++ は関数版より 2 割ほど遅い（`SELF.t[i]` の読み取りごとに shared_ptr を写す。`TestCPPSpeedClasses`、作業報告 2026-12-14-class-methods） |
+| [segtree_monoid.rist](segtree_monoid.rist) | セグメント木（INTERFACE） | segtree_rmq と同じ | AtCoder Library の `segtree<S, op, e>` のように、演算を `INTERFACE Monoid`（`op`・`e`）で渡す。`MinOp` を和や最大のクラスに替えれば同じ `Seg` で別の問題が解ける（ADR 0024 段階 4）。演算ごとに interface の呼び出しが 1 回あり、呼び出し回数の上限（G-1）に早く届く。魔法陣ではまだ書けない |
 | [lis.rist](lis.rist) | 最長増加部分列 | 数列の（狭義）最長増加部分列の長さ | 二分探索で O(N log N) |
 | [tsp_bitdp.rist](tsp_bitdp.rist) | bit DP | N 都市（N ≤ 16）の距離の表。都市 1 から全都市を回って戻る最短の長さ | `1 << n` 個の状態の DP。`row := dp[s]` で行を一度だけ取り出す |
 | [ncr.rist](ncr.rist) | 二項係数 mod 10^9+7 | Q 個の (n, r) に nCr mod 10^9+7（r が範囲外なら 0） | 階乗と逆元の表（逆元はフェルマーの小定理と繰り返し二乗法）。法は引数で渡す（定数がない、G-11） |

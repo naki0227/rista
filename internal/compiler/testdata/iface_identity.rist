@@ -1,0 +1,28 @@
+INTERFACE Key { FUNC id() Int }
+INTERFACE Tag { FUNC id() Int }
+CLASS A {
+    n Int᛬
+    FUNC id() Int { RETURN SELF.n }
+}
+CLASS B {
+    n Int᛬
+    FUNC id() Int { RETURN SELF.n }
+}
+a := A(1)᛬
+a2 := A(1)᛬
+VAR k1 Key = a᛬
+VAR k2 Key = a᛬
+VAR k3 Key = a2᛬
+VAR k4 Key = B(1)᛬
+VAR t1 Tag = a᛬
+print(k1 == k2)᛬
+print(k1 == k3)᛬
+print(k1 != k3)᛬
+print(k1 == k4)᛬
+print(k1.id() == k4.id())᛬
+print(t1.id() + k1.id())᛬
+VAR t2 Tag = a2᛬
+print(t1 == t2)᛬
+k2 = NIL᛬
+print(k2 == NIL)᛬
+print(NIL != k1)

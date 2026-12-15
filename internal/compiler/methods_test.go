@@ -46,7 +46,7 @@ func TestMethodErrors(t *testing.T) {
 		{n + "CLASS M { v Int᛬ FUNC f() Int { print(1) } }", "1:110: missing RETURN at the end of M.f, which returns Int"},
 		{n + "CLASS M { v Int᛬ FUNC f() Int { RETURN TRUE } }", "1:132: cannot return a Bool value from M.f, which returns Int"},
 		{n + "CLASS M { v Int᛬ FUNC f() { RETURN 1 } }", "1:128: M.f returns no value"},
-		{n + "CLASS M { v Int᛬ FUNC f(x Q) {} }", "1:119: undefined type Q (declare it with STRUCT before it is used, or with CLASS)"},
+		{n + "CLASS M { v Int᛬ FUNC f(x Q) {} }", "1:119: undefined type Q (declare it with STRUCT before it is used, or with CLASS or INTERFACE)"},
 		{n + "CLASS M { v Int᛬ FUNC f(x Int᛫ x Int) {} }", "1:124: duplicate parameter x"},
 		{n + "CLASS M { v Int᛬ FUNC f() { CLASS K { v Int } } }", "1:121: CLASS is only allowed at the top level, not inside a block"},
 		{n + "CLASS M { v Int᛬ FUNC f() { FUNC g() {} } }", "1:121: FUNC is only allowed at the top level, not inside a block"},

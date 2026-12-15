@@ -19,7 +19,7 @@
 
 ## クラス（`CLASS`）と `NIL`（段階 1: 欄だけ）
 
-ADR 0024（採用 2026-12-14。ブランチ `claude/classes-adr`）の段階 1 を実装した。メソッドと `SELF` は段階 2（下の節）、`INTERFACE` は段階 4。
+ADR 0024（採用 2026-12-14。ブランチ `claude/classes-adr`）の段階 1 を実装した。メソッドと `SELF` は段階 2（下の節）、`INTERFACE` は段階 4（下の節）。
 
 ```
 CLASS Node {
@@ -84,3 +84,37 @@ print(u.find(1) == u.find(0))
 - 実装: インタプリタではメソッドを普通の関数として `SELF` を引数 0 に置き、呼ぶ側は受け手と引数を積んで `opCheckNil`（受け手が `SELF` なら省く）のあと同じ `opCall` を通る。生成 C++ ではクラスの構造体のメンバ関数 `f_名前`（`SELF` は `this`）で、受け手を引数より先に一時変数へ取り出し、引数は要素をその場で参照せずに写す（`ref.go` の `hasCall` はメソッド呼び出しを呼び出しとして数える）。メソッドの中から一番外側の関数は `::f_名前` と呼ぶ（同じ名前のメンバ関数に隠されないため）。
 - ステップ実行ではメソッドのフレームを `Node.sum` と書き、最初の変数に `SELF` を見せる。
 - 魔法陣: メソッドを持つ `CLASS` も、欄だけの `CLASS` と同じく「a magic circle cannot hold a CLASS yet」と断る（段階 5）。
+
+## `INTERFACE`（段階 4）
+
+ADR 0024 の段階 4（決定 5・6・9・13）を実装した。
+
+```
+INTERFACE Shape {
+    FUNC area() Int᛬
+    FUNC name() String
+}
+CLASS Sq {
+    s Int᛬
+    FUNC area() Int { RETURN SELF.s * SELF.s }
+    FUNC name() String { RETURN ᚛sq᚜ }
+}
+VAR shapes []Shape᛬
+push(shapes᛫ Sq(2))᛬
+print(shapes[0].name() + ᚛ ᚜ + toString(shapes[0].area()))
+```
+
+- `INTERFACE 名前 { FUNC m(引数) 型᛬ ... }` は一番外側にだけ書き、メソッドの形（名前・引数の型・結果の型）だけを並べる。本体を書くと構文エラー「a method of an INTERFACE has no body: write only FUNC m(...) and give the body in a CLASS」。メソッドの名前は interface ごとに一意で、メソッドのない `INTERFACE E {}` も書ける。整形は本体のない `FUNC` のあとに `᛬` を書く。
+- 名前: `CLASS`・`INTERFACE`・`STRUCT`・変数・引数・関数の名前はどれも重ならない。本体のない `INTERFACE` のメソッドの引数も同じ規則で検査する。`CLASS` と `INTERFACE` は本体より先に全部を登録するので、宣言より前から型として使える（`INTERFACE` のメソッドの引数に `CLASS`、`CLASS` の欄に `INTERFACE` など）。
+- 満たす（D0024-5、構造的。`IMPLEMENTS` は書かない）: `CLASS` が interface のどのメソッドも同じ名前・同じ引数の型の列・同じ結果の型で持つとき、そのクラスのオブジェクトは interface の値に変わる。型は正確に一致しなければならない（共変・反変はない。`Float` を返すメソッドは `Int` を返すメソッドの代わりにならない）。クラスはほかのメソッドを持ってよい。
+- 変換は型検査の 1 つの関数（`check.assignable`）だけが決め、次のどの場所でも同じ規則と同じ理由の文で断る: `VAR` の初期値、代入、関数とメソッドの引数、組み込み関数の引数（`get` の既定値など）、`RETURN`、欄への代入、オブジェクトを作るときの欄、配列・`Map` の要素への代入、`push`、配列リテラルの要素（入れ子も）。満たさないときは「(Bad does not satisfy Shape: it has no method name)」「(... it has a method area of other parameter or result types)」を誤りの文の後ろに足す。
+- 変換するのは値だけで、配列の型は変わらない: `[]Sq` は `[]Shape` ではない。`fill(3᛫ Sq(1))` は `[]Sq` で、`[]Shape` がほしいときは `VAR a []Shape` に `push` するか、置き場所の型が `[]Shape` の配列リテラルに書く。置き場所が型を決めない配列リテラル（`print(len([x᛫ Sq(1)]))` など）では変換しない: 要素の型は最初の要素の型で、ほかの要素はちょうどその型（か `NIL`）でなければならず、`x` が `Shape` なら `[x᛫ Sq(1)]` も `[Sq(1)᛫ x]` も「array element 2 is ..., but the first element is ...」の型エラー（要素の順で結果が変わらない）。`get` の既定値の配列リテラルは `Map` の値の型を置き場所とする（`get(m᛫ k᛫ [Sq(1)])` は `m` が `Map[Int][]Shape` なら `[]Shape`）。
+- 戻す変換はない（D0024-6）: interface の値をクラスへ変える（「an INTERFACE value never converts back to a CLASS: there is no downcast, ADR 0024」）、型で分岐する、ほかの interface へ変える（「only an object of a CLASS converts to an INTERFACE」）ことはできない。
+- 0 値は `NIL`。`==`・`!=`（D0024-9）は同じ interface どうし・同じクラスどうし・`NIL` との比較で、同じオブジェクトかどうかを比べる。クラスと interface の比較は型エラー「operator == cannot compare a CLASS with an INTERFACE (Shape and Sq): ...」。
+- `x.m(...)` は、`x` が今指しているオブジェクトのクラスのメソッドを呼ぶ。評価順は段階 2 と同じく受け手、引数を左から右、`NIL` の検査、呼び出し。`NIL` は `.` の位置で実行時エラー「the object is NIL」（インタプリタと生成 C++ で同じ文・同じ位置）。呼び出しの上限・スタックの上限にも同じく数える。
+- 書けないもの（型エラー）: interface の値の欄（「Shape is an INTERFACE and has no fields; ...」）、`Shape(...)` でオブジェクトを作る、`print`・`write`・`toString`、`copy`、順序と `sort`、`Heap`・`Set`・`Map` の鍵、`STRUCT` の欄（「an INTERFACE is a reference」）。
+- 上限: 1 つのプログラムに `CLASS` は 4,095 個まで、`INTERFACE` も 4,095 個まで（型の番号に 12 ビットを使う。超えると「too many INTERFACEs in one program (at most 4095)」）。オブジェクトの数え方（配列の上限）は変わらない。
+- 予約語 `INTERFACE`: ラテン文字のパックでは `INTERFACE`（造語。採用）、新フサルクのパックでは `ᚢᛁᚦᛘᚢᛏ`（viðmót「接する所、向き合う所」、翻字 uiþmut）（採用 2026-12-14、D0024-13。出典と衝突の検査は [ADR 0016 段階 4 の追記](../docs/adr/0016-stage4-spelling.md)）。
+- 実装: 型検査は、プログラムの中で実際に変換が書かれた（クラス, interface）の組だけを記録する（`Info.Impls`）。インタプリタは interface の値をオブジェクトそのものとして持ち、`opCallIface` がプログラムごとの表（クラスの番号と呼び出しの場所から関数の番号を引く。最初の interface の呼び出しで作る。大域の状態はない）で呼ぶ関数を決めて `opCall` に続く。生成 C++ は interface ごとに純粋仮想関数 `f_名前` と protected の既定のデストラクタを持つ抽象 `struct i_名前`、`using o_名前 = i_名前*` を出し、変換の書かれたクラスだけが `struct c_名前 final : i_A, i_B` と派生する（変換の書かれないクラスは仮想関数表を持たない）。interface のメソッドを実装するメソッドの引数は、ほかの実装と形をそろえるため値の型を `const&` で受け、本体が引数に代入するときだけ入口で写す。置き場（クラスごとの `std::deque`）と予算の数え方は変わらない。
+- ステップ実行では interface の変数を今指しているオブジェクトのクラスで `Rect{…}` と表示し、呼ばれたメソッドのフレームを `Rect.area` と書く。
+- 魔法陣: `INTERFACE` を含むプログラムは「a magic circle cannot hold an INTERFACE yet; write the program in the linear notation (ADR 0024)」と断る（段階 5）。

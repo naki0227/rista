@@ -19,7 +19,9 @@ func (c *checker) noOutput(name string, pos ast.Pos, t ast.Type) error {
 	if t == ast.Nil {
 		return errorf(pos, "cannot %s NIL", name)
 	}
-	if t.Base().IsClass() {
+	if t.Base().IsInterface() {
+		hint = name + " what its methods return, such as x.m()"
+	} else if t.Base().IsClass() {
 		hint = name + " its fields, such as o.x"
 	} else if t.Base().IsRecord() {
 		hint = name + " its fields, such as p.x"

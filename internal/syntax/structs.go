@@ -19,8 +19,12 @@ func (p *parser) structDecl() (*ast.StructDecl, error) {
 		return nil, p.unexpected("record name")
 	}
 	d.Name, d.NamePos = p.tok.Text, p.tok.Pos
-	if _, isClass := p.classes[d.Name]; isClass {
-		return nil, &Error{Pos: d.NamePos, Msg: d.Name + " is already declared as a CLASS"}
+	if t, isClass := p.classes[d.Name]; isClass {
+		kind := "a CLASS"
+		if t.IsInterface() {
+			kind = "an INTERFACE"
+		}
+		return nil, &Error{Pos: d.NamePos, Msg: d.Name + " is already declared as " + kind}
 	}
 	if _, dup := p.records[d.Name]; dup {
 		return nil, &Error{Pos: d.NamePos, Msg: "STRUCT " + d.Name + " is already declared"}
@@ -50,8 +54,12 @@ func (p *parser) structDecl() (*ast.StructDecl, error) {
 		if err != nil {
 			return nil, err
 		}
-		if t.Base().IsClass() || t.IsMap() && t.MapVal(p.table).Base().IsClass() {
-			return nil, &Error{Pos: at, Msg: "a STRUCT cannot hold " + t.Name(p.table) + ": a CLASS is a reference, and a STRUCT holds plain data only (ADR 0024)"}
+		if b := objectIn(t, p.table); b.IsObject() {
+			kind := "a CLASS"
+			if b.IsInterface() {
+				kind = "an INTERFACE"
+			}
+			return nil, &Error{Pos: at, Msg: "a STRUCT cannot hold " + t.Name(p.table) + ": " + kind + " is a reference, and a STRUCT holds plain data only (ADR 0024)"}
 		}
 		if !ast.FieldAllowed(t) {
 			return nil, &Error{Pos: at, Msg: "a field cannot be " + t.Name(p.table) + ": a STRUCT holds Int, Bool, String, Float and other STRUCTs only"}

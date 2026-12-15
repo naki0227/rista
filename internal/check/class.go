@@ -35,6 +35,9 @@ func (c *checker) declareClasses(stmts []ast.Stmt) error {
 		if _, dup := c.classes[d.Name]; dup {
 			return errorf(d.NamePos, "CLASS %s is already declared", d.Name)
 		}
+		if _, dup := c.ifaces[d.Name]; dup {
+			return errorf(d.NamePos, "%s is already declared as an INTERFACE", d.Name)
+		}
 		if n := d.Type.ClassNumber(); !d.Type.IsClass() || n > len(c.info.Table.Classes) || c.info.Table.Classes[n-1] != d.Name {
 			return errorf(d.Pos, "CLASS %s has no class type", d.Name)
 		}
@@ -63,8 +66,8 @@ func (c *checker) knownClasses(t ast.Type, pos ast.Pos) error {
 	if b.IsMap() {
 		b = b.MapVal(c.info.Table).Base()
 	}
-	if b.IsClass() && c.info.Class(b) == nil {
-		return errorf(pos, "undefined type %s (declare it with STRUCT before it is used, or with CLASS)", c.str(b))
+	if b.IsClass() && c.info.Class(b) == nil || b.IsInterface() && c.info.Interface(b) == nil {
+		return errorf(pos, "undefined type %s (declare it with STRUCT before it is used, or with CLASS or INTERFACE)", c.str(b))
 	}
 	return nil
 }
@@ -118,25 +121,29 @@ func (c *checker) constructObject(e *ast.Call, d *ast.ClassDecl) (ast.Type, erro
 		if err != nil {
 			return ast.Invalid, err
 		}
-		if !ast.Assignable(at, f.Type) {
-			return ast.Invalid, errorf(a.ExprPos(), "field %s of %s is %s, got %s", f.Name, d.Name, c.str(f.Type), c.str(at))
+		if !c.assignable(at, f.Type) {
+			return ast.Invalid, errorf(a.ExprPos(), "field %s of %s is %s, got %s%s", f.Name, d.Name, c.str(f.Type), c.str(at), c.why(at, f.Type))
 		}
 	}
 	return d.Type, nil
 }
 
 // compareObjects checks == and != when an operand is an object or NIL:
-// both are objects of one class, or one of them is NIL. It reports whether
-// the operands were objects.
+// both are of one class or of one interface, or one of them is NIL (ADR
+// 0024, 3; D0024-9: the same object). A class and an interface are not
+// compared: in C++ the two pointers to one object may differ. It reports
+// whether the operands were objects.
 func (c *checker) compareObjects(e *ast.Binary, x, y ast.Type) (bool, error) {
-	xo, yo := x.IsClass() || x == ast.Nil, y.IsClass() || y == ast.Nil
+	xo, yo := x.IsObject() || x == ast.Nil, y.IsObject() || y == ast.Nil
 	switch {
 	case !xo && !yo:
 		return false, nil
 	case x == ast.Nil && y == ast.Nil:
 		return true, errorf(e.Pos, nilNeedsType)
-	case x == y, x == ast.Nil && y.IsClass(), y == ast.Nil && x.IsClass():
+	case x == y, x == ast.Nil && y.IsObject(), y == ast.Nil && x.IsObject():
 		return true, nil
+	case x.IsObject() && y.IsObject() && x.IsInterface() != y.IsInterface():
+		return true, errorf(e.Pos, "operator %s cannot compare a CLASS with an INTERFACE (%s and %s): compare two values of one CLASS or of one INTERFACE, or a value with NIL", e.Op, c.str(x), c.str(y))
 	}
 	return true, errorf(e.Pos, "operator %s needs operands of the same type, got %s and %s", e.Op, c.str(x), c.str(y))
 }

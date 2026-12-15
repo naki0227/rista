@@ -87,11 +87,15 @@ func (c *checker) builtinCall(e *ast.Call, b builtin) (ast.Type, error) {
 	// if it takes one.
 	key, val := ast.Invalid, ast.Invalid
 	for i, a := range e.Args {
-		t, err := c.expr(a)
+		want := b.params[i]
+		place := ast.Invalid // the default of get is typed by the map, like an argument (exprAs)
+		if want == mapValType {
+			place = val
+		}
+		t, err := c.exprAs(a, place)
 		if err != nil {
 			return ast.Invalid, err
 		}
-		want := b.params[i]
 		switch want {
 		case anySet, anyOrdered, anyMap:
 			if msg := collection(want, t); msg != "" {
@@ -106,8 +110,8 @@ func (c *checker) builtinCall(e *ast.Call, b builtin) (ast.Type, error) {
 		case mapValType:
 			want = val
 		}
-		if !ast.Assignable(t, want) {
-			return ast.Invalid, errorf(a.ExprPos(), "argument %s of %s must be %s, got %s", strconv.Itoa(i+1), e.Name, c.str(want), c.str(t))
+		if !c.assignable(t, want) {
+			return ast.Invalid, errorf(a.ExprPos(), "argument %s of %s must be %s, got %s%s", strconv.Itoa(i+1), e.Name, c.str(want), c.str(t), c.why(t, want))
 		}
 	}
 	return setResult(b.result, key, val), nil
@@ -164,6 +168,9 @@ func (c *checker) arrayCall(e *ast.Call) (ast.Type, error) {
 	if e.Name == "top" && !types[0].IsHeap() {
 		return ast.Invalid, errorf(first, "argument 1 of top must be a heap, got %s%s", c.str(types[0]), orderedHint("top", types[0]))
 	}
+	if e.Name == "copy" && types[0].IsInterface() {
+		return ast.Invalid, errorf(first, "copy cannot copy an object of %s: objects are shared, never copied (ADR 0024)", c.str(types[0]))
+	}
 	if e.Name == "copy" && types[0].IsClass() {
 		return ast.Invalid, errorf(first, "copy cannot copy an object of %s: objects are shared, never copied (ADR 0024); make a new one with %s(...)", c.str(types[0]), c.str(types[0]))
 	}
@@ -180,8 +187,8 @@ func (c *checker) arrayCall(e *ast.Call) (ast.Type, error) {
 	}
 	switch e.Name {
 	case "push":
-		if !ast.Assignable(types[1], elem) {
-			return ast.Invalid, errorf(e.Args[1].ExprPos(), "cannot push a %s value onto %s", c.str(types[1]), c.str(types[0]))
+		if !c.assignable(types[1], elem) {
+			return ast.Invalid, errorf(e.Args[1].ExprPos(), "cannot push a %s value onto %s%s", c.str(types[1]), c.str(types[0]), c.why(types[1], elem))
 		}
 		return ast.Invalid, nil
 	case "pop", "top":

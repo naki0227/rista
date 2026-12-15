@@ -1,0 +1,66 @@
+INTERFACE Shape {
+    FUNC area() Int᛬
+    FUNC name() String
+}
+CLASS Sq {
+    s Int᛬
+    FUNC area() Int { RETURN SELF.s * SELF.s }
+    FUNC name() String { RETURN ᚛sq᚜ }
+}
+CLASS Rect {
+    w Int᛬
+    h Int᛬
+    FUNC area() Int { RETURN SELF.w * SELF.h }
+    FUNC name() String { RETURN ᚛rect᚜ }
+    FUNC grow(k Int) { SELF.w = SELF.w + k }
+}
+CLASS Tri {
+    b Int᛬
+    h Int᛬
+    FUNC area() Int { RETURN SELF.b * SELF.h / 2 }
+    FUNC name() String { RETURN ᚛tri᚜ }
+}
+FUNC total(a []Shape) Int {
+    s := 0᛬
+    VAR i Int᛬
+    FOR i < len(a) { s = s + a[i].area()᛬ i = i + 1 }
+    RETURN s
+}
+FUNC biggest(a []Shape) Shape {
+    VAR best Shape᛬
+    VAR i Int᛬
+    FOR i < len(a) {
+        IF best == NIL || a[i].area() > best.area() { best = a[i] }
+        i = i + 1
+    }
+    RETURN best
+}
+FUNC pick(n Int) Shape {
+    IF n == 0 { RETURN Sq(n + 1) }
+    IF n == 1 { RETURN Rect(n᛫ 4) }
+    RETURN NIL
+}
+VAR shapes []Shape᛬
+push(shapes᛫ Sq(2))᛬
+r := Rect(2᛫ 3)᛬
+push(shapes᛫ r)᛬
+push(shapes᛫ Tri(4᛫ 5))᛬
+VAR i Int᛬
+FOR i < len(shapes) { print(shapes[i].name() + ᚛ ᚜ + toString(shapes[i].area()))᛬ i = i + 1 }
+print(total(shapes))᛬
+r.grow(10)᛬
+print(total(shapes))᛬
+print(biggest(shapes).name())᛬
+print(biggest(shapes) == shapes[1])᛬
+print(pick(0).area() + pick(1).area())᛬
+print(pick(2) == NIL)᛬
+VAR lit []Shape = [Tri(2᛫ 2)᛫ NIL᛫ Sq(3)]᛬
+print(len(lit))᛬
+print(lit[1] == NIL)᛬
+lit[1] = Rect(1᛫ 1)᛬
+print(total(lit))᛬
+VAR grid [][]Shape = [[Sq(1)]᛫ [Rect(1᛫ 2)᛫ Tri(2᛫ 3)]]᛬
+print(total(grid[0]) + total(grid[1]))᛬
+same := fill(3᛫ shapes[0])᛬
+print(same[0] == same[2] && same[1] == shapes[0])᛬
+print(same[0] != shapes[1])᛬

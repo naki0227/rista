@@ -52,27 +52,7 @@ func compileWith(prog *ast.Program, info *check.Info, dbg *debugInfo) *program {
 	if debugBuild {
 		c.dbg = dbg
 	}
-	for _, s := range prog.Stmts {
-		if d, ok := s.(*ast.FuncDecl); ok {
-			c.index[d.Name] = int32(len(c.decls))
-			c.decls = append(c.decls, d)
-			c.selfs = append(c.selfs, ast.Invalid)
-			if debugBuild && c.dbg != nil {
-				c.dbg.funcs = append(c.dbg.funcs, d.Name)
-			}
-		}
-	}
-	for _, s := range prog.Stmts { // the methods follow the functions
-		if k, ok := s.(*ast.ClassDecl); ok {
-			for _, d := range k.Methods {
-				c.decls = append(c.decls, d)
-				c.selfs = append(c.selfs, k.Type)
-				if debugBuild && c.dbg != nil { // the frame of a method shows as Node.sum
-					c.dbg.funcs = append(c.dbg.funcs, k.Name+"."+d.Name)
-				}
-			}
-		}
-	}
+	c.number(prog.Stmts)
 	decls := c.decls
 	c.prog.funcs = make([]function, len(decls))
 
@@ -128,7 +108,7 @@ func (c *compiler) here() int32 { return int32(len(c.prog.code)) }
 // emit adds an instruction, reported at pos if it fails, and returns its
 // index.
 func (c *compiler) emit(op opcode, a int32, pos ast.Pos) int {
-	if op != opCall {
+	if op != opCall && op != opCallIface {
 		c.adjust(effect(op))
 	}
 	c.prog.code = append(c.prog.code, instr{op: op, a: a})
@@ -189,7 +169,7 @@ func (c *compiler) stmt(s ast.Stmt) {
 	at := -1
 	if debugBuild && c.dbg != nil {
 		switch s.(type) {
-		case *ast.Block, *ast.FuncDecl, *ast.StructDecl, *ast.ClassDecl, *ast.For: // a FOR stops at its condition (loop)
+		case *ast.Block, *ast.FuncDecl, *ast.StructDecl, *ast.ClassDecl, *ast.InterfaceDecl, *ast.For: // a FOR stops at its condition (loop)
 		default:
 			at = c.stop(s.StmtPos())
 		}
@@ -237,8 +217,8 @@ func (c *compiler) stmt(s ast.Stmt) {
 		c.emit(op, 0, s.Target.Pos)
 	case *ast.SetField:
 		c.setField(s)
-	case *ast.StructDecl, *ast.ClassDecl:
-		// A STRUCT or a CLASS makes no code.
+	case *ast.StructDecl, *ast.ClassDecl, *ast.InterfaceDecl:
+		// A STRUCT, a CLASS or an INTERFACE makes no code.
 	case *ast.Print:
 		c.read(s.Value)
 		c.emit(opPrint, int32(c.info.Types[s.Value]), s.Pos)

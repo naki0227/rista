@@ -91,7 +91,7 @@ func checkFrames(t *testing.T, s *Session) {
 		}
 		caller := m.stack[base-1].i
 		pc, base = int(caller>>32)-1, int(int32(caller))
-		if m.prog.code[pc].op != opCall {
+		if op := m.prog.code[pc].op; op != opCall && op != opCallIface {
 			t.Fatalf("a frame returns after instruction %d, which is no call", pc)
 		}
 	}

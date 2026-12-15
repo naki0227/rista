@@ -130,7 +130,7 @@ func (m *machine) deepCopy(a *array) (*array, string) {
 	}
 	c := &array{elem: a.elem}
 	switch {
-	case a.elem.IsRecord() || a.elem.IsClass(): // records never change (record.go); objects are shared (object.go)
+	case a.elem.IsRecord() || a.elem.IsObject(): // records never change (record.go); objects are shared (object.go)
 		c.arrs = append([]*array(nil), a.arrs...)
 	case a.elem.IsRef():
 		c.arrs = make([]*array, n)
@@ -165,7 +165,7 @@ func (m *machine) fill(n int64, v value, elem ast.Type) (*array, string) {
 	}
 	a := &array{elem: elem}
 	switch {
-	case elem.IsRecord() || elem.IsClass(): // fill(n ᛫ obj) shares one object n times (ADR 0024, 3)
+	case elem.IsRecord() || elem.IsObject(): // fill(n ᛫ obj) shares one object n times (ADR 0024, 3)
 		a.arrs = make([]*array, n)
 		for i := range a.arrs {
 			a.arrs[i] = v.a

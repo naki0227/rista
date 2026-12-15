@@ -64,8 +64,9 @@ func writeBlock(b *strings.Builder, blk *ast.Block, indent int, pk *lexicon.Pack
 	b.WriteByte('}')
 }
 
-// writeFields writes the head of a STRUCT or a CLASS, its fields and the
-// methods of a CLASS (ADR 0024, 段階 2), like the statements of a block.
+// writeFields writes the head of a STRUCT, a CLASS or an INTERFACE, its
+// fields and the methods of a CLASS (ADR 0024, 段階 2) or an INTERFACE
+// (段階 4), like the statements of a block.
 func writeFields(b *strings.Builder, head string, fields []ast.FieldDecl, methods []*ast.FuncDecl, indent int, pk *lexicon.Pack, tb *ast.Table) {
 	if len(fields)+len(methods) == 0 {
 		b.WriteString(head + " {}")
@@ -80,6 +81,9 @@ func writeFields(b *strings.Builder, head string, fields []ast.FieldDecl, method
 	for _, m := range methods {
 		b.WriteString(strings.Repeat("    ", indent+1))
 		writeStmt(b, m, indent+1, pk, tb)
+		if m.Body == nil { // a method of an INTERFACE
+			b.WriteRune(StmtSep)
+		}
 		b.WriteByte('\n')
 	}
 	b.WriteString(strings.Repeat("    ", indent) + "}")
@@ -118,6 +122,8 @@ func writeStmt(b *strings.Builder, s ast.Stmt, indent int, pk *lexicon.Pack, tb 
 		writeFields(b, word(pk, lexicon.MStruct)+" "+s.Name, s.Fields, nil, indent, pk, tb)
 	case *ast.ClassDecl:
 		writeFields(b, word(pk, lexicon.MClass)+" "+s.Name, s.Fields, s.Methods, indent, pk, tb)
+	case *ast.InterfaceDecl:
+		writeFields(b, word(pk, lexicon.MInterface)+" "+s.Name, nil, s.Methods, indent, pk, tb)
 	case *ast.Print:
 		b.WriteString("print(" + FormatExprIn(s.Value, pk) + ")")
 	case *ast.Block:
@@ -158,11 +164,14 @@ func writeStmt(b *strings.Builder, s ast.Stmt, indent int, pk *lexicon.Pack, tb 
 			}
 			b.WriteString(p.Name + " " + typeText(p.Type, pk, tb))
 		}
-		b.WriteString(") ")
+		b.WriteString(")")
 		if s.Result != ast.Invalid {
-			b.WriteString(typeText(s.Result, pk, tb) + " ")
+			b.WriteString(" " + typeText(s.Result, pk, tb))
 		}
-		writeBlock(b, s.Body, indent, pk, tb)
+		if s.Body != nil { // a method of an INTERFACE has none
+			b.WriteString(" ")
+			writeBlock(b, s.Body, indent, pk, tb)
+		}
 	default:
 		panic("syntax: unknown statement")
 	}

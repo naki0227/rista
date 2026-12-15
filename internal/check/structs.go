@@ -40,6 +40,9 @@ func (c *checker) nameInUse(name string, pos ast.Pos) error {
 	if _, ok := c.classes[name]; ok {
 		return errorf(pos, "%s is already declared as a CLASS", name)
 	}
+	if _, ok := c.ifaces[name]; ok {
+		return errorf(pos, "%s is already declared as an INTERFACE", name)
+	}
 	return nil
 }
 
@@ -51,6 +54,9 @@ func (c *checker) selector(e *ast.Selector) (ast.Type, error) {
 	}
 	if x.IsClass() {
 		return c.objectField(e, x)
+	}
+	if x.IsInterface() {
+		return ast.Invalid, errorf(e.Pos, "%s is an INTERFACE and has no fields; call its methods, such as x.m(...)", c.str(x))
 	}
 	if x == ast.Nil {
 		return ast.Invalid, errorf(e.Pos, "NIL has no fields")
@@ -83,8 +89,8 @@ func (c *checker) setField(s *ast.SetField) error {
 	if err != nil {
 		return err
 	}
-	if !ast.Assignable(t, want) {
-		return errorf(s.Value.ExprPos(), "cannot assign a %s value to field %s (%s)", c.str(t), s.Target.Name, c.str(want))
+	if !c.assignable(t, want) {
+		return errorf(s.Value.ExprPos(), "cannot assign a %s value to field %s (%s)%s", c.str(t), s.Target.Name, c.str(want), c.why(t, want))
 	}
 	return nil
 }
