@@ -118,7 +118,47 @@ func Apply(d spatial.Diagram, n Noise) Reading {
 			c.Segments = kept
 		}
 	}
+	// Rectangles come after every circle, so that a drawing without them
+	// draws the same random numbers as before they existed.
+	for ri := range out.Rects {
+		r := &out.Rects[ri]
+		delta := sigma * rectRadius(*r)
+		for k := range r.Corners {
+			jitter(rng, &r.Corners[k], delta)
+		}
+		misread(rng, n, r.ID, &r.Label, alts)
+		for fi := range r.Fields {
+			f := &r.Fields[fi]
+			jitter(rng, &f.At, delta)
+			misread(rng, n, f.ID, &f.Text, alts)
+		}
+		if n.DropRate > 0 {
+			kept := r.Fields[:0]
+			for _, f := range r.Fields {
+				if rng.Float64() >= n.DropRate {
+					kept = append(kept, f)
+				} else {
+					delete(alts, f.ID)
+				}
+			}
+			r.Fields = kept
+		}
+	}
 	return Reading{Diagram: out, Sigma: n.Reported * sigma, Alternatives: alts}
+}
+
+// misread gives *text one confusion with chance TextRate, and reports the
+// true text as an alternative of id with chance AltRate.
+func misread(rng *rand.Rand, n Noise, id string, text *string, alts map[string][]string) {
+	if *text == "" || rng.Float64() >= n.TextRate {
+		return
+	}
+	if t, ok := confuse(rng, *text, n.Confusions); ok {
+		if rng.Float64() < n.AltRate {
+			alts[id] = []string{*text}
+		}
+		*text = t
+	}
 }
 
 // jitter moves p uniformly within a disc of radius r.

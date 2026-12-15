@@ -11,8 +11,9 @@ import (
 )
 
 // Quantize returns f with every coordinate and radius rounded to 0.01 as the page rounds
-// (Math.round(v * 100) / 100). It refuses, naming the circles, when the geometry of f is not clear, or
-// when rounding would make it refuse or change the parent or reading order of a circle (決定 3). Texts
+// (Math.round(v * 100) / 100), the corners and fields of rectangles too. It refuses, naming the circles
+// and rectangles, when the geometry of f is not clear, or when rounding would make it refuse or change
+// the parent or reading order of a circle, or the parent or order of the fields of a rectangle (決定 3). Texts
 // are not changed, so a drawing that keeps its shape keeps its program.
 func Quantize(f File) (File, error) {
 	before, err := spatial.Structure(f.Diagram)
@@ -29,18 +30,34 @@ func Quantize(f File) (File, error) {
 		}
 		out.Diagram.Circles[i] = c
 	}
+	out.Diagram.Rects = quantizeRects(f.Diagram.Rects)
 	after, err := spatial.Structure(out.Diagram)
 	if err != nil {
 		return File{}, fail("rounding to 0.01 would refuse the drawing (" + err.Error() + "); move that item before saving")
 	}
-	var changed []string
+	changed := func(id string) bool {
+		return before.Parent[id] != after.Parent[id] || !same(before.Order[id], after.Order[id])
+	}
+	var circles, rects []string
 	for _, c := range f.Diagram.Circles {
-		if before.Parent[c.ID] != after.Parent[c.ID] || !same(before.Order[c.ID], after.Order[c.ID]) {
-			changed = append(changed, c.ID)
+		if changed(c.ID) {
+			circles = append(circles, c.ID)
 		}
 	}
-	if len(changed) > 0 {
-		return File{}, fail("rounding to 0.01 would change how circle " + strings.Join(changed, ", ") + " reads; move its items before saving")
+	for _, r := range f.Diagram.Rects {
+		if changed(r.ID) {
+			rects = append(rects, r.ID)
+		}
+	}
+	var what []string
+	if len(circles) > 0 {
+		what = append(what, "circle "+strings.Join(circles, ", "))
+	}
+	if len(rects) > 0 {
+		what = append(what, "rectangle "+strings.Join(rects, ", "))
+	}
+	if len(what) > 0 {
+		return File{}, fail("rounding to 0.01 would change how " + strings.Join(what, " and ") + " reads; move its items before saving")
 	}
 	return out, nil
 }
@@ -73,7 +90,8 @@ func round2(p spatial.Point) spatial.Point { return spatial.Point{X: r2(p.X), Y:
 
 // Encode writes f in the canonical form, the bytes the page writes (JSON.stringify with two spaces): keys
 // in a fixed order, numbers rounded to 0.01 in their shortest form, the saved order of circles and
-// segments, LF and a final newline. An empty label is left out. It refuses what Decode refuses and what
+// segments, then the rectangles, if any, in their saved order (rects.go), LF and a final newline. An
+// empty label of a circle is left out. It refuses what Decode refuses and what
 // Quantize refuses, so what it writes opens again.
 func Encode(w io.Writer, f File) error {
 	if f.Version != Version {
@@ -91,6 +109,9 @@ func Encode(w io.Writer, f File) error {
 				return err
 			}
 		}
+	}
+	if err := checkRectTexts(f.Diagram.Rects); err != nil {
+		return err
 	}
 	q, err := Quantize(f)
 	if err != nil {
@@ -110,6 +131,7 @@ func Encode(w io.Writer, f File) error {
 		}
 		b.WriteString("\n  ]")
 	}
+	writeRects(&b, q.Diagram.Rects)
 	b.WriteString("\n}\n")
 	if b.Len() > MaxBytes {
 		return fail("the file would be larger than " + strconv.Itoa(MaxBytes) + " bytes")
@@ -128,21 +150,27 @@ func writeCircle(b *bytes.Buffer, c spatial.Circle) {
 		b.WriteString(in + "\"label\": " + str(c.Label) + ",\n")
 	}
 	b.WriteString(in + "\"segments\": ")
-	if len(c.Segments) == 0 {
-		b.WriteString("[]")
-	} else {
-		b.WriteString("[\n")
-		for k, s := range c.Segments {
-			if k > 0 {
-				b.WriteString(",\n")
-			}
-			const sin = in + "    "
-			b.WriteString(in + "  {\n" + sin + "\"id\": " + str(s.ID) + ",\n" + sin + "\"x\": " + num(s.At.X) + ",\n" +
-				sin + "\"y\": " + num(s.At.Y) + ",\n" + sin + "\"text\": " + str(s.Text) + "\n" + in + "  }")
-		}
-		b.WriteString("\n" + in + "]")
-	}
+	writeSegments(b, c.Segments, in)
 	b.WriteString("\n    }")
+}
+
+// writeSegments writes the segments of a circle or the fields of a rectangle, whose keys are indented
+// by in.
+func writeSegments(b *bytes.Buffer, segs []spatial.Segment, in string) {
+	if len(segs) == 0 {
+		b.WriteString("[]")
+		return
+	}
+	b.WriteString("[\n")
+	for k, s := range segs {
+		if k > 0 {
+			b.WriteString(",\n")
+		}
+		sin := in + "    "
+		b.WriteString(in + "  {\n" + sin + "\"id\": " + str(s.ID) + ",\n" + sin + "\"x\": " + num(s.At.X) + ",\n" +
+			sin + "\"y\": " + num(s.At.Y) + ",\n" + sin + "\"text\": " + str(s.Text) + "\n" + in + "  }")
+	}
+	b.WriteString("\n" + in + "]")
 }
 
 func point(p spatial.Point, in string) string {

@@ -31,7 +31,14 @@ func ParseStmt(unit, src string) (ast.Stmt, error) {
 
 // ParseStmtIn is ParseStmt for a statement written in pack pk.
 func ParseStmtIn(unit, src string, pk *lexicon.Pack) (ast.Stmt, error) {
-	p := newParser(unit, src, pk)
+	return ParseStmtWith(unit, src, pk, nil)
+}
+
+// ParseStmtWith is ParseStmtIn for a statement that is a fragment of
+// the program of sc: it may use the STRUCTs declared before it in other
+// fragments, and adds to the table of sc.
+func ParseStmtWith(unit, src string, pk *lexicon.Pack, sc *Scope) (ast.Stmt, error) {
+	p := newParserWith(unit, src, pk, sc)
 	if p.tok.Kind == EOF {
 		return nil, &Error{Pos: p.tok.Pos, Msg: "empty segment: expected a statement"}
 	}

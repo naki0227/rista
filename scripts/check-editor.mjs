@@ -8,13 +8,16 @@ import { readFile } from "node:fs/promises";
 // text in the WASM; and random sequences of operations (mulberry32, 500 × 30) always leave a drawing
 // that the WASM reads without a geometry error, and undo back to the start one step at a time and redo
 // to the end, byte for byte; after undoing half, refused operations keep the redo (review, 2026-12-09);
-// a refusal by an angle or a distance carries how far it was (EditError detail, 段階 6).
+// a refusal by an angle or a distance carries how far it was (EditError detail, 段階 6). A drawing with a
+// STRUCT rectangle (試案 2026-12-11) is among them, and the operations of rectangles (web/editor/rects.mjs)
+// among the operations; scripts/check-editor-rects.mjs checks the rectangles one operation at a time.
 //
 // Usage: node scripts/check-editor.mjs [dir]   (default: dist)
 
 const dir = process.argv[2] ?? "dist";
 const base = new URL(`../${dir}/`, import.meta.url);
 const ops = await import(new URL("editor/ops.mjs", base));
+const rects = await import(new URL("editor/rects.mjs", base));
 const { History } = await import(new URL("editor/history.mjs", base));
 const { structure } = await import(new URL("editor/structure.mjs", base));
 const { layout } = await import(new URL("layout.mjs", base));
@@ -43,10 +46,15 @@ const GEOMETRY = [
   "must be finite and the radius positive", "start marker ᛭ is not on the circumference", "IDs must be", "duplicate",
   "anchor must be finite", "anchor is not on the circumference", "too close to the centre", "order is ambiguous",
   "touches or crosses", "more than 1000 circles", "nested more than",
+  // Rectangles (internal/spatial/rect.go, diagram.go).
+  "corners must", "two corners are at the same place", "is not a rectangle", "is not inside rectangle", "fields is ambiguous",
+  "is inside rectangle", "the outermost shape must be a circle",
 ];
 const geometryError = (r) => r.error !== undefined && GEOMETRY.some((m) => r.error.includes(m));
 
-const drawings = Object.entries(examples).map(([name, code]) => {
+// A STRUCT is drawn as a rectangle (web/layout.mjs); STRUCT is only at the top level.
+const records = "STRUCT Edge { to Int᛬ cost Int }᛬ FUNC w(e Edge) Int { RETURN e.cost }᛬ VAR h Heap[Edge]᛬ push(h᛫ Edge(2᛫ 5))᛬ push(h᛫ Edge(1᛫ 9))᛬ print(w(top(h)))";
+const drawings = Object.entries({ ...examples, records }).map(([name, code]) => {
   const { tree, error } = rista.tree(code);
   assert.equal(error, undefined, name);
   return { name, drawing: freeze(layout(tree)) };
@@ -202,6 +210,21 @@ for (let seed = 1; seed <= 500; seed++) {
     const c = pick(d.circles) ?? { id: "none", radius: 50, center: { x: 0, y: 0 } };
     const segs = d.circles.flatMap((o) => o.segments);
     const deg = rand() * 360;
+    const rect = pick(d.rects ?? [])?.id ?? "none";
+    const field = () => pick((d.rects ?? []).flatMap((r) => r.fields))?.id ?? "none";
+    // Rectangles (two of the choices): a new one in a drawing without any, else one of their edits.
+    const newRect = () => rects.addRect(d, c.id, deg, c.radius * (0.05 + rand() * 0.3), pick(["STRUCT R", ""]), ["a Int", "b Bool"].slice(0, 1 + Math.floor(rand() * 2)));
+    const rectOp = () => (rect === "none" ? newRect : pick([
+      newRect,
+      () => rects.addField(d, rect, pick(["c Int", "ᚠ"])),
+      () => rects.removeField(d, field()),
+      () => rects.moveField(d, field(), pick([-1, 1])),
+      () => rects.setFieldText(d, field(), pick(["d Int", ""])),
+      () => rects.setRectLabel(d, rect, pick(["STRUCT S", ""])),
+      () => rects.moveRect(d, rect, (rand() - 0.5) * c.radius, (rand() - 0.5) * c.radius),
+      () => rects.resizeRect(d, rect, 0.7 + rand() * 0.6),
+      () => rects.removeRect(d, rect),
+    ]))();
     const choices = [
       () => ops.addSegment(d, c.id, deg, pick(["print(1)", "x := 2", "ᚠ"])),
       () => ops.moveSegment(d, pick(segs)?.id ?? "none", deg),
@@ -215,6 +238,8 @@ for (let seed = 1; seed <= 500; seed++) {
       () => ops.scaleAll(d, 0.5 + rand() * 2),
       () => ops.removeCircle(d, c.id),
       () => ops.addRoot(d, { x: (rand() - 0.5) * 4000, y: (rand() - 0.5) * 4000 }, 20 + rand() * 200),
+      rectOp,
+      rectOp,
     ];
     try {
       return freeze(pick(choices)());

@@ -184,6 +184,10 @@ func precedence(e ast.Expr) int {
 	}
 }
 
+// FormatTypeTable returns type t as it is written in pack pk, with the
+// table tb of its program (ast.Program.Table) naming its records.
+func FormatTypeTable(t ast.Type, pk *lexicon.Pack, tb *ast.Table) string { return typeText(t, pk, tb) }
+
 // FormatExpr returns the canonical text of an expression.
 func FormatExpr(e ast.Expr) string { return FormatExprIn(e, lexicon.Latin()) }
 

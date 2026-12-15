@@ -75,11 +75,21 @@ cp web/app.mjs web/examples.mjs web/wasm.mjs web/recycle.mjs web/circle.mjs web/
 mkdir -p "$out/debug"
 cp web/debug/session.mjs web/debug/view.mjs web/debug/locate.mjs "$out/debug/"
 mkdir -p "$out/editor"
-cp web/editor/structure.mjs web/editor/ops.mjs web/editor/history.mjs web/editor/place.mjs web/editor/words.mjs web/editor/view.mjs web/editor/file.mjs "$out/editor/"
+cp web/editor/structure.mjs web/editor/ops.mjs web/editor/history.mjs web/editor/place.mjs web/editor/words.mjs web/editor/view.mjs web/editor/file.mjs web/editor/rects.mjs web/editor/chosen.mjs "$out/editor/"
 # The 辞書 panel reads dist/packs/<id>.json, made from packs/*.tsv on the host (ADR 0016, 決定 8).
 # The dictionaries stay out of the WASM.
 rm -rf "$out/packs"
 go run ./tools/packgen -data packs -dict "$out/packs"
+# The commit the page was built from (ADR 0019: the version goes into index.html at build time, not
+# into the WASM, so its size does not change). No tag has been made, so it is the commit itself;
+# "+dirty" marks uncommitted changes. Only [0-9a-f+dirty] reaches sed.
+revision=$(git rev-parse --short=12 HEAD 2>/dev/null || true)
+if [ -z "$revision" ]; then
+    revision=unknown
+elif [ -n "$(git status --porcelain 2>/dev/null)" ]; then
+    revision="$revision+dirty"
+fi
 sed -e "s/@EDITION@/$edition/g" \
+    -e "s/@REVISION@/$revision/g" \
     -e "s/@OTHER_EDITION@/$other_edition/g" \
     -e "s/@OTHER_HOST@/$other_host/g" web/index.html > "$out/index.html"

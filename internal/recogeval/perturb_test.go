@@ -75,3 +75,26 @@ func TestGateRadiusMove(t *testing.T) {
 	}
 	expect(t, Reading{Diagram: d, Sigma: sigma}, nil, Confirm)
 }
+
+// TestCloneKeepsRects checks that the gate's copies keep the rectangles of
+// STRUCTs, and that changing a copy leaves the reading as it was.
+func TestCloneKeepsRects(t *testing.T) {
+	d := spatial.Diagram{
+		Circles: []spatial.Circle{{ID: "c", Radius: 100}},
+		Rects: []spatial.Rect{{ID: "r", Label: "STRUCT P",
+			Corners: [4]spatial.Point{{X: -30, Y: -20}, {X: 30, Y: -20}, {X: 30, Y: 20}, {X: -30, Y: 20}},
+			Fields:  []spatial.Segment{{ID: "f", Text: "a Int"}}}},
+	}
+	c := clone(d)
+	if len(c.Rects) != 1 || c.Rects[0].Label != "STRUCT P" || len(c.Rects[0].Fields) != 1 {
+		t.Fatalf("clone dropped the rectangle: %+v", c.Rects)
+	}
+	c.Rects[0].Fields[0].Text = "b Int"
+	c.Rects[0].Corners[0].X = 0
+	if d.Rects[0].Fields[0].Text != "a Int" || d.Rects[0].Corners[0].X != -30 {
+		t.Fatal("changing the copy changed the reading")
+	}
+	if clone(spatial.Diagram{}).Rects != nil {
+		t.Fatal("a drawing without rectangles gained an empty list")
+	}
+}
