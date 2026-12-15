@@ -89,8 +89,10 @@ const classFormat = "CLASS Node {\n    val Int᛬\n    next Node᛬\n    tag Tag
 	"print(n.val + n.next.val + b.p.x)᛬\nprint(n.next.next == n && n.next.tag == NIL && NIL != n.tag)᛬\n"
 
 // TestClassFormat: Format(Parse(p)) is p and both run alike. The younger
-// pack has no spelling of CLASS and NIL yet (ADR 0024, D0024-13), so a
-// program with a class cannot be converted into it, and says so.
+// pack spells CLASS ᚴᚢᚾ and NIL ᛁᚴᛁ (2026-12-14, D0024-13), so latin ->
+// younger -> latin is the identity for a program with classes, and the
+// younger text runs alike. A pack that marks a word pending still refuses
+// a program that needs it.
 func TestClassFormat(t *testing.T) {
 	prog, err := syntax.Parse(classFormat)
 	if err != nil {
@@ -107,18 +109,14 @@ func TestClassFormat(t *testing.T) {
 		t.Errorf("Run = %q, %v", out, err)
 	}
 	runic, _ := lexicon.Get("younger")
-	for _, src := range []string{classFormat, "CLASS N { v Int }᛬ print(1)", "STRUCT P { x Int }᛬ VAR q P᛬ print(q.x == 0 && TRUE)᛬ x := 1"} {
-		_, err := syntax.Convert(src, lexicon.Latin(), runic)
-		if strings.Contains(src, "CLASS") {
-			if err == nil || !strings.Contains(err.Error(), "CLASS has no spelling there yet") {
-				t.Errorf("Convert(%q) error = %v, want no spelling yet", src, err)
-			}
-			continue
-		}
-		// Where every word has a spelling, latin -> younger -> latin is the identity.
+	for _, src := range []string{classFormat, "CLASS N { v Int }᛬ print(1)", "CLASS N { n N }᛬ VAR x N = NIL᛬ print(x == NIL)",
+		"STRUCT P { x Int }᛬ VAR q P᛬ print(q.x == 0 && TRUE)᛬ x := 1"} {
 		text, err := syntax.Convert(src, lexicon.Latin(), runic)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("Convert(%q) = %v", src, err)
+		}
+		if strings.Contains(text, "CLASS") || strings.Contains(text, "NIL") {
+			t.Errorf("the younger text still has a Latin word:\n%s", text)
 		}
 		back, err := syntax.Convert(text, runic, lexicon.Latin())
 		want, _ := syntax.Convert(src, lexicon.Latin(), lexicon.Latin())
@@ -126,17 +124,47 @@ func TestClassFormat(t *testing.T) {
 			t.Errorf("round trip = %q, %v, want %q", back, err, want)
 		}
 	}
-	if _, err := syntax.Convert("CLASS N { n N }᛬ VAR x N = NIL", lexicon.Latin(), runic); err == nil || err.Error() != "1:1: cannot convert to pack younger: CLASS has no spelling there yet (no spelling yet: ADR 0024, D0024-13)" {
+	text, err := syntax.Convert(classFormat, lexicon.Latin(), runic)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(text, "ᚴᚢᚾ Node {\n") || !strings.Contains(text, "n := Node(1᛫ ᛁᚴᛁ᛫ Tag()᛫ [none])᛬") {
+		t.Errorf("younger text:\n%s", text)
+	}
+	rc, err := CompileIn(text, runic)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := rc.Run(); out != "28\ntrue\n" || err != nil {
+		t.Errorf("Run in younger = %q, %v", out, err)
+	}
+
+	// A pack with no spelling of CLASS and NIL yet (a pending row) refuses.
+	var forms [lexicon.NumMeanings]string
+	for m := lexicon.Meaning(0); m < lexicon.NumMeanings; m++ {
+		if m != lexicon.MClass && m != lexicon.MNil {
+			forms[m] = runic.Form(m)
+		}
+	}
+	gap := lexicon.NewPack("gap", lexicon.ScriptYounger, false, forms)
+	if _, err := syntax.Convert("CLASS N { n N }᛬ VAR x N = NIL", lexicon.Latin(), gap); err == nil || err.Error() != "1:1: cannot convert to pack gap: CLASS has no spelling there yet (no spelling yet: the pack marks the word pending)" || !syntax.NoSpellingYet(err) {
 		t.Errorf("Convert error = %v", err)
 	}
-	if _, err := syntax.Convert("VAR x []Int᛬ print(len(x) == 0 && NIL == NIL)", lexicon.Latin(), runic); err == nil || !strings.Contains(err.Error(), "1:35: cannot convert to pack younger: NIL has no spelling") {
+	if _, err := syntax.Convert("VAR x []Int᛬ print(len(x) == 0 && NIL == NIL)", lexicon.Latin(), gap); err == nil || !strings.Contains(err.Error(), "1:35: cannot convert to pack gap: NIL has no spelling") {
 		t.Errorf("Convert error = %v", err)
 	}
 	// A String whose text is the Latin spelling of such a word is not the
 	// word: the program converts (review of the stage 1 branch).
 	for _, src := range []string{"print(᚛NIL᚜)᛬ print(᚛CLASS᚜)", "VAR s String = ᚛NIL᚜᛬ print(s)"} {
-		if _, err := syntax.Convert(src, lexicon.Latin(), runic); err != nil {
+		if _, err := syntax.Convert(src, lexicon.Latin(), gap); err != nil {
 			t.Errorf("Convert(%q) = %v", src, err)
+		}
+	}
+	// A Latin identifier that transliterates like the new words cannot stay
+	// one in the younger pack: it would read as the reserved word.
+	for _, src := range []string{"kun := 1᛬ print(kun)", "VAR iki Int᛬ print(iki)"} {
+		if _, err := syntax.Convert(src, lexicon.Latin(), runic); err == nil || !strings.Contains(err.Error(), "transliterates like the reserved word") {
+			t.Errorf("Convert(%q) error = %v, want a clash with a reserved word", src, err)
 		}
 	}
 }

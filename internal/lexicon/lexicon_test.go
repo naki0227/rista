@@ -28,7 +28,7 @@ func TestPacks(t *testing.T) {
 func TestFormLookupRoundTrip(t *testing.T) {
 	for _, p := range lexicon.All() {
 		for m := lexicon.Meaning(0); m < lexicon.NumMeanings; m++ {
-			if p.Missing(m) { // no spelling yet: nothing to look up (ADR 0024, D0024-13)
+			if p.Missing(m) { // no spelling yet: nothing to look up (a pending row)
 				if p.Form(m) != "" || p == lexicon.Latin() {
 					t.Errorf("%s: %s is missing but spelled %q", p.ID, m.Name(), p.Form(m))
 				}
@@ -80,7 +80,7 @@ func TestYoungerSpellings(t *testing.T) {
 		{lexicon.MVar, "ᛒᚱᛅᚢᛏᛅ", "brauta"}, {lexicon.MIf, "ᛁᚠ", "if"}, {lexicon.MElse, "ᛅᚾᛅᚱᛋ", "anars"},
 		{lexicon.MFor, "ᛘᛁᚦᛅᚾ", "miþan"}, {lexicon.MBreak, "ᛋᛚᛁᛏᛅ", "slita"}, {lexicon.MContinue, "ᚠᚱᛅᛘ", "fram"},
 		{lexicon.MFunc, "ᚢᛁᚱᚴ", "uirk"}, {lexicon.MReturn, "ᛋᚴᛁᛚᛅ", "skila"}, {lexicon.MStruct, "ᛋᛘᛁᚦ", "smiþ"},
-		{lexicon.MClass, "", ""}, {lexicon.MNil, "", ""}, // no spelling yet (D0024-13)
+		{lexicon.MClass, "ᚴᚢᚾ", "kun"}, {lexicon.MNil, "ᛁᚴᛁ", "iki"}, // spelled 2026-12-14 (D0024-13)
 		{lexicon.MTrue, "ᛋᛅᛏ", "sat"},
 		{lexicon.MFalse, "ᚢᛋᛅᛏ", "usat"}, {lexicon.MTypeInt, "ᚼᛅᛁᛚᛏᛅᛚᛅ", "hailtala"},
 		{lexicon.MTypeBool, "ᚱᚬᚴᛁᛚᛏᛁ", "rąkilti"}, {lexicon.MTypeString, "ᛋᛏᚱᛁᚾᚴᛦ", "strinkʀ"},

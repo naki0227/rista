@@ -1,0 +1,31 @@
+CLASS Node {
+    val Int᛬
+    next Node᛬
+}
+STRUCT P {
+    x Int᛬
+}
+CLASS Box {
+    p P᛬
+    seen Map[Int]Node᛬
+}
+FUNC length(n Node) Int {
+    k := 0᛬
+    FOR n != NIL {
+        k = k + 1᛬
+        n = n.next᛬
+    }
+    RETURN k᛬
+}
+VAR head Node᛬
+i := 0᛬
+FOR i < 3 {
+    head = Node(i᛫ head)᛬
+    i = i + 1᛬
+}
+VAR m Map[Int]Node᛬
+b := Box(P(7)᛫ m)᛬
+b.seen[1] = head᛬
+print(length(head))᛬
+print(b.seen[1].val + b.p.x)᛬
+print(head.next.next.next == NIL)᛬
