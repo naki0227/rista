@@ -10,6 +10,7 @@ import (
 // drawn inside another is a block of the outer one.
 type Diagram struct {
 	Circles []Circle
+	Rects   []Rect // STRUCT declarations (rect.go)
 }
 
 // Provisional limits for diagrams (specification/spatial-grammar.md).
@@ -20,9 +21,11 @@ const (
 	maxNesting = 50
 )
 
-// node is a circle with the circles directly inside it.
+// node is a circle with the circles directly inside it, or a rectangle,
+// which is placed by the circle around it and holds no circle.
 type node struct {
 	circle   Circle
+	rect     *Rect
 	children []*node
 	depth    int
 }
@@ -44,10 +47,10 @@ func tree(d Diagram) (*node, error) {
 	if len(d.Circles) == 0 {
 		return nil, &Error{Msg: "no circles"}
 	}
-	if len(d.Circles) > maxCircles {
-		return nil, &Error{Msg: "more than " + strconv.Itoa(maxCircles) + " circles"}
+	if len(d.Circles)+len(d.Rects) > maxCircles {
+		return nil, &Error{Msg: "more than " + strconv.Itoa(maxCircles) + " circles and rectangles"}
 	}
-	nodes := make([]*node, len(d.Circles))
+	nodes := make([]*node, len(d.Circles), len(d.Circles)+len(d.Rects))
 	ids := map[string]bool{}
 	for i, c := range d.Circles {
 		if len(d.Circles) > 1 || c.ID != "" {
@@ -63,6 +66,17 @@ func tree(d Diagram) (*node, error) {
 			return nil, err
 		}
 		nodes[i] = &node{circle: c}
+	}
+	for i := range d.Rects {
+		r := &d.Rects[i]
+		if err := r.check(); err != nil {
+			return nil, err
+		}
+		if ids[r.ID] {
+			return nil, &Error{Circle: r.ID, Msg: "duplicate circle or rectangle ID"}
+		}
+		ids[r.ID] = true
+		nodes = append(nodes, &node{circle: r.circle(), rect: r})
 	}
 	parent := make([]int, len(nodes))
 	var roots []int
@@ -89,10 +103,16 @@ func tree(d Diagram) (*node, error) {
 	}
 	for i, p := range parent {
 		if p >= 0 {
+			if nodes[p].rect != nil {
+				return nil, &Error{Circle: nodes[i].circle.ID, Msg: "is inside rectangle " + nodes[p].circle.ID + "; a rectangle holds only the fields of its STRUCT"}
+			}
 			nodes[p].children = append(nodes[p].children, nodes[i])
 		}
 	}
 	root := nodes[roots[0]]
+	if root.rect != nil {
+		return nil, &Error{Circle: root.circle.ID, Msg: "the outermost shape must be a circle; draw the rectangle of a STRUCT inside it"}
+	}
 	stack := []*node{root}
 	for len(stack) > 0 {
 		n := stack[len(stack)-1]

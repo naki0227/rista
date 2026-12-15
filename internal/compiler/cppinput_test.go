@@ -2,6 +2,7 @@ package compiler
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"math/rand"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestCPPInputDifferential feeds random inputs to one compiled program and
@@ -73,20 +75,41 @@ func sameAsInterp(t *testing.T, c *Compiled, binPath, input string) {
 	if runErr != nil {
 		wantErr, wantStatus = runErr.Error()+"\n", 1
 	}
+	stdout, stderr, status := runBounded(t, binPath, input, "")
+	if stdout != wantOut || stderr != wantErr || status != wantStatus {
+		t.Fatalf("input %q differs\nC++: exit %d stdout %q stderr %q\ninterp: exit %d stdout %q stderr %q",
+			input, status, stdout, stderr, wantStatus, wantOut, wantErr)
+	}
+}
+
+// runLimit bounds one run of a built program. A run of these tests takes
+// milliseconds; a run that reaches the limit is reported with its input, so
+// that a hang names the program and the input instead of ending in the CI
+// job's timeout (a CI run on 2026-12-14 stopped for 8 minutes in one test).
+const runLimit = 60 * time.Second
+
+// runBounded runs binPath on input and returns what it printed and its exit status. what names
+// the program in a failure (the seed and source of a generated one), so that a hang can be run again.
+func runBounded(t *testing.T, binPath, input, what string) (string, string, int) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), runLimit)
+	defer cancel()
 	var stdout, stderr bytes.Buffer
-	run := exec.Command(binPath)
+	run := exec.CommandContext(ctx, binPath)
 	run.Stdin = strings.NewReader(input)
 	run.Stdout, run.Stderr = &stdout, &stderr
+	start := time.Now()
+	err := run.Run()
+	if ctx.Err() != nil {
+		t.Fatalf("the C++ program ran longer than %v (stopped after %v) on input %q%s", runLimit, time.Since(start), input, what)
+	}
 	status := 0
-	if err := run.Run(); err != nil {
+	if err != nil {
 		var exit *exec.ExitError
 		if !errors.As(err, &exit) {
 			t.Fatal(err)
 		}
 		status = exit.ExitCode()
 	}
-	if stdout.String() != wantOut || stderr.String() != wantErr || status != wantStatus {
-		t.Fatalf("input %q differs\nC++: exit %d stdout %q stderr %q\ninterp: exit %d stdout %q stderr %q",
-			input, status, stdout.String(), stderr.String(), wantStatus, wantOut, wantErr)
-	}
+	return stdout.String(), stderr.String(), status
 }
