@@ -69,22 +69,29 @@ func rectAt(id string, st *spatial.TreeStruct, x, y, rad float64) spatial.Rect {
 	return r
 }
 
-// circlePrograms are the examples in dirs and a program with every kind of
-// statement in a function, by name. An example with a CLASS is left out:
-// a magic circle cannot hold one yet (ADR 0024, 段階 5), which
-// internal/spatial tests.
+// circlePrograms are the examples in dirs, those with a CLASS or an
+// INTERFACE among them (ADR 0024, 段階 5), a program with every kind of
+// statement in a function, and programs whose fragments share the
+// program's table, by name.
 func circlePrograms(t *testing.T, dirs []string) map[string]string {
 	t.Helper()
 	files := examplePaths(t, dirs)
 	srcs := map[string]string{"nested": `FUNC f(a Int᛫ b Bool) Int { IF b { RETURN a } ELSE IF a > 0 { RETURN 1 } ELSE { {} } RETURN 0 }᛬
-VAR i Int᛬ FOR i < 3 { i = i + 1᛬ IF i == 2 { CONTINUE } FOR { BREAK } }᛬ print(f(i᛫ TRUE))`}
+VAR i Int᛬ FOR i < 3 { i = i + 1᛬ IF i == 2 { CONTINUE } FOR { BREAK } }᛬ print(f(i᛫ TRUE))`,
+		// Every rectangle and segment is parsed on its own, into the one table of the program.
+		"keyed": `STRUCT P { x Int᛬ y Int }᛬ STRUCT Q { p P }᛬ FUNC g(a Map[P]Int᛫ q Q) Int { RETURN a[q.p] }᛬
+VAR m Map[P]Int᛬ m[P(1᛫ 2)] = 3᛬ n := m᛬ VAR s Set[Q]᛬ add(s᛫ Q(P(1᛫ 2)))᛬ print(g(n᛫ first(s)))`,
+		// A class used before its circle, a class and an interface that name each other, and a method
+		// whose body has blocks: every circle is numbered as the linear parser numbers the program.
+		"objects": `VAR h Node᛬ FUNC total(s []Shape) Int { t := 0᛬ i := 0᛬ FOR i < len(s) { t = t + s[i].area()᛬ i = i + 1 }᛬ RETURN t }᛬
+INTERFACE Shape { FUNC area() Int᛬ FUNC next() Node }᛬
+CLASS Node { v Int᛬ nx Node᛬ m Map[Int]Node᛬ FUNC area() Int { IF SELF.nx == NIL { RETURN SELF.v } ELSE { RETURN SELF.v + SELF.nx.area() } }᛬ FUNC next() Node { RETURN SELF.nx } }᛬
+STRUCT P { x Int }᛬ CLASS Box { p P᛬ FUNC area() Int { RETURN SELF.p.x }᛬ FUNC next() Node { RETURN NIL } }᛬
+VAR m Map[Int]Node᛬ h = Node(1᛫ NIL᛫ m)᛬ h = Node(2᛫ h᛫ m)᛬ VAR s []Shape᛬ push(s᛫ h)᛬ push(s᛫ Box(P(4)))᛬ print(total(s))᛬ print(s[0].next().next() == NIL)`}
 	for _, f := range files {
 		b, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)
-		}
-		if hasClass(string(b)) {
-			continue
 		}
 		srcs[exampleName(f)] = string(b)
 	}
@@ -159,20 +166,4 @@ func TestCircleCodeEqualsLinear(t *testing.T) {
 			}
 		}
 	}
-}
-
-// hasClass reports whether src declares a CLASS or an INTERFACE, which a
-// magic circle cannot hold yet.
-func hasClass(src string) bool {
-	prog, err := syntax.Parse(src)
-	if err != nil {
-		return false
-	}
-	for _, s := range prog.Stmts {
-		switch s.(type) {
-		case *ast.ClassDecl, *ast.InterfaceDecl:
-			return true
-		}
-	}
-	return false
 }

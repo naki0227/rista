@@ -1,0 +1,266 @@
+{
+  "format": "rista-circle",
+  "version": 0,
+  "pack": "latin",
+  "circles": [
+    {
+      "id": "c1",
+      "center": {
+        "x": 0,
+        "y": 0
+      },
+      "radius": 6711.38,
+      "start": {
+        "x": 0,
+        "y": -6711.38
+      },
+      "segments": [
+        {
+          "id": "c1-4",
+          "x": 6543.12,
+          "y": 1493.42,
+          "text": "sq := Square(3)"
+        },
+        {
+          "id": "c1-5",
+          "x": 5247.17,
+          "y": 4184.48,
+          "text": "VAR shapes []Shape"
+        },
+        {
+          "id": "c1-6",
+          "x": 2911.96,
+          "y": 6046.75,
+          "text": "push(shapes᛫ Rect(2᛫ 5))"
+        },
+        {
+          "id": "c1-7",
+          "x": 0,
+          "y": 6711.38,
+          "text": "push(shapes᛫ sq)"
+        },
+        {
+          "id": "c1-8",
+          "x": -2911.96,
+          "y": 6046.75,
+          "text": "sq.side = 4"
+        },
+        {
+          "id": "c1-9",
+          "x": -5247.17,
+          "y": 4184.48,
+          "text": "VAR total Int"
+        },
+        {
+          "id": "c1-10",
+          "x": -6543.12,
+          "y": 1493.42,
+          "text": "VAR i Int"
+        },
+        {
+          "id": "c1-11",
+          "x": -6543.12,
+          "y": -1493.42,
+          "text": "FOR i < len(shapes)"
+        },
+        {
+          "id": "c1-13",
+          "x": -2911.96,
+          "y": -6046.75,
+          "text": "print(total)"
+        }
+      ]
+    },
+    {
+      "id": "c2",
+      "center": {
+        "x": 1455.98,
+        "y": -3023.37
+      },
+      "radius": 135,
+      "start": {
+        "x": 1455.98,
+        "y": -3158.37
+      },
+      "label": "INTERFACE Shape",
+      "segments": [
+        {
+          "id": "c2-1",
+          "x": 1572.89,
+          "y": -2955.87,
+          "text": "FUNC area() Int"
+        },
+        {
+          "id": "c2-2",
+          "x": 1339.07,
+          "y": -2955.87,
+          "text": "FUNC name() String"
+        }
+      ]
+    },
+    {
+      "id": "c3",
+      "center": {
+        "x": 2623.59,
+        "y": -2092.24
+      },
+      "radius": 627.57,
+      "start": {
+        "x": 2623.59,
+        "y": -2719.81
+      },
+      "label": "CLASS Rect",
+      "segments": [
+        {
+          "id": "c3-1",
+          "x": 3220.44,
+          "y": -2286.17,
+          "text": "w Int"
+        },
+        {
+          "id": "c3-2",
+          "x": 2992.46,
+          "y": -1584.53,
+          "text": "h Int"
+        }
+      ]
+    },
+    {
+      "id": "c4",
+      "center": {
+        "x": 2439.15,
+        "y": -1838.38
+      },
+      "radius": 135,
+      "start": {
+        "x": 2439.15,
+        "y": -1973.38
+      },
+      "label": "FUNC area() Int",
+      "segments": [
+        {
+          "id": "c4-1",
+          "x": 2439.15,
+          "y": -1703.38,
+          "text": "RETURN SELF.w * SELF.h"
+        }
+      ]
+    },
+    {
+      "id": "c5",
+      "center": {
+        "x": 2325.16,
+        "y": -2189.2
+      },
+      "radius": 162,
+      "start": {
+        "x": 2325.16,
+        "y": -2351.2
+      },
+      "label": "FUNC name() String",
+      "segments": [
+        {
+          "id": "c5-1",
+          "x": 2325.16,
+          "y": -2027.2,
+          "text": "RETURN ᚛rect᚜"
+        }
+      ]
+    },
+    {
+      "id": "c6",
+      "center": {
+        "x": 3271.56,
+        "y": -746.71
+      },
+      "radius": 574.87,
+      "start": {
+        "x": 3271.56,
+        "y": -1321.58
+      },
+      "label": "CLASS Square",
+      "segments": [
+        {
+          "id": "c6-1",
+          "x": 3846.43,
+          "y": -746.71,
+          "text": "side Int"
+        }
+      ]
+    },
+    {
+      "id": "c7",
+      "center": {
+        "x": 3271.56,
+        "y": -459.28
+      },
+      "radius": 135,
+      "start": {
+        "x": 3271.56,
+        "y": -594.28
+      },
+      "label": "FUNC area() Int",
+      "segments": [
+        {
+          "id": "c7-1",
+          "x": 3271.56,
+          "y": -324.28,
+          "text": "RETURN SELF.side * SELF.side"
+        }
+      ]
+    },
+    {
+      "id": "c8",
+      "center": {
+        "x": 2984.13,
+        "y": -746.71
+      },
+      "radius": 162,
+      "start": {
+        "x": 2984.13,
+        "y": -908.71
+      },
+      "label": "FUNC name() String",
+      "segments": [
+        {
+          "id": "c8-1",
+          "x": 2984.13,
+          "y": -584.71,
+          "text": "RETURN ᚛square᚜"
+        }
+      ]
+    },
+    {
+      "id": "c9",
+      "center": {
+        "x": -2623.59,
+        "y": -2092.24
+      },
+      "radius": 46,
+      "start": {
+        "x": -2623.59,
+        "y": -2138.24
+      },
+      "segments": [
+        {
+          "id": "c9-1",
+          "x": -2577.59,
+          "y": -2092.24,
+          "text": "print(shapes[i].name() + ᚛ ᚜ + toString(shapes[i].area()))"
+        },
+        {
+          "id": "c9-2",
+          "x": -2623.59,
+          "y": -2046.24,
+          "text": "total = total + shapes[i].area()"
+        },
+        {
+          "id": "c9-3",
+          "x": -2669.59,
+          "y": -2092.24,
+          "text": "i = i + 1"
+        }
+      ]
+    }
+  ]
+}

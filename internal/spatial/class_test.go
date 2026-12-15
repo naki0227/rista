@@ -4,19 +4,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/naki0227/rista/internal/lexicon"
 	"github.com/naki0227/rista/internal/syntax"
 )
 
-// TestTreeClassNames checks that a program with a CLASS keeps its class
-// names in the magic-circle tree (the class numbers belong to the program,
-// ast.Program.Table), so lowering the circle reaches the intended
-// "cannot hold a CLASS yet" error instead of an undefined type.
-func TestTreeClassNames(t *testing.T) {
-	prog, err := syntax.Parse("CLASS Node { v Int᛬ next Node }᛬ FUNC f(n Node) Int { RETURN n.v }᛬ VAR m Node = Node(1᛫ NIL)᛬ print(f(m))")
-	if err != nil {
-		t.Fatal(err)
-	}
-	tree := FromProgram(prog)
+// treeTexts returns the centre texts and segment texts of tree, depth first.
+func treeTexts(tree *Tree) string {
 	var texts []string
 	var walk func(t *Tree)
 	walk = func(t *Tree) {
@@ -26,11 +19,43 @@ func TestTreeClassNames(t *testing.T) {
 			if it.Child != nil {
 				walk(it.Child)
 			}
+			if it.Struct != nil {
+				texts = append(texts, it.Struct.Label)
+				texts = append(texts, it.Struct.Fields...)
+			}
 		}
 	}
 	walk(tree)
-	all := strings.Join(texts, "\n")
-	for _, want := range []string{"next Node", "FUNC f(n Node) Int", "VAR m Node = Node(1᛫ NIL)"} {
+	return strings.Join(texts, "\n")
+}
+
+// roundTrip lays src out with layoutForTest in pack pk and checks that
+// lowering it gives back the same program.
+func roundTrip(t *testing.T, src string, pk *lexicon.Pack) *Tree {
+	t.Helper()
+	prog, err := syntax.ParseIn(src, pk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree := FromProgramIn(prog, pk)
+	got, err := lowerIn(layoutForTest(tree), pk)
+	if err != nil {
+		t.Fatalf("%s: %v", pk.ID, err)
+	}
+	if want := syntax.FormatIn(prog, pk); got != want {
+		t.Errorf("%s round trip:\n%s\nwant:\n%s", pk.ID, got, want)
+	}
+	return tree
+}
+
+// TestTreeClassNames: a CLASS is a circle with CLASS Name at its centre and
+// its fields on the circumference (ADR 0024, 10). Its class names are
+// written by name, not by their number in the program's table, and a
+// function and a variable may use the class.
+func TestTreeClassNames(t *testing.T) {
+	tree := roundTrip(t, "CLASS Node { v Int᛬ next Node }᛬ FUNC f(n Node) Int { RETURN n.v }᛬ VAR m Node = Node(1᛫ NIL)᛬ print(f(m))", lexicon.Latin())
+	all := treeTexts(tree)
+	for _, want := range []string{"CLASS Node\nv Int\nnext Node", "FUNC f(n Node) Int", "VAR m Node = Node(1᛫ NIL)"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("tree texts lack %q:\n%s", want, all)
 		}
@@ -38,99 +63,84 @@ func TestTreeClassNames(t *testing.T) {
 	if strings.Contains(all, "class#") {
 		t.Errorf("tree texts hold a class number:\n%s", all)
 	}
-	_, err = LowerDiagram(layoutForTest(tree))
-	if err == nil || !strings.Contains(err.Error(), "cannot hold a CLASS yet") {
-		t.Errorf("LowerDiagram error = %v, want the CLASS error of ADR 0024", err)
-	}
 }
 
-// TestTreeClassMethods: a CLASS with methods (ADR 0024, 段階 2) is still
-// refused by the magic circle with the same error, whatever its methods
-// hold, and a method call at the top level goes into the tree as text.
+// TestTreeClassMethods: each method of a CLASS is a circle inside the class
+// circle with its signature at the centre, after the fields, and its body
+// follows the rules of a function circle.
 func TestTreeClassMethods(t *testing.T) {
-	prog, err := syntax.Parse("CLASS Node { v Int᛬ next Node᛬ FUNC sum() Int { IF SELF.next == NIL { RETURN SELF.v }᛬ RETURN SELF.v + SELF.next.sum() } }᛬ n := Node(1᛫ NIL)᛬ n.sum()᛬ print(n.sum())")
-	if err != nil {
-		t.Fatal(err)
+	tree := roundTrip(t, "CLASS Node { v Int᛬ next Node᛬ FUNC sum() Int { IF SELF.next == NIL { RETURN SELF.v }᛬ RETURN SELF.v + SELF.next.sum() }᛬ FUNC set(x Int) { SELF.v = x } }᛬ n := Node(1᛫ NIL)᛬ n.set(4)᛬ print(n.sum())", lexicon.Latin())
+	cls := tree.Items[0].Child
+	if cls == nil || cls.Label != "CLASS Node" || len(cls.Items) != 4 {
+		t.Fatalf("class circle = %+v", cls)
 	}
-	tree := FromProgram(prog)
-	if got := tree.Items[2].Text; got != "n.sum()" {
+	if cls.Items[0].Text != "v Int" || cls.Items[1].Text != "next Node" {
+		t.Errorf("fields = %q, %q", cls.Items[0].Text, cls.Items[1].Text)
+	}
+	if m := cls.Items[2].Child; m == nil || m.Label != "FUNC sum() Int" || m.Items[0].Text != "IF SELF.next == NIL" {
+		t.Errorf("method circle = %+v", m)
+	}
+	if got := tree.Items[2].Text; got != "n.set(4)" {
 		t.Errorf("item 2 = %q", got)
 	}
-	_, err = LowerDiagram(layoutForTest(tree))
-	if err == nil || !strings.Contains(err.Error(), "cannot hold a CLASS yet") {
-		t.Errorf("LowerDiagram error = %v, want the CLASS error of ADR 0024", err)
+}
+
+// TestTreeInterface: an INTERFACE is a circle with INTERFACE Name at its
+// centre and one method signature per segment, whichever of it and a
+// class that has its methods comes first.
+func TestTreeInterface(t *testing.T) {
+	for _, src := range []string{
+		"INTERFACE Shape { FUNC area() Int᛬ FUNC scale(k Int) Shape }᛬ CLASS Sq { s Int᛬ FUNC area() Int { RETURN SELF.s }᛬ FUNC scale(k Int) Shape { RETURN Sq(SELF.s * k) } }᛬ VAR x Shape = Sq(2)᛬ print(x.scale(3).area())",
+		"CLASS Sq { s Int᛬ FUNC area() Int { RETURN SELF.s }᛬ FUNC scale(k Int) Shape { RETURN Sq(SELF.s * k) } }᛬ INTERFACE Shape { FUNC area() Int᛬ FUNC scale(k Int) Shape }᛬ VAR x Shape = Sq(2)᛬ print(x.scale(3).area())",
+	} {
+		all := treeTexts(roundTrip(t, src, lexicon.Latin()))
+		for _, want := range []string{"INTERFACE Shape\nFUNC area() Int\nFUNC scale(k Int) Shape", "VAR x Shape = Sq(2)", "x.scale(3).area()"} {
+			if !strings.Contains(all, want) {
+				t.Errorf("tree texts lack %q:\n%s", want, all)
+			}
+		}
 	}
 }
 
-// TestTreeRecordNames checks that the magic-circle tree writes records,
-// and maps keyed by them, by the names of the program's table
-// (ast.Program.Table), whose numbers belong to the program, and that
-// lowering the circle, whose rectangles and segments are parsed one at a
-// time into one shared table, gives the same program back.
-func TestTreeRecordNames(t *testing.T) {
-	if _, err := syntax.Parse("STRUCT Q { s String }᛬ print(1)"); err != nil {
-		t.Fatal(err)
-	}
-	prog, err := syntax.Parse("STRUCT P { x Int }᛬ STRUCT Q { p P }᛬ FUNC f(q Q) Int { RETURN q.p.x }᛬ VAR m Map[P][]Q᛬ print(f(Q(P(1))))")
+// TestClassCircleInPacks: the circles of classes and interfaces are written
+// and read in every pack, with CLASS and INTERFACE in the pack's spelling.
+func TestClassCircleInPacks(t *testing.T) {
+	const src = "INTERFACE Shape { FUNC area() Int }᛬ CLASS Sq { s Int᛬ next Sq᛬ FUNC area() Int { RETURN SELF.s } }᛬ VAR x Shape = Sq(2᛫ NIL)᛬ print(x.area())"
+	prog, err := syntax.Parse(src)
 	if err != nil {
 		t.Fatal(err)
 	}
-	tree := FromProgram(prog)
-	var texts []string
-	for _, it := range tree.Items {
-		texts = append(texts, it.Text)
-		if it.Child != nil {
-			texts = append(texts, it.Child.Label)
+	for _, pk := range lexicon.All() {
+		text := syntax.FormatIn(prog, pk)
+		tree := roundTrip(t, text, pk)
+		if want := pk.Form(lexicon.MClass) + " Sq"; tree.Items[1].Child.Label != want {
+			t.Errorf("%s: class label %q, want %q", pk.ID, tree.Items[1].Child.Label, want)
 		}
-		if it.Struct != nil {
-			texts = append(texts, it.Struct.Label)
-			texts = append(texts, it.Struct.Fields...)
+		if want := pk.Form(lexicon.MInterface) + " Shape"; tree.Items[0].Child.Label != want {
+			t.Errorf("%s: interface label %q, want %q", pk.ID, tree.Items[0].Child.Label, want)
 		}
-	}
-	all := strings.Join(texts, "\n")
-	for _, want := range []string{"STRUCT Q", "p P", "FUNC f(q Q) Int", "VAR m Map[P][]Q"} {
-		if !strings.Contains(all, want) {
-			t.Errorf("tree texts lack %q:\n%s", want, all)
-		}
-	}
-	if strings.Contains(all, "record#") || strings.Contains(all, "invalid") {
-		t.Errorf("tree texts hold a record number:\n%s", all)
-	}
-	if got, want := lowerDiagram(t, layoutForTest(tree)), syntax.Format(prog); got != want {
-		t.Errorf("round trip:\n%s\nwant:\n%s", got, want)
 	}
 }
 
-// TestTreeInterface: an INTERFACE (ADR 0024, 段階 4) goes into the tree
-// as text with its method signatures and is refused by the magic circle
-// like a CLASS, whichever of the two comes first.
-func TestTreeInterface(t *testing.T) {
-	for _, src := range []string{
-		"INTERFACE Shape { FUNC area() Int }᛬ CLASS Sq { s Int᛬ FUNC area() Int { RETURN SELF.s } }᛬ VAR x Shape = Sq(2)᛬ print(x.area())",
-		"CLASS Sq { s Int᛬ FUNC area() Int { RETURN SELF.s } }᛬ INTERFACE Shape { FUNC area() Int }᛬ VAR x Shape = Sq(2)᛬ print(x.area())",
-	} {
-		prog, err := syntax.Parse(src)
-		if err != nil {
-			t.Fatal(err)
-		}
-		tree := FromProgram(prog)
-		var all []string
-		for _, it := range tree.Items {
-			all = append(all, it.Text)
-		}
-		text := strings.Join(all, "\n")
-		for _, want := range []string{"FUNC area() Int᛬", "VAR x Shape = Sq(2)", "x.area()"} {
-			if !strings.Contains(text, want) {
-				t.Errorf("tree texts lack %q:\n%s", want, text)
+// TestClassCircleInvariance: moving, scaling and turning a drawing with a
+// class and an interface keeps its program; a mirror image reverses the
+// order of the fields, which is the order of the values Name(...) takes.
+func TestClassCircleInvariance(t *testing.T) {
+	prog, err := syntax.Parse("INTERFACE Shape { FUNC area() Int }᛬ CLASS R { w Int᛬ h Int᛬ FUNC area() Int { RETURN SELF.w * SELF.h }᛬ FUNC wide() Bool { RETURN SELF.w > SELF.h } }᛬ VAR x Shape = R(2᛫ 5)᛬ print(x.area())")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, want := layoutForTest(FromProgram(prog)), syntax.Format(prog)
+	for _, s := range []float64{1e-3, 7.5} {
+		for _, deg := range []float64{0, 33, 180, 271} {
+			got, err := lowerIn(transformDiagram(d, similarity(s, deg, 1e5, -3e4)), lexicon.Latin())
+			if err != nil || got != want {
+				t.Errorf("scale %g, turn %g: %v\n%s", s, deg, err, got)
 			}
 		}
-		_, err = LowerDiagram(layoutForTest(tree))
-		want := "cannot hold a CLASS yet"
-		if strings.HasPrefix(src, "INTERFACE") {
-			want = "cannot hold an INTERFACE yet"
-		}
-		if err == nil || !strings.Contains(err.Error(), want) {
-			t.Errorf("LowerDiagram error = %v, want %q", err, want)
-		}
+	}
+	mirror := transformDiagram(d, func(p Point) Point { return Point{-p.X, p.Y} })
+	if got, err := lowerIn(mirror, lexicon.Latin()); err == nil && got == want {
+		t.Errorf("the mirror image reads the same:\n%s", got)
 	}
 }

@@ -5,7 +5,8 @@ import { readFile } from "node:fs/promises";
 // own writer, so that the Go reader and writer are checked against the bytes the page saves: for some of
 // the page's examples, NAME.ristc (the page's drawing saved by web/editor/file.mjs) and NAME.rist (the
 // linear code it was drawn from). records is not an example of the page: it draws a STRUCT as a rectangle
-// (the key "rects" of a file, 試案 2026-12-11). Run it after scripts/build-wasm.sh when the page's layout or the
+// (the key "rects" of a file, 試案 2026-12-11). classes draws a CLASS and an INTERFACE as circles (ADR 0024, 10).
+// Run it after scripts/build-wasm.sh when the page's layout or the
 // format changes; scripts/check-editor-file.mjs checks that the page still reads and writes them the same.
 // Usage: node scripts/make-circlefile-golden.mjs [dist]
 const base = new URL(`../${process.argv[2] ?? "dist"}/`, import.meta.url);
@@ -34,6 +35,8 @@ const cases = [
   ["fizzbuzz-younger", "younger", (d) => d],
   ["records", "latin", (d) => d],
   ["records-turned", "latin", (d) => ops.scaleAll(ops.rotateAll(d, 137), 0.7)],
+  ["classes", "latin", (d) => d],
+  ["classes-younger", "younger", (d) => d],
 ];
 const records =
   "STRUCT Edge { to Int\u16ec cost Int }\u16ec FUNC w(e Edge) Int { RETURN e.cost }\u16ec VAR h Heap[Edge]\u16ec push(h\u16eb Edge(2\u16eb 5))\u16ec push(h\u16eb Edge(1\u16eb 9))\u16ec print(w(top(h)))";

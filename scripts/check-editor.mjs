@@ -52,11 +52,10 @@ const GEOMETRY = [
 ];
 const geometryError = (r) => r.error !== undefined && GEOMETRY.some((m) => r.error.includes(m));
 
-// A page example with a CLASS or an INTERFACE has no drawing yet (ADR 0024, 段階 5; check-circle-invariance.mjs
-// checks that its drawing is refused): a magic circle cannot hold one, and the text of a segment no newline.
-// A STRUCT is drawn as a rectangle (web/layout.mjs); STRUCT is only at the top level.
+// A STRUCT is drawn as a rectangle (web/layout.mjs); STRUCT is only at the top level. The page example classes
+// draws a CLASS and an INTERFACE as circles (ADR 0024, 段階 5).
 const records = "STRUCT Edge { to Int᛬ cost Int }᛬ FUNC w(e Edge) Int { RETURN e.cost }᛬ VAR h Heap[Edge]᛬ push(h᛫ Edge(2᛫ 5))᛬ push(h᛫ Edge(1᛫ 9))᛬ print(w(top(h)))";
-const drawable = Object.entries({ ...examples, records }).filter(([, code]) => !/^(CLASS|INTERFACE) /m.test(code));
+const drawable = Object.entries({ ...examples, records });
 const drawings = drawable.map(([name, code]) => {
   const { tree, error } = rista.tree(code);
   assert.equal(error, undefined, name);

@@ -1,8 +1,6 @@
 package spatial
 
 import (
-	"strconv"
-
 	"github.com/naki0227/rista/internal/ast"
 	"github.com/naki0227/rista/internal/lexicon"
 	"github.com/naki0227/rista/internal/syntax"
@@ -43,6 +41,7 @@ func LowerDiagramIn(d Diagram, pk *lexicon.Pack) (*ast.Program, error) {
 	if root.circle.Label != "" {
 		return nil, &Error{Circle: root.circle.ID, Msg: "the outermost circle has no centre text yet; write a function in a circle inside it"}
 	}
+	l.declareObjects(root)
 	stmts, err := l.circle(root)
 	if err != nil {
 		return nil, err
@@ -53,7 +52,7 @@ func LowerDiagramIn(d Diagram, pk *lexicon.Pack) (*ast.Program, error) {
 type lowerer struct {
 	seen  map[string]bool // segment, circle and rectangle IDs, which must be unique
 	pack  *lexicon.Pack   // of the texts
-	scope *syntax.Scope   // the program's table and the STRUCTs declared so far, by rectangles
+	scope *syntax.Scope   // the program's table, its classes and the STRUCTs declared so far, by rectangles
 }
 
 func (l *lowerer) circle(n *node) ([]ast.Stmt, error) {
@@ -73,11 +72,18 @@ func (l *lowerer) circle(n *node) ([]ast.Stmt, error) {
 			continue
 		}
 		if it.child != nil && it.child.circle.Label != "" {
-			fn, err := l.function(it.child, n.depth)
+			var d ast.Stmt
+			var err error
+			switch k := l.centre(it.child); k {
+			case syntax.KwClass, syntax.KwInterface:
+				d, err = l.object(it.child, n.depth, k == syntax.KwClass)
+			default:
+				d, err = l.function(it.child, n.depth)
+			}
 			if err != nil {
 				return nil, err
 			}
-			stmts = append(stmts, fn)
+			stmts = append(stmts, d)
 			continue
 		}
 		if it.child != nil {
@@ -102,10 +108,10 @@ func (l *lowerer) circle(n *node) ([]ast.Stmt, error) {
 				return nil, &Error{ID: seg.ID, Msg: "draw a STRUCT as a rectangle inside the outermost circle, with its name inside and one field per line"}
 			}
 			if _, ok := s.(*ast.ClassDecl); ok {
-				return nil, &Error{ID: seg.ID, Msg: "a magic circle cannot hold a CLASS yet; write the program in the linear notation (ADR 0024)"}
+				return nil, &Error{ID: seg.ID, Msg: "draw a CLASS as a circle inside the outermost circle, with CLASS and its name at the centre, its fields on the circumference and each method in a circle inside it"}
 			}
 			if _, ok := s.(*ast.InterfaceDecl); ok {
-				return nil, &Error{ID: seg.ID, Msg: "a magic circle cannot hold an INTERFACE yet; write the program in the linear notation (ADR 0024)"}
+				return nil, &Error{ID: seg.ID, Msg: "draw an INTERFACE as a circle inside the outermost circle, with INTERFACE and its name at the centre and one method signature on the circumference per segment"}
 			}
 			if _, ok := s.(*ast.FuncDecl); ok && n.depth > 0 {
 				return nil, &Error{ID: seg.ID, Msg: "FUNC is only allowed in the outermost circle"}
@@ -134,6 +140,18 @@ func (l *lowerer) circle(n *node) ([]ast.Stmt, error) {
 // function lowers a circle whose centre holds a FUNC signature. Its unit in
 // positions is the circle ID.
 func (l *lowerer) function(n *node, parentDepth int) (*ast.FuncDecl, error) {
+	fn, err := l.signature(n)
+	if err != nil {
+		return nil, err
+	}
+	if parentDepth > 0 {
+		return nil, &Error{Circle: n.circle.ID, Msg: "a function circle must be directly inside the outermost circle, or a method circle directly inside a class circle"}
+	}
+	return l.body(n, fn)
+}
+
+// signature parses the FUNC signature at the centre of n.
+func (l *lowerer) signature(n *node) (*ast.FuncDecl, error) {
 	h, isHeader, err := syntax.ParseHeaderWith(n.circle.ID, n.circle.Label, l.pack, l.scope)
 	if err != nil {
 		return nil, err
@@ -141,15 +159,17 @@ func (l *lowerer) function(n *node, parentDepth int) (*ast.FuncDecl, error) {
 	if !isHeader || h.Kind != syntax.HeaderFunc {
 		return nil, &Error{Circle: n.circle.ID, Msg: "the centre text must be a function signature such as FUNC f(x Int) Int"}
 	}
-	if parentDepth > 0 {
-		return nil, &Error{Circle: n.circle.ID, Msg: "a function circle must be directly inside the outermost circle"}
-	}
+	return h.Func, nil
+}
+
+// body lowers the body of the function or method circle n, whose signature is fn.
+func (l *lowerer) body(n *node, fn *ast.FuncDecl) (*ast.FuncDecl, error) {
 	blk, err := l.block(n)
 	if err != nil {
 		return nil, err
 	}
-	h.Func.Body = blk
-	return h.Func, nil
+	fn.Body = blk
+	return fn, nil
 }
 
 func (l *lowerer) block(n *node) (*ast.Block, error) {
@@ -199,23 +219,13 @@ func (l *lowerer) record(r *Rect, parentDepth int) (*ast.StructDecl, error) {
 	if parentDepth > 0 {
 		return nil, &Error{Circle: r.ID, Msg: "a STRUCT rectangle must be directly inside the outermost circle"}
 	}
-	text, fields, err := r.source(l.seen)
+	fields, err := r.source(l.seen)
 	if err != nil {
 		return nil, err
 	}
-	s, err := syntax.ParseStmtWith(r.ID, text, l.pack, l.scope)
+	// A STRUCT has a field at least, so the label is tried with one.
+	s, err := l.parseDecl(r.ID, r.Label, " { x "+l.pack.Form(lexicon.MTypeInt)+" }", fields, "a field is one name and its type, such as cost Int; got ")
 	if err != nil {
-		// Name the field that is not one name and its type, rather than a
-		// column of the joined text. A wrong label stays the rectangle's error.
-		// These probes may add to the shared table; the program is dropped.
-		if _, lerr := syntax.ParseStmtWith(r.ID, r.Label+" { x "+l.pack.Form(lexicon.MTypeInt)+" }", l.pack, l.scope); lerr != nil {
-			return nil, err
-		}
-		for _, f := range fields {
-			if _, ferr := syntax.ParseStmtWith(f.ID, r.Label+" { "+f.Text+" }", l.pack, l.scope); ferr != nil {
-				return nil, &Error{ID: f.ID, Msg: "a field is one name and its type, such as cost Int; got " + strconv.Quote(f.Text)}
-			}
-		}
 		return nil, err
 	}
 	d, ok := s.(*ast.StructDecl)

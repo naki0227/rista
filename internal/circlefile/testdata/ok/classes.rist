@@ -1,0 +1,36 @@
+INTERFACE Shape {
+    FUNC area() Int᛬
+    FUNC name() String᛬
+}
+CLASS Rect {
+    w Int᛬
+    h Int᛬
+    FUNC area() Int {
+        RETURN SELF.w * SELF.h᛬
+    }
+    FUNC name() String {
+        RETURN ᚛rect᚜᛬
+    }
+}
+CLASS Square {
+    side Int᛬
+    FUNC area() Int {
+        RETURN SELF.side * SELF.side᛬
+    }
+    FUNC name() String {
+        RETURN ᚛square᚜᛬
+    }
+}
+sq := Square(3)᛬
+VAR shapes []Shape᛬
+push(shapes᛫ Rect(2᛫ 5))᛬
+push(shapes᛫ sq)᛬
+sq.side = 4᛬
+VAR total Int᛬
+VAR i Int᛬
+FOR i < len(shapes) {
+    print(shapes[i].name() + ᚛ ᚜ + toString(shapes[i].area()))᛬
+    total = total + shapes[i].area()᛬
+    i = i + 1᛬
+}
+print(total)

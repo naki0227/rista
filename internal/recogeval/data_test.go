@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/naki0227/rista/internal/ast"
 	"github.com/naki0227/rista/internal/check"
 	"github.com/naki0227/rista/internal/lexicon"
 	"github.com/naki0227/rista/internal/syntax"
@@ -59,10 +58,9 @@ var records = []string{
 
 // programs returns the data set in both packs: the examples (and in the
 // full run the compiler's testdata) and the rings. Programs that do not
-// compile (the error cases of the compiler tests), programs that a magic
-// circle cannot hold yet (a CLASS or an INTERFACE, ADR 0024 段階 5) and
-// programs that cannot be converted to a pack are left out and counted in
-// skipped.
+// compile (the error cases of the compiler tests) and programs that cannot
+// be converted to a pack are left out and counted in skipped. Programs with
+// a CLASS or an INTERFACE are drawn as circles (ADR 0024, 段階 5).
 func programs(t testing.TB, full bool) (progs []Program, skipped []string) {
 	t.Helper()
 	files, err := filepath.Glob("../../examples/*.rist")
@@ -114,10 +112,6 @@ func programs(t testing.TB, full bool) (progs []Program, skipped []string) {
 			skipped = append(skipped, name+" (latin: does not compile)")
 			continue
 		}
-		if hasClass(prog) {
-			skipped = append(skipped, name+" (a magic circle cannot hold a CLASS or an INTERFACE yet)")
-			continue
-		}
 		progs = append(progs, Program{Name: name, Source: string(b), Pack: latin})
 		src, err := syntax.Convert(string(b), latin, younger)
 		if err != nil {
@@ -127,16 +121,4 @@ func programs(t testing.TB, full bool) (progs []Program, skipped []string) {
 		progs = append(progs, Program{Name: name, Source: src, Pack: younger})
 	}
 	return progs, skipped
-}
-
-// hasClass reports whether prog declares a CLASS or an INTERFACE, which a
-// magic circle cannot hold yet (internal/spatial refuses it; ADR 0024 段階 5).
-func hasClass(prog *ast.Program) bool {
-	for _, s := range prog.Stmts {
-		switch s.(type) {
-		case *ast.ClassDecl, *ast.InterfaceDecl:
-			return true
-		}
-	}
-	return false
 }

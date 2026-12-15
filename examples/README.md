@@ -1,6 +1,6 @@
 # 例
 
-線形表記の Rista のプログラム。どれも `rista run` で動き、`<名前>.out` がその出力（`<名前>.in` があれば、それを標準入力にしたときの出力）。`cmd/rista` の `TestExamples` が、正規の整形であること・終了コード 0・標準エラーが空・出力が `.out` と同じことを確かめる。ほかに、言語パックの往復（`latin` ⇄ `younger`）、魔法陣に描いたときの同値性と回転・拡大縮小での不変性、ステップ実行のデバッガ（ビルドタグ `ristadebug`）の試験も、ここのすべての例を読む。ただし魔法陣はまだ `CLASS`・`INTERFACE` を描けない（ADR 0024 段階 5）ので、それを含む bst・shapes は魔法陣の試験と誤認識の評価（`internal/recogeval`）から外している。
+線形表記の Rista のプログラム。どれも `rista run` で動き、`<名前>.out` がその出力（`<名前>.in` があれば、それを標準入力にしたときの出力）。`cmd/rista` の `TestExamples` が、正規の整形であること・終了コード 0・標準エラーが空・出力が `.out` と同じことを確かめる。ほかに、言語パックの往復（`latin` ⇄ `younger`）、魔法陣に描いたときの同値性と回転・拡大縮小での不変性、ステップ実行のデバッガ（ビルドタグ `ristadebug`）の試験も、ここのすべての例を読む。`CLASS`・`INTERFACE` を含む bst・shapes も、魔法陣ではクラスと interface の円に描く（ADR 0024 段階 5）。
 
 ```sh
 go run ./cmd/rista run examples/fizzbuzz.rist

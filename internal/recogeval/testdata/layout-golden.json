@@ -823,6 +823,1246 @@
    }
   },
   {
+   "name": "examples/bst.rist",
+   "tree": {
+    "items": [
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "key Int"
+        },
+        {
+         "text": "left Node"
+        },
+        {
+         "text": "right Node"
+        }
+       ],
+       "label": "CLASS Node"
+      }
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "root Node"
+        },
+        {
+         "text": "size Int"
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "IF SELF.root == NIL"
+           },
+           {
+            "circle": {
+             "items": [
+              {
+               "text": "SELF.root = Node(k᛫ NIL᛫ NIL)"
+              },
+              {
+               "text": "SELF.size = 1"
+              },
+              {
+               "text": "RETURN TRUE"
+              }
+             ],
+             "label": ""
+            }
+           },
+           {
+            "text": "p := SELF.root"
+           },
+           {
+            "text": "FOR"
+           },
+           {
+            "circle": {
+             "items": [
+              {
+               "text": "IF k == p.key"
+              },
+              {
+               "circle": {
+                "items": [
+                 {
+                  "text": "RETURN FALSE"
+                 }
+                ],
+                "label": ""
+               }
+              },
+              {
+               "text": "IF k < p.key"
+              },
+              {
+               "circle": {
+                "items": [
+                 {
+                  "text": "IF p.left == NIL"
+                 },
+                 {
+                  "circle": {
+                   "items": [
+                    {
+                     "text": "p.left = Node(k᛫ NIL᛫ NIL)"
+                    },
+                    {
+                     "text": "BREAK"
+                    }
+                   ],
+                   "label": ""
+                  }
+                 },
+                 {
+                  "text": "p = p.left"
+                 }
+                ],
+                "label": ""
+               }
+              },
+              {
+               "text": "ELSE"
+              },
+              {
+               "circle": {
+                "items": [
+                 {
+                  "text": "IF p.right == NIL"
+                 },
+                 {
+                  "circle": {
+                   "items": [
+                    {
+                     "text": "p.right = Node(k᛫ NIL᛫ NIL)"
+                    },
+                    {
+                     "text": "BREAK"
+                    }
+                   ],
+                   "label": ""
+                  }
+                 },
+                 {
+                  "text": "p = p.right"
+                 }
+                ],
+                "label": ""
+               }
+              }
+             ],
+             "label": ""
+            }
+           },
+           {
+            "text": "SELF.size = SELF.size + 1"
+           },
+           {
+            "text": "RETURN TRUE"
+           }
+          ],
+          "label": "FUNC insert(k Int) Bool"
+         }
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "p := SELF.root"
+           },
+           {
+            "text": "FOR p != NIL"
+           },
+           {
+            "circle": {
+             "items": [
+              {
+               "text": "IF k == p.key"
+              },
+              {
+               "circle": {
+                "items": [
+                 {
+                  "text": "RETURN TRUE"
+                 }
+                ],
+                "label": ""
+               }
+              },
+              {
+               "text": "IF k < p.key"
+              },
+              {
+               "circle": {
+                "items": [
+                 {
+                  "text": "p = p.left"
+                 }
+                ],
+                "label": ""
+               }
+              },
+              {
+               "text": "ELSE"
+              },
+              {
+               "circle": {
+                "items": [
+                 {
+                  "text": "p = p.right"
+                 }
+                ],
+                "label": ""
+               }
+              }
+             ],
+             "label": ""
+            }
+           },
+           {
+            "text": "RETURN FALSE"
+           }
+          ],
+          "label": "FUNC has(k Int) Bool"
+         }
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "VAR out []Int"
+           },
+           {
+            "text": "VAR stack []Node"
+           },
+           {
+            "text": "p := SELF.root"
+           },
+           {
+            "text": "FOR p != NIL || len(stack) > 0"
+           },
+           {
+            "circle": {
+             "items": [
+              {
+               "text": "FOR p != NIL"
+              },
+              {
+               "circle": {
+                "items": [
+                 {
+                  "text": "push(stack᛫ p)"
+                 },
+                 {
+                  "text": "p = p.left"
+                 }
+                ],
+                "label": ""
+               }
+              },
+              {
+               "text": "p = pop(stack)"
+              },
+              {
+               "text": "push(out᛫ p.key)"
+              },
+              {
+               "text": "p = p.right"
+              }
+             ],
+             "label": ""
+            }
+           },
+           {
+            "text": "RETURN out"
+           }
+          ],
+          "label": "FUNC inorder() []Int"
+         }
+        }
+       ],
+       "label": "CLASS BST"
+      }
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "IF p == NIL"
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "RETURN 0"
+           }
+          ],
+          "label": ""
+         }
+        },
+        {
+         "text": "RETURN 1 + max(height(p.left)᛫ height(p.right))"
+        }
+       ],
+       "label": "FUNC height(p Node) Int"
+      }
+     },
+     {
+      "text": "t := BST(NIL᛫ 0)"
+     },
+     {
+      "text": "n := readInt()"
+     },
+     {
+      "text": "VAR dup Int"
+     },
+     {
+      "text": "VAR i Int"
+     },
+     {
+      "text": "FOR i < n"
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "IF !t.insert(readInt())"
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "dup = dup + 1"
+           }
+          ],
+          "label": ""
+         }
+        },
+        {
+         "text": "i = i + 1"
+        }
+       ],
+       "label": ""
+      }
+     },
+     {
+      "text": "print(t.inorder())"
+     },
+     {
+      "text": "print(t.size)"
+     },
+     {
+      "text": "print(dup)"
+     },
+     {
+      "text": "print(height(t.root))"
+     },
+     {
+      "text": "q := readInt()"
+     },
+     {
+      "text": "i = 0"
+     },
+     {
+      "text": "FOR i < q"
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "k := readInt()"
+        },
+        {
+         "text": "IF t.has(k)"
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "print(toString(k) + ᚛ yes᚜)"
+           }
+          ],
+          "label": ""
+         }
+        },
+        {
+         "text": "ELSE"
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "print(toString(k) + ᚛ no᚜)"
+           }
+          ],
+          "label": ""
+         }
+        },
+        {
+         "text": "i = i + 1"
+        }
+       ],
+       "label": ""
+      }
+     },
+     {
+      "text": "alias := t"
+     },
+     {
+      "text": "alias.insert(100)"
+     },
+     {
+      "text": "print(t.size)"
+     },
+     {
+      "text": "print(alias == t)"
+     }
+    ],
+    "label": ""
+   },
+   "diagram": {
+    "circles": [
+     {
+      "id": "c1",
+      "depth": 0,
+      "center": {
+       "x": 0,
+       "y": 0
+      },
+      "radius": 65463.12,
+      "start": {
+       "x": 0,
+       "y": -65463.12
+      },
+      "segments": [
+       {
+        "id": "c1-4",
+        "x": 59547.35,
+        "y": -27194.36,
+        "text": "t := BST(NIL᛫ 0)"
+       },
+       {
+        "id": "c1-5",
+        "x": 64796.8,
+        "y": -9316.37,
+        "text": "n := readInt()"
+       },
+       {
+        "id": "c1-6",
+        "x": 64796.8,
+        "y": 9316.37,
+        "text": "VAR dup Int"
+       },
+       {
+        "id": "c1-7",
+        "x": 59547.35,
+        "y": 27194.36,
+        "text": "VAR i Int"
+       },
+       {
+        "id": "c1-8",
+        "x": 49473.72,
+        "y": 42869.23,
+        "text": "FOR i < n"
+       },
+       {
+        "id": "c1-10",
+        "x": 18443.09,
+        "y": 62811.4,
+        "text": "print(t.inorder())"
+       },
+       {
+        "id": "c1-11",
+        "x": 0,
+        "y": 65463.12,
+        "text": "print(t.size)"
+       },
+       {
+        "id": "c1-12",
+        "x": -18443.09,
+        "y": 62811.4,
+        "text": "print(dup)"
+       },
+       {
+        "id": "c1-13",
+        "x": -35392.03,
+        "y": 55071.08,
+        "text": "print(height(t.root))"
+       },
+       {
+        "id": "c1-14",
+        "x": -49473.72,
+        "y": 42869.23,
+        "text": "q := readInt()"
+       },
+       {
+        "id": "c1-15",
+        "x": -59547.35,
+        "y": 27194.36,
+        "text": "i = 0"
+       },
+       {
+        "id": "c1-16",
+        "x": -64796.8,
+        "y": 9316.37,
+        "text": "FOR i < q"
+       },
+       {
+        "id": "c1-18",
+        "x": -59547.35,
+        "y": -27194.36,
+        "text": "alias := t"
+       },
+       {
+        "id": "c1-19",
+        "x": -49473.72,
+        "y": -42869.23,
+        "text": "alias.insert(100)"
+       },
+       {
+        "id": "c1-20",
+        "x": -35392.03,
+        "y": -55071.08,
+        "text": "print(t.size)"
+       },
+       {
+        "id": "c1-21",
+        "x": -18443.09,
+        "y": -62811.4,
+        "text": "print(alias == t)"
+       }
+      ]
+     },
+     {
+      "id": "c2",
+      "depth": 1,
+      "center": {
+       "x": 9221.55,
+       "y": -31405.7
+      },
+      "radius": 90,
+      "start": {
+       "x": 9221.55,
+       "y": -31495.7
+      },
+      "segments": [
+       {
+        "id": "c2-1",
+        "x": 9311.55,
+        "y": -31405.7,
+        "text": "key Int"
+       },
+       {
+        "id": "c2-2",
+        "x": 9221.55,
+        "y": -31315.7,
+        "text": "left Node"
+       },
+       {
+        "id": "c2-3",
+        "x": 9131.55,
+        "y": -31405.7,
+        "text": "right Node"
+       }
+      ],
+      "label": "CLASS Node"
+     },
+     {
+      "id": "c3",
+      "depth": 1,
+      "center": {
+       "x": 17696.02,
+       "y": -27535.54
+      },
+      "radius": 7294.11,
+      "start": {
+       "x": 17696.02,
+       "y": -34829.65
+      },
+      "segments": [
+       {
+        "id": "c3-1",
+        "x": 24012.9,
+        "y": -31182.59,
+        "text": "root Node"
+       },
+       {
+        "id": "c3-2",
+        "x": 24012.9,
+        "y": -23888.49,
+        "text": "size Int"
+       }
+      ],
+      "label": "CLASS BST"
+     },
+     {
+      "id": "c4",
+      "depth": 2,
+      "center": {
+       "x": 17696.02,
+       "y": -23888.49
+      },
+      "radius": 2055.5,
+      "start": {
+       "x": 17696.02,
+       "y": -25943.99
+      },
+      "segments": [
+       {
+        "id": "c4-1",
+        "x": 19149.48,
+        "y": -25341.95,
+        "text": "IF SELF.root == NIL"
+       },
+       {
+        "id": "c4-3",
+        "x": 19149.48,
+        "y": -22435.03,
+        "text": "p := SELF.root"
+       },
+       {
+        "id": "c4-4",
+        "x": 17696.02,
+        "y": -21832.99,
+        "text": "FOR"
+       },
+       {
+        "id": "c4-6",
+        "x": 15640.52,
+        "y": -23888.49,
+        "text": "SELF.size = SELF.size + 1"
+       },
+       {
+        "id": "c4-7",
+        "x": 16242.56,
+        "y": -25341.95,
+        "text": "RETURN TRUE"
+       }
+      ],
+      "label": "FUNC insert(k Int) Bool"
+     },
+     {
+      "id": "c5",
+      "depth": 3,
+      "center": {
+       "x": 18723.77,
+       "y": -23888.49
+      },
+      "radius": 46,
+      "start": {
+       "x": 18723.77,
+       "y": -23934.49
+      },
+      "segments": [
+       {
+        "id": "c5-1",
+        "x": 18769.77,
+        "y": -23888.49,
+        "text": "SELF.root = Node(k᛫ NIL᛫ NIL)"
+       },
+       {
+        "id": "c5-2",
+        "x": 18723.77,
+        "y": -23842.49,
+        "text": "SELF.size = 1"
+       },
+       {
+        "id": "c5-3",
+        "x": 18677.77,
+        "y": -23888.49,
+        "text": "RETURN TRUE"
+       }
+      ]
+     },
+     {
+      "id": "c6",
+      "depth": 3,
+      "center": {
+       "x": 16969.29,
+       "y": -23161.76
+      },
+      "radius": 579.25,
+      "start": {
+       "x": 16969.29,
+       "y": -23741.01
+      },
+      "segments": [
+       {
+        "id": "c6-1",
+        "x": 17422.16,
+        "y": -23522.92,
+        "text": "IF k == p.key"
+       },
+       {
+        "id": "c6-3",
+        "x": 17220.62,
+        "y": -22639.88,
+        "text": "IF k < p.key"
+       },
+       {
+        "id": "c6-5",
+        "x": 16404.56,
+        "y": -23032.87,
+        "text": "ELSE"
+       }
+      ]
+     },
+     {
+      "id": "c7",
+      "depth": 4,
+      "center": {
+       "x": 17251.65,
+       "y": -23097.31
+      },
+      "radius": 46,
+      "start": {
+       "x": 17251.65,
+       "y": -23143.31
+      },
+      "segments": [
+       {
+        "id": "c7-1",
+        "x": 17251.65,
+        "y": -23051.31,
+        "text": "RETURN FALSE"
+       }
+      ]
+     },
+     {
+      "id": "c8",
+      "depth": 4,
+      "center": {
+       "x": 16843.63,
+       "y": -22900.82
+      },
+      "radius": 163.23,
+      "start": {
+       "x": 16843.63,
+       "y": -23064.05
+      },
+      "segments": [
+       {
+        "id": "c8-1",
+        "x": 17006.86,
+        "y": -22900.82,
+        "text": "IF p.left == NIL"
+       },
+       {
+        "id": "c8-3",
+        "x": 16680.4,
+        "y": -22900.82,
+        "text": "p = p.left"
+       }
+      ]
+     },
+     {
+      "id": "c9",
+      "depth": 5,
+      "center": {
+       "x": 16843.63,
+       "y": -22819.2
+      },
+      "radius": 46,
+      "start": {
+       "x": 16843.63,
+       "y": -22865.2
+      },
+      "segments": [
+       {
+        "id": "c9-1",
+        "x": 16883.47,
+        "y": -22796.2,
+        "text": "p.left = Node(k᛫ NIL᛫ NIL)"
+       },
+       {
+        "id": "c9-2",
+        "x": 16803.79,
+        "y": -22796.2,
+        "text": "BREAK"
+       }
+      ]
+     },
+     {
+      "id": "c10",
+      "depth": 4,
+      "center": {
+       "x": 16742.85,
+       "y": -23342.34
+      },
+      "radius": 163.23,
+      "start": {
+       "x": 16742.85,
+       "y": -23505.57
+      },
+      "segments": [
+       {
+        "id": "c10-1",
+        "x": 16906.08,
+        "y": -23342.34,
+        "text": "IF p.right == NIL"
+       },
+       {
+        "id": "c10-3",
+        "x": 16579.62,
+        "y": -23342.34,
+        "text": "p = p.right"
+       }
+      ]
+     },
+     {
+      "id": "c11",
+      "depth": 5,
+      "center": {
+       "x": 16742.85,
+       "y": -23260.72
+      },
+      "radius": 46,
+      "start": {
+       "x": 16742.85,
+       "y": -23306.72
+      },
+      "segments": [
+       {
+        "id": "c11-1",
+        "x": 16782.69,
+        "y": -23237.72,
+        "text": "p.right = Node(k᛫ NIL᛫ NIL)"
+       },
+       {
+        "id": "c11-2",
+        "x": 16703.01,
+        "y": -23237.72,
+        "text": "BREAK"
+       }
+      ]
+     },
+     {
+      "id": "c12",
+      "depth": 2,
+      "center": {
+       "x": 14537.58,
+       "y": -25712.01
+      },
+      "radius": 579.25,
+      "start": {
+       "x": 14537.58,
+       "y": -26291.26
+      },
+      "segments": [
+       {
+        "id": "c12-1",
+        "x": 15088.48,
+        "y": -25891.01,
+        "text": "p := SELF.root"
+       },
+       {
+        "id": "c12-2",
+        "x": 14878.05,
+        "y": -25243.39,
+        "text": "FOR p != NIL"
+       },
+       {
+        "id": "c12-4",
+        "x": 13986.68,
+        "y": -25891.01,
+        "text": "RETURN FALSE"
+       }
+      ],
+      "label": "FUNC has(k Int) Bool"
+     },
+     {
+      "id": "c13",
+      "depth": 3,
+      "center": {
+       "x": 14367.34,
+       "y": -25477.7
+      },
+      "radius": 163.23,
+      "start": {
+       "x": 14367.34,
+       "y": -25640.93
+      },
+      "segments": [
+       {
+        "id": "c13-1",
+        "x": 14494.96,
+        "y": -25579.47,
+        "text": "IF k == p.key"
+       },
+       {
+        "id": "c13-3",
+        "x": 14438.16,
+        "y": -25330.63,
+        "text": "IF k < p.key"
+       },
+       {
+        "id": "c13-5",
+        "x": 14208.2,
+        "y": -25441.38,
+        "text": "ELSE"
+       }
+      ]
+     },
+     {
+      "id": "c14",
+      "depth": 4,
+      "center": {
+       "x": 14446.91,
+       "y": -25459.54
+      },
+      "radius": 46,
+      "start": {
+       "x": 14446.91,
+       "y": -25505.54
+      },
+      "segments": [
+       {
+        "id": "c14-1",
+        "x": 14446.91,
+        "y": -25413.54,
+        "text": "RETURN TRUE"
+       }
+      ]
+     },
+     {
+      "id": "c15",
+      "depth": 4,
+      "center": {
+       "x": 14331.93,
+       "y": -25404.17
+      },
+      "radius": 46,
+      "start": {
+       "x": 14331.93,
+       "y": -25450.17
+      },
+      "segments": [
+       {
+        "id": "c15-1",
+        "x": 14331.93,
+        "y": -25358.17,
+        "text": "p = p.left"
+       }
+      ]
+     },
+     {
+      "id": "c16",
+      "depth": 4,
+      "center": {
+       "x": 14303.53,
+       "y": -25528.59
+      },
+      "radius": 46,
+      "start": {
+       "x": 14303.53,
+       "y": -25574.59
+      },
+      "segments": [
+       {
+        "id": "c16-1",
+        "x": 14303.53,
+        "y": -25482.59,
+        "text": "p = p.right"
+       }
+      ]
+     },
+     {
+      "id": "c17",
+      "depth": 2,
+      "center": {
+       "x": 14537.58,
+       "y": -29359.07
+      },
+      "radius": 579.25,
+      "start": {
+       "x": 14537.58,
+       "y": -29938.32
+      },
+      "segments": [
+       {
+        "id": "c17-1",
+        "x": 14990.45,
+        "y": -29720.23,
+        "text": "VAR out []Int"
+       },
+       {
+        "id": "c17-2",
+        "x": 15102.31,
+        "y": -29230.18,
+        "text": "VAR stack []Node"
+       },
+       {
+        "id": "c17-3",
+        "x": 14788.91,
+        "y": -28837.19,
+        "text": "p := SELF.root"
+       },
+       {
+        "id": "c17-4",
+        "x": 14286.25,
+        "y": -28837.19,
+        "text": "FOR p != NIL || len(stack) > 0"
+       },
+       {
+        "id": "c17-6",
+        "x": 14084.71,
+        "y": -29720.23,
+        "text": "RETURN out"
+       }
+      ],
+      "label": "FUNC inorder() []Int"
+     },
+     {
+      "id": "c18",
+      "depth": 3,
+      "center": {
+       "x": 14255.22,
+       "y": -29294.62
+      },
+      "radius": 163.23,
+      "start": {
+       "x": 14255.22,
+       "y": -29457.85
+      },
+      "segments": [
+       {
+        "id": "c18-1",
+        "x": 14396.59,
+        "y": -29376.24,
+        "text": "FOR p != NIL"
+       },
+       {
+        "id": "c18-3",
+        "x": 14255.22,
+        "y": -29131.39,
+        "text": "p = pop(stack)"
+       },
+       {
+        "id": "c18-4",
+        "x": 14113.85,
+        "y": -29213,
+        "text": "push(out᛫ p.key)"
+       },
+       {
+        "id": "c18-5",
+        "x": 14113.85,
+        "y": -29376.24,
+        "text": "p = p.right"
+       }
+      ]
+     },
+     {
+      "id": "c19",
+      "depth": 4,
+      "center": {
+       "x": 14325.9,
+       "y": -29253.81
+      },
+      "radius": 46,
+      "start": {
+       "x": 14325.9,
+       "y": -29299.81
+      },
+      "segments": [
+       {
+        "id": "c19-1",
+        "x": 14365.74,
+        "y": -29230.81,
+        "text": "push(stack᛫ p)"
+       },
+       {
+        "id": "c19-2",
+        "x": 14286.06,
+        "y": -29230.81,
+        "text": "p = p.left"
+       }
+      ]
+     },
+     {
+      "id": "c20",
+      "depth": 1,
+      "center": {
+       "x": 24736.86,
+       "y": -21434.61
+      },
+      "radius": 207,
+      "start": {
+       "x": 24736.86,
+       "y": -21641.61
+      },
+      "segments": [
+       {
+        "id": "c20-1",
+        "x": 24943.86,
+        "y": -21434.61,
+        "text": "IF p == NIL"
+       },
+       {
+        "id": "c20-3",
+        "x": 24529.86,
+        "y": -21434.61,
+        "text": "RETURN 1 + max(height(p.left)᛫ height(p.right))"
+       }
+      ],
+      "label": "FUNC height(p Node) Int"
+     },
+     {
+      "id": "c21",
+      "depth": 2,
+      "center": {
+       "x": 24736.86,
+       "y": -21331.11
+      },
+      "radius": 46,
+      "start": {
+       "x": 24736.86,
+       "y": -21377.11
+      },
+      "segments": [
+       {
+        "id": "c21-1",
+        "x": 24736.86,
+        "y": -21285.11,
+        "text": "RETURN 0"
+       }
+      ]
+     },
+     {
+      "id": "c22",
+      "depth": 1,
+      "center": {
+       "x": 17696.02,
+       "y": 27535.54
+      },
+      "radius": 163.23,
+      "start": {
+       "x": 17696.02,
+       "y": 27372.31
+      },
+      "segments": [
+       {
+        "id": "c22-1",
+        "x": 17859.25,
+        "y": 27535.54,
+        "text": "IF !t.insert(readInt())"
+       },
+       {
+        "id": "c22-3",
+        "x": 17532.79,
+        "y": 27535.54,
+        "text": "i = i + 1"
+       }
+      ]
+     },
+     {
+      "id": "c23",
+      "depth": 2,
+      "center": {
+       "x": 17696.02,
+       "y": 27617.16
+      },
+      "radius": 46,
+      "start": {
+       "x": 17696.02,
+       "y": 27571.16
+      },
+      "segments": [
+       {
+        "id": "c23-1",
+        "x": 17696.02,
+        "y": 27663.16,
+        "text": "dup = dup + 1"
+       }
+      ]
+     },
+     {
+      "id": "c24",
+      "depth": 1,
+      "center": {
+       "x": -32398.4,
+       "y": -4658.19
+      },
+      "radius": 163.23,
+      "start": {
+       "x": -32398.4,
+       "y": -4821.42
+      },
+      "segments": [
+       {
+        "id": "c24-1",
+        "x": -32270.78,
+        "y": -4759.96,
+        "text": "k := readInt()"
+       },
+       {
+        "id": "c24-2",
+        "x": -32239.26,
+        "y": -4621.87,
+        "text": "IF t.has(k)"
+       },
+       {
+        "id": "c24-4",
+        "x": -32469.22,
+        "y": -4511.12,
+        "text": "ELSE"
+       },
+       {
+        "id": "c24-6",
+        "x": -32526.02,
+        "y": -4759.96,
+        "text": "i = i + 1"
+       }
+      ]
+     },
+     {
+      "id": "c25",
+      "depth": 2,
+      "center": {
+       "x": -32362.99,
+       "y": -4584.66
+      },
+      "radius": 46,
+      "start": {
+       "x": -32362.99,
+       "y": -4630.66
+      },
+      "segments": [
+       {
+        "id": "c25-1",
+        "x": -32362.99,
+        "y": -4538.66,
+        "text": "print(toString(k) + ᚛ yes᚜)"
+       }
+      ]
+     },
+     {
+      "id": "c26",
+      "depth": 2,
+      "center": {
+       "x": -32477.97,
+       "y": -4640.03
+      },
+      "radius": 46,
+      "start": {
+       "x": -32477.97,
+       "y": -4686.03
+      },
+      "segments": [
+       {
+        "id": "c26-1",
+        "x": -32477.97,
+        "y": -4594.03,
+        "text": "print(toString(k) + ᚛ no᚜)"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
    "name": "examples/dijkstra.rist",
    "tree": {
     "items": [
@@ -1838,213 +3078,6 @@
    }
   },
   {
-   "name": "examples/recursion.rist",
-   "tree": {
-    "items": [
-     {
-      "circle": {
-       "items": [
-        {
-         "text": "IF n < 2"
-        },
-        {
-         "circle": {
-          "items": [
-           {
-            "text": "RETURN n"
-           }
-          ],
-          "label": ""
-         }
-        },
-        {
-         "text": "RETURN fib(n - 1) + fib(n - 2)"
-        }
-       ],
-       "label": "FUNC fib(n Int) Int"
-      }
-     },
-     {
-      "circle": {
-       "items": [
-        {
-         "text": "FOR b != 0"
-        },
-        {
-         "circle": {
-          "items": [
-           {
-            "text": "t := a % b"
-           },
-           {
-            "text": "a = b"
-           },
-           {
-            "text": "b = t"
-           }
-          ],
-          "label": ""
-         }
-        },
-        {
-         "text": "RETURN a"
-        }
-       ],
-       "label": "FUNC gcd(a Int᛫ b Int) Int"
-      }
-     },
-     {
-      "text": "print(fib(20))"
-     },
-     {
-      "text": "print(gcd(1071᛫ 462))"
-     }
-    ],
-    "label": ""
-   },
-   "diagram": {
-    "circles": [
-     {
-      "id": "c1",
-      "depth": 0,
-      "center": {
-       "x": 0,
-       "y": 0
-      },
-      "radius": 855.77,
-      "start": {
-       "x": 0,
-       "y": -855.77
-      },
-      "segments": [
-       {
-        "id": "c1-3",
-        "x": -503.01,
-        "y": 692.33,
-        "text": "print(fib(20))"
-       },
-       {
-        "id": "c1-4",
-        "x": -813.89,
-        "y": -264.45,
-        "text": "print(gcd(1071᛫ 462))"
-       }
-      ]
-     },
-     {
-      "id": "c2",
-      "depth": 1,
-      "center": {
-       "x": 406.94,
-       "y": -132.22
-      },
-      "radius": 171,
-      "start": {
-       "x": 406.94,
-       "y": -303.22
-      },
-      "segments": [
-       {
-        "id": "c2-1",
-        "x": 577.94,
-        "y": -132.22,
-        "text": "IF n < 2"
-       },
-       {
-        "id": "c2-3",
-        "x": 235.94,
-        "y": -132.22,
-        "text": "RETURN fib(n - 1) + fib(n - 2)"
-       }
-      ],
-      "label": "FUNC fib(n Int) Int"
-     },
-     {
-      "id": "c3",
-      "depth": 2,
-      "center": {
-       "x": 406.94,
-       "y": -46.72
-      },
-      "radius": 46,
-      "start": {
-       "x": 406.94,
-       "y": -92.72
-      },
-      "segments": [
-       {
-        "id": "c3-1",
-        "x": 406.94,
-        "y": -0.72,
-        "text": "RETURN n"
-       }
-      ]
-     },
-     {
-      "id": "c4",
-      "depth": 1,
-      "center": {
-       "x": 251.51,
-       "y": 346.17
-      },
-      "radius": 234,
-      "start": {
-       "x": 251.51,
-       "y": 112.17
-      },
-      "segments": [
-       {
-        "id": "c4-1",
-        "x": 485.51,
-        "y": 346.17,
-        "text": "FOR b != 0"
-       },
-       {
-        "id": "c4-3",
-        "x": 17.51,
-        "y": 346.17,
-        "text": "RETURN a"
-       }
-      ],
-      "label": "FUNC gcd(a Int᛫ b Int) Int"
-     },
-     {
-      "id": "c5",
-      "depth": 2,
-      "center": {
-       "x": 251.51,
-       "y": 463.17
-      },
-      "radius": 46,
-      "start": {
-       "x": 251.51,
-       "y": 417.17
-      },
-      "segments": [
-       {
-        "id": "c5-1",
-        "x": 297.51,
-        "y": 463.17,
-        "text": "t := a % b"
-       },
-       {
-        "id": "c5-2",
-        "x": 251.51,
-        "y": 509.17,
-        "text": "a = b"
-       },
-       {
-        "id": "c5-3",
-        "x": 205.51,
-        "y": 463.17,
-        "text": "b = t"
-       }
-      ]
-     }
-    ]
-   }
-  },
-  {
    "name": "examples/records.rist",
    "tree": {
     "items": [
@@ -2637,6 +3670,973 @@
         "x": 1785.02,
         "y": -3261.47,
         "text": "to Point"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "examples/recursion.rist",
+   "tree": {
+    "items": [
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "IF n < 2"
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "RETURN n"
+           }
+          ],
+          "label": ""
+         }
+        },
+        {
+         "text": "RETURN fib(n - 1) + fib(n - 2)"
+        }
+       ],
+       "label": "FUNC fib(n Int) Int"
+      }
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "FOR b != 0"
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "t := a % b"
+           },
+           {
+            "text": "a = b"
+           },
+           {
+            "text": "b = t"
+           }
+          ],
+          "label": ""
+         }
+        },
+        {
+         "text": "RETURN a"
+        }
+       ],
+       "label": "FUNC gcd(a Int᛫ b Int) Int"
+      }
+     },
+     {
+      "text": "print(fib(20))"
+     },
+     {
+      "text": "print(gcd(1071᛫ 462))"
+     }
+    ],
+    "label": ""
+   },
+   "diagram": {
+    "circles": [
+     {
+      "id": "c1",
+      "depth": 0,
+      "center": {
+       "x": 0,
+       "y": 0
+      },
+      "radius": 855.77,
+      "start": {
+       "x": 0,
+       "y": -855.77
+      },
+      "segments": [
+       {
+        "id": "c1-3",
+        "x": -503.01,
+        "y": 692.33,
+        "text": "print(fib(20))"
+       },
+       {
+        "id": "c1-4",
+        "x": -813.89,
+        "y": -264.45,
+        "text": "print(gcd(1071᛫ 462))"
+       }
+      ]
+     },
+     {
+      "id": "c2",
+      "depth": 1,
+      "center": {
+       "x": 406.94,
+       "y": -132.22
+      },
+      "radius": 171,
+      "start": {
+       "x": 406.94,
+       "y": -303.22
+      },
+      "segments": [
+       {
+        "id": "c2-1",
+        "x": 577.94,
+        "y": -132.22,
+        "text": "IF n < 2"
+       },
+       {
+        "id": "c2-3",
+        "x": 235.94,
+        "y": -132.22,
+        "text": "RETURN fib(n - 1) + fib(n - 2)"
+       }
+      ],
+      "label": "FUNC fib(n Int) Int"
+     },
+     {
+      "id": "c3",
+      "depth": 2,
+      "center": {
+       "x": 406.94,
+       "y": -46.72
+      },
+      "radius": 46,
+      "start": {
+       "x": 406.94,
+       "y": -92.72
+      },
+      "segments": [
+       {
+        "id": "c3-1",
+        "x": 406.94,
+        "y": -0.72,
+        "text": "RETURN n"
+       }
+      ]
+     },
+     {
+      "id": "c4",
+      "depth": 1,
+      "center": {
+       "x": 251.51,
+       "y": 346.17
+      },
+      "radius": 234,
+      "start": {
+       "x": 251.51,
+       "y": 112.17
+      },
+      "segments": [
+       {
+        "id": "c4-1",
+        "x": 485.51,
+        "y": 346.17,
+        "text": "FOR b != 0"
+       },
+       {
+        "id": "c4-3",
+        "x": 17.51,
+        "y": 346.17,
+        "text": "RETURN a"
+       }
+      ],
+      "label": "FUNC gcd(a Int᛫ b Int) Int"
+     },
+     {
+      "id": "c5",
+      "depth": 2,
+      "center": {
+       "x": 251.51,
+       "y": 463.17
+      },
+      "radius": 46,
+      "start": {
+       "x": 251.51,
+       "y": 417.17
+      },
+      "segments": [
+       {
+        "id": "c5-1",
+        "x": 297.51,
+        "y": 463.17,
+        "text": "t := a % b"
+       },
+       {
+        "id": "c5-2",
+        "x": 251.51,
+        "y": 509.17,
+        "text": "a = b"
+       },
+       {
+        "id": "c5-3",
+        "x": 205.51,
+        "y": 463.17,
+        "text": "b = t"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "examples/shapes.rist",
+   "tree": {
+    "items": [
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "FUNC area() Int"
+        },
+        {
+         "text": "FUNC name() String"
+        }
+       ],
+       "label": "INTERFACE Shape"
+      }
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "w Int"
+        },
+        {
+         "text": "h Int"
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "RETURN SELF.w * SELF.h"
+           }
+          ],
+          "label": "FUNC area() Int"
+         }
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "RETURN ᚛rect ᚜ + toString(SELF.w) + ᚛x᚜ + toString(SELF.h)"
+           }
+          ],
+          "label": "FUNC name() String"
+         }
+        }
+       ],
+       "label": "CLASS Rect"
+      }
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "side Int"
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "RETURN SELF.side * SELF.side"
+           }
+          ],
+          "label": "FUNC area() Int"
+         }
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "RETURN ᚛square ᚜ + toString(SELF.side)"
+           }
+          ],
+          "label": "FUNC name() String"
+         }
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "SELF.side = SELF.side + d"
+           }
+          ],
+          "label": "FUNC grow(d Int)"
+         }
+        }
+       ],
+       "label": "CLASS Square"
+      }
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "base Int"
+        },
+        {
+         "text": "height Int"
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "RETURN SELF.base * SELF.height / 2"
+           }
+          ],
+          "label": "FUNC area() Int"
+         }
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "RETURN ᚛triangle᚜"
+           }
+          ],
+          "label": "FUNC name() String"
+         }
+        }
+       ],
+       "label": "CLASS Tri"
+      }
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "VAR sum Int"
+        },
+        {
+         "text": "VAR i Int"
+        },
+        {
+         "text": "FOR i < len(shapes)"
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "sum = sum + shapes[i].area()"
+           },
+           {
+            "text": "i = i + 1"
+           }
+          ],
+          "label": ""
+         }
+        },
+        {
+         "text": "RETURN sum"
+        }
+       ],
+       "label": "FUNC total(shapes []Shape) Int"
+      }
+     },
+     {
+      "text": "sq := Square(3)"
+     },
+     {
+      "text": "VAR shapes []Shape"
+     },
+     {
+      "text": "push(shapes᛫ Rect(2᛫ 5))"
+     },
+     {
+      "text": "push(shapes᛫ sq)"
+     },
+     {
+      "text": "push(shapes᛫ Tri(4᛫ 3))"
+     },
+     {
+      "text": "VAR i Int"
+     },
+     {
+      "text": "FOR i < len(shapes)"
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "print(shapes[i].name() + ᚛: ᚜ + toString(shapes[i].area()))"
+        },
+        {
+         "text": "i = i + 1"
+        }
+       ],
+       "label": ""
+      }
+     },
+     {
+      "text": "print(total(shapes))"
+     },
+     {
+      "text": "sq.grow(1)"
+     },
+     {
+      "text": "print(shapes[1].name())"
+     },
+     {
+      "text": "print(total(shapes))"
+     },
+     {
+      "text": "VAR big Shape"
+     },
+     {
+      "text": "i = 0"
+     },
+     {
+      "text": "FOR i < len(shapes)"
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "IF big == NIL || shapes[i].area() > big.area()"
+        },
+        {
+         "circle": {
+          "items": [
+           {
+            "text": "big = shapes[i]"
+           }
+          ],
+          "label": ""
+         }
+        },
+        {
+         "text": "i = i + 1"
+        }
+       ],
+       "label": ""
+      }
+     },
+     {
+      "text": "print(big.name())"
+     },
+     {
+      "text": "print(big == shapes[1])"
+     }
+    ],
+    "label": ""
+   },
+   "diagram": {
+    "circles": [
+     {
+      "id": "c1",
+      "depth": 0,
+      "center": {
+       "x": 0,
+       "y": 0
+      },
+      "radius": 12123.95,
+      "start": {
+       "x": 0,
+       "y": -12123.95
+      },
+      "segments": [
+       {
+        "id": "c1-6",
+        "x": 12123.95,
+        "y": 0,
+        "text": "sq := Square(3)"
+       },
+       {
+        "id": "c1-7",
+        "x": 11710.84,
+        "y": 3137.91,
+        "text": "VAR shapes []Shape"
+       },
+       {
+        "id": "c1-8",
+        "x": 10499.65,
+        "y": 6061.98,
+        "text": "push(shapes᛫ Rect(2᛫ 5))"
+       },
+       {
+        "id": "c1-9",
+        "x": 8572.93,
+        "y": 8572.93,
+        "text": "push(shapes᛫ sq)"
+       },
+       {
+        "id": "c1-10",
+        "x": 6061.98,
+        "y": 10499.65,
+        "text": "push(shapes᛫ Tri(4᛫ 3))"
+       },
+       {
+        "id": "c1-11",
+        "x": 3137.91,
+        "y": 11710.84,
+        "text": "VAR i Int"
+       },
+       {
+        "id": "c1-12",
+        "x": 0,
+        "y": 12123.95,
+        "text": "FOR i < len(shapes)"
+       },
+       {
+        "id": "c1-14",
+        "x": -6061.98,
+        "y": 10499.65,
+        "text": "print(total(shapes))"
+       },
+       {
+        "id": "c1-15",
+        "x": -8572.93,
+        "y": 8572.93,
+        "text": "sq.grow(1)"
+       },
+       {
+        "id": "c1-16",
+        "x": -10499.65,
+        "y": 6061.98,
+        "text": "print(shapes[1].name())"
+       },
+       {
+        "id": "c1-17",
+        "x": -11710.84,
+        "y": 3137.91,
+        "text": "print(total(shapes))"
+       },
+       {
+        "id": "c1-18",
+        "x": -12123.95,
+        "y": 0,
+        "text": "VAR big Shape"
+       },
+       {
+        "id": "c1-19",
+        "x": -11710.84,
+        "y": -3137.91,
+        "text": "i = 0"
+       },
+       {
+        "id": "c1-20",
+        "x": -10499.65,
+        "y": -6061.98,
+        "text": "FOR i < len(shapes)"
+       },
+       {
+        "id": "c1-22",
+        "x": -6061.98,
+        "y": -10499.65,
+        "text": "print(big.name())"
+       },
+       {
+        "id": "c1-23",
+        "x": -3137.91,
+        "y": -11710.84,
+        "text": "print(big == shapes[1])"
+       }
+      ]
+     },
+     {
+      "id": "c2",
+      "depth": 1,
+      "center": {
+       "x": 1568.95,
+       "y": -5855.42
+      },
+      "radius": 135,
+      "start": {
+       "x": 1568.95,
+       "y": -5990.42
+      },
+      "segments": [
+       {
+        "id": "c2-1",
+        "x": 1685.86,
+        "y": -5787.92,
+        "text": "FUNC area() Int"
+       },
+       {
+        "id": "c2-2",
+        "x": 1452.04,
+        "y": -5787.92,
+        "text": "FUNC name() String"
+       }
+      ],
+      "label": "INTERFACE Shape"
+     },
+     {
+      "id": "c3",
+      "depth": 1,
+      "center": {
+       "x": 3030.99,
+       "y": -5249.82
+      },
+      "radius": 627.57,
+      "start": {
+       "x": 3030.99,
+       "y": -5877.39
+      },
+      "segments": [
+       {
+        "id": "c3-1",
+        "x": 3627.84,
+        "y": -5443.75,
+        "text": "w Int"
+       },
+       {
+        "id": "c3-2",
+        "x": 3399.86,
+        "y": -4742.11,
+        "text": "h Int"
+       }
+      ],
+      "label": "CLASS Rect"
+     },
+     {
+      "id": "c4",
+      "depth": 2,
+      "center": {
+       "x": 2846.55,
+       "y": -4995.96
+      },
+      "radius": 135,
+      "start": {
+       "x": 2846.55,
+       "y": -5130.96
+      },
+      "segments": [
+       {
+        "id": "c4-1",
+        "x": 2846.55,
+        "y": -4860.96,
+        "text": "RETURN SELF.w * SELF.h"
+       }
+      ],
+      "label": "FUNC area() Int"
+     },
+     {
+      "id": "c5",
+      "depth": 2,
+      "center": {
+       "x": 2732.56,
+       "y": -5346.78
+      },
+      "radius": 162,
+      "start": {
+       "x": 2732.56,
+       "y": -5508.78
+      },
+      "segments": [
+       {
+        "id": "c5-1",
+        "x": 2732.56,
+        "y": -5184.78,
+        "text": "RETURN ᚛rect ᚜ + toString(SELF.w) + ᚛x᚜ + toString(SELF.h)"
+       }
+      ],
+      "label": "FUNC name() String"
+     },
+     {
+      "id": "c6",
+      "depth": 1,
+      "center": {
+       "x": 4286.46,
+       "y": -4286.46
+      },
+      "radius": 646.58,
+      "start": {
+       "x": 4286.46,
+       "y": -4933.04
+      },
+      "segments": [
+       {
+        "id": "c6-1",
+        "x": 4901.4,
+        "y": -4486.27,
+        "text": "side Int"
+       }
+      ],
+      "label": "CLASS Square"
+     },
+     {
+      "id": "c7",
+      "depth": 2,
+      "center": {
+       "x": 4476.49,
+       "y": -4024.91
+      },
+      "radius": 135,
+      "start": {
+       "x": 4476.49,
+       "y": -4159.91
+      },
+      "segments": [
+       {
+        "id": "c7-1",
+        "x": 4476.49,
+        "y": -3889.91,
+        "text": "RETURN SELF.side * SELF.side"
+       }
+      ],
+      "label": "FUNC area() Int"
+     },
+     {
+      "id": "c8",
+      "depth": 2,
+      "center": {
+       "x": 4096.43,
+       "y": -4024.91
+      },
+      "radius": 162,
+      "start": {
+       "x": 4096.43,
+       "y": -4186.91
+      },
+      "segments": [
+       {
+        "id": "c8-1",
+        "x": 4096.43,
+        "y": -3862.91,
+        "text": "RETURN ᚛square ᚜ + toString(SELF.side)"
+       }
+      ],
+      "label": "FUNC name() String"
+     },
+     {
+      "id": "c9",
+      "depth": 2,
+      "center": {
+       "x": 3978.99,
+       "y": -4386.36
+      },
+      "radius": 144,
+      "start": {
+       "x": 3978.99,
+       "y": -4530.36
+      },
+      "segments": [
+       {
+        "id": "c9-1",
+        "x": 3978.99,
+        "y": -4242.36,
+        "text": "SELF.side = SELF.side + d"
+       }
+      ],
+      "label": "FUNC grow(d Int)"
+     },
+     {
+      "id": "c10",
+      "depth": 1,
+      "center": {
+       "x": 5249.82,
+       "y": -3030.99
+      },
+      "radius": 627.57,
+      "start": {
+       "x": 5249.82,
+       "y": -3658.56
+      },
+      "segments": [
+       {
+        "id": "c10-1",
+        "x": 5846.67,
+        "y": -3224.92,
+        "text": "base Int"
+       },
+       {
+        "id": "c10-2",
+        "x": 5618.69,
+        "y": -2523.28,
+        "text": "height Int"
+       }
+      ],
+      "label": "CLASS Tri"
+     },
+     {
+      "id": "c11",
+      "depth": 2,
+      "center": {
+       "x": 5065.38,
+       "y": -2777.13
+      },
+      "radius": 135,
+      "start": {
+       "x": 5065.38,
+       "y": -2912.13
+      },
+      "segments": [
+       {
+        "id": "c11-1",
+        "x": 5065.38,
+        "y": -2642.13,
+        "text": "RETURN SELF.base * SELF.height / 2"
+       }
+      ],
+      "label": "FUNC area() Int"
+     },
+     {
+      "id": "c12",
+      "depth": 2,
+      "center": {
+       "x": 4951.39,
+       "y": -3127.95
+      },
+      "radius": 162,
+      "start": {
+       "x": 4951.39,
+       "y": -3289.95
+      },
+      "segments": [
+       {
+        "id": "c12-1",
+        "x": 4951.39,
+        "y": -2965.95,
+        "text": "RETURN ᚛triangle᚜"
+       }
+      ],
+      "label": "FUNC name() String"
+     },
+     {
+      "id": "c13",
+      "depth": 1,
+      "center": {
+       "x": 5855.42,
+       "y": -1568.95
+      },
+      "radius": 270,
+      "start": {
+       "x": 5855.42,
+       "y": -1838.95
+      },
+      "segments": [
+       {
+        "id": "c13-1",
+        "x": 6089.25,
+        "y": -1703.95,
+        "text": "VAR sum Int"
+       },
+       {
+        "id": "c13-2",
+        "x": 6089.25,
+        "y": -1433.95,
+        "text": "VAR i Int"
+       },
+       {
+        "id": "c13-3",
+        "x": 5855.42,
+        "y": -1298.95,
+        "text": "FOR i < len(shapes)"
+       },
+       {
+        "id": "c13-5",
+        "x": 5621.59,
+        "y": -1703.95,
+        "text": "RETURN sum"
+       }
+      ],
+      "label": "FUNC total(shapes []Shape) Int"
+     },
+     {
+      "id": "c14",
+      "depth": 2,
+      "center": {
+       "x": 5738.51,
+       "y": -1501.45
+      },
+      "radius": 46,
+      "start": {
+       "x": 5738.51,
+       "y": -1547.45
+      },
+      "segments": [
+       {
+        "id": "c14-1",
+        "x": 5778.35,
+        "y": -1478.45,
+        "text": "sum = sum + shapes[i].area()"
+       },
+       {
+        "id": "c14-2",
+        "x": 5698.67,
+        "y": -1478.45,
+        "text": "i = i + 1"
+       }
+      ]
+     },
+     {
+      "id": "c15",
+      "depth": 1,
+      "center": {
+       "x": -1568.95,
+       "y": 5855.42
+      },
+      "radius": 46,
+      "start": {
+       "x": -1568.95,
+       "y": 5809.42
+      },
+      "segments": [
+       {
+        "id": "c15-1",
+        "x": -1529.11,
+        "y": 5878.42,
+        "text": "print(shapes[i].name() + ᚛: ᚜ + toString(shapes[i].area()))"
+       },
+       {
+        "id": "c15-2",
+        "x": -1608.79,
+        "y": 5878.42,
+        "text": "i = i + 1"
+       }
+      ]
+     },
+     {
+      "id": "c16",
+      "depth": 1,
+      "center": {
+       "x": -4286.46,
+       "y": -4286.46
+      },
+      "radius": 163.23,
+      "start": {
+       "x": -4286.46,
+       "y": -4449.69
+      },
+      "segments": [
+       {
+        "id": "c16-1",
+        "x": -4123.23,
+        "y": -4286.46,
+        "text": "IF big == NIL || shapes[i].area() > big.area()"
+       },
+       {
+        "id": "c16-3",
+        "x": -4449.69,
+        "y": -4286.46,
+        "text": "i = i + 1"
+       }
+      ]
+     },
+     {
+      "id": "c17",
+      "depth": 2,
+      "center": {
+       "x": -4286.46,
+       "y": -4204.84
+      },
+      "radius": 46,
+      "start": {
+       "x": -4286.46,
+       "y": -4250.84
+      },
+      "segments": [
+       {
+        "id": "c17-1",
+        "x": -4286.46,
+        "y": -4158.84,
+        "text": "big = shapes[i]"
        }
       ]
      }

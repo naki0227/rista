@@ -1,0 +1,37 @@
+ᚢᛁᚦᛘᚢᛏ Shape {
+    ᚢᛁᚱᚴ area() ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+    ᚢᛁᚱᚴ name() ᛋᛏᚱᛁᚾᚴᛦ᛬
+}
+ᚴᚢᚾ Rect {
+    w ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+    h ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+    ᚢᛁᚱᚴ area() ᚼᛅᛁᛚᛏᛅᛚᛅ {
+        ᛋᚴᛁᛚᛅ ᛋᛁᛅᛚᚠᛦ.w * ᛋᛁᛅᛚᚠᛦ.h᛬
+    }
+    ᚢᛁᚱᚴ name() ᛋᛏᚱᛁᚾᚴᛦ {
+        ᛋᚴᛁᛚᛅ ᚛rect᚜᛬
+    }
+}
+ᚴᚢᚾ Square {
+    side ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+    ᚢᛁᚱᚴ area() ᚼᛅᛁᛚᛏᛅᛚᛅ {
+        ᛋᚴᛁᛚᛅ ᛋᛁᛅᛚᚠᛦ.side * ᛋᛁᛅᛚᚠᛦ.side᛬
+    }
+    ᚢᛁᚱᚴ name() ᛋᛏᚱᛁᚾᚴᛦ {
+        ᛋᚴᛁᛚᛅ ᚛square᚜᛬
+    }
+}
+sq := Square(3)᛬
+ᛒᚱᛅᚢᛏᛅ shapes []Shape᛬
+push(shapes᛫ Rect(2᛫ 5))᛬
+push(shapes᛫ sq)᛬
+sq.side = 4᛬
+ᛒᚱᛅᚢᛏᛅ total ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+ᛒᚱᛅᚢᛏᛅ i ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+ᛘᛁᚦᛅᚾ i < len(shapes) {
+    print(shapes[i].name() + ᚛ ᚜ + toString(shapes[i].area()))᛬
+    total = total + shapes[i].area()᛬
+    i = i + 1᛬
+}
+print(total)᛬
+

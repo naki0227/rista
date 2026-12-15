@@ -33,8 +33,10 @@ type TreeStruct struct {
 }
 
 // FromProgram returns the magic-circle structure of prog: control headers
-// on the circumference followed by their blocks as child circles, and
-// functions as child circles with their signature at the centre.
+// on the circumference followed by their blocks as child circles,
+// functions as child circles with their signature at the centre, STRUCTs
+// as rectangles, and CLASSes and INTERFACEs as child circles with their
+// name at the centre (class.go).
 func FromProgram(prog *ast.Program) *Tree { return FromProgramIn(prog, lexicon.Latin()) }
 
 // FromProgramIn is FromProgram with the texts written in pack pk.
@@ -83,10 +85,36 @@ func fromStmt(s ast.Stmt, pk *lexicon.Pack, tb *ast.Table) []TreeItem {
 		}
 		return []TreeItem{{Struct: r}}
 	case *ast.FuncDecl:
-		body := fromStmts(s.Body.Stmts, pk, tb)
-		sig := syntax.FormatStmtTable(&ast.FuncDecl{Name: s.Name, Params: s.Params, Result: s.Result, Body: &ast.Block{}}, pk, tb)
-		body.Label = strings.TrimSuffix(sig, " {}")
-		return []TreeItem{{Child: body}}
+		return []TreeItem{{Child: fromFunc(s, pk, tb)}}
+	case *ast.ClassDecl: // class.go
+		c := &Tree{Label: pk.Form(lexicon.MClass) + " " + s.Name}
+		for _, f := range s.Fields {
+			c.Items = append(c.Items, TreeItem{Text: f.Name + " " + syntax.FormatTypeTable(f.Type, pk, tb)})
+		}
+		for _, m := range s.Methods {
+			c.Items = append(c.Items, TreeItem{Child: fromFunc(m, pk, tb)})
+		}
+		return []TreeItem{{Child: c}}
+	case *ast.InterfaceDecl:
+		c := &Tree{Label: pk.Form(lexicon.MInterface) + " " + s.Name}
+		for _, m := range s.Methods {
+			c.Items = append(c.Items, TreeItem{Text: signature(m, pk, tb)})
+		}
+		return []TreeItem{{Child: c}}
 	}
 	return []TreeItem{{Text: syntax.FormatStmtTable(s, pk, tb)}}
+}
+
+// fromFunc is the circle of a function or a method: its signature at the
+// centre and its body around and inside it.
+func fromFunc(s *ast.FuncDecl, pk *lexicon.Pack, tb *ast.Table) *Tree {
+	body := fromStmts(s.Body.Stmts, pk, tb)
+	body.Label = signature(s, pk, tb)
+	return body
+}
+
+// signature is FUNC name(params) [Type] of s, without its body.
+func signature(s *ast.FuncDecl, pk *lexicon.Pack, tb *ast.Table) string {
+	sig := syntax.FormatStmtTable(&ast.FuncDecl{Name: s.Name, Params: s.Params, Result: s.Result, Body: &ast.Block{}}, pk, tb)
+	return strings.TrimSuffix(sig, " {}")
 }
