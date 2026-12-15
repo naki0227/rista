@@ -218,11 +218,24 @@ try {
   assert.match(await text("#debug-pos"), /^行 7・列 1 /);
   assert.equal(await calls(), 0);
   assert.equal(await debugOutput(), "（出力なし）");
+  // The step over takes about nine frames, fewer than a round trip of Playwright may: a click sent once
+  // min steps are seen from here can land after the deepest call or the end. The page clicks second in
+  // the first frame with min steps; it returns whether first was disabled (running) then.
+  const clickDuring = (first, min, second) =>
+    page.evaluate(async ([first, min, second]) => {
+      document.querySelector(first).click();
+      const steps = () => Number(document.querySelector("#debug-steps").textContent);
+      for (let i = 0; steps() < min; i++) {
+        if (i >= 300) throw new Error(`${min} steps not reached: ${steps()}`);
+        await new Promise((done) => requestAnimationFrame(done));
+      }
+      const running = document.querySelector(first).disabled;
+      document.querySelector(second).click();
+      return running;
+    }, [first, min, second]);
   await restart();
-  await page.click("#debug-over");
-  await page.waitForFunction(() => Number(document.querySelector("#debug-steps").textContent) >= 20000);
-  assert.ok(await page.isDisabled("#debug-over"), "ステップオーバー while it runs");
-  await page.click("#debug-continue"); // 一時停止
+  // 一時停止 (#debug-continue) deep in the recursion: at 20,000 or 30,000 steps, 10,000 or 15,000 calls.
+  assert.ok(await clickDuring("#debug-over", 20000, "#debug-continue"), "ステップオーバー while it runs");
   await waitStatus(/^ステップの途中で止まっています/);
   const halfway = await steps();
   await page.waitForTimeout(100);
@@ -253,9 +266,7 @@ try {
   for (const id of ["#debug-over", "#debug-out"]) assert.ok(await page.isDisabled(id), `${id} after the end`);
   // 止める during a step over.
   await restart();
-  await page.click("#debug-over");
-  await page.waitForFunction(() => Number(document.querySelector("#debug-steps").textContent) >= 10000);
-  await page.click("#debug-stop");
+  await clickDuring("#debug-over", 10000, "#debug-stop");
   await waitStatus(/^止めました$/);
   const stoppedOver = await steps();
   await page.waitForTimeout(100);

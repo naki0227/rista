@@ -139,6 +139,14 @@ grep -F '<a href="https://rista-wasm-go.enludus.com/">標準 Go 版を試す</a>
 grep -F '<title>Rista WASM 試作（標準 Go 版）</title>' dist-go/index.html
 grep -F '<h1>Rista <span class="edition">WASM 試作（標準 Go 版）</span></h1>' dist-go/index.html
 grep -F '<a href="https://rista-wasm.enludus.com/">TinyGo 版を試す</a>' dist-go/index.html
+# The page names the commit it was built from (ADR 0019), and no placeholder is left.
+for page in dist/index.html dist-go/index.html; do
+    grep -Eq '<code id="revision">([0-9a-f]{12}(\+dirty)?|unknown)</code>' "$page"
+    if grep -q '@[A-Z_]*@' "$page"; then
+        echo "$page: a placeholder was not filled" >&2
+        exit 1
+    fi
+done
 grep -qF '<form id="circle-program">' dist/index.html
 grep -qF '<form id="circle-program">' dist-go/index.html
 grep -qF '<svg id="circle-preview"' dist/index.html

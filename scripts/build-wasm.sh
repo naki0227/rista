@@ -80,6 +80,16 @@ cp web/editor/structure.mjs web/editor/ops.mjs web/editor/history.mjs web/editor
 # The dictionaries stay out of the WASM.
 rm -rf "$out/packs"
 go run ./tools/packgen -data packs -dict "$out/packs"
+# The commit the page was built from (ADR 0019: the version goes into index.html at build time, not
+# into the WASM, so its size does not change). No tag has been made, so it is the commit itself;
+# "+dirty" marks uncommitted changes. Only [0-9a-f+dirty] reaches sed.
+revision=$(git rev-parse --short=12 HEAD 2>/dev/null || true)
+if [ -z "$revision" ]; then
+    revision=unknown
+elif [ -n "$(git status --porcelain 2>/dev/null)" ]; then
+    revision="$revision+dirty"
+fi
 sed -e "s/@EDITION@/$edition/g" \
+    -e "s/@REVISION@/$revision/g" \
     -e "s/@OTHER_EDITION@/$other_edition/g" \
     -e "s/@OTHER_HOST@/$other_host/g" web/index.html > "$out/index.html"
