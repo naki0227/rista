@@ -118,7 +118,9 @@ jobs:
     name: Generated C++ with Apple clang (experimental)
     if: github.event_name != 'pull_request'
     runs-on: macos-latest
-    timeout-minutes: 20
+    # The differential tests take longer than go test's default -timeout (10 minutes) on this
+    # runner: the runs on main at 6125545 and d31566d both stopped there ("FAIL ... 600.036s").
+    timeout-minutes: 35
     continue-on-error: true
     env:
       CXX: clang++
@@ -134,7 +136,7 @@ jobs:
           clang++ --version
           sh scripts/check-cpp.sh
       - name: Differential test (interpreter vs generated C++), without TestCPPSpeed
-        run: RISTA_CPP_DIFF=200 go test -run 'TestCPP(Input|Float|Builtin|Text|Heap|Set|Map|MapRef|Elem|Class)?Differential' -v ./internal/compiler
+        run: RISTA_CPP_DIFF=200 go test -timeout 30m -run 'TestCPP(Input|Float|Builtin|Text|Heap|Set|Map|MapRef|Elem|Class)?Differential' -v ./internal/compiler
 
   race:
     name: Race test
