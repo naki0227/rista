@@ -4,7 +4,7 @@ Rista is an early prototype of a spatial programming language. Contributions sho
 
 Before you start, read the [development rules](AGENTS.md), the [roadmap](docs/roadmap.md), the [Todo](TODO.md), the relevant specification in [specification/](specification/) and ADR in [docs/adr/](docs/adr/), and the latest [work log](docs/work-logs/). The Japanese [build guide](docs/building.md) has the same commands with measured results. Security issues: see [SECURITY.md](SECURITY.md).
 
-> **No license yet.** The repository has no LICENSE file: the owner has not chosen one ([ADR 0019](docs/adr/0019-release-and-compatibility.md), question 1). Until then, others may view and fork the repository on GitHub but have no license to copy, change or distribute it, and the terms under which contributions are accepted are not decided. Please open an issue to discuss before preparing a contribution.
+> **Licenses.** Code is under the [MIT License](LICENSE). Documentation, the specification and the language pack data are under [CC BY 4.0](LICENSE-docs). Material from others, such as the runic examples of the Scandinavian Runic-text Database, keeps its own terms. [LICENSING.md](LICENSING.md) says which file is under which license. Your contribution is offered under the license of the files it changes.
 
 ## Toolchain
 
@@ -104,7 +104,7 @@ Checkouts must keep LF line endings on every OS, because the tests compare bytes
 - Keep the responsibilities apart: screen, recognition, layout, parser, type checker, code generation and execution. Keep vocabulary and scripts separate from the common AST.
 - **New dependencies** need a reason and a comparison with the standard library and alternatives (maintenance, performance, type safety, learning and operating cost). Check their licenses and known vulnerabilities.
 - **Historical sources**: cite them, and mark every form as *attested* (found in sources), *reconstructed* (a scholarly reconstruction, written with `*`) or *invented/coined* (a modern Rista choice). See [specification/language-packs.md](specification/language-packs.md) and ADR 0016.
-- Do not copy upstream code or assets until their licenses and notices are reviewed. **The project's own license is not decided yet** and there is no LICENSE file; until the owner decides, do not add one.
+- Do not copy upstream code or assets until their licenses and notices are reviewed. Material from others keeps its own license: record its source and terms next to it, and add it to [LICENSING.md](LICENSING.md).
 - Never put secrets or personal information in code, tests, logs or images.
 
 ## Commits and pull requests

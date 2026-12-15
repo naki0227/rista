@@ -9,9 +9,11 @@ import (
 	"github.com/naki0227/rista/internal/spatial"
 )
 
-// diagramFromJS reads either one circle or {circles: [circle, ...]}, where
-// a circle is {id, center: {x, y}, radius, start: {x, y},
-// segments: [{id, x, y, text}]} (id is optional for a single circle). It
+// diagramFromJS reads either one circle or {circles: [circle, ...],
+// rects: [rect, ...]}, where a circle is {id, center: {x, y}, radius,
+// start: {x, y}, segments: [{id, x, y, text}]} (id is optional for a single
+// circle) and a STRUCT rectangle is {id, label, corners: [{x, y} × 4],
+// fields: [{id, x, y, text}]} (rects is optional). It
 // avoids encoding/json, which keeps the TinyGo build small (ADR 0003);
 // JavaScript parses any JSON text.
 func diagramFromJS(v js.Value) (spatial.Diagram, error) {
@@ -43,7 +45,53 @@ func diagramFromJS(v js.Value) (spatial.Diagram, error) {
 		}
 		d.Circles = append(d.Circles, c)
 	}
+	rects := v.Get("rects")
+	if rects.Type() == js.TypeUndefined {
+		return d, nil
+	}
+	if !js.Global().Get("Array").Call("isArray", rects).Bool() {
+		return d, errors.New("circle: rects must be an array")
+	}
+	if circles.Length()+rects.Length() > maxCircles {
+		return d, errors.New("circle: too many circles and rectangles")
+	}
+	for i := 0; i < rects.Length(); i++ {
+		r, err := rectFromJS(rects.Index(i))
+		if err != nil {
+			return d, err
+		}
+		if segments += len(r.Fields); segments > maxSegments {
+			return d, errors.New("circle: too many segments")
+		}
+		d.Rects = append(d.Rects, r)
+	}
 	return d, nil
+}
+
+func rectFromJS(v js.Value) (spatial.Rect, error) {
+	var r spatial.Rect
+	if v.Type() != js.TypeObject {
+		return r, errors.New("rect: expected an object")
+	}
+	id, label := v.Get("id"), v.Get("label")
+	if id.Type() != js.TypeString || label.Type() != js.TypeString {
+		return r, errors.New("rect: id and label must be strings")
+	}
+	r.ID, r.Label = id.String(), label.String()
+	corners := v.Get("corners")
+	if !js.Global().Get("Array").Call("isArray", corners).Bool() || corners.Length() != 4 {
+		return r, errors.New("rect " + r.ID + ": corners must be an array of 4 points")
+	}
+	for i := range r.Corners {
+		p, err := pointFromJS(corners.Index(i), "rect "+r.ID+" corner")
+		if err != nil {
+			return r, err
+		}
+		r.Corners[i] = p
+	}
+	var err error
+	r.Fields, err = segmentsFromJS(v.Get("fields"), "rect "+r.ID+": fields")
+	return r, err
 }
 
 const maxSegments = 1000
@@ -73,29 +121,35 @@ func circleFromJS(v js.Value) (spatial.Circle, error) {
 	if c.Radius, err = number(v.Get("radius"), "radius"); err != nil {
 		return c, err
 	}
-	segs := v.Get("segments")
+	c.Segments, err = segmentsFromJS(v.Get("segments"), "circle: segments")
+	return c, err
+}
+
+// segmentsFromJS reads [{id, x, y, text}, ...]; what names the list in errors.
+func segmentsFromJS(segs js.Value, what string) ([]spatial.Segment, error) {
 	if !js.Global().Get("Array").Call("isArray", segs).Bool() {
-		return c, errors.New("circle: segments must be an array")
+		return nil, errors.New(what + " must be an array")
 	}
 	if segs.Length() > maxSegments {
-		return c, errors.New("circle: too many segments")
+		return nil, errors.New(what + ": too many")
 	}
+	out := make([]spatial.Segment, 0, segs.Length())
 	for i := 0; i < segs.Length(); i++ {
 		s := segs.Index(i)
 		if s.Type() != js.TypeObject {
-			return c, errors.New("circle: each segment must be an object")
+			return nil, errors.New(what + ": each must be an object")
 		}
 		id, text := s.Get("id"), s.Get("text")
 		if id.Type() != js.TypeString || text.Type() != js.TypeString {
-			return c, errors.New("circle: segment id and text must be strings")
+			return nil, errors.New(what + ": id and text must be strings")
 		}
 		at, err := pointFromJS(s, "segment "+id.String())
 		if err != nil {
-			return c, err
+			return nil, err
 		}
-		c.Segments = append(c.Segments, spatial.Segment{ID: id.String(), At: at, Text: text.String()})
+		out = append(out, spatial.Segment{ID: id.String(), At: at, Text: text.String()})
 	}
-	return c, nil
+	return out, nil
 }
 
 func pointFromJS(v js.Value, what string) (spatial.Point, error) {
@@ -117,12 +171,19 @@ func number(v js.Value, what string) (float64, error) {
 	return v.Float(), nil
 }
 
-// treeToJS converts a circle tree to {label, items: [{text} | {circle}]}.
+// treeToJS converts a circle tree to {label, items: [{text} | {circle} |
+// {struct: {label, fields}}]}.
 func treeToJS(t *spatial.Tree) map[string]any {
 	items := make([]any, len(t.Items))
 	for i, it := range t.Items {
 		if it.Child != nil {
 			items[i] = map[string]any{"circle": treeToJS(it.Child)}
+		} else if it.Struct != nil {
+			fields := make([]any, len(it.Struct.Fields))
+			for k, f := range it.Struct.Fields {
+				fields[k] = f
+			}
+			items[i] = map[string]any{"struct": map[string]any{"label": it.Struct.Label, "fields": fields}}
 		} else {
 			items[i] = map[string]any{"text": it.Text}
 		}

@@ -13,13 +13,32 @@ import (
 const (
 	childDistance = 0.5 // child centre, as a fraction of the parent radius
 	layoutSafety  = 1.08
+	boxLine       = 18 // a line of a STRUCT rectangle
+	boxPad        = 8  // above the label and below the last field, together
+	boxChar       = 9  // the width of a character
+	boxMinWidth   = 60
 )
 
 // sized is a tree with the radius it needs (measure in web/layout.mjs).
 type sized struct {
 	tree     *spatial.Tree
+	box      *spatial.TreeStruct // a STRUCT rectangle instead of a circle
+	w, h     float64             // of box
 	radius   float64
 	children []*sized // one per item; nil for a text item
+}
+
+// measureBox sizes a STRUCT rectangle (box in web/layout.mjs): the label on
+// the top line and one field per line below it. Its radius, half the
+// diagonal, places it among the circles like a child circle.
+func measureBox(r *spatial.TreeStruct) *sized {
+	units := len(utf16.Encode([]rune(r.Label)))
+	for _, f := range r.Fields {
+		units = max(units, len(utf16.Encode([]rune(f))))
+	}
+	w := math.Max(boxMinWidth, float64(boxChar*units+16))
+	h := float64(boxLine*(len(r.Fields)+1) + boxPad)
+	return &sized{box: r, w: w, h: h, radius: math.Hypot(w, h) / 2}
 }
 
 // round rounds to 0.01 as Math.round(v * 100) / 100 does: halves go up,
@@ -45,6 +64,9 @@ func measure(t *spatial.Tree) *sized {
 	for i, it := range t.Items {
 		if it.Child != nil {
 			s.children[i] = measure(it.Child)
+			kids = append(kids, i)
+		} else if it.Struct != nil {
+			s.children[i] = measureBox(it.Struct)
 			kids = append(kids, i)
 		}
 	}
@@ -90,12 +112,12 @@ func LayoutDense(t *spatial.Tree, gap float64) spatial.Diagram { return layout(t
 func packed(items []spatial.TreeItem, at []float64, gap float64) []float64 {
 	out := append([]float64(nil), at...)
 	for i := 0; i < len(items); {
-		if items[i].Child != nil {
+		if items[i].Child != nil || items[i].Struct != nil {
 			i++
 			continue
 		}
 		j := i
-		for j < len(items) && items[j].Child == nil {
+		for j < len(items) && items[j].Child == nil && items[j].Struct == nil {
 			j++
 		}
 		if k := j - i; gap > 0 && k > 1 && gap < at[i+1]-at[i] {
@@ -116,6 +138,10 @@ func layout(t *spatial.Tree, gap float64) spatial.Diagram {
 	place = func(s *sized, center spatial.Point) {
 		count++
 		id := "c" + strconv.Itoa(count)
+		if s.box != nil {
+			d.Rects = append(d.Rects, placeBox(s, center, id))
+			return
+		}
 		idx := len(d.Circles)
 		d.Circles = append(d.Circles, spatial.Circle{
 			ID: id, Label: s.tree.Label, Center: center, Radius: round(s.radius),
@@ -133,4 +159,20 @@ func layout(t *spatial.Tree, gap float64) spatial.Diagram {
 	}
 	place(measure(t), spatial.Point{})
 	return d
+}
+
+// placeBox draws a STRUCT rectangle upright around center: corners
+// clockwise from the top left, the fields anchored at the left of their
+// lines (box in web/layout.mjs).
+func placeBox(s *sized, center spatial.Point, id string) spatial.Rect {
+	left, top := round(center.X-s.w/2), round(center.Y-s.h/2)
+	right, bottom := round(center.X+s.w/2), round(center.Y+s.h/2)
+	r := spatial.Rect{ID: id, Label: s.box.Label, Corners: [4]spatial.Point{
+		{X: left, Y: top}, {X: right, Y: top}, {X: right, Y: bottom}, {X: left, Y: bottom},
+	}}
+	for k, f := range s.box.Fields {
+		at := spatial.Point{X: round(left + 6), Y: round(top + boxPad/2 + boxLine*(float64(k)+1.5))}
+		r.Fields = append(r.Fields, spatial.Segment{ID: id + "-" + strconv.Itoa(k+1), At: at, Text: f})
+	}
+	return r
 }

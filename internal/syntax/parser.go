@@ -70,8 +70,37 @@ func (p *parser) grow(e ast.Expr, pos ast.Pos, operands ...ast.Expr) error {
 func (p *parser) leave() { p.depth-- }
 
 func newParser(unit, src string, pack *lexicon.Pack) *parser {
+	return newParserWith(unit, src, pack, nil)
+}
+
+// Scope is what the fragments of one program share when each is parsed on
+// its own, as a magic circle parses each segment and rectangle: the
+// program's table (ast.Program.Table), so that every fragment numbers its
+// records and keyed maps alike, and the STRUCTs declared so far, by name.
+type Scope struct {
+	Table   *ast.Table
+	Records map[string]ast.Type
+}
+
+// NewScope returns an empty Scope.
+func NewScope() *Scope { return &Scope{Table: &ast.Table{}, Records: map[string]ast.Type{}} }
+
+// newParserWith starts a parser for a fragment of the program of sc, or
+// of a program of its own if sc is nil. It knows the STRUCTs of sc and adds
+// to its table; the caller adds a STRUCT the fragment declares to
+// sc.Records.
+func newParserWith(unit, src string, pack *lexicon.Pack, sc *Scope) *parser {
+	tb := &ast.Table{}
+	if sc != nil && sc.Table != nil {
+		tb = sc.Table
+	}
 	p := &parser{lex: NewLexerIn(unit, src, pack), heights: map[ast.Expr]int{}, records: map[string]ast.Type{},
-		classes: map[string]ast.Type{}, declared: map[string]bool{}, table: &ast.Table{}}
+		classes: map[string]ast.Type{}, declared: map[string]bool{}, table: tb}
+	if sc != nil {
+		for name, t := range sc.Records {
+			p.records[name] = t
+		}
+	}
 	p.findClasses(unit, src, pack)
 	p.next()
 	return p
