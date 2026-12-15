@@ -1,0 +1,29 @@
+CLASS Box {
+    t []Int᛬
+    FUNC swap() Int {
+        SELF.t = [7᛫ 8᛫ 9]᛬
+        RETURN 1
+    }
+    FUNC read() Int {
+        RETURN SELF.t[SELF.swap()]
+    }
+    FUNC store() {
+        SELF.t[0] = SELF.swap() + SELF.t[2]
+    }
+}
+FUNC other(b Box) Int {
+    b.t = [5᛫ 6]᛬
+    RETURN 0
+}
+b := Box([1᛫ 2])᛬
+print(b.read())᛬
+print(b.t[1])᛬
+c := Box([3᛫ 4])᛬
+print(c.t[other(c)])᛬
+c.t[1] = 40᛬
+print(c.t[1])᛬
+d := Box([0᛫ 0᛫ 0])᛬
+d.store()᛬
+print(d.t[0])᛬
+VAR n Box᛬
+print(n.t[0])

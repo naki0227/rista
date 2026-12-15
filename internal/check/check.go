@@ -71,6 +71,7 @@ type checker struct {
 	fn      *ast.FuncDecl             // function being checked, nil at the top level
 	records map[string]ast.Type       // every STRUCT, by name (structs.go)
 	classes map[string]*ast.ClassDecl // every CLASS, by name (class.go)
+	self    *ast.ClassDecl            // the class of the method being checked, or nil (method.go)
 }
 
 // stmts checks a statement list in a new scope.
@@ -189,6 +190,7 @@ func (c *checker) stmt(s ast.Stmt) error {
 		if len(c.scopes) != 1 || c.fn != nil {
 			return errorf(s.Pos, "CLASS is only allowed at the top level, not inside a block")
 		}
+		return c.methodBodies(s)
 	case *ast.Print:
 		t, err := c.typedExpr(s.Value)
 		if err != nil {
@@ -248,6 +250,8 @@ func (c *checker) exprType(e ast.Expr) (ast.Type, error) {
 		return ast.Bool, nil
 	case *ast.NilLit:
 		return ast.Nil, nil
+	case *ast.SelfExpr:
+		return c.selfExpr(e)
 	case *ast.StringLit:
 		c.info.Strs[e] = text.Encode(e.Value)
 		return ast.String, nil
@@ -270,6 +274,12 @@ func (c *checker) exprType(e ast.Expr) (ast.Type, error) {
 		t, err := c.call(e)
 		if err == nil && t == ast.Invalid {
 			return t, errorf(e.Pos, "%s(...) has no value", e.Name)
+		}
+		return t, err
+	case *ast.MethodCall:
+		t, err := c.methodCall(e)
+		if err == nil && t == ast.Invalid {
+			return t, errorf(e.Pos, "%s.%s(...) has no value", c.class(c.info.Types[e.X]).Name, e.Name)
 		}
 		return t, err
 	case *ast.Unary:

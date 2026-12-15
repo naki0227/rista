@@ -54,6 +54,14 @@ func stmtNesting(s ast.Stmt, depth int) error {
 		return exprNesting(s.Value, depth)
 	case *ast.CallStmt:
 		return exprNesting(s.Call, depth)
+	case *ast.MethodCallStmt:
+		return exprNesting(s.Call, depth)
+	case *ast.ClassDecl:
+		for _, m := range s.Methods {
+			if err := blockNesting(m.Body, depth); err != nil {
+				return err
+			}
+		}
 	case *ast.Block:
 		return blockNesting(s, depth)
 	case *ast.For:
@@ -100,6 +108,8 @@ func exprNesting(e ast.Expr, depth int) error {
 		operands = []ast.Expr{e.X, e.Y}
 	case *ast.Call:
 		operands = e.Args
+	case *ast.MethodCall:
+		operands = append([]ast.Expr{e.X}, e.Args...)
 	case *ast.Index:
 		operands = []ast.Expr{e.X, e.Index}
 	case *ast.Selector:

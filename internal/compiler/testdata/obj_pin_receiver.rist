@@ -1,0 +1,28 @@
+CLASS N {
+    v Int᛬
+    next N᛬
+    FUNC relink(o N) Int { SELF.next = o᛬ RETURN 0 }
+    FUNC add(d Int) Int { SELF.v = SELF.v + d᛬ RETURN SELF.v }
+}
+FUNC replace(a []N᛫ n N) Int { a[0] = n᛬ RETURN 1 }
+FUNC grow(a []N) Int {
+    VAR i Int᛬
+    FOR i < 1000 { push(a᛫ N(i᛫ NIL))᛬ i = i + 1 }᛬
+    RETURN 2᛬
+}
+VAR z N᛬
+b := N(1᛫ z)᛬
+c := N(100᛫ z)᛬
+a := N(0᛫ b)᛬
+print(a.next.add(a.relink(c) + 5))᛬
+print(b.v)᛬
+print(c.v)᛬
+print(a.next.v)᛬
+arr := [b]᛬
+print(arr[0].add(replace(arr᛫ c)))᛬
+print(b.v)᛬
+print(arr[0] == c)᛬
+print(arr[0].add(grow(arr)))᛬
+print(len(arr))᛬
+print(arr[0].add(10))᛬
+print(c.v)

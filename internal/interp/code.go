@@ -129,6 +129,7 @@ const (
 	opObjSet   // pop v and the object; set its field a to v, or fail on NIL
 	opEqObject // the same object
 	opNeObject
+	opCheckNil // fail if the receiver of a method call, below a arguments, is NIL (段階 2)
 
 	opStmt // a statement starts; only in code for the step debugger, where builtin may pause the run (debug_tables.go)
 
@@ -166,7 +167,7 @@ func effect(op opcode) int32 {
 	switch op {
 	case opCount, opInt, opConst, opLoad, opLoadShare, opAppendLoad, opArray, opEmptyArray, opNewSet, opReadInt, opReadString, opReadLine, opReadFloat:
 		return 1
-	case opHalt, opStmt, opJump, opIter, opField, opObjField, opReturn, opNoReturn, opNot, opNeg, opNegFloat, opBitNot, opAlloc,
+	case opHalt, opStmt, opJump, opIter, opField, opObjField, opCheckNil, opReturn, opNoReturn, opNot, opNeg, opNegFloat, opBitNot, opAlloc,
 		opLen, opPopArray, opCopy, opHeapPop, opHeapTop, opSetKeys, opSetFirst, opSetLast, opToFloat, opToInt, opSqrt, opAbs, opAbsFloat,
 		opLenString, opChars, opOrd, opChr, opToString, opParseInt, opParseFloat:
 		return 0

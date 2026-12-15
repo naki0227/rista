@@ -8,12 +8,12 @@ AtCoder Beginner Contest（ABC）によく出る型の問題を、Rista（`latin
 go run ./cmd/rista run examples/atcoder/grid_bfs.rist < examples/atcoder/grid_bfs.in
 ```
 
-入力は小さい。上限いっぱいの入力（N = 2×10^5 など）は、インタプリタでは実行の上限（反復 1,000,000 回・出力 1 MiB・配列 16,777,216 要素）に届くものが多いので、ファイルとしては置かない。代わりに `cmd/rista/atcoder_max_test.go` の `TestAtCoderMax` が、上限いっぱいの入力を固定の種で作り、16 本それぞれが最後まで動くか、どの上限で止まるかを確かめる（結果の表は atcoder-gaps.md の G-1）。数 MB の入力を作って数秒かかるので、環境変数をつけたときだけ動く（CI では飛ばす）:
+入力は小さい。上限いっぱいの入力（N = 2×10^5 など）は、インタプリタでは実行の上限（反復 1,000,000 回・出力 1 MiB・配列 16,777,216 要素）に届くものが多いので、ファイルとしては置かない。代わりに `cmd/rista/atcoder_max_test.go` の `TestAtCoderMax` が、上限いっぱいの入力を固定の種で作り、18 本それぞれが最後まで動くか、どの上限で止まるかを確かめる（結果の表は atcoder-gaps.md の G-1）。数 MB の入力を作って数秒かかるので、環境変数をつけたときだけ動く（CI では飛ばす）:
 
 ```sh
 RISTA_ATCODER_MAX=1 go test -count=1 ./cmd/rista -run TestAtCoderMax -v         # 既定の上限で、G-1 の表どおりか（約 4 秒）
 RISTA_ATCODER_MAX=next go test -count=1 ./cmd/rista -run TestAtCoderMax -v      # 止まった上限だけを外して、次に止まる上限が表どおりか（約 7 秒）
-RISTA_ATCODER_MAX=nolimits go test -count=1 ./cmd/rista -run TestAtCoderMax -v  # 上限を外して、16 本とも正しい出力か（約 9 秒）
+RISTA_ATCODER_MAX=nolimits go test -count=1 ./cmd/rista -run TestAtCoderMax -v  # 上限を外して、18 本とも正しい出力か（約 9 秒）
 ```
 
 例を足したり、例の書き方を変えたりしたら、このテストの表（`maxCases`）と生成器も直す。計測と、届く理由は [docs/atcoder-gaps.md](../../docs/atcoder-gaps.md) と [作業報告](../../docs/work-logs/2026-12-08-atcoder-audit.md)。
@@ -34,6 +34,7 @@ ulimit -s 65536   # 64 MB。このシェルとその子だけに効く
 | [grid_bfs.rist](grid_bfs.rist) | 幅優先探索（グリッド） | H×W の迷路（`.` は通れる、`#` は壁）。左上から右下への最短の歩数、届かなければ -1 | 行を `[]String` に読み `g[y][x]` で1文字を見る。キューは配列と先頭の添字。生成 C++ では `g[y][x]` が行全体を写す（G-3） |
 | [components.rist](components.rist) | 深さ優先探索（明示的なスタック） | N 頂点 M 辺の無向グラフ。連結成分の数と、最大の成分の頂点数 | 再帰の代わりに配列をスタックにする（深い再帰は G-5）。空の隣接リストは `VAR none []Int᛬ fill(n᛫ none)` |
 | [unionfind.rist](unionfind.rist) | Union-Find | 「0 u v」で u と v をつなぐ、「1 u v」で同じ組かを Yes/No で答える | 経路圧縮と大きさによる併合。配列を引数で渡す（関数は上の変数を見ない、G-11） |
+| [unionfind_class.rist](unionfind_class.rist) | Union-Find（クラス） | unionfind と同じ | 同じ処理を `CLASS UF` のメソッド `find`・`unite` で書く（ADR 0024 段階 2）。配列は欄 `SELF.par` に持つ。魔法陣ではまだ書けない |
 | [dijkstra_map.rist](dijkstra_map.rist) | ダイクストラ法 | 重みつき有向グラフで、頂点 1 から頂点 N への最短距離（届かなければ -1） | キューを `Map[Int][]Int`（距離ごとの頂点の束）にする。`Heap[Int]` に距離と頂点を詰める [../dijkstra.rist](../dijkstra.rist) の形は、距離が大きいとあふれる（G-2） |
 | [toposort.rist](toposort.rist) | トポロジカルソート | 有向グラフの頂点を、辺の向きを守る順で、辞書順最小に並べる。閉路があれば -1 | `Heap[Int]`（最小ヒープ）で Kahn の方法 |
 | [bsearch_answer.rist](bsearch_answer.rist) | 答えで二分探索 | N 本の丸太を合計 K 回まで切って、いちばん長い切れ端を最小にする（長さは整数に切り上げ） | 判定関数と `lo`・`hi` の二分探索 |
@@ -41,6 +42,7 @@ ulimit -s 65536   # 64 MB。このシェルとその子だけに効く
 | [compress.rist](compress.rist) | 座標圧縮 | N 個の整数を、異なる値の中での小さい順の番号（0 から）に置き換える | `copy`・`sort`・重複の除去と、手書きの lower_bound |
 | [bit_inversions.rist](bit_inversions.rist) | Fenwick 木（BIT） | 1〜N の順列の転倒数 | `i & -i` のビット演算 |
 | [segtree_rmq.rist](segtree_rmq.rist) | セグメント木 | 「1 i x」で a[i] を x に、「2 l r」で a[l..r) の最小値を答える | 非再帰のセグメント木。`>>`・`&`・`min` |
+| [segtree_rmq_class.rist](segtree_rmq_class.rist) | セグメント木（クラス） | segtree_rmq と同じ | `CLASS Seg` のメソッド `update`・`query`。生成 C++ は関数版より 2 割ほど遅い（`SELF.t[i]` の読み取りごとに shared_ptr を写す。`TestCPPSpeedClasses`、作業報告 2026-12-14-class-methods） |
 | [lis.rist](lis.rist) | 最長増加部分列 | 数列の（狭義）最長増加部分列の長さ | 二分探索で O(N log N) |
 | [tsp_bitdp.rist](tsp_bitdp.rist) | bit DP | N 都市（N ≤ 16）の距離の表。都市 1 から全都市を回って戻る最短の長さ | `1 << n` 個の状態の DP。`row := dp[s]` で行を一度だけ取り出す |
 | [ncr.rist](ncr.rist) | 二項係数 mod 10^9+7 | Q 個の (n, r) に nCr mod 10^9+7（r が範囲外なら 0） | 階乗と逆元の表（逆元はフェルマーの小定理と繰り返し二乗法）。法は引数で渡す（定数がない、G-11） |

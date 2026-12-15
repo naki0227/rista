@@ -63,6 +63,9 @@ func (g *gen) classes(prog *ast.Program) (decls, defs string) {
 			g.uses(f.Type)
 			b.WriteString("    " + g.cppType(f.Type) + " " + fieldName(f.Name) + ";\n")
 		}
+		for _, m := range c.Methods { // member functions keep the struct an aggregate
+			b.WriteString("    " + g.methodSignature(m, "", false) + ";\n")
+		}
 		b.WriteString("};\n\n")
 	}
 	if d.Len() > 0 {
@@ -94,10 +97,45 @@ func (g *gen) objectPath(e *ast.Selector) (path string, x ast.Expr, obj *ast.Sel
 // of NIL, and a copy of the field, so a later change of the object does
 // not change the value read (the interpreter reads it at once too).
 func (g *gen) objectField(b *block, e *ast.Selector, path string, x ast.Expr, obj *ast.Selector) string {
-	o := g.expr(b, x)
+	o := g.checkedObject(b, x, obj.Pos)
 	t := g.temp()
-	b.add("const %s %s = rista_obj(%s, %s)%s;", g.cppType(g.info.Types[e]), t, o, cString(obj.Pos.String()), path)
+	b.add("const %s %s = %s%s;", g.cppType(g.info.Types[e]), t, o, path)
 	return t
+}
+
+// fieldRef emits the object of e, a field of an object holding an array,
+// and returns C++ text that names the field in place, without copying
+// the shared_ptr (G-3, ref.go). It does so only when none of later, the
+// expressions evaluated before the text is used, has a call: nothing else
+// can replace the field in between. The object is checked for NIL at once
+// and kept in a temporary, so the order of the checks stays that of the
+// interpreter (the object, its check, then later). ok is false otherwise.
+func (g *gen) fieldRef(b *block, e ast.Expr, later ...ast.Expr) (text string, ok bool) {
+	sel, isSel := e.(*ast.Selector)
+	if !isSel || !g.info.Types[sel].IsArray() || g.hasCall(later...) {
+		return "", false
+	}
+	path, x, obj := g.objectPath(sel)
+	if obj == nil {
+		return "", false
+	}
+	o := g.checkedObject(b, x, obj.Pos)
+	if _, self := x.(*ast.SelfExpr); !self {
+		p := g.temp()
+		b.add("%s const %s = %s;", g.cppType(g.info.Types[x]), p, o)
+		o = p
+	}
+	return o + path, true
+}
+
+// checkedObject emits the object x and returns it checked for NIL at pos;
+// SELF is never NIL and is not checked (ADR 0024, 7.6).
+func (g *gen) checkedObject(b *block, x ast.Expr, pos ast.Pos) string {
+	o := g.expr(b, x)
+	if _, self := x.(*ast.SelfExpr); self {
+		return o
+	}
+	return "rista_obj(" + o + ", " + cString(pos.String()) + ")"
 }
 
 // setObjectField emits x.f... = v on an object: the object, the value,
@@ -105,6 +143,10 @@ func (g *gen) objectField(b *block, e *ast.Selector, path string, x ast.Expr, ob
 func (g *gen) setObjectField(b *block, s *ast.SetField, path string, x ast.Expr, obj *ast.Selector) {
 	o := g.expr(b, x)
 	v := g.expr(b, s.Value)
+	if _, self := x.(*ast.SelfExpr); self {
+		b.add("%s%s = %s;", o, path, v)
+		return
+	}
 	b.add("rista_obj(%s, %s)%s = %s;", o, cString(obj.Pos.String()), path, v)
 }
 

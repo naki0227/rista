@@ -12,7 +12,7 @@ import (
 // constNames are the Go names of the meanings and scripts in the
 // generated file.
 var constNames = [lexicon.NumMeanings]string{
-	"MVar", "MTrue", "MFalse", "MIf", "MElse", "MFor", "MBreak", "MContinue", "MFunc", "MReturn", "MStruct", "MClass", "MNil",
+	"MVar", "MTrue", "MFalse", "MIf", "MElse", "MFor", "MBreak", "MContinue", "MFunc", "MReturn", "MStruct", "MClass", "MNil", "MSelf",
 	"MTypeInt", "MTypeBool", "MTypeString", "MTypeFloat", "MTypeHeap", "MTypeSet", "MTypeMap",
 }
 

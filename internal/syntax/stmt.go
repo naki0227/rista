@@ -188,6 +188,8 @@ func (p *parser) stmt() (ast.Stmt, error) {
 		return p.classDecl()
 	case start.Kind == KwReturn:
 		return p.returnStmt()
+	case start.Kind == KwSelf:
+		return p.selfStmt()
 	case start.Kind == Ident:
 		p.next()
 		switch {
@@ -206,7 +208,7 @@ func (p *parser) stmt() (ast.Stmt, error) {
 			if err != nil {
 				return nil, err
 			}
-			if p.isOp(".") { // f().x = v writes a field of the object f returns
+			if p.isOp(".") { // f().x = v writes a field of the object f returns; f().m() calls a method of it
 				return p.assignTo(call)
 			}
 			return &ast.CallStmt{Call: call}, nil
@@ -243,6 +245,12 @@ func (p *parser) assignTo(root ast.Expr) (ast.Stmt, error) {
 	x, err := p.indexes(root)
 	if err != nil {
 		return nil, err
+	}
+	if m, ok := x.(*ast.MethodCall); ok && !p.isOp("=") { // a method call as a statement
+		return &ast.MethodCallStmt{Call: m}, nil
+	}
+	if _, ok := x.(*ast.MethodCall); ok {
+		return nil, &Error{Pos: p.tok.Pos, Msg: "cannot assign to the result of a method call"}
 	}
 	if err := p.expectOp("="); err != nil {
 		return nil, err

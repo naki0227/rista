@@ -49,6 +49,9 @@ func (c *checker) declareClasses(stmts []ast.Stmt) error {
 				return err
 			}
 		}
+		if err := c.declareMethods(d); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -91,6 +94,9 @@ func (c *checker) str(t ast.Type) string { return c.info.TypeName(t) }
 func (c *checker) objectField(e *ast.Selector, x ast.Type) (ast.Type, error) {
 	d := c.class(x)
 	i := d.Field(e.Name)
+	if i < 0 && d.Method(e.Name) != nil {
+		return ast.Invalid, errorf(e.Pos, "%s is a method of %s; call it as x.%s(...)", e.Name, d.Name, e.Name)
+	}
 	if i < 0 {
 		return ast.Invalid, errorf(e.Pos, "%s has no field %s", d.Name, e.Name)
 	}

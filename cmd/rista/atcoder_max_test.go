@@ -45,10 +45,12 @@ var maxCases = []struct {
 	{"ncr", maxNCR, outLimit, ""},
 	{"prefix2d", maxPrefix2D, iterLimit, outLimit},
 	{"segtree_rmq", maxSegtreeRMQ, iterLimit, outLimit},
+	{"segtree_rmq_class", maxSegtreeRMQ, iterLimit, outLimit},
 	{"sortpairs", maxSortPairs, outLimit, ""},
 	{"toposort", maxToposort, outLimit, ""},
 	{"tsp_bitdp", maxTSP, iterLimit, ""},
 	{"unionfind", maxUnionFind, "", ""},
+	{"unionfind_class", maxUnionFind, "", ""},
 }
 
 const (

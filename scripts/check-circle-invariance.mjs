@@ -29,7 +29,10 @@ for (const dir of ["examples/", "examples/atcoder/"]) {
   assert.ok(files.length > 0, `no examples in ${dir}`);
   for (const file of files) {
     const name = `${dir}${file}`;
-    extra[name] = await readFile(new URL(name, root), "utf8");
+    const src = await readFile(new URL(name, root), "utf8");
+    // A magic circle cannot hold a CLASS yet (ADR 0024, 段階 5): such an example has no circle to compare.
+    if (/^CLASS /m.test(src)) continue;
+    extra[name] = src;
     const input = new URL(name.replace(/\.rist$/, ".in"), root);
     extraInputs[name] = await readFile(input, "utf8").catch(() => "");
   }

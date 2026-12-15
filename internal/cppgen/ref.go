@@ -77,6 +77,10 @@ func (g *gen) hasCall(es ...ast.Expr) bool {
 			if g.info.Funcs[e.Name] != nil || !unchanging[e.Name] || g.hasCall(e.Args...) {
 				return true
 			}
+		case *ast.MethodCall:
+			// A method may change any array its object or its arguments
+			// reach (ADR 0024, 7.5): always a call.
+			return true
 		case *ast.Unary:
 			if g.hasCall(e.X) {
 				return true
@@ -97,7 +101,7 @@ func (g *gen) hasCall(es ...ast.Expr) bool {
 			if g.hasCall(e.Elems...) {
 				return true
 			}
-		case *ast.IntLit, *ast.FloatLit, *ast.BoolLit, *ast.StringLit, *ast.NilLit, *ast.Ident:
+		case *ast.IntLit, *ast.FloatLit, *ast.BoolLit, *ast.StringLit, *ast.NilLit, *ast.Ident, *ast.SelfExpr:
 			// Leaves: nothing to evaluate that could change an array.
 		default:
 			// An expression kind added later counts as a call until it
@@ -115,6 +119,9 @@ func (g *gen) hasCall(es ...ast.Expr) bool {
 // in place and ref is true; otherwise the text is g.expr(b, e). An element
 // of a Bool array is read as a bool value, never as a vector<bool> proxy.
 func (g *gen) elem(b *block, e ast.Expr, later ...ast.Expr) (text string, ref bool) {
+	if text, ok := g.fieldRef(b, e, later...); ok {
+		return text, true
+	}
 	ix, ok := e.(*ast.Index)
 	if !ok || !g.info.Types[ix.X].IsArray() || g.hasCall(later...) {
 		return g.expr(b, e), false

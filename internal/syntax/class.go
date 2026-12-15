@@ -44,8 +44,10 @@ func (p *parser) findClasses(unit, src string, pk *lexicon.Pack) {
 	}
 }
 
-// classDecl reads `CLASS Name { f T ᛬ g U }`: the fields of a class, in the
-// order that Name(...) takes their values. 段階 1 has no methods.
+// classDecl reads `CLASS Name { f T ᛬ g U ᛬ FUNC m() R { ... } }`: the
+// fields of a class, in the order that Name(...) takes their values, then
+// its methods (段階 2). A method name is unique in its class and is not
+// the name of a field.
 func (p *parser) classDecl() (*ast.ClassDecl, error) {
 	if p.depth > 0 {
 		return nil, &Error{Pos: p.tok.Pos, Msg: "CLASS is only allowed at the top level, not inside a block"}
@@ -73,8 +75,19 @@ func (p *parser) classDecl() (*ast.ClassDecl, error) {
 	}
 	p.next()
 	for !p.isOp("}") {
+		if p.tok.Kind == KwFunc {
+			m, err := p.method(d)
+			if err != nil {
+				return nil, err
+			}
+			d.Methods = append(d.Methods, m)
+			continue
+		}
 		if p.tok.Kind != Ident {
-			return nil, p.unexpected(`field name or "}"`)
+			return nil, p.unexpected(`field name, FUNC or "}"`)
+		}
+		if len(d.Methods) > 0 {
+			return nil, &Error{Pos: p.tok.Pos, Msg: "the fields of a CLASS come before its methods"}
 		}
 		f := ast.FieldDecl{Name: p.tok.Text, NamePos: p.tok.Pos}
 		if d.Field(f.Name) >= 0 {
@@ -95,6 +108,49 @@ func (p *parser) classDecl() (*ast.ClassDecl, error) {
 	}
 	p.next() // "}"
 	return d, nil
+}
+
+// method reads a method of the class d being read, and the ᛬ that may
+// follow it.
+func (p *parser) method(d *ast.ClassDecl) (*ast.FuncDecl, error) {
+	m, err := p.funcDecl()
+	if err != nil {
+		return nil, err
+	}
+	if d.Field(m.Name) >= 0 {
+		return nil, &Error{Pos: m.NamePos, Msg: d.Name + " has a field " + m.Name + "; a method cannot have the name of a field"}
+	}
+	if d.Method(m.Name) != nil {
+		return nil, &Error{Pos: m.NamePos, Msg: "duplicate method " + m.Name + " in " + d.Name}
+	}
+	if p.tok.Kind == StmtEnd {
+		p.next()
+	}
+	return m, nil
+}
+
+// methodArgs reads `(a ᛫ b)` after x.name, a method call whose "." is dot.
+func (p *parser) methodArgs(dot Token, x ast.Expr, name Token) (*ast.MethodCall, error) {
+	call, err := p.callArgs(name)
+	if err != nil {
+		return nil, err
+	}
+	m := &ast.MethodCall{Pos: dot.Pos, X: x, Name: name.Text, Args: call.Args}
+	return m, p.grow(m, dot.Pos, append([]ast.Expr{x}, call.Args...)...)
+}
+
+// selfStmt reads a statement that starts with SELF: SELF.f... = v, or a
+// method call SELF.m(...). SELF itself is never assigned.
+func (p *parser) selfStmt() (ast.Stmt, error) {
+	self := &ast.SelfExpr{Pos: p.tok.Pos}
+	p.next()
+	if p.isOp("=") || p.isOp(":=") {
+		return nil, &Error{Pos: self.Pos, Msg: "cannot assign to SELF: it is the object the method was called on"}
+	}
+	if !p.isOp(".") && !p.isOp("[") {
+		return nil, p.unexpected(`"." after SELF`)
+	}
+	return p.assignTo(self)
 }
 
 // namedType reads the name of a declared STRUCT or of a CLASS of the

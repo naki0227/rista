@@ -1,0 +1,52 @@
+CLASS UF {
+    par []Int᛬
+    FUNC find(x Int) Int {
+        r := x᛬
+        FOR SELF.par[r] >= 0 {
+            r = SELF.par[r]᛬
+        }
+        FOR SELF.par[x] >= 0 {
+            nx := SELF.par[x]᛬
+            SELF.par[x] = r᛬
+            x = nx᛬
+        }
+        RETURN r᛬
+    }
+    FUNC unite(a Int᛫ b Int) {
+        a = SELF.find(a)᛬
+        b = SELF.find(b)᛬
+        IF a == b {
+            RETURN᛬
+        }
+        IF SELF.par[a] > SELF.par[b] {
+            t := a᛬
+            a = b᛬
+            b = t᛬
+        }
+        SELF.par[a] = SELF.par[a] + SELF.par[b]᛬
+        SELF.par[b] = a᛬
+    }
+}
+n := readInt()᛬
+q := readInt()᛬
+uf := UF(fill(n᛫ -1))᛬
+VAR out []String᛬
+VAR i Int᛬
+FOR i < q {
+    t := readInt()᛬
+    u := readInt()᛬
+    v := readInt()᛬
+    IF t == 0 {
+        uf.unite(u᛫ v)᛬
+    } ELSE {
+        IF uf.find(u) == uf.find(v) {
+            push(out᛫ ᚛Yes᚜)᛬
+        } ELSE {
+            push(out᛫ ᚛No᚜)᛬
+        }
+    }
+    i = i + 1᛬
+}
+IF len(out) > 0 {
+    print(join(out᛫ ᚛\n᚜))᛬
+}

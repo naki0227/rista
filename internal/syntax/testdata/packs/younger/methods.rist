@@ -1,0 +1,57 @@
+ᛋᛘᛁᚦ P {
+    x ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+    y ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+}
+ᚴᚢᚾ Stack {
+    items []ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+    name ᛋᛏᚱᛁᚾᚴᛦ᛬
+    at P᛬
+    ᚢᛁᚱᚴ push(x ᚼᛅᛁᛚᛏᛅᛚᛅ) {
+        push(ᛋᛁᛅᛚᚠᛦ.items᛫ x)᛬
+    }
+    ᚢᛁᚱᚴ pop() ᚼᛅᛁᛚᛏᛅᛚᛅ {
+        ᛋᚴᛁᛚᛅ pop(ᛋᛁᛅᛚᚠᛦ.items)᛬
+    }
+    ᚢᛁᚱᚴ len() ᚼᛅᛁᛚᛏᛅᛚᛅ {
+        ᛋᚴᛁᛚᛅ len(ᛋᛁᛅᛚᚠᛦ.items)᛬
+    }
+    ᚢᛁᚱᚴ twice() ᚼᛅᛁᛚᛏᛅᛚᛅ {
+        ᛋᚴᛁᛚᛅ double(ᛋᛁᛅᛚᚠᛦ.len())᛬
+    }
+    ᚢᛁᚱᚴ double() ᚼᛅᛁᛚᛏᛅᛚᛅ {
+        ᛋᚴᛁᛚᛅ 0 - 1᛬
+    }
+    ᚢᛁᚱᚴ me() Stack {
+        ᛋᚴᛁᛚᛅ ᛋᛁᛅᛚᚠᛦ᛬
+    }
+    ᚢᛁᚱᚴ rename(s ᛋᛏᚱᛁᚾᚴᛦ) Stack {
+        ᛋᛁᛅᛚᚠᛦ.name = s᛬
+        ᛋᚴᛁᛚᛅ ᛋᛁᛅᛚᚠᛦ᛬
+    }
+    ᚢᛁᚱᚴ move(dx ᚼᛅᛁᛚᛏᛅᛚᛅ) P {
+        ᛋᛁᛅᛚᚠᛦ.at.x = ᛋᛁᛅᛚᚠᛦ.at.x + dx᛬
+        ᛋᚴᛁᛚᛅ ᛋᛁᛅᛚᚠᛦ.at᛬
+    }
+    ᚢᛁᚱᚴ is(o Stack) ᚱᚬᚴᛁᛚᛏᛁ {
+        ᛋᚴᛁᛚᛅ ᛋᛁᛅᛚᚠᛦ == o᛬
+    }
+}
+ᚢᛁᚱᚴ double(n ᚼᛅᛁᛚᛏᛅᛚᛅ) ᚼᛅᛁᛚᛏᛅᛚᛅ {
+    ᛋᚴᛁᛚᛅ n * 2᛬
+}
+ᛒᚱᛅᚢᛏᛅ none []ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+s := Stack(none᛫ ᚛s᚜᛫ P(1᛫ 2))᛬
+s.push(4)᛬
+s.push(5)᛬
+s.me().push(6)᛬
+print(s.len())᛬
+print(s.pop() + s.pop())᛬
+print(s.twice())᛬
+print(s.double())᛬
+print(s.rename(᚛t᚜).rename(s.name + ᚛u᚜).name)᛬
+p := s.move(3)᛬
+p.x = 100᛬
+print(s.at.x)᛬
+print(s.move(1).x)᛬
+print(s.is(s.me()) && !s.is(Stack(none᛫ ᚛᚜᛫ p)))᛬
+print(none)᛬

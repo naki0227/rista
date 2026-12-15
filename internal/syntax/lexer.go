@@ -38,6 +38,7 @@ const (
 	KwStruct // STRUCT (ADR 0015, 4)
 	KwClass  // CLASS (ADR 0024, 段階 1)
 	KwNil    // NIL
+	KwSelf   // SELF (ADR 0024, 段階 2)
 )
 
 // StmtSep is the statement separator rune of the linear notation.
@@ -53,7 +54,7 @@ var meaningKinds = [lexicon.NumMeanings]Kind{
 	lexicon.MIf: KwIf, lexicon.MElse: KwElse, lexicon.MFor: KwFor,
 	lexicon.MBreak: KwBreak, lexicon.MContinue: KwContinue,
 	lexicon.MFunc: KwFunc, lexicon.MReturn: KwReturn, lexicon.MStruct: KwStruct,
-	lexicon.MClass: KwClass, lexicon.MNil: KwNil,
+	lexicon.MClass: KwClass, lexicon.MNil: KwNil, lexicon.MSelf: KwSelf,
 	lexicon.MTypeInt: TypeName, lexicon.MTypeBool: TypeName, lexicon.MTypeString: TypeName,
 	lexicon.MTypeFloat: TypeName, lexicon.MTypeHeap: TypeName, lexicon.MTypeSet: TypeName,
 	lexicon.MTypeMap: TypeName,

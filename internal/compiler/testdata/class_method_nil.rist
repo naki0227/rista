@@ -1,0 +1,9 @@
+CLASS N {
+    v Int᛬
+    next N᛬
+    FUNC get(k Int) Int { RETURN SELF.v + k }
+}
+FUNC say(s String) Int { print(s)᛬ RETURN 1 }
+n := N(1᛫ NIL)᛬
+print(n.get(0))᛬
+print(n.next.get(say(᚛the argument comes before the check᚜)))

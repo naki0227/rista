@@ -1,0 +1,26 @@
+CLASS H {
+    id Int᛬
+    list []H᛬
+    FUNC grow() Int {
+        VAR i Int᛬
+        FOR i < 100 { push(SELF.list᛫ H(SELF.id * 1000 + i᛫ SELF.list))᛬ i = i + 1 }᛬
+        RETURN SELF.id᛬
+    }
+    FUNC replace() Int {
+        SELF.list[0] = H(-1᛫ SELF.list)᛬
+        RETURN SELF.id᛬
+    }
+    FUNC name() String { RETURN ᚛h᚜ + toString(SELF.id) }
+}
+VAR a []H᛬
+push(a᛫ H(7᛫ a))᛬
+print(a[0].grow())᛬
+print(len(a))᛬
+print(a[0].replace() + a[0].id)᛬
+print(a[0].id)᛬
+a[1].replace()᛬
+print(a[0].id)᛬
+a[0].list[5].grow()᛬
+print(len(a))᛬
+print(a[200].id)᛬
+print(a[3].name() + a[0].name())

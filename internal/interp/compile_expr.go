@@ -39,6 +39,10 @@ func (c *compiler) expr(e ast.Expr) {
 		c.binary(e)
 	case *ast.Call:
 		c.call(e)
+	case *ast.MethodCall:
+		c.methodCall(e)
+	case *ast.SelfExpr:
+		c.emit(opLoad, c.slot(selfSlot), e.Pos)
 	case *ast.Index:
 		c.read(e.X)
 		c.expr(e.Index)

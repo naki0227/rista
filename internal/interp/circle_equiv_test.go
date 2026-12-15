@@ -70,7 +70,9 @@ func rectAt(id string, st *spatial.TreeStruct, x, y, rad float64) spatial.Rect {
 }
 
 // circlePrograms are the examples in dirs and a program with every kind of
-// statement in a function, by name.
+// statement in a function, by name. An example with a CLASS is left out:
+// a magic circle cannot hold one yet (ADR 0024, 段階 5), which
+// internal/spatial tests.
 func circlePrograms(t *testing.T, dirs []string) map[string]string {
 	t.Helper()
 	files := examplePaths(t, dirs)
@@ -80,6 +82,9 @@ VAR i Int᛬ FOR i < 3 { i = i + 1᛬ IF i == 2 { CONTINUE } FOR { BREAK } }᛬ 
 		b, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if hasClass(string(b)) {
+			continue
 		}
 		srcs[exampleName(f)] = string(b)
 	}
@@ -154,4 +159,18 @@ func TestCircleCodeEqualsLinear(t *testing.T) {
 			}
 		}
 	}
+}
+
+// hasClass reports whether src declares a CLASS.
+func hasClass(src string) bool {
+	prog, err := syntax.Parse(src)
+	if err != nil {
+		return false
+	}
+	for _, s := range prog.Stmts {
+		if _, ok := s.(*ast.ClassDecl); ok {
+			return true
+		}
+	}
+	return false
 }

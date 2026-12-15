@@ -505,8 +505,8 @@ int main() {
     const rista_array<std::int64_t> t34 = rista_obj(v_b, "47:7")->m_items;
     rista_push<std::int64_t>(t34, 9LL, "47:1");
     const std::u32string t35 = rista_obj(v_b, "48:8")->m_name;
-    const rista_array<std::int64_t> t36 = rista_obj(v_alias, "48:34")->m_items;
-    const std::int64_t t37 = rista_size<std::int64_t>(t36);
+    o_Box const t36 = rista_obj(v_alias, "48:34");
+    const std::int64_t t37 = rista_size<std::int64_t>(t36->m_items);
     const std::u32string t38 = rista_wide(std::to_string(t37));
     std::cout << rista_utf8{(t35 + t38)} << '\n';
     rista_charge(11LL, "49:10");

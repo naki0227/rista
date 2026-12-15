@@ -112,6 +112,10 @@ func (m *machine) objectOp(in instr) string {
 		}
 		m.prog.fields[in.a].setObject(o, s[sp-1])
 		clear(s[sp-2 : sp])
+	case opCheckNil: // the receiver of a method, below its a arguments
+		if s[sp-1-int(in.a)].a == nil {
+			return arrays.NilMessage
+		}
 	default: // opEqObject, opNeObject: the same object, or both NIL
 		m.sp = sp - 1
 		s[sp-2] = boolean((s[sp-2].a == s[sp-1].a) == (in.op == opEqObject))
@@ -147,4 +151,50 @@ func (c *compiler) constructObject(e *ast.Call, t ast.Type) {
 	c.prog.code = append(c.prog.code, instr{op: opNew, a: c.classIndex(t)})
 	c.prog.pos = append(c.prog.pos, e.Pos)
 	c.adjust(1 - int32(len(e.Args)))
+}
+
+// selfSlot is the name of the variable of SELF in a method: argument 0.
+// It starts with NUL, which no identifier of any pack can contain: the
+// ASCII word SELF is a keyword only in the latin pack and an ordinary
+// identifier in the others (younger spells SELF ᛋᛁᛅᛚᚠᛦ), so a slot named
+// "SELF" was taken over by a parameter or local of that name. The step
+// debugger shows the slot as selfName.
+const selfSlot = "\x00SELF"
+
+// selfName is how the step debugger names the variable of SELF.
+const selfName = "SELF"
+
+// methodCall compiles x.m(a ᛫ b) and reports whether it leaves a value:
+// the call is counted (as a call of a function), then the receiver and
+// the arguments are evaluated left to right, then the receiver is checked
+// for NIL, then the method is called with the receiver as its argument 0
+// (ADR 0024, 6 and 8). SELF is never NIL, so a call on SELF is not
+// checked.
+func (c *compiler) methodCall(e *ast.MethodCall) bool {
+	d := c.info.Class(c.info.Types[e.X]).Method(e.Name)
+	c.emit(opCount, 0, e.Pos)
+	c.expr(e.X)
+	for _, a := range e.Args {
+		c.expr(a)
+	}
+	if _, self := e.X.(*ast.SelfExpr); !self {
+		c.emit(opCheckNil, int32(len(e.Args)), e.Pos)
+	}
+	c.emit(opCall, c.method(d), e.Pos)
+	c.adjust(-int32(len(d.Params)) - 2)
+	if d.Result == ast.Invalid {
+		return false
+	}
+	c.adjust(1)
+	return true
+}
+
+// method is the number of the method d in prog.funcs.
+func (c *compiler) method(d *ast.FuncDecl) int32 {
+	for i, f := range c.decls {
+		if f == d {
+			return int32(i)
+		}
+	}
+	panic("interp: a method that compile did not number")
 }

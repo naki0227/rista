@@ -39,6 +39,8 @@ func (c *checker) control(s ast.Stmt) error {
 		return c.funcBody(s)
 	case *ast.Return:
 		return c.returnStmt(s)
+	case *ast.MethodCallStmt:
+		return c.methodCallStmt(s)
 	case *ast.CallStmt:
 		_, isClass := c.classes[s.Call.Name]
 		if _, ok := c.records[s.Call.Name]; ok || isClass || builtins[s.Call.Name].pure {

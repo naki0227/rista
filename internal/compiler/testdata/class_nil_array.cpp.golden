@@ -385,8 +385,8 @@ int main() {
     const std::int64_t t30 = rista_add(t27, t29, "20:51");
     const std::size_t t31 = rista_index<rista_array<o_C>>(v_b, 0LL, "20:70");
     const o_C t32 = rista_get<o_C>((*v_b)[t31], 0LL, "20:73");
-    const rista_array<o_C> t33 = rista_obj(t32, "20:76")->m_k;
-    const std::int64_t t34 = rista_size<o_C>(t33);
+    o_C const t33 = rista_obj(t32, "20:76");
+    const std::int64_t t34 = rista_size<o_C>(t33->m_k);
     const std::int64_t t35 = rista_add(t30, t34, "20:63");
     const rista_array<o_C> t36 = rista_map_at<std::int64_t, rista_array<o_C>>(v_m, 1LL, "20:87");
     const std::int64_t t37 = rista_size<o_C>(t36);
@@ -397,8 +397,8 @@ int main() {
     std::cout << ((t40 == nullptr) ? "true" : "false") << '\n';
     const std::size_t t41 = rista_index<rista_array<o_C>>(v_b, 0LL, "22:8");
     const o_C t42 = rista_get<o_C>((*v_b)[t41], 0LL, "22:11");
-    const rista_array<o_C> t43 = rista_obj(t42, "22:14")->m_k;
-    const o_C t44 = rista_get<o_C>(t43, 1LL, "22:16");
+    o_C const t43 = rista_obj(t42, "22:14");
+    const o_C t44 = rista_get<o_C>(t43->m_k, 1LL, "22:16");
     std::cout << ((t44 == nullptr) ? "true" : "false") << '\n';
     return 0;
 }

@@ -1,0 +1,36 @@
+CLASS Acc {
+    total Int᛬
+    log []String᛬
+    FUNC take(s String᛫ n Int) Int {
+        push(SELF.log᛫ s)᛬
+        SELF.total = SELF.total + n᛬
+        RETURN SELF.total᛬
+    }
+    FUNC merge(o Acc) Int {
+        SELF.total = SELF.total + o.total᛬
+        o.total = 0᛬
+        RETURN SELF.total᛬
+    }
+    FUNC first() String { RETURN SELF.log[0] }
+}
+FUNC say(s String᛫ n Int) Int { print(s)᛬ RETURN n }
+FUNC grow(a []String) Int {
+    VAR i Int᛬
+    FOR i < 1000 { push(a᛫ ᚛pad᚜)᛬ i = i + 1 }᛬
+    a[0] = ᚛changed᚜᛬
+    RETURN len(a)᛬
+}
+VAR log []String᛬
+acc := Acc(0᛫ log)᛬
+print(acc.take(᚛a᚜᛫ say(᚛first᚜᛫ 1) + say(᚛second᚜᛫ 2)))᛬
+words := [᚛keep᚜]᛬
+print(acc.take(words[0]᛫ grow(words)))᛬
+print(acc.log[1])᛬
+print(words[0])᛬
+print(acc.take(acc.first()᛫ acc.take(᚛inner᚜᛫ 1)))᛬
+print(join(acc.log᛫ ᚛,᚜))᛬
+print(acc.merge(acc))᛬
+print(acc.total)᛬
+other := Acc(7᛫ log)᛬
+print(acc.take(᚛x᚜᛫ 1) + other.merge(acc))᛬
+print(acc.total + other.total)
