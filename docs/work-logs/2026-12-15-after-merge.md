@@ -5,7 +5,7 @@
 
 ## 目的
 
-PR #61〜#83 は 2026-12-15 にすべて `main` にマージされた（GitHub 上で Ibuki がマージした。マージのコミットの作者で確かめた）。このうちクラスのスタック（#64・#71・#72・#74〜#82）について、マージ前に書いた文書は「ブランチ …」「PR … 未マージ」「Phase 4 一部（未完了）」のままなので、`main` の状態に合わせて事実だけを直す。決定は変えない。
+PR #61〜#83 は 2026-12-15 にすべて `main` にマージされた（オーナーが 2026-12-15 に「CI と mergeable が OK ならマージしていい」と認め、作業セッションが GitHub の API で、CI がすべて通り `mergeable_state` が clean なことを確かめてから下から順にマージした）。このうちクラスのスタック（#64・#71・#72・#74〜#82）について、マージ前に書いた文書は「ブランチ …」「PR … 未マージ」「Phase 4 一部（未完了）」のままなので、`main` の状態に合わせて事実だけを直す。決定は変えない。
 
 ## マージされたもの（`git log --merges` で確かめた）
 
@@ -57,7 +57,7 @@ PR #61〜#83 は 2026-12-15 にすべて `main` にマージされた（GitHub �
 2. **CI の結果を見る前に回帰テストを「満たす」とした（高）**: 正しい。`main` の `d31566d` の実行 49515070361 を 10:26Z〜10:28Z に `gh run view --json jobs` で見た。開始は 10:12:29Z〜10:12:32Z。結果: Format, vet, test, build, WASM (TinyGo and Go) success（10:18:43Z）、Race test success（10:14:37Z）、Browser E2E success（10:14:02Z）、Go tests macos-latest success（10:13:22Z）・windows-latest success（10:13:37Z）・ubuntu-24.04-arm success（10:21:06Z）、Generated C++ compiles and runs（`RISTA_CPP_DIFF=200` の差分テストと `TestCPPSpeed`）success（10:25:43Z）、Generated C++ with Apple clang (experimental) failure（10:26:45Z、`continue-on-error`）。実行全体は success。Apple clang のジョブは差分テストが `go test` の既定の 10 分で止まった（`panic: test timed out after 10m0s`）もので、マージ前の `main` の実行（49509649372・49501191542）でも failure だったので、今回の回帰ではない。必須のジョブがすべて通ったので、回帰テストは「満たす（手元の検査と CI による）」とし、phase4-report に CI の表を足した。
 3. **README の状態の文が古い（中）**: 正しい。README.md の Status に CLASS（欄・メソッド・`SELF`）・`NIL`・構造的な `INTERFACE`、四角形 = `STRUCT`、クラスと interface の円（細部は紙で試していない試案）を足し、「Classes are not built yet」を消した。残りとして `STRUCT` のメソッド（任意の段階）と、認識が CLASS・INTERFACE の円を知らないことを書いた。
 4. **ADR 0024 の追記の測定値が作業報告に無い（低）**: 正しい。[2026-12-14-class-collector.md](2026-12-14-class-collector.md) の値は、レビュー対応後の 5 回で classList 741〜859 ms・classTree 1,054〜1,366 ms、`check.sh` の中で 690 ms・1,233 ms。0.93 s はどこにも無い。ADR 0024・phase4-report の「GC」の節・TODO の 3 か所を「リスト 0.69〜0.86 s」に直した（phase4-report は判定の時点の本文だが、誤記の訂正なのでその場に訂正したことを書き、冒頭の案内にも例外として書いた）。
-5. **オーナーがマージを認めたという記述の裏付けが無い（低）**: 正しい。リポジトリに記録が無いので、確かめられる事実（GitHub 上で Ibuki がマージした。マージのコミットの作者が Ibuki、コミッタが GitHub）に書き換えた。
+5. **オーナーがマージを認めたという記述の裏付けが無い（低）**: 正しい。リポジトリに記録が無いので、オーナーの許可の言葉とマージの手順に書き換えた。
 6. **題の「PR #61〜#83」（細かい）**: 対応した。この報告の題を「クラスのスタック（#64・#71〜#82）マージ後」にした。「目的」は #61〜#83 がすべてマージされた事実を残し、文書を直したのはクラスのスタックについてだと書いた。最初のコミットの題は履歴なので変えない。
 7. **TODO の残りに `STRUCT` のメソッドの図の形が無い（細かい）**: 対応した。「図の形も未定、D0024-10」を足し、W-3 も残りに足した。
 8. **ADR 0016 の 538 行のブランチ名（細かい、元からの件）**: 対応した。`SELF` は「2026-12-15 に PR #75 で `main` へマージ」、`INTERFACE` は「2026-12-15 に PR #77 で `main` へマージ」を書き足した（`git log --merges` で PR 番号を確かめた）。
