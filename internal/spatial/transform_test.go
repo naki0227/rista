@@ -32,6 +32,18 @@ func transformDiagram(d Diagram, f func(Point) Point) Diagram {
 	for _, c := range d.Circles {
 		out.Circles = append(out.Circles, transform(c, f))
 	}
+	for _, r := range d.Rects {
+		t := r
+		t.Fields = nil
+		for i := range t.Corners {
+			t.Corners[i] = f(r.Corners[i])
+		}
+		for _, s := range r.Fields {
+			s.At = f(s.At)
+			t.Fields = append(t.Fields, s)
+		}
+		out.Rects = append(out.Rects, t)
+	}
 	return out
 }
 

@@ -66,7 +66,17 @@ func (p *parser) grow(e ast.Expr, pos ast.Pos, operands ...ast.Expr) error {
 func (p *parser) leave() { p.depth-- }
 
 func newParser(unit, src string, pack *lexicon.Pack) *parser {
+	return newParserWith(unit, src, pack, nil)
+}
+
+// newParserWith starts a parser that knows the STRUCTs in records, which
+// were declared in other fragments (a magic circle parses each segment on
+// its own).
+func newParserWith(unit, src string, pack *lexicon.Pack, records map[string]ast.Type) *parser {
 	p := &parser{lex: NewLexerIn(unit, src, pack), heights: map[ast.Expr]int{}, records: map[string]ast.Type{}}
+	for name, t := range records {
+		p.records[name] = t
+	}
 	p.next()
 	return p
 }
