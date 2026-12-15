@@ -5,7 +5,7 @@
 - **前提（重要）**: ここで挙げる証拠の多くは、まだ `main` にマージされていない PR のスタックにある。#64（ADR 0024）、#71（クラスの欄）、#72（綴り）、#74（C++ の配列の予算）、#75（メソッド）、#76（型の表）、#77（INTERFACE）、#78（乱択の差分テストのクラス）、#79（10^6 個のオブジェクト）と、取り込んだ #69（乱択の差分テストの入れ物）は、2026-12-14 に GitHub の API で見て、すべて open だった。#61〜#79 のどれもマージされていない。**Phase 4 は、これらがマージされたときに初めて「完了」と言える。** この報告の判定は「PR スタックの上での状態」である。
 - ADR 0024 はこのブランチに無い。本文は `git show origin/claude/classes-adr:docs/adr/0024-classes.md`（PR #64）で読んだ。以下では「ADR 0024（PR #64）」と書く。
 - 共通知識 Vault はこの作業環境では使えなかった（参照していない）。
-- 2026-12-15 に上の PR はすべて `main` にマージされた。`main`（`d31566d`）についての判定は末尾の「main での判定（2026-12-15 の追記）」にある。この節から「判定」までの本文は、判定の時点のまま変えていない。
+- 2026-12-15 に上の PR はすべて `main` にマージされた。`main`（`d31566d`）についての判定は末尾の「main での判定（2026-12-15 の追記）」にある。この節から「判定」までの本文は、判定の時点のまま変えていない（例外は「GC」の節の測定値 1 つの誤記の訂正で、その場に書いた）。
 
 ## 終了条件と、その読み方
 
@@ -108,7 +108,7 @@
 
 - ADR: 0013・0014（提案）、0024 の 7.3・段階 6。
 - 回帰: `internal/pace` の `TestFragmentedHeap`・`TestCollected`（`tools/check.sh` で TinyGo の WASM の中でも動かす）、`internal/interp` の `TestAllocationsCallThePacer`、`scripts/check-wasm-collector.mjs`（長い文字列・細切れの空き・ダイクストラ）と `scripts/check-wasm-nodes.mjs`（10^6 個のクラスの連結リストと完全二分木、上限 20 s。作り終えた後に GC が走ったことを `ristaCollections` の回数で確かめ、TinyGo 版では走らなければ失敗する。標準 Go 版の WASM は回数を数えない（`-1`）。`tools/check.sh` が `scripts/check-wasm.mjs` から動かす）、`internal/pace` の `TestCollectionsCounts`。
-- 測定（PR #79 の作業報告）: TinyGo の WASM でクラス版のリスト 0.69〜0.93 s・木 1.05〜1.37 s。ADR 0024 の見直す条件（時間の上限を超える）に当たらない。
+- 測定（PR #79 の作業報告）: TinyGo の WASM でクラス版のリスト 0.69〜0.86 s・木 1.05〜1.37 s（2026-12-15 に、作業報告に無い 0.93 を作業報告の値 0.86 に直した）。ADR 0024 の見直す条件（時間の上限を超える）に当たらない。
 - 残り: 標準 Go 版の WASM でも作り終えた後の GC を求めるか（今のごみでは足りない。TODO の判断待ち）、D0014-1（TinyGo の公開されていない関数）、D0014-2（256 MB の後）、TinyGo 本体への報告。
 
 ### 上限
@@ -229,21 +229,38 @@ ADR 0024 の問い（D0024-1〜17）と X-WASM の大きさの部分は 2026-12-
 | `CXX=clang++ sh scripts/check-cpp.sh`（clang 18.1.3） | 〜10:20:02Z | 終了コード 0。同じ 121・32・9 |
 | `RISTA_CPP_DIFF=20 go test -count=1 -run "TestCPP(Class)?Differential\|TestCPPDifferentialLayout" -v ./internal/compiler`（g++） | 10:13:25Z〜10:14:10Z | ok。`TestCPPDifferentialBudget`・`TestCPPClassDifferential`・`TestCPPDifferential`・`TestCPPDifferentialLayout` が PASS |
 
-動かしていないもの: `tools/check.sh`（TinyGo と標準 Go の WASM、`check-wasm-nodes.mjs` を含む WASM の検査、ブラウザの E2E）、`go test -race`、CI と同じ `RISTA_CPP_DIFF=200` の全部の差分テストと `TestCPPSpeed`。`main` の `d31566d` の GitHub Actions は、この追記を書いた時点（10:20Z ごろ）で走っている途中で、結果を見ていない。
+動かしていないもの（手元）: `tools/check.sh`（TinyGo と標準 Go の WASM、`check-wasm-nodes.mjs` を含む WASM の検査、ブラウザの E2E）、`go test -race`、CI と同じ `RISTA_CPP_DIFF=200` の全部の差分テストと `TestCPPSpeed`。これらは下の CI の結果で見る。
+
+### `main` の `d31566d` の CI（GitHub Actions の実行 49515070361）
+
+`gh run view 49515070361 --json jobs` で見た（2026-12-15T10:26Z〜10:28Z、`date -u`）。開始はどれも 10:12:29Z〜10:12:32Z。
+
+| ジョブ | 結果 | 終了（UTC） |
+|---|---|---|
+| Format, vet, test, build, WASM (TinyGo and Go)（`tools/check.sh`） | success | 10:18:43Z |
+| Race test（`go test -race ./...`） | success | 10:14:37Z |
+| Browser E2E (Playwright, Chromium) | success | 10:14:02Z |
+| Go tests (macos-latest) | success | 10:13:22Z |
+| Go tests (windows-latest) | success | 10:13:37Z |
+| Go tests (ubuntu-24.04-arm) | success | 10:21:06Z |
+| Generated C++ compiles and runs（`check-cpp.sh` と `RISTA_CPP_DIFF=200` の差分テスト・`TestCPPSpeed`） | success | 10:25:43Z |
+| Generated C++ with Apple clang (experimental)（`continue-on-error: true`、ADR 0023） | failure（合否に入れない） | 10:26:45Z |
+
+実行全体の結論は success（10:28Z に見た）。Apple clang のジョブは `RISTA_CPP_DIFF=200` の差分テストが `go test` の既定の 10 分で止まった（`panic: test timed out after 10m0s`）。このジョブはマージ前の `main` の実行（49509649372 の `e1ad59c`、49501191542 の `ca062a1`）でも failure で、マージで始まった失敗ではない（D0023-6 の扱い）。
 
 ### 判定（`main` の `d31566d`）
 
-ADR の 3 項目は、上の本文と同じく「Phase 4 の各機能に、背景・選択肢・決定を書いた ADR があり、型・メモリ・実行意味の中心の決定が採用されている」と読む。細部まで全部の ADR が採用されていることは求めない（終了条件の文は「ADR」とだけ言う）。オーナーが「全部の ADR の採用」と読むなら、下の 3 項目は「一部」になる。
+ADR の 3 項目は、上の本文の判定（「ADR がある」と「ADR が採用された」を分け、採用されていない ADR が残る項目を「一部」とする）をそのまま使う。上の本文で 3 項目を「一部」にした理由（0010・0012・0015・0013・0014・0011・0022 が提案のまま、X-MEM・D0014-2 が未決定）は、マージで何も変わっていない。マージで変わったのは「PR #64 未マージ」の部分だけである。終了条件の「ADR」を「全部の ADR の採用」と読むか「型・メモリ・実行意味の中心の決定の採用」と読むかは、この報告では決めない（オーナーの判断待ち。[owner-decisions.md](owner-decisions.md) の W-3）。
 
 | 終了条件の項目 | 判定 | 理由 |
 |---|---|---|
-| 型の ADR | 満たす | 値の `STRUCT`（ADR 0015 の D0015-1、答え A）、参照の `CLASS`・`NIL`・メソッド・interface（ADR 0024、採用）、配列は参照（ADR 0008、一部採用）、整数（ADR 0004、accepted）が `main` にある。0006・0009 は一部採用、0010・0012・0015 の細部は提案（下のオーナーの判断待ち） |
-| メモリの ADR | 満たす | 所有と寿命（ADR 0024 の 7、採用。インタプリタは GC、C++ はクラスごとの置き場）、配列の参照（ADR 0008、採用部分）、生成 C++ の累積の予算（D0024-17 (b)、答え済み、PR #74）。GC の 0013・0014 は提案（実装済み）、X-MEM・D0014-2 は未決定 |
-| 実行意味の ADR | 満たす | ADR 0004・0005（採用）、ADR 0024 の 6（評価順と `NIL`、採用）。0010（優先順位）・0011・0012・0022 は提案（実装済み） |
-| 回帰テスト | 満たす（`main` で、この作業で動かした範囲） | 上の表の検査がすべて通った。ゴールデン 121 組（`internal/compiler/testdata`、うち `class_*`・`iface_*` 20 組）を `TestGolden` と g++・clang の `scripts/check-cpp.sh`（ASan・UBSan、`-Werror`）で、クラスの乱択の差分テスト `TestCPPClassDifferential`、魔法陣との同値 `TestCircleCodeEqualsLinear`。CI（`.github/workflows/ci.yml`）の差分テストの正規表現 `TestCPP(...\|Class)?Differential` は先頭に固定されない部分一致なので `TestCPPDifferentialLayout` も入る。WASM の検査は動かしていない（上） |
+| 型の ADR | 一部（読み方次第） | 値の `STRUCT`（ADR 0015 の D0015-1、答え A）、参照の `CLASS`・`NIL`・メソッド・interface（ADR 0024、採用）、配列は参照（ADR 0008、一部採用）、整数（ADR 0004、accepted）が `main` にある。0006・0009 は一部採用、0010・0012・0015 は提案のまま（下のオーナーの判断待ち） |
+| メモリの ADR | 一部（読み方次第） | 所有と寿命（ADR 0024 の 7、採用。インタプリタは GC、C++ はクラスごとの置き場）、配列の参照（ADR 0008、採用部分）、生成 C++ の累積の予算（D0024-17 (b)、答え済み、PR #74）。GC の 0013・0014 は提案（実装済み）、メモリの上限（X-MEM・D0014-2）は未決定 |
+| 実行意味の ADR | 一部（読み方次第） | ADR 0004・0005（採用）、ADR 0024 の 6（評価順と `NIL`、採用）。0010（優先順位）・0011・0012・0022 は提案（実装済み） |
+| 回帰テスト | 満たす（`main` で。手元の検査と CI による） | 上の表の手元の検査がすべて通り、上の CI の必須のジョブ（WASM の検査を含む `tools/check.sh`、race、ブラウザの E2E、3 つの OS の Go の試験、`RISTA_CPP_DIFF=200` の差分テストと `TestCPPSpeed`）がすべて success。ゴールデン 121 組（`internal/compiler/testdata`、うち `class_*`・`iface_*` 20 組）を `TestGolden` と g++・clang の `scripts/check-cpp.sh`（ASan・UBSan、`-Werror`）で、クラスの乱択の差分テスト `TestCPPClassDifferential`、魔法陣との同値 `TestCircleCodeEqualsLinear`。CI（`.github/workflows/ci.yml`）の差分テストの正規表現 `TestCPP(...\|Class)?Differential` は先頭に固定されない部分一致なので `TestCPPDifferentialLayout` も入る。実験扱いの Apple clang のジョブは合否に入れない |
 | 配列でも固定レイアウト（D0024-15 (a)） | 満たす | `internal/compiler/cpplayout_test.go` の `TestLayoutDoesNotDependOnArrays`（配列の長さと中身だけが違うプログラムが同じ構造体の定義を生成する。`go test ./...` で通った）と `TestCPPDifferentialLayout`（欄の型の `static_assert` と、3 通りで `sizeof` が同じこと。上の表で PASS）。魔法陣でも配列の欄は円周に型だけ書き（`examples/atcoder/unionfind_class.rist` の `par []Int` が `TestCircleCodeEqualsLinear` を通る）、線形と同じ命令に下がる。示すのは同じコンパイラと標準ライブラリの中での一致で、ABI の一致は保証しない（上の 2026-12-14 の追記のとおり）。インタプリタの `STRUCT` の配列がポインタの列であることは変わらない（上の本文。D0024-15 (a) の違反とは読まない） |
 | 目的の範囲（配列/文字列/クラス/メソッド/所有権と寿命/境界/interface） | 満たす | 線形表記と魔法陣の両方で書ける（`STRUCT` は四角形、クラスと interface は円）。`STRUCT` のメソッド（段階 3）は D0024-10 の答えで任意 |
-| **Phase 4 全体** | **達成**（上の ADR の読み方で） | 5 項目すべてを `main` で満たす。下の残りは Phase 4 を止めない項目か、オーナーの判断 |
+| **Phase 4 全体** | **一部（条件付き）** | ADR 以外の条件（回帰テスト・配列でも固定レイアウト・目的の範囲）は `main` で満たす。ADR の 3 項目は読み方次第で、オーナーの判断待ち（W-3）。「中心の決定の採用」と読むなら達成、「全部の ADR の採用」と読むなら提案の ADR が採用されるまで未完了 |
 
 ### 残り（Phase 4 を止めない項目・オーナーの判断）
 
@@ -253,4 +270,5 @@ ADR の 3 項目は、上の本文と同じく「Phase 4 の各機能に、背�
 - 標準 Go 版の WASM でも、10^6 個のノードを作った後に GC が走ることを検査で求めるか（今は TinyGo 版だけが求める。`scripts/check-wasm-nodes.mjs`。標準 Go 版は回数を数えず `-1`。GOGC=100 では今の形のごみが足りない。[TODO.md](../TODO.md) の判断待ち）。
 - 手書きの円の中心の `CLASS`・`INTERFACE` の認識と、エディタの雛形。デバッガで欄の中身と初出順の番号を見せること。
 - D0024-16（`CONST` をメソッドから見る）は `CONST`（G-11）が入るときに実装する。
+- 終了条件の「ADR」の読み方（W-3: 全部の ADR の採用か、型・メモリ・実行意味の中心の決定の採用か）。答えで Phase 4 全体の判定が決まる。
 - 提案のままの ADR の細部と、上の「オーナーの判断待ち」の表の問い（この追記では答えていない）。
