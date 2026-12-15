@@ -150,7 +150,9 @@ jobs:
   cpp:
     name: Generated C++ compiles and runs
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # 25: the differential tests now replace programs the checker rejects, so all 200 of each run
+    # are built and compared (about twice as many as before; the job took 11.5 minutes then).
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-go@v6
