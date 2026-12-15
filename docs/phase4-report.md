@@ -197,3 +197,12 @@ ADR 0024（PR #64）の 7.7 は、この条件を「クラスの欄の並びと�
 | D0023-6 | Apple clang の libc++ で生成 C++ が通らないときの扱い | 同上 |
 
 ADR 0024 の問い（D0024-1〜17）と X-WASM の大きさの部分は 2026-12-14 に答え済み（PR #64）。X-WASM の (c)（別の遅延読み込みの WASM）は答えをもらっていない（PR #64 の owner-decisions.md）。
+
+## 追記（2026-12-14T20:33Z、`date -u`）
+
+上の判定は「判定の時点」のコミット（`6642993`・`ff9bc196`）のまま変えない。その後に分かったことだけを足す。
+
+- ADR 0024 段階 5（魔法陣のクラスと interface の円）は PR #81（ブランチ `claude/circle-classes`、head `01ee5520d4629c10193b53c5e8873e3ed5c60911`）で実装した。線形と魔法陣が同じ命令に下がることを `internal/interp/circle_equiv_test.go` がクラスを含む例（bst・shapes・segtree_monoid・segtree_rmq_class・unionfind_class）で試す（[作業報告](work-logs/2026-12-14-circle-classes.md)）。主の TinyGo の WASM は段階 5 全体で +13,838 バイト。上の「固定でないもの・確かめていないもの」の魔法陣の項と、判定の表の「魔法陣の側は確かめていない」は、PR #81 の上ではこの試験が答える。PR #81 も未マージ。
+- 固定レイアウトの直接の試験を足した（ブランチ `claude/class-followups`、PR #81 の上）。`internal/compiler/cpplayout_test.go` の `TestLayoutDoesNotDependOnArrays` は、配列の長さと中身だけが違うプログラムが同じ構造体の定義を生成することを確かめる（コンパイラは要らない）。`TestCPPDifferentialLayout`（`RISTA_CPP_DIFF` が正の数のとき。他の C++ の試験と同じく、コンパイラが無ければ飛ばさず失敗する）は、生成 C++ の後ろに欄の型の `static_assert`（配列の欄は `shared_ptr<vector<T>>` 1 つ、`STRUCT` の欄は値、オブジェクトの欄はポインタ）と、`main` の前に `sizeof` を出して終わる初期化を足してコンパイルし、`r_P`・`c_MinOp`・`c_Box`・`i_Op` の大きさが同じことを確かめる。生成するコードは変えていない。`std::is_standard_layout` は処理系によるので求めていない。上の「`sizeof` を `static_assert` で固定する試験は無い」への答えとしては、欄の型を `static_assert` で固定し、`sizeof` は 3 通りの間で同じことを実行で比べる（`RISTA_CPP_DIFF` のとき）。`sizeof` の値そのものを `static_assert` で固定してはいない。文字列の比較はいつも動く。示すのは「同じコンパイラ・同じ標準ライブラリの中で、配列の長さを変えても大きさが同じ」ことだけで、コンパイラや標準ライブラリをまたいだ大きさ（ABI）の一致は保証しない（g++ と clang++ で同じ値が出たのは手元の確認で、試験の条件ではない）。
+- `docs/atcoder-gaps.md` にクラスの節を足した（ADR 0024 段階 6 の項目）。
+- 残りは上の「残る作業」から、段階 5・atcoder-gaps・`static_assert` の試験を除いたもの（PR のマージ、任意の段階 3、デバッガの欄の中身、手書きの中心の語の認識）。
