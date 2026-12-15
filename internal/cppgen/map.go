@@ -26,7 +26,7 @@ rista_map_ptr<K, V> rista_map_new() {
 }
 
 template <class K, class V>
-rista_map_ptr<K, V> rista_deep(const rista_map_ptr<K, V>& m);
+rista_map_ptr<K, V> rista_deep(const rista_map_ptr<K, V>& m, const char* pos);
 
 `
 
@@ -59,10 +59,11 @@ const mapHelper = `[[maybe_unused]] std::string rista_map_missing(std::int64_t k
 }
 
 template <class K, class V>
-rista_map_ptr<K, V> rista_deep(const rista_map_ptr<K, V>& m) {
+rista_map_ptr<K, V> rista_deep(const rista_map_ptr<K, V>& m, const char* pos) {
+    rista_charge(` + arrays.MapKeyCostText + ` * static_cast<std::int64_t>(m->size()) + ` + arrays.ArrayCostText + `, pos);
     rista_map_ptr<K, V> c = rista_map_new<K, V>();
     for (const auto& [k, v] : *m) {
-        c->emplace_hint(c->end(), k, rista_deep(v));
+        c->emplace_hint(c->end(), k, rista_deep(v, pos));
     }
     return c;
 }
@@ -77,11 +78,13 @@ V rista_map_at(const rista_map_ptr<K, V>& m, const K& k, const char* pos) {
 }
 
 template <class K, class V>
-void rista_map_put(const rista_map_ptr<K, V>& m, K k, const V& v) {
+void rista_map_put(const rista_map_ptr<K, V>& m, K k, const V& v, const char* pos) {
     if (k == K()) {
         k = K(); // -0 is stored as 0, as in the interpreter
     }
-    m->insert_or_assign(std::move(k), v);
+    if (m->insert_or_assign(std::move(k), v).second) {
+        rista_charge(` + arrays.MapKeyCostText + `, pos);
+    }
 }
 
 template <class K, class V>
@@ -106,7 +109,8 @@ void rista_map_delete(const rista_map_ptr<K, V>& m, const K& k) {
 }
 
 template <class K, class V>
-rista_array<K> rista_map_keys(const rista_map_ptr<K, V>& m) {
+rista_array<K> rista_map_keys(const rista_map_ptr<K, V>& m, const char* pos) {
+    rista_charge(static_cast<std::int64_t>(m->size()) + ` + arrays.ArrayCostText + `, pos);
     rista_array<K> a = rista_new<K>();
     a->reserve(m->size());
     for (const auto& kv : *m) {
@@ -171,8 +175,8 @@ func (g *gen) mapCall(e *ast.Call, args []string) string {
 	case "len":
 		name = "size"
 	case "copy":
-		return "rista_deep" + g.mapArgs(g.info.Types[e.Args[0]]) + "(" + args[0] + ")"
-	case "first", "last":
+		return "rista_deep" + g.mapArgs(g.info.Types[e.Args[0]]) + "(" + args[0] + ", " + cString(e.Pos.String()) + ")"
+	case "first", "last", "keys":
 		args = append(args, cString(e.Pos.String()))
 	}
 	return "rista_map_" + name + g.mapArgs(g.info.Types[e.Args[0]]) + "(" + strings.Join(args, ", ") + ")"

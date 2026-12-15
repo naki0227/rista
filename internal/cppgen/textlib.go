@@ -1,6 +1,7 @@
 package cppgen
 
 import (
+	"github.com/naki0227/rista/internal/arrays"
 	"github.com/naki0227/rista/internal/floats"
 	"github.com/naki0227/rista/internal/text"
 )
@@ -129,7 +130,8 @@ std::ostream& operator<<(std::ostream& out, const rista_utf8& v) {
 }
 
 `
-	helpers["rista_chars"] = `rista_array<std::u32string> rista_chars(const std::u32string& s) {
+	helpers["rista_chars"] = `rista_array<std::u32string> rista_chars(const std::u32string& s, const char* pos) {
+    rista_charge(static_cast<std::int64_t>(s.size()) + ` + arrays.ArrayCostText + `, pos);
     rista_array<std::u32string> a = rista_new<std::u32string>();
     a->reserve(s.size());
     for (const char32_t c : s) {

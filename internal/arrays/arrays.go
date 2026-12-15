@@ -69,9 +69,34 @@ const MapKeyHidden = "the key is not in the map"
 const NilMessage = "the object is NIL"
 
 // DefaultElements is the default element budget of a run (ADR 0008): the
-// interpreter counts arrays and objects against it, and the generated C++
-// counts objects against the same number (ADR 0024, D0024-17).
+// interpreter counts arrays, heaps, sets, maps and objects against it, and
+// the generated C++ counts the same things at the same places against the
+// same number (ADR 0024, D0024-17 (b)).
 const DefaultElements = 1 << 24
+
+// The costs of the budget, shared by the interpreter and the generated C++
+// so that the two stop at the same place. ArrayCost is what making one
+// array, heap, set, map or object counts besides its elements or fields:
+// an array takes about 64 bytes in the WASM build, the size of 8 Ints,
+// even when it is empty. SetKeyCost is what a new key of a set counts: its
+// slot takes the key and about as much again for the links of the tree.
+// MapKeyCost is what a new key of a map counts: its slot takes the key,
+// the value and the links of the tree. A pop or a delete gives nothing
+// back (ADR 0008).
+const (
+	ArrayCost  = 8
+	SetKeyCost = 2
+	MapKeyCost = 3
+)
+
+// ArrayCostText, SetKeyCostText and MapKeyCostText are the costs in
+// decimal, constants for the helpers of the generated C++
+// (TestCostTexts checks them).
+const (
+	ArrayCostText  = "8"
+	SetKeyCostText = "2"
+	MapKeyCostText = "3"
+)
 
 // DefaultElementsText is DefaultElements in decimal, a constant for the
 // helpers of the generated C++ (TestDefaultElementsText checks it).

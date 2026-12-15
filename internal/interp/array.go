@@ -97,9 +97,8 @@ func (a *array) truncate() {
 }
 
 // arrayCost is what making one array counts against the element budget,
-// besides its elements: an array takes about 64 bytes in the WASM build,
-// the size of 8 Ints, even when it is empty (ADR 0008).
-const arrayCost = 8
+// besides its elements (arrays.ArrayCost, ADR 0008).
+const arrayCost = arrays.ArrayCost
 
 // alloc counts a new array of n elements against the run's budget and
 // returns the diagnostic when the budget is spent, or "".

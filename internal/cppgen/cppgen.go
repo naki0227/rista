@@ -57,7 +57,7 @@ func Generate(prog *ast.Program, info *check.Info) string {
 		b.WriteString("#include <set>\n")
 	}
 	if g.arrays {
-		b.WriteString("#include <initializer_list>\n#include <memory>\n")
+		b.WriteString("#include <initializer_list>\n#include <memory>\n#include <type_traits>\n")
 	}
 	usesString := func(code string) bool {
 		return strings.Contains(code, "std::string") || strings.Contains(code, "std::u32string")
@@ -103,6 +103,9 @@ func Generate(prog *ast.Program, info *check.Info) string {
 			}
 		}
 		emit(stringBlock)
+		if g.arrays {
+			b.WriteString(budgetHelper)
+		}
 		if g.sets {
 			b.WriteString(setHead)
 		}
@@ -209,26 +212,12 @@ func (g *gen) cppType(t ast.Type) string {
 func (g *gen) stmt(b *block, s ast.Stmt) {
 	switch s := s.(type) {
 	case *ast.VarDecl:
-		init := "0"
 		g.uses(s.Type)
-		switch {
-		case s.Type.IsMap():
-			init = "rista_map_new" + g.mapArgs(s.Type) + "()"
-		case s.Type.IsSet():
-			init = "rista_set_new<" + g.cppType(s.Type.SetElem()) + ">()"
-		case s.Type.IsRef():
-			init = "rista_new<" + g.cppType(elemType(s.Type)) + ">()"
-		case s.Type.IsRecord():
-			init = g.cppType(s.Type) + "{}"
-		case s.Type.IsClass():
-			init = "nullptr"
-		case s.Type == ast.Bool:
-			init = "false"
-		case s.Type == ast.String:
-			init = "std::u32string()"
-		}
+		var init string
 		if s.Init != nil {
 			init = g.expr(b, s.Init)
+		} else {
+			init = g.zeroValue(b, s.Type, s.Pos)
 		}
 		b.add("[[maybe_unused]] %s %s = %s;", g.cppType(s.Type), Name(s.Name), init)
 	case *ast.Assign:

@@ -1,0 +1,8 @@
+CLASS C { a []Int }
+VAR keep C᛬
+VAR i Int᛬
+FOR i < 900000 {
+    keep = C(fill(3᛫ 0))᛬
+    i = i + 1
+}᛬
+print(i)

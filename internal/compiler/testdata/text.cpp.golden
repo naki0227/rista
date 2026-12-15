@@ -8,6 +8,7 @@
 #include <cmath>
 #include <initializer_list>
 #include <memory>
+#include <type_traits>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -108,6 +109,21 @@ std::ostream& operator<<(std::ostream& out, const rista_utf8& v) {
 
 [[maybe_unused]] void rista_put(const std::u32string& v) { std::cout << rista_utf8{v}; }
 
+[[maybe_unused]] std::int64_t rista_elements = 0;
+
+[[maybe_unused]] [[noreturn]] void rista_budget_spent(const char* pos) {
+    std::cout.flush();
+    std::cerr << pos << ": array limit exceeded (more than 16777216 elements made in one run)\n";
+    std::exit(1);
+}
+
+[[maybe_unused]] inline void rista_charge(std::int64_t n, const char* pos) {
+    rista_elements += n;
+    if (rista_elements > INT64_C(16777216)) {
+        rista_budget_spent(pos);
+    }
+}
+
 template <class T>
 using rista_array = std::shared_ptr<std::vector<T>>;
 
@@ -151,7 +167,8 @@ std::int64_t rista_size(const rista_array<T>& a) {
 }
 
 template <class T>
-void rista_push(const rista_array<T>& a, const T& v) {
+void rista_push(const rista_array<T>& a, const T& v, const char* pos) {
+    rista_charge(1, pos);
     a->push_back(v);
 }
 
@@ -165,23 +182,25 @@ T rista_pop(const rista_array<T>& a, const char* pos) {
     return v;
 }
 
-// rista_deep copies a value; an array is copied with every array in it.
+// rista_deep copies a value; an array is copied with every array in it,
+// and each counts against the budget at pos (budget.go).
 template <class T>
-T rista_deep(const T& v);
+T rista_deep(const T& v, const char* pos);
 template <class T>
-rista_array<T> rista_deep(const rista_array<T>& a);
+rista_array<T> rista_deep(const rista_array<T>& a, const char* pos);
 
 template <class T>
-T rista_deep(const T& v) {
+T rista_deep(const T& v, const char*) {
     return v;
 }
 
 template <class T>
-rista_array<T> rista_deep(const rista_array<T>& a) {
+rista_array<T> rista_deep(const rista_array<T>& a, const char* pos) {
+    rista_charge(static_cast<std::int64_t>(a->size()) + 8, pos);
     rista_array<T> c = rista_new<T>();
     c->reserve(a->size());
     for (const T& v : *a) {
-        c->push_back(rista_deep(v));
+        c->push_back(rista_deep(v, pos));
     }
     return c;
 }
@@ -191,10 +210,18 @@ rista_array<T> rista_fill(std::int64_t n, const T& v, const char* pos) {
     if (n < 0) {
         rista_array_error(pos, "fill: the length " + std::to_string(n) + " is negative");
     }
+    if (n > INT64_C(16777216)) {
+        rista_budget_spent(pos);
+    }
+    rista_charge(n + 8, pos);
+    if constexpr (std::is_arithmetic_v<T>) {
+        // A number is its own copy: one allocation, without a call per element.
+        return std::make_shared<std::vector<T>>(static_cast<std::size_t>(n), v);
+    }
     rista_array<T> a = rista_new<T>();
     a->reserve(static_cast<std::size_t>(n));
     for (std::int64_t i = 0; i < n; ++i) {
-        a->push_back(rista_deep(v));
+        a->push_back(rista_deep(v, pos));
     }
     return a;
 }
@@ -439,7 +466,8 @@ std::u32string rista_char(const std::u32string& s, std::int64_t i, const char* p
     return std::u32string(1, s[static_cast<std::size_t>(i)]);
 }
 
-rista_array<std::u32string> rista_chars(const std::u32string& s) {
+rista_array<std::u32string> rista_chars(const std::u32string& s, const char* pos) {
+    rista_charge(static_cast<std::int64_t>(s.size()) + 8, pos);
     rista_array<std::u32string> a = rista_new<std::u32string>();
     a->reserve(s.size());
     for (const char32_t c : s) {
@@ -604,7 +632,7 @@ int main() {
     const std::u32string t11 = rista_slice(v_s, 0LL, t10, "12:7");
     std::cout << ((t11 == v_s) ? "true" : "false") << '\n';
     const std::u32string t12 = rista_slice(v_s, 0LL, 5LL, "13:12");
-    const rista_array<std::u32string> t13 = rista_chars(t12);
+    const rista_array<std::u32string> t13 = rista_chars(t12, "13:6");
     [[maybe_unused]] rista_array<std::u32string> v_c = t13;
     rista_print<std::u32string>(v_c);
     std::reverse(v_c->begin(), v_c->end());
@@ -612,11 +640,12 @@ int main() {
     std::cout << rista_utf8{t14} << '\n';
     const std::u32string t15 = rista_join(v_c, std::u32string(U", "));
     std::cout << rista_utf8{t15} << '\n';
+    rista_charge(8LL, "18:1");
     [[maybe_unused]] rista_array<std::u32string> v_none = rista_new<std::u32string>();
     const std::u32string t16 = rista_join(v_none, std::u32string(U"x"));
     const std::int64_t t17 = static_cast<std::int64_t>(t16.size());
     std::cout << t17 << '\n';
-    const rista_array<std::u32string> t18 = rista_chars(std::u32string());
+    const rista_array<std::u32string> t18 = rista_chars(std::u32string(), "20:11");
     const std::int64_t t19 = rista_size<std::u32string>(t18);
     std::cout << t19 << '\n';
     const std::int64_t t20 = rista_ord(std::u32string(U"a"), "21:7");
@@ -640,6 +669,7 @@ int main() {
     const std::int64_t t35 = rista_ord(t34, "24:72");
     const std::u32string t36 = rista_chr(1114111LL, "24:94");
     const std::int64_t t37 = rista_ord(t36, "24:90");
+    rista_charge(14LL, "24:7");
     const rista_array<std::int64_t> t38 = rista_make<std::int64_t>({t27, t29, t31, t33, t35, t37});
     rista_print<std::int64_t>(t38);
     [[maybe_unused]] std::u32string v_edge = std::u32string(U"\U000000A0\U000007FF\U00000800\U0000FEFF\U0000FFFF\U00010000\U0010FFFF");
@@ -656,6 +686,7 @@ int main() {
     const std::int64_t t47 = rista_ord(t46, "28:53");
     const std::u32string t48 = rista_char(v_edge, 6LL, "28:76");
     const std::int64_t t49 = rista_ord(t48, "28:68");
+    rista_charge(13LL, "28:7");
     const rista_array<std::int64_t> t50 = rista_make<std::int64_t>({t41, t43, t45, t47, t49});
     rista_print<std::int64_t>(t50);
     const std::u32string t51 = rista_chr(160LL, "29:15");
@@ -708,6 +739,7 @@ int main() {
     std::cout << t83 << '\n';
     const std::u32string t84 = rista_char(v_edge, 5LL, "44:104");
     const std::u32string t85 = rista_char(v_edge, 4LL, "44:114");
+    rista_charge(16LL, "44:7");
     const rista_array<bool> t86 = rista_make<bool>({(std::u32string(U"abc") < std::u32string(U"abd")), (std::u32string(U"abc") < std::u32string(U"ab")), (std::u32string(U"Z") < std::u32string(U"a")), (std::u32string(U"a") <= std::u32string(U"a")), (std::u32string(U"\U000016A0") > std::u32string(U"z")), (std::u32string(U"b") >= std::u32string(U"a")), (std::u32string() < std::u32string(U"a")), (t84 > t85)});
     rista_print<bool>(t86);
     [[maybe_unused]] std::int64_t v_i = 0;
@@ -737,6 +769,7 @@ int main() {
         v_i = t97;
     }
     std::cout << v_digits << '\n';
+    rista_charge(12LL, "55:6");
     const rista_array<std::u32string> t98 = rista_make<std::u32string>({std::u32string(U"b"), std::u32string(U"a"), std::u32string(U"\U000016A0"), std::u32string(U"ab")});
     [[maybe_unused]] rista_array<std::u32string> v_a = t98;
     std::sort(v_a->begin(), v_a->end());
@@ -749,17 +782,22 @@ int main() {
     const std::size_t t101 = rista_index<std::u32string>(v_a, 2LL, "61:18");
     const std::u32string t102 = rista_char((*v_a)[t101], 1LL, "61:21");
     std::cout << rista_utf8{(t100 + t102)} << '\n';
+    rista_charge(11LL, "62:6");
     const rista_array<std::int64_t> t103 = rista_make<std::int64_t>({1LL, 2LL, 3LL});
     [[maybe_unused]] rista_array<std::int64_t> v_n = t103;
     std::reverse(v_n->begin(), v_n->end());
     rista_print<std::int64_t>(v_n);
+    rista_charge(9LL, "65:7");
     const rista_array<std::int64_t> t104 = rista_make<std::int64_t>({1LL});
+    rista_charge(10LL, "65:13");
     const rista_array<std::int64_t> t105 = rista_make<std::int64_t>({2LL, 3LL});
+    rista_charge(10LL, "65:6");
     const rista_array<rista_array<std::int64_t>> t106 = rista_make<rista_array<std::int64_t>>({t104, t105});
     [[maybe_unused]] rista_array<rista_array<std::int64_t>> v_g = t106;
     std::reverse(v_g->begin(), v_g->end());
     const std::size_t t107 = rista_index<rista_array<std::int64_t>>(v_g, 0LL, "67:8");
     rista_print<std::int64_t>((*v_g)[t107]);
+    rista_charge(11LL, "68:10");
     const rista_array<bool> t108 = rista_make<bool>({true, false, false});
     [[maybe_unused]] rista_array<bool> v_flags = t108;
     std::reverse(v_flags->begin(), v_flags->end());

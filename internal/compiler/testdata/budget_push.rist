@@ -1,0 +1,12 @@
+VAR a []Int᛬
+VAR h Heap[Int]᛬
+VAR i Int᛬
+FOR i < 999999 {
+    push(a᛫ i)᛬ push(a᛫ i)᛬ push(a᛫ i)᛬ push(a᛫ i)᛬ push(a᛫ i)᛬
+    push(a᛫ i)᛬ push(a᛫ i)᛬ push(a᛫ i)᛬ push(a᛫ i)᛬ push(a᛫ i)᛬
+    push(h᛫ i)᛬ push(h᛫ i)᛬ push(h᛫ i)᛬ push(h᛫ i)᛬ push(h᛫ i)᛬
+    push(h᛫ i)᛬ push(h᛫ i)᛬ push(h᛫ i)᛬ push(h᛫ i)᛬ push(h᛫ i)᛬
+    IF i % 100000 == 0 { print(len(a) + len(h)) }᛬
+    i = i + 1
+}᛬
+print(i)

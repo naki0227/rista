@@ -17,10 +17,10 @@ import (
 // comparisons of one operation may read count as one call against the call
 // limit (ADR 0005, ADR 0012).
 
-// setKeyCost is what a new key of a set counts against the element limit:
-// its slot takes the key and about as much again for the links of the tree.
-// A delete gives nothing back, as pop does not (ADR 0008).
-const setKeyCost = 2
+// setKeyCost is what a new key of a set counts against the element limit
+// (arrays.SetKeyCost). A delete gives nothing back, as pop does not
+// (ADR 0008).
+const setKeyCost = arrays.SetKeyCost
 
 // setOp runs the instructions of sets; the arguments are on top of the
 // stack, the set lowest. It returns the diagnostic of a failure, or "".

@@ -7,6 +7,7 @@
 #include <deque>
 #include <initializer_list>
 #include <memory>
+#include <type_traits>
 #include <string>
 #include <vector>
 #include <utility>
@@ -17,6 +18,21 @@
 #endif
 
 namespace {
+
+[[maybe_unused]] std::int64_t rista_elements = 0;
+
+[[maybe_unused]] [[noreturn]] void rista_budget_spent(const char* pos) {
+    std::cout.flush();
+    std::cerr << pos << ": array limit exceeded (more than 16777216 elements made in one run)\n";
+    std::exit(1);
+}
+
+[[maybe_unused]] inline void rista_charge(std::int64_t n, const char* pos) {
+    rista_elements += n;
+    if (rista_elements > INT64_C(16777216)) {
+        rista_budget_spent(pos);
+    }
+}
 
 template <class T>
 using rista_array = std::shared_ptr<std::vector<T>>;
@@ -61,7 +77,8 @@ std::int64_t rista_size(const rista_array<T>& a) {
 }
 
 template <class T>
-void rista_push(const rista_array<T>& a, const T& v) {
+void rista_push(const rista_array<T>& a, const T& v, const char* pos) {
+    rista_charge(1, pos);
     a->push_back(v);
 }
 
@@ -75,23 +92,25 @@ T rista_pop(const rista_array<T>& a, const char* pos) {
     return v;
 }
 
-// rista_deep copies a value; an array is copied with every array in it.
+// rista_deep copies a value; an array is copied with every array in it,
+// and each counts against the budget at pos (budget.go).
 template <class T>
-T rista_deep(const T& v);
+T rista_deep(const T& v, const char* pos);
 template <class T>
-rista_array<T> rista_deep(const rista_array<T>& a);
+rista_array<T> rista_deep(const rista_array<T>& a, const char* pos);
 
 template <class T>
-T rista_deep(const T& v) {
+T rista_deep(const T& v, const char*) {
     return v;
 }
 
 template <class T>
-rista_array<T> rista_deep(const rista_array<T>& a) {
+rista_array<T> rista_deep(const rista_array<T>& a, const char* pos) {
+    rista_charge(static_cast<std::int64_t>(a->size()) + 8, pos);
     rista_array<T> c = rista_new<T>();
     c->reserve(a->size());
     for (const T& v : *a) {
-        c->push_back(rista_deep(v));
+        c->push_back(rista_deep(v, pos));
     }
     return c;
 }
@@ -101,10 +120,18 @@ rista_array<T> rista_fill(std::int64_t n, const T& v, const char* pos) {
     if (n < 0) {
         rista_array_error(pos, "fill: the length " + std::to_string(n) + " is negative");
     }
+    if (n > INT64_C(16777216)) {
+        rista_budget_spent(pos);
+    }
+    rista_charge(n + 8, pos);
+    if constexpr (std::is_arithmetic_v<T>) {
+        // A number is its own copy: one allocation, without a call per element.
+        return std::make_shared<std::vector<T>>(static_cast<std::size_t>(n), v);
+    }
     rista_array<T> a = rista_new<T>();
     a->reserve(static_cast<std::size_t>(n));
     for (std::int64_t i = 0; i < n; ++i) {
-        a->push_back(rista_deep(v));
+        a->push_back(rista_deep(v, pos));
     }
     return a;
 }
@@ -128,14 +155,9 @@ template <class T>
     std::cout << '\n';
 }
 
-[[maybe_unused]] std::int64_t rista_object_count = 0;
-
 template <class T, class... A>
 T* rista_new_object(std::int64_t cost, const char* pos, A&&... fields) {
-    rista_object_count += cost;
-    if (rista_object_count > INT64_C(16777216)) {
-        rista_array_error(pos, "array limit exceeded (more than 16777216 elements made in one run)");
-    }
+    rista_charge(cost, pos);
     static std::deque<T> arena;
     return &arena.emplace_back(T{std::forward<A>(fields)...});
 }
@@ -229,9 +251,10 @@ int main() {
         v_i = t13;
     }
     std::cout << "" << '\n';
+    rista_charge(12LL, "24:10");
     const rista_array<o_Ring> t14 = rista_make<o_Ring>({v_a, v_b, v_c, v_lone});
     [[maybe_unused]] rista_array<o_Ring> v_rings = t14;
-    const rista_array<o_Ring> t15 = rista_deep<o_Ring>(v_rings);
+    const rista_array<o_Ring> t15 = rista_deep<o_Ring>(v_rings, "25:9");
     [[maybe_unused]] rista_array<o_Ring> v_twin = t15;
     const o_Ring t16 = rista_get<o_Ring>(v_twin, 3LL, "26:5");
     rista_obj(t16, "26:8")->m_id = 9LL;
