@@ -24,7 +24,7 @@ type parser struct {
 	heights  map[ast.Expr]int    // height of each parsed expression; 0 if absent
 	records  map[string]ast.Type // the STRUCTs declared so far (structs.go)
 	classes  map[string]ast.Type // every CLASS of the source (class.go)
-	names    []string            // names[n-1] is the name of class n (ast.Program.Classes)
+	table    *ast.Table          // the program's classes, records and keyed maps (ast.Program.Table)
 	declared map[string]bool     // the CLASSes declared so far
 	over     map[string]bool     // CLASSes past ast.MaxClasses (class.go)
 }
@@ -73,14 +73,33 @@ func newParser(unit, src string, pack *lexicon.Pack) *parser {
 	return newParserWith(unit, src, pack, nil)
 }
 
-// newParserWith starts a parser that knows the STRUCTs in records, which
-// were declared in other fragments (a magic circle parses each segment on
-// its own).
-func newParserWith(unit, src string, pack *lexicon.Pack, records map[string]ast.Type) *parser {
+// Scope is what the fragments of one program share when each is parsed on
+// its own, as a magic circle parses each segment and rectangle: the
+// program's table (ast.Program.Table), so that every fragment numbers its
+// records and keyed maps alike, and the STRUCTs declared so far, by name.
+type Scope struct {
+	Table   *ast.Table
+	Records map[string]ast.Type
+}
+
+// NewScope returns an empty Scope.
+func NewScope() *Scope { return &Scope{Table: &ast.Table{}, Records: map[string]ast.Type{}} }
+
+// newParserWith starts a parser for a fragment of the program of sc, or
+// of a program of its own if sc is nil. It knows the STRUCTs of sc and adds
+// to its table; the caller adds a STRUCT the fragment declares to
+// sc.Records.
+func newParserWith(unit, src string, pack *lexicon.Pack, sc *Scope) *parser {
+	tb := &ast.Table{}
+	if sc != nil && sc.Table != nil {
+		tb = sc.Table
+	}
 	p := &parser{lex: NewLexerIn(unit, src, pack), heights: map[ast.Expr]int{}, records: map[string]ast.Type{},
-		classes: map[string]ast.Type{}, declared: map[string]bool{}}
-	for name, t := range records {
-		p.records[name] = t
+		classes: map[string]ast.Type{}, declared: map[string]bool{}, table: tb}
+	if sc != nil {
+		for name, t := range sc.Records {
+			p.records[name] = t
+		}
 	}
 	p.findClasses(unit, src, pack)
 	p.next()

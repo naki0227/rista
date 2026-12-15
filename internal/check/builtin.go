@@ -99,7 +99,7 @@ func (c *checker) builtinCall(e *ast.Call, b builtin) (ast.Type, error) {
 			}
 			want, key, val = t, t.SetElem(), ast.Invalid
 			if t.IsMap() {
-				key, val = t.MapKey(), t.MapVal()
+				key, val = t.MapKey(c.info.Table), t.MapVal(c.info.Table)
 			}
 		case setKeyType:
 			want = key

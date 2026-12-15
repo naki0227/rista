@@ -35,7 +35,7 @@ func (c *checker) declareClasses(stmts []ast.Stmt) error {
 		if _, dup := c.classes[d.Name]; dup {
 			return errorf(d.NamePos, "CLASS %s is already declared", d.Name)
 		}
-		if n := d.Type.ClassNumber(); !d.Type.IsClass() || n > len(c.info.ClassNames) || c.info.ClassNames[n-1] != d.Name {
+		if n := d.Type.ClassNumber(); !d.Type.IsClass() || n > len(c.info.Table.Classes) || c.info.Table.Classes[n-1] != d.Name {
 			return errorf(d.Pos, "CLASS %s has no class type", d.Name)
 		}
 		c.classes[d.Name] = d
@@ -61,7 +61,7 @@ func (c *checker) declareClasses(stmts []ast.Stmt) error {
 func (c *checker) knownClasses(t ast.Type, pos ast.Pos) error {
 	b := t.Base()
 	if b.IsMap() {
-		b = b.MapVal().Base()
+		b = b.MapVal(c.info.Table).Base()
 	}
 	if b.IsClass() && c.info.Class(b) == nil {
 		return errorf(pos, "undefined type %s (declare it with STRUCT before it is used, or with CLASS)", c.str(b))
@@ -75,8 +75,8 @@ func (c *checker) class(t ast.Type) *ast.ClassDecl { return c.info.Class(t) }
 // Class returns the declaration of the class type t of the program, or
 // nil. The number in t means a class of this program only (ast/object.go).
 func (in *Info) Class(t ast.Type) *ast.ClassDecl {
-	if n := t.ClassNumber(); t.IsClass() && n <= len(in.ClassNames) {
-		if d := in.Classes[in.ClassNames[n-1]]; d != nil && d.Type == t {
+	if n := t.ClassNumber(); t.IsClass() && n <= len(in.Table.Classes) {
+		if d := in.Classes[in.Table.Classes[n-1]]; d != nil && d.Type == t {
 			return d
 		}
 	}
@@ -84,8 +84,11 @@ func (in *Info) Class(t ast.Type) *ast.ClassDecl {
 }
 
 // TypeName writes t like ast.Type.String, with the names of the program's
-// classes.
-func (in *Info) TypeName(t ast.Type) string { return t.Name(in.ClassNames) }
+// classes and records.
+func (in *Info) TypeName(t ast.Type) string { return t.Name(in.Table) }
+
+// Record returns the description of the record type t of the program.
+func (in *Info) Record(t ast.Type) *ast.Record { return t.Record(in.Table) }
 
 // str is TypeName, for diagnostics.
 func (c *checker) str(t ast.Type) string { return c.info.TypeName(t) }

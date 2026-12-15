@@ -1,19 +1,19 @@
 package ast
 
-import (
-	"strconv"
-	"strings"
-)
+import "strconv"
 
 // A record type (ADR 0015, 4; STRUCT) is a value made of named fields. Its
 // Type keeps the head recordHead and, from bit mapShift on, the number of
-// its definition in a table that every program shares. The table is keyed
-// by the whole definition (the name and every field's name and type), so
-// the same STRUCT in two programs, or in two runs of one page, is one
-// entry, and a Type stays an integer that == compares. A record type in
-// the value of a map must stay below 1<<23 (map.go), and so must a heap or
-// a set of records (keyed.go), which bounds the table to MaxRecords
-// definitions.
+// its definition in the table of its program (Table). The parser numbers
+// the STRUCTs of a program 1, 2, ... in their order, so a Type stays an
+// integer that == compares, and two programs, or two runs of a page, may
+// give one number to different records, or one name different fields.
+// Nothing is kept between compilations, so a long-lived process (the page
+// while the user types STRUCT P { x Int } → { x Int᛬ y Int } …, or a test
+// runner) never runs out of record numbers; only one program is bounded,
+// to MaxRecords. A record type in the value of a map must stay below
+// 1<<23 (map.go), and so must a heap or a set of records (keyed.go), which
+// sets that bound.
 //
 // A field is a scalar (Int, Bool, String, Float) or a record: a record is
 // "plain data" and holds no array, heap, set or map, so copying it never
@@ -21,7 +21,8 @@ import (
 
 const recordHead = 14
 
-// MaxRecords is the number of record definitions the table can hold.
+// MaxRecords is the number of STRUCTs one program can declare, and the
+// number of different maps keyed by a record it can name (keyed.go).
 const MaxRecords = 1<<(23-kindShift) - 1
 
 // Field is a field of a record.
@@ -41,31 +42,43 @@ type Record struct {
 	// 'i' for the others. Records are ordered by their leaves in this
 	// order (ADR 0015, stage 3).
 	Leaves string
+	starts [][2]int // starts[i] is Offset(i)
 }
 
-var records struct {
-	lock  recordLock // record_lock.go
-	byKey map[string]Type
-	list  []*Record // list[n-1] is record n
-	maps  map[[2]Type]Type
-	pairs [][2]Type // pairs[n-1] is the key and value of keyed map n (keyed.go)
+// Table holds the types of one program that a Type alone cannot say: the
+// names of its classes (object.go), its records, and the pairs (R, V) of
+// its maps keyed by a record (keyed.go). The parser fills it, and nothing
+// changes it once the program is parsed, so a compiled program may run in
+// several goroutines at once. A nil *Table is the table of a program
+// without classes, records or maps keyed by a record.
+type Table struct {
+	// Classes[n-1] is the name of class n of the program.
+	Classes []string
+	records []*Record // records[n-1] is record n
+	pairs   [][2]Type // pairs[n-1] is the key and value of keyed map n
+	maps    map[[2]Type]Type
 }
 
-// RecordOf returns the type of the record with this name and these fields,
-// adding the definition to the table if it is new. It returns Invalid when
-// the table is full or a field type is not allowed (FieldAllowed).
-func RecordOf(name string, fields []Field) Type {
-	var key strings.Builder
-	key.WriteString(name)
+// RecordOf adds the record with this name and these fields to the table
+// and returns its type. It returns Invalid when the table already holds
+// MaxRecords records, a field type is not allowed (FieldAllowed) or a
+// field is a record that is not in the table (made by another table).
+func (tb *Table) RecordOf(name string, fields []Field) Type {
+	if len(tb.records) >= MaxRecords {
+		return Invalid
+	}
 	r := &Record{Name: name, Fields: append([]Field(nil), fields...)}
 	for _, f := range fields {
 		if !FieldAllowed(f.Type) {
 			return Invalid
 		}
-		key.WriteString("\x00" + f.Name + "\x00" + strconv.Itoa(int(f.Type)))
+		r.starts = append(r.starts, [2]int{r.Ints, r.Strs})
 		switch {
 		case f.Type.IsRecord():
-			x := f.Type.Record()
+			x := f.Type.Record(tb)
+			if x == nil {
+				return Invalid
+			}
 			r.Ints += x.Ints
 			r.Strs += x.Strs
 			r.Leaves += x.Leaves
@@ -77,22 +90,8 @@ func RecordOf(name string, fields []Field) Type {
 			r.Leaves += "i"
 		}
 	}
-	records.lock.lock()
-	t, ok := records.byKey[key.String()]
-	switch {
-	case ok:
-	case len(records.list) >= MaxRecords:
-		t = Invalid
-	default:
-		if records.byKey == nil {
-			records.byKey = map[string]Type{}
-		}
-		records.list = append(records.list, r)
-		t = recordHead + Type(len(records.list))<<mapShift
-		records.byKey[key.String()] = t
-	}
-	records.lock.unlock()
-	return t
+	tb.records = append(tb.records, r)
+	return recordHead + Type(len(tb.records))<<mapShift
 }
 
 // FieldAllowed reports whether a field can have type t: a scalar or a
@@ -105,12 +104,25 @@ func FieldAllowed(t Type) bool {
 // array.
 func (t Type) IsRecord() bool { return t > 0 && t&dimsMask == 0 && t&headMask == recordHead }
 
-// Record returns the description of a record type.
-func (t Type) Record() *Record {
-	records.lock.lock()
-	r := records.list[t>>mapShift-1]
-	records.lock.unlock()
-	return r
+// recordNumber returns n for record n.
+func (t Type) recordNumber() int { return int(t >> mapShift) }
+
+// Record returns the description of the record type t in tb, the table of
+// its program, or nil when tb does not have it.
+func (t Type) Record(tb *Table) *Record {
+	if n := t.recordNumber(); tb != nil && n >= 1 && n <= len(tb.records) {
+		return tb.records[n-1]
+	}
+	return nil
+}
+
+// recordName is the name of record type t in tb, or "record#n" when tb
+// does not have it.
+func (t Type) recordName(tb *Table) string {
+	if r := t.Record(tb); r != nil {
+		return r.Name
+	}
+	return "record#" + strconv.Itoa(t.recordNumber())
 }
 
 // Field returns the index of the field called name, or -1.
@@ -126,18 +138,4 @@ func (r *Record) Field(name string) int {
 // Offset returns where field i starts among the record's Int leaves and
 // among its String leaves (package interp keeps a record as these two
 // lists).
-func (r *Record) Offset(i int) (ints, strs int) {
-	for _, f := range r.Fields[:i] {
-		switch {
-		case f.Type.IsRecord():
-			x := f.Type.Record()
-			ints += x.Ints
-			strs += x.Strs
-		case f.Type == String:
-			strs++
-		default:
-			ints++
-		}
-	}
-	return ints, strs
-}
+func (r *Record) Offset(i int) (ints, strs int) { return r.starts[i][0], r.starts[i][1] }

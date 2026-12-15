@@ -206,8 +206,9 @@ type program struct {
 	code    []instr
 	pos     []ast.Pos // pos[i] is where a failure of code[i] is reported
 	consts  []value
-	fields  []field // the fields that opField, the opWiths, opObjField and opObjSet name (record.go)
-	classes []class // the classes that opNew makes (object.go)
+	fields  []field    // the fields that opField, the opWiths, opObjField and opObjSet name (record.go)
+	classes []class    // the classes that opNew makes (object.go)
+	table   *ast.Table // the records and keyed maps of the program (check.Info.Table)
 	funcs   []function
 	main    function // the top level; it starts at instruction 0
 }

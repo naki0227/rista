@@ -163,7 +163,7 @@ K rista_map_below(const rista_map_ptr<K, V>& m, const K& k, const K& none) {
 
 // mapArgs returns the template arguments <K, V> of a map type.
 func (g *gen) mapArgs(t ast.Type) string {
-	return "<" + g.cppType(t.MapKey()) + ", " + g.cppType(t.MapVal()) + ">"
+	return "<" + g.cppType(t.MapKey(g.info.Table)) + ", " + g.cppType(t.MapVal(g.info.Table)) + ">"
 }
 
 // mapCall returns the C++ call of get, len or copy on a map, or of a
@@ -196,16 +196,16 @@ func (g *gen) mapIndex(b *block, e *ast.Index, x, k string) string {
 func (g *gen) usesMap(t ast.Type) {
 	if b := t.Base(); b.IsMap() {
 		g.arrays, g.maps = true, true
-		g.uses(b.MapVal())
+		g.uses(b.MapVal(g.info.Table))
 	}
 }
 
 // floatIn reports whether t has a Float in it: as its base type, or as the
-// key or in the value of a map.
-func floatIn(t ast.Type) bool {
+// key or in the value of a map; tb is the table of the program.
+func floatIn(t ast.Type, tb *ast.Table) bool {
 	b := t.Base()
 	if b.IsMap() {
-		return b.MapKey() == ast.Float || floatIn(b.MapVal())
+		return b.MapKey(tb) == ast.Float || floatIn(b.MapVal(tb), tb)
 	}
 	return b == ast.Float
 }

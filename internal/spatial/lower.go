@@ -31,7 +31,7 @@ func LowerDiagramIn(d Diagram, pk *lexicon.Pack) (*ast.Program, error) {
 	if len(root.circle.Segments) == 0 && len(root.children) == 0 {
 		return nil, &Error{Circle: root.circle.ID, Msg: "no statements on the circumference"}
 	}
-	l := &lowerer{seen: map[string]bool{}, pack: pk, records: map[string]ast.Type{}}
+	l := &lowerer{seen: map[string]bool{}, pack: pk, scope: syntax.NewScope()}
 	for _, c := range d.Circles {
 		if c.ID != "" {
 			l.seen[c.ID] = true
@@ -47,13 +47,13 @@ func LowerDiagramIn(d Diagram, pk *lexicon.Pack) (*ast.Program, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &ast.Program{Stmts: stmts}, nil
+	return &ast.Program{Stmts: stmts, Table: l.scope.Table}, nil
 }
 
 type lowerer struct {
-	seen    map[string]bool     // segment, circle and rectangle IDs, which must be unique
-	pack    *lexicon.Pack       // of the texts
-	records map[string]ast.Type // the STRUCTs declared so far, by rectangles
+	seen  map[string]bool // segment, circle and rectangle IDs, which must be unique
+	pack  *lexicon.Pack   // of the texts
+	scope *syntax.Scope   // the program's table and the STRUCTs declared so far, by rectangles
 }
 
 func (l *lowerer) circle(n *node) ([]ast.Stmt, error) {
@@ -89,12 +89,12 @@ func (l *lowerer) circle(n *node) ([]ast.Stmt, error) {
 			continue
 		}
 		seg := it.seg
-		h, isHeader, err := syntax.ParseHeaderWith(seg.ID, seg.Text, l.pack, l.records)
+		h, isHeader, err := syntax.ParseHeaderWith(seg.ID, seg.Text, l.pack, l.scope)
 		if err != nil {
 			return nil, err
 		}
 		if !isHeader {
-			s, err := syntax.ParseStmtWith(seg.ID, seg.Text, l.pack, l.records)
+			s, err := syntax.ParseStmtWith(seg.ID, seg.Text, l.pack, l.scope)
 			if err != nil {
 				return nil, err
 			}
@@ -131,7 +131,7 @@ func (l *lowerer) circle(n *node) ([]ast.Stmt, error) {
 // function lowers a circle whose centre holds a FUNC signature. Its unit in
 // positions is the circle ID.
 func (l *lowerer) function(n *node, parentDepth int) (*ast.FuncDecl, error) {
-	h, isHeader, err := syntax.ParseHeaderWith(n.circle.ID, n.circle.Label, l.pack, l.records)
+	h, isHeader, err := syntax.ParseHeaderWith(n.circle.ID, n.circle.Label, l.pack, l.scope)
 	if err != nil {
 		return nil, err
 	}
@@ -200,15 +200,16 @@ func (l *lowerer) record(r *Rect, parentDepth int) (*ast.StructDecl, error) {
 	if err != nil {
 		return nil, err
 	}
-	s, err := syntax.ParseStmtWith(r.ID, text, l.pack, l.records)
+	s, err := syntax.ParseStmtWith(r.ID, text, l.pack, l.scope)
 	if err != nil {
 		// Name the field that is not one name and its type, rather than a
 		// column of the joined text. A wrong label stays the rectangle's error.
-		if _, lerr := syntax.ParseStmtWith(r.ID, r.Label+" { x "+l.pack.Form(lexicon.MTypeInt)+" }", l.pack, l.records); lerr != nil {
+		// These probes may add to the shared table; the program is dropped.
+		if _, lerr := syntax.ParseStmtWith(r.ID, r.Label+" { x "+l.pack.Form(lexicon.MTypeInt)+" }", l.pack, l.scope); lerr != nil {
 			return nil, err
 		}
 		for _, f := range fields {
-			if _, ferr := syntax.ParseStmtWith(f.ID, r.Label+" { "+f.Text+" }", l.pack, l.records); ferr != nil {
+			if _, ferr := syntax.ParseStmtWith(f.ID, r.Label+" { "+f.Text+" }", l.pack, l.scope); ferr != nil {
 				return nil, &Error{ID: f.ID, Msg: "a field is one name and its type, such as cost Int; got " + strconv.Quote(f.Text)}
 			}
 		}
@@ -218,6 +219,6 @@ func (l *lowerer) record(r *Rect, parentDepth int) (*ast.StructDecl, error) {
 	if !ok {
 		return nil, &Error{Circle: r.ID, Msg: "the text inside a rectangle must be STRUCT and the name of the record"}
 	}
-	l.records[d.Name] = d.Type
+	l.scope.Records[d.Name] = d.Type
 	return d, nil
 }

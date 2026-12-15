@@ -23,7 +23,7 @@ func (c *checker) declareStructs(stmts []ast.Stmt) error {
 		if _, dup := c.records[d.Name]; dup {
 			return errorf(d.NamePos, "STRUCT %s is already declared", d.Name)
 		}
-		if !d.Type.IsRecord() {
+		if r := c.info.Record(d.Type); !d.Type.IsRecord() || r == nil || r.Name != d.Name {
 			return errorf(d.Pos, "STRUCT %s has no record type", d.Name)
 		}
 		c.records[d.Name] = d.Type
@@ -58,7 +58,7 @@ func (c *checker) selector(e *ast.Selector) (ast.Type, error) {
 	if !x.IsRecord() {
 		return ast.Invalid, errorf(e.Pos, "a %s value has no fields", c.str(x))
 	}
-	r := x.Record()
+	r := c.info.Record(x)
 	i := r.Field(e.Name)
 	if i < 0 {
 		return ast.Invalid, errorf(e.Pos, "%s has no field %s", r.Name, e.Name)
@@ -104,7 +104,7 @@ func root(s *ast.Selector) ast.Expr {
 // construct checks R(a ᛫ b ...), which makes a record from a value for
 // every field, in the order of the STRUCT.
 func (c *checker) construct(e *ast.Call, t ast.Type) (ast.Type, error) {
-	r := t.Record()
+	r := c.info.Record(t)
 	if len(e.Args) != len(r.Fields) {
 		return ast.Invalid, errorf(e.Pos, "%s has %s field(s), got %s value(s)", r.Name, strconv.Itoa(len(r.Fields)), strconv.Itoa(len(e.Args)))
 	}

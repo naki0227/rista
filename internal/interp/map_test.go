@@ -45,8 +45,8 @@ func FuzzMap(f *testing.F) {
 	f.Add(many)
 	f.Fuzz(func(t *testing.T, ops []byte) {
 		m := &machine{limits: DefaultLimits, stack: make([]value, 4)}
-		ints := value{a: newCollection(ast.MapOf(ast.Int, ast.String))}
-		strs := value{a: newCollection(ast.MapOf(ast.String, ast.ArrayOf(ast.Int)))}
+		ints := value{a: newCollection(ast.MapOf(ast.Int, ast.String), nil)}
+		strs := value{a: newCollection(ast.MapOf(ast.String, ast.ArrayOf(ast.Int)), nil)}
 		wantInts := map[int64]string{}
 		wantStrs := map[string]int64{} // the one element of the array of the key
 		for i := 0; i+1 < len(ops); i += 2 {

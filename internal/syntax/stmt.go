@@ -20,7 +20,7 @@ func ParseIn(src string, pk *lexicon.Pack) (*ast.Program, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &ast.Program{Stmts: stmts, Classes: p.names}, nil
+	return &ast.Program{Stmts: stmts, Table: p.table}, nil
 }
 
 // ParseStmt reads exactly one statement (an optional trailing ᛬ is allowed).
@@ -34,10 +34,11 @@ func ParseStmtIn(unit, src string, pk *lexicon.Pack) (ast.Stmt, error) {
 	return ParseStmtWith(unit, src, pk, nil)
 }
 
-// ParseStmtWith is ParseStmtIn for a statement that may use the STRUCTs in
-// records, declared before it in other fragments.
-func ParseStmtWith(unit, src string, pk *lexicon.Pack, records map[string]ast.Type) (ast.Stmt, error) {
-	p := newParserWith(unit, src, pk, records)
+// ParseStmtWith is ParseStmtIn for a statement that is a fragment of
+// the program of sc: it may use the STRUCTs declared before it in other
+// fragments, and adds to the table of sc.
+func ParseStmtWith(unit, src string, pk *lexicon.Pack, sc *Scope) (ast.Stmt, error) {
+	p := newParserWith(unit, src, pk, sc)
 	if p.tok.Kind == EOF {
 		return nil, &Error{Pos: p.tok.Pos, Msg: "empty segment: expected a statement"}
 	}

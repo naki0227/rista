@@ -48,7 +48,7 @@ func compile(prog *ast.Program, info *check.Info) *program { return compileWith(
 // compileWith is compile, for the step debugger as well when dbg is not nil
 // (compileDebug).
 func compileWith(prog *ast.Program, info *check.Info, dbg *debugInfo) *program {
-	c := &compiler{info: info, prog: &program{}, index: map[string]int32{}}
+	c := &compiler{info: info, prog: &program{table: info.Table}, index: map[string]int32{}}
 	if debugBuild {
 		c.dbg = dbg
 	}
@@ -206,7 +206,7 @@ func (c *compiler) stmt(s ast.Stmt) {
 		case s.Type.IsSet() || s.Type.IsMap():
 			c.emit(opNewSet, int32(s.Type), s.Pos)
 		case s.Type.IsRecord(): // one record of zeros serves all: records never change
-			c.constant(value{a: zeroRecord(s.Type)}, s.Pos)
+			c.constant(value{a: zeroRecord(s.Type, c.info.Table)}, s.Pos)
 		default: // 0, FALSE and the empty String are the same value
 			c.emit(opInt, 0, s.Pos)
 		}

@@ -39,10 +39,11 @@ func ParseHeaderIn(unit, text string, pk *lexicon.Pack) (h *Header, ok bool, err
 	return ParseHeaderWith(unit, text, pk, nil)
 }
 
-// ParseHeaderWith is ParseHeaderIn for a header that may use the STRUCTs in
-// records, declared before it in other fragments.
-func ParseHeaderWith(unit, text string, pk *lexicon.Pack, records map[string]ast.Type) (h *Header, ok bool, err error) {
-	p := newParserWith(unit, text, pk, records)
+// ParseHeaderWith is ParseHeaderIn for a header that is a fragment of
+// the program of sc: it may use the STRUCTs declared before it in other
+// fragments, and adds to the table of sc.
+func ParseHeaderWith(unit, text string, pk *lexicon.Pack, sc *Scope) (h *Header, ok bool, err error) {
+	p := newParserWith(unit, text, pk, sc)
 	h = &Header{Pos: p.tok.Pos}
 	switch p.tok.Kind {
 	case KwIf:
@@ -72,7 +73,7 @@ func ParseHeaderWith(unit, text string, pk *lexicon.Pack, records map[string]ast
 	case KwFunc:
 		h.Kind = HeaderFunc
 		// Parse the signature with an empty block appended, then drop it.
-		q := newParserWith(unit, text+" {}", pk, records)
+		q := newParserWith(unit, text+" {}", pk, sc)
 		d, err := q.funcDecl()
 		if err != nil {
 			return nil, true, err

@@ -36,7 +36,7 @@ func (c *compiler) path(e *ast.Selector) (f field, x ast.Expr, obj *ast.Selector
 			}
 			return f, sel.X, sel
 		}
-		r := c.info.Types[sel.X].Record()
+		r := c.info.Record(c.info.Types[sel.X])
 		ints, strs := r.Offset(r.Field(sel.Name))
 		f.ints += int32(ints)
 		f.strs += int32(strs)
