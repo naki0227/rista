@@ -51,7 +51,7 @@ func (g *gen) binary(b *block, e *ast.Binary) string {
 	case ">>":
 		return g.checked(b, "rista_shr", e.Pos, x, y)
 	case "^":
-		return g.xor(e, x, y)
+		return g.xor(x, y)
 	}
 	return "(" + x + " " + e.Op + " " + y + ")"
 }

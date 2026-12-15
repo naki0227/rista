@@ -105,3 +105,28 @@ func TestInterfaceEmptyNoFields(t *testing.T) {
 		t.Errorf("Run = %q, %v", out, err)
 	}
 }
+
+// TestInterfaceNamesLaterClass: an INTERFACE may name in its signatures a
+// CLASS declared after it (ADR 0024, 3: CLASS and INTERFACE names are all
+// recorded before any body is checked). The checker used to look the
+// classes up before it had recorded them and reported "undefined type";
+// found by the random programs of TestCPPClassDifferential. A class that
+// is really missing is still an error.
+func TestInterfaceNamesLaterClass(t *testing.T) {
+	for _, src := range []string{
+		"INTERFACE I { FUNC f(a K) Int }᛬ CLASS K { v Int᛬ FUNC f(a K) Int { RETURN a.v } }᛬ VAR i I = K(4)᛬ print(i.f(K(5)))",
+		"INTERFACE I { FUNC f() K }᛬ CLASS K { v Int᛬ FUNC f() K { RETURN SELF } }᛬ VAR i I = K(5)᛬ print(i.f().v)",
+	} {
+		c, err := Compile(src)
+		if err != nil {
+			t.Errorf("Compile(%q) = %v", src, err)
+			continue
+		}
+		if out, err := c.Run(); err != nil || out != "5\n" {
+			t.Errorf("Run(%q) = %q, %v", src, out, err)
+		}
+	}
+	if _, err := Compile("INTERFACE I { FUNC f(a Q) Int }᛬ CLASS K { v Int }"); err == nil || !strings.Contains(err.Error(), "1:24: undefined type Q") {
+		t.Errorf("Compile error = %v, want undefined type Q", err)
+	}
+}

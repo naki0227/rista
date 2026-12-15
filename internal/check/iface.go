@@ -12,8 +12,8 @@ import "github.com/naki0227/rista/internal/ast"
 // (assignable), never back (D0024-6).
 
 // declareInterfaces records every INTERFACE and checks its methods: names
-// unique in the interface, parameters unique in a method, and only
-// declared classes and interfaces in the signatures. The linear parser
+// unique in the interface and parameters unique in a method (ifaceClasses
+// checks the types in the signatures). The linear parser
 // already rejects an INTERFACE inside a block, declared twice or with a
 // duplicate method; other front ends may not.
 func (c *checker) declareInterfaces(stmts []ast.Stmt) error {
@@ -57,8 +57,21 @@ func (c *checker) declareInterfaces(stmts []ast.Stmt) error {
 					}
 				}
 			}
-			if err := c.funcClasses(m); err != nil {
-				return err
+		}
+	}
+	return nil
+}
+
+// ifaceClasses checks that the signatures of every INTERFACE name only
+// declared classes and interfaces. It runs after declareClasses: a
+// signature may name a CLASS declared later in the program (ADR 0024, 3).
+func (c *checker) ifaceClasses(stmts []ast.Stmt) error {
+	for _, s := range stmts {
+		if d, ok := s.(*ast.InterfaceDecl); ok {
+			for _, m := range d.Methods {
+				if err := c.funcClasses(m); err != nil {
+					return err
+				}
 			}
 		}
 	}

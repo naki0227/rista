@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"math/rand"
 	"os"
 	"os/exec"
@@ -92,6 +93,16 @@ const runLimit = 60 * time.Second
 // the program in a failure (the seed and source of a generated one), so that a hang can be run again.
 func runBounded(t *testing.T, binPath, input, what string) (string, string, int) {
 	t.Helper()
+	stdout, stderr, status, err := runBoundedErr(binPath, input, what)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return stdout, stderr, status
+}
+
+// runBoundedErr is runBounded for another goroutine than the test's: it
+// returns the failure instead of reporting it.
+func runBoundedErr(binPath, input, what string) (string, string, int, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), runLimit)
 	defer cancel()
 	var stdout, stderr bytes.Buffer
@@ -101,15 +112,15 @@ func runBounded(t *testing.T, binPath, input, what string) (string, string, int)
 	start := time.Now()
 	err := run.Run()
 	if ctx.Err() != nil {
-		t.Fatalf("the C++ program ran longer than %v (stopped after %v) on input %q%s", runLimit, time.Since(start), input, what)
+		return "", "", 0, fmt.Errorf("the C++ program ran longer than %v (stopped after %v) on input %q%s", runLimit, time.Since(start), input, what)
 	}
 	status := 0
 	if err != nil {
 		var exit *exec.ExitError
 		if !errors.As(err, &exit) {
-			t.Fatal(err)
+			return "", "", 0, err
 		}
 		status = exit.ExitCode()
 	}
-	return stdout.String(), stderr.String(), status
+	return stdout.String(), stderr.String(), status, nil
 }
