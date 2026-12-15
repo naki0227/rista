@@ -80,9 +80,10 @@ func writeFields(b *strings.Builder, head string, fields []ast.FieldDecl, indent
 }
 
 // word is the spelling of m in pk. A word that pk has no spelling of yet
-// (lexicon.Pack.Missing: CLASS and NIL in the younger pack, ADR 0024,
-// D0024-13) is written in the Latin pack, which pk does not read back:
-// Convert refuses such a program before it formats it.
+// (lexicon.Pack.Missing: a pending row of its data file; none is pending
+// since CLASS and NIL were spelled on 2026-12-14, D0024-13) is written in
+// the Latin pack, which pk does not read back: Convert refuses such a
+// program before it formats it.
 func word(pk *lexicon.Pack, m lexicon.Meaning) string {
 	if pk.Missing(m) {
 		return lexicon.Latin().Form(m)

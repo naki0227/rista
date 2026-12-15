@@ -115,9 +115,6 @@ func TestPackFixedPoint(t *testing.T) {
 	for path, src := range programs(t) {
 		for _, p := range lexicon.All() {
 			text, err := Convert(src, lexicon.Latin(), p)
-			if NoSpellingYet(err) { // a CLASS in the younger pack (ADR 0024, D0024-13)
-				continue
-			}
 			if err != nil {
 				t.Errorf("%s to %s: %v", path, p.ID, err)
 				continue
@@ -144,9 +141,6 @@ func TestConvertRoundTrip(t *testing.T) {
 			t.Fatal(err)
 		}
 		text, err := Convert(src, lexicon.Latin(), d)
-		if NoSpellingYet(err) { // a CLASS in the younger pack (ADR 0024, D0024-13)
-			continue
-		}
 		if err != nil {
 			t.Fatalf("%s: %v", path, err)
 		}
@@ -223,12 +217,20 @@ func TestParseStmtAndHeaderIn(t *testing.T) {
 }
 
 // TestPackGolden compares each example, converted to each pack, with
-// testdata/packs/<pack>/<name>.rist (go test -update rewrites them).
+// testdata/packs/<pack>/<name>.rist (go test -update rewrites them). The
+// programs of testdata/pack-sources are converted too: a CLASS cannot be
+// drawn in a magic circle yet, so a class program is not one of the
+// examples, which the circle tests also read.
 func TestPackGolden(t *testing.T) {
 	paths, err := filepath.Glob("../../examples/*.rist")
 	if err != nil || len(paths) == 0 {
 		t.Fatalf("no examples: %v", err)
 	}
+	more, err := filepath.Glob(filepath.Join("testdata", "pack-sources", "*.rist"))
+	if err != nil || len(more) == 0 {
+		t.Fatalf("no pack sources: %v", err)
+	}
+	paths = append(paths, more...)
 	for _, p := range lexicon.All() {
 		for _, path := range paths {
 			b, err := os.ReadFile(path)
