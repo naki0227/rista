@@ -95,7 +95,7 @@ func (c *checker) builtinCall(e *ast.Call, b builtin) (ast.Type, error) {
 		switch want {
 		case anySet, anyOrdered, anyMap:
 			if msg := collection(want, t); msg != "" {
-				return ast.Invalid, errorf(a.ExprPos(), "argument 1 of %s must be %s, got %s%s", e.Name, msg, t.String(), orderedHint(e.Name, t))
+				return ast.Invalid, errorf(a.ExprPos(), "argument 1 of %s must be %s, got %s%s", e.Name, msg, c.str(t), orderedHint(e.Name, t))
 			}
 			want, key, val = t, t.SetElem(), ast.Invalid
 			if t.IsMap() {
@@ -106,8 +106,8 @@ func (c *checker) builtinCall(e *ast.Call, b builtin) (ast.Type, error) {
 		case mapValType:
 			want = val
 		}
-		if t != want {
-			return ast.Invalid, errorf(a.ExprPos(), "argument %s of %s must be %s, got %s", strconv.Itoa(i+1), e.Name, want.String(), t.String())
+		if !ast.Assignable(t, want) {
+			return ast.Invalid, errorf(a.ExprPos(), "argument %s of %s must be %s, got %s", strconv.Itoa(i+1), e.Name, c.str(want), c.str(t))
 		}
 	}
 	return setResult(b.result, key, val), nil
@@ -132,7 +132,11 @@ func (c *checker) arrayCall(e *ast.Call) (ast.Type, error) {
 	}
 	types := make([]ast.Type, len(e.Args))
 	for i, a := range e.Args {
-		t, err := c.expr(a)
+		want := ast.Invalid // push(a ᛫ [NIL]) takes the class from a (ADR 0024)
+		if i == 1 && e.Name == "push" && types[0].IsArray() {
+			want = types[0].Elem()
+		}
+		t, err := c.exprAs(a, want)
 		if err != nil {
 			return ast.Invalid, err
 		}
@@ -142,12 +146,15 @@ func (c *checker) arrayCall(e *ast.Call) (ast.Type, error) {
 	switch e.Name {
 	case "len":
 		if types[0] != ast.String && !types[0].IsRef() {
-			return ast.Invalid, errorf(first, "argument 1 of len must be String, an array, a heap, a set or a map, got %s", types[0].String())
+			return ast.Invalid, errorf(first, "argument 1 of len must be String, an array, a heap, a set or a map, got %s", c.str(types[0]))
 		}
 		return ast.Int, nil
 	case "fill":
+		if types[1] == ast.Nil {
+			return ast.Invalid, errorf(e.Args[1].ExprPos(), nilNeedsType)
+		}
 		if types[0] != ast.Int {
-			return ast.Invalid, errorf(first, "argument 1 of fill must be Int (the length), got %s", types[0].String())
+			return ast.Invalid, errorf(first, "argument 1 of fill must be Int (the length), got %s", c.str(types[0]))
 		}
 		if dims(types[1]) >= maxDims {
 			return ast.Invalid, errorf(e.Args[1].ExprPos(), "too many array dimensions")
@@ -155,14 +162,17 @@ func (c *checker) arrayCall(e *ast.Call) (ast.Type, error) {
 		return ast.ArrayOf(types[1]), nil
 	}
 	if e.Name == "top" && !types[0].IsHeap() {
-		return ast.Invalid, errorf(first, "argument 1 of top must be a heap, got %s%s", types[0].String(), orderedHint("top", types[0]))
+		return ast.Invalid, errorf(first, "argument 1 of top must be a heap, got %s%s", c.str(types[0]), orderedHint("top", types[0]))
+	}
+	if e.Name == "copy" && types[0].IsClass() {
+		return ast.Invalid, errorf(first, "copy cannot copy an object of %s: objects are shared, never copied (ADR 0024); make a new one with %s(...)", c.str(types[0]), c.str(types[0]))
 	}
 	if !types[0].IsRef() || (types[0].IsSet() || types[0].IsMap()) && e.Name != "copy" {
 		what := "an array or a heap"
 		if e.Name == "copy" {
 			what = "an array, a heap, a set or a map"
 		}
-		return ast.Invalid, errorf(first, "argument 1 of %s must be %s, got %s%s", e.Name, what, types[0].String(), orderedHint(e.Name, types[0]))
+		return ast.Invalid, errorf(first, "argument 1 of %s must be %s, got %s%s", e.Name, what, c.str(types[0]), orderedHint(e.Name, types[0]))
 	}
 	elem := types[0].Elem()
 	if types[0].IsHeap() {
@@ -170,8 +180,8 @@ func (c *checker) arrayCall(e *ast.Call) (ast.Type, error) {
 	}
 	switch e.Name {
 	case "push":
-		if types[1] != elem {
-			return ast.Invalid, errorf(e.Args[1].ExprPos(), "cannot push a %s value onto %s", types[1].String(), types[0].String())
+		if !ast.Assignable(types[1], elem) {
+			return ast.Invalid, errorf(e.Args[1].ExprPos(), "cannot push a %s value onto %s", c.str(types[1]), c.str(types[0]))
 		}
 		return ast.Invalid, nil
 	case "pop", "top":

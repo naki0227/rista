@@ -24,7 +24,7 @@ func (c *checker) index(e *ast.Index) (ast.Type, error) {
 		return c.mapIndex(e, x)
 	}
 	if !x.IsArray() && x != ast.String {
-		return ast.Invalid, errorf(e.Pos, "cannot index a %s value", x.String())
+		return ast.Invalid, errorf(e.Pos, "cannot index a %s value", c.str(x))
 	}
 	i, err := c.expr(e.Index)
 	if err != nil {
@@ -32,28 +32,60 @@ func (c *checker) index(e *ast.Index) (ast.Type, error) {
 	}
 	if x == ast.String {
 		if i != ast.Int {
-			return ast.Invalid, errorf(e.Index.ExprPos(), "string index must be Int, got %s", i.String())
+			return ast.Invalid, errorf(e.Index.ExprPos(), "string index must be Int, got %s", c.str(i))
 		}
 		return ast.String, nil
 	}
 	if i != ast.Int {
-		return ast.Invalid, errorf(e.Index.ExprPos(), "array index must be Int, got %s", i.String())
+		return ast.Invalid, errorf(e.Index.ExprPos(), "array index must be Int, got %s", c.str(i))
 	}
 	return x.Elem(), nil
 }
 
 // arrayLit checks [a ᛫ b ...]: every element has the type of the first.
-func (c *checker) arrayLit(e *ast.ArrayLit) (ast.Type, error) {
-	var elem ast.Type
+// The element type is that of the first element that is not NIL or an
+// array literal of only NIL (ADR 0024): [NIL ᛫ n] is an array of the class
+// of n. When every element is such, the element type is hint, the type
+// the place of the literal gives its elements (exprAs), if hint is a class
+// or an array; ast.Invalid means that the place says nothing.
+func (c *checker) arrayLit(e *ast.ArrayLit, hint ast.Type) (ast.Type, error) {
+	elem := ast.Nil
+	types := make([]ast.Type, len(e.Elems))
 	for i, x := range e.Elems {
+		if onlyNil(x) {
+			continue
+		}
 		t, err := c.expr(x)
 		if err != nil {
 			return ast.Invalid, err
 		}
-		if i == 0 {
+		types[i] = t
+		if elem == ast.Nil {
 			elem = t
-		} else if t != elem {
-			return ast.Invalid, errorf(x.ExprPos(), "array element %s is %s, but the first element is %s", strconv.Itoa(i+1), t.String(), elem.String())
+		}
+	}
+	if elem == ast.Nil {
+		if !hint.IsClass() && !hint.IsArray() {
+			return ast.Invalid, errorf(e.Pos, nilNeedsType)
+		}
+		elem = hint
+	}
+	for i, x := range e.Elems {
+		if onlyNil(x) {
+			t, err := c.exprAs(x, elem)
+			if err != nil {
+				return ast.Invalid, err
+			}
+			types[i] = t
+		}
+	}
+	for i, t := range types {
+		if !ast.Assignable(t, elem) {
+			first := types[0]
+			if first == ast.Nil {
+				first = elem
+			}
+			return ast.Invalid, errorf(e.Elems[i].ExprPos(), "array element %s is %s, but the first element is %s", strconv.Itoa(i+1), c.str(t), c.str(first))
 		}
 	}
 	if dims(elem) >= maxDims {

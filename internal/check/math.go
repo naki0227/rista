@@ -29,11 +29,11 @@ func (c *checker) mathCall(e *ast.Call) (ast.Type, error) {
 	first := e.Args[0].ExprPos()
 	switch e.Name {
 	case "write":
-		return ast.Invalid, noOutput("write", first, types[0])
+		return ast.Invalid, c.noOutput("write", first, types[0])
 	case "sort":
 		// The element types that sort takes are those that a heap takes.
 		if t := types[0]; !t.IsArray() || !ast.Ordered(t.Elem()) {
-			return ast.Invalid, errorf(first, "argument 1 of sort must be []Int, []Float, []String or an array of a STRUCT, got %s", t.String())
+			return ast.Invalid, errorf(first, "argument 1 of sort must be []Int, []Float, []String or an array of a STRUCT, got %s", c.str(t))
 		}
 		return ast.Invalid, nil
 	case "reverse":
@@ -41,15 +41,15 @@ func (c *checker) mathCall(e *ast.Call) (ast.Type, error) {
 			return ast.Invalid, errorf(first, "argument 1 of reverse must be an array, got String; reverse chars(s) and join the result")
 		}
 		if !types[0].IsArray() {
-			return ast.Invalid, errorf(first, "argument 1 of reverse must be an array, got %s", types[0].String())
+			return ast.Invalid, errorf(first, "argument 1 of reverse must be an array, got %s", c.str(types[0]))
 		}
 		return ast.Invalid, nil
 	}
 	if !numeric(types[0]) {
-		return ast.Invalid, errorf(first, "argument 1 of %s must be Int or Float, got %s", e.Name, types[0].String())
+		return ast.Invalid, errorf(first, "argument 1 of %s must be Int or Float, got %s", e.Name, c.str(types[0]))
 	}
 	if len(types) == 2 && types[1] != types[0] {
-		return ast.Invalid, errorf(e.Args[1].ExprPos(), "argument 2 of %s must be %s like argument 1, got %s", e.Name, types[0].String(), types[1].String())
+		return ast.Invalid, errorf(e.Args[1].ExprPos(), "argument 2 of %s must be %s like argument 1, got %s", e.Name, c.str(types[0]), c.str(types[1]))
 	}
 	return types[0], nil
 }
@@ -76,5 +76,5 @@ func (c *checker) convCall(e *ast.Call) (ast.Type, error) {
 		return ast.String, nil
 	}
 	want := map[string]string{"toInt": "Float or String", "toFloat": "Int or String", "toString": "Int, Float or Bool"}[e.Name]
-	return ast.Invalid, errorf(e.Args[0].ExprPos(), "argument 1 of %s must be %s, got %s", e.Name, want, t.String())
+	return ast.Invalid, errorf(e.Args[0].ExprPos(), "argument 1 of %s must be %s, got %s", e.Name, want, c.str(t))
 }

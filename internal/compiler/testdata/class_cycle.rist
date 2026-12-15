@@ -1,0 +1,28 @@
+CLASS Ring {
+    id Int᛬
+    next Ring᛬
+    prev Ring᛬
+}
+VAR lone Ring᛬
+lone = Ring(0᛫ NIL᛫ NIL)᛬
+lone.next = lone᛬
+lone.prev = lone᛬
+print(lone.next.next.next == lone)᛬
+a := Ring(1᛫ NIL᛫ NIL)᛬
+b := Ring(2᛫ a᛫ a)᛬
+a.next = b᛬
+a.prev = b᛬
+c := Ring(3᛫ a᛫ b)᛬
+b.next = c᛬
+a.prev = c᛬
+VAR p Ring = a᛬
+VAR i Int᛬
+FOR i < 7 { write(p.id)᛬ p = p.next᛬ i = i + 1 }᛬
+print(᚛᚜)᛬
+FOR i > 0 { write(p.id)᛬ p = p.prev᛬ i = i - 1 }᛬
+print(᚛᚜)᛬
+rings := [a᛫ b᛫ c᛫ lone]᛬
+twin := copy(rings)᛬
+twin[3].id = 9᛬
+print(lone.id)᛬
+print(twin[0].next.next.next == a)

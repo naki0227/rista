@@ -1,0 +1,11 @@
+CLASS Node {
+    val Int᛬
+    next Node᛬
+}
+FUNC tell(v Int) Int {
+    print(v)᛬
+    RETURN v᛬
+}
+n := Node(1᛫ NIL)᛬
+n.next = Node(tell(2)᛫ NIL)᛬
+n.next.next.val = tell(3)

@@ -19,10 +19,18 @@ func TestRepositoryData(t *testing.T) {
 	if len(packs) != 2 || packs[1].ID != "younger" || packs[1].Status != "stable" {
 		t.Fatalf("packs = %+v", packs)
 	}
+	var pending []string
 	for _, r := range packs[1].Rows {
+		if r.Get("adoption") == "pending" { // no spelling yet (ADR 0024, D0024-13)
+			pending = append(pending, r.Get("meaning"))
+			continue
+		}
 		if r.Get("adoption") != "adopted" || r.Get("source") == "-" {
 			t.Errorf("younger.tsv:%d: adoption %q, source %q; every row of the stable pack is adopted with a source", r.Line, r.Get("adoption"), r.Get("source"))
 		}
+	}
+	if strings.Join(pending, " ") != "CLASS NIL" {
+		t.Errorf("younger.tsv: pending %v, want CLASS and NIL, whose spelling the owner has not settled (D0024-13)", pending)
 	}
 }
 
@@ -58,9 +66,20 @@ func valid() []Pack {
 	younger, _ := lexicon.Get("younger")
 	for m := lexicon.Meaning(0); m < lexicon.NumMeanings; m++ {
 		latin.Rows = append(latin.Rows, row(m, lexicon.Latin().Form(m), "adopted"))
+		if younger.Missing(m) {
+			draft.Rows = append(draft.Rows, pendingRow(m))
+			continue
+		}
 		draft.Rows = append(draft.Rows, row(m, younger.Form(m), "candidate"))
 	}
 	return []Pack{latin, draft}
+}
+
+// pendingRow returns the row of a meaning without a spelling yet.
+func pendingRow(m lexicon.Meaning) Row {
+	r := row(m, "", "pending")
+	r.Fields["attestation"] = "-"
+	return r
 }
 
 func TestCheckAcceptsValid(t *testing.T) {
@@ -127,6 +146,12 @@ func TestCheckRejects(t *testing.T) {
 		{"same spelling", spell(1, lexicon.MElse, "ᛁᚠ"), "the same spelling as IF"},
 		{"same key", spell(1, lexicon.MTypeInt, "sat"), `transliterates to "sat" like TRUE`},
 		{"same spelling across packs", spell(1, lexicon.MElse, "IF"), "pack latin spells IF the same way"},
+		{"pending in latin", func(p []Pack) { p[0].Rows[lexicon.MIf] = pendingRow(lexicon.MIf) }, "cannot mark one pending"},
+		{"pending with a form", set(1, lexicon.MClass, "form", "ᚴᚢᚾ"), "no form and no translit"},
+		{"pending attested", set(1, lexicon.MClass, "attestation", "attested"), "attestation -"},
+		{"pending without a reason", set(1, lexicon.MClass, "note", "-"), "says in note why"},
+		{"pending and spelled", func(p []Pack) { p[1].Rows = append(p[1].Rows, row(lexicon.MClass, "ᚴᚢᚾ", "candidate")) }, "CLASS has a spelling and is marked pending"},
+		{"pending twice", func(p []Pack) { p[1].Rows = append(p[1].Rows, pendingRow(lexicon.MClass)) }, "pending twice"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

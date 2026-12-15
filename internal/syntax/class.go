@@ -1,0 +1,135 @@
+package syntax
+
+import (
+	"strconv"
+
+	"github.com/naki0227/rista/internal/ast"
+	"github.com/naki0227/rista/internal/lexicon"
+)
+
+// findClasses numbers every CLASS at the top level of src 1, 2, ... before
+// the parser reads it (ADR 0024, 段階 1): a class may name itself and
+// classes declared after it in its fields, and a variable may have a class
+// type before the class is declared. Unlike a STRUCT, a class needs no
+// declaration before it is used. The numbers and names belong to this
+// program alone (ast.Program.Classes; ast/object.go). Errors (a name
+// declared twice, more than ast.MaxClasses classes) are reported where
+// the declaration is parsed; a name past the limit is kept in over, so
+// that a use before its CLASS is reported as one class too many rather
+// than as an undefined type.
+func (p *parser) findClasses(unit, src string, pk *lexicon.Pack) {
+	l := NewLexerIn(unit, src, pk)
+	depth := 0
+	for t := l.Next(); t.Kind != EOF; t = l.Next() {
+		switch {
+		case t.Kind == Op && t.Text == "{":
+			depth++
+		case t.Kind == Op && t.Text == "}":
+			depth--
+		case t.Kind == KwClass && depth == 0:
+			n := l.Next()
+			if _, dup := p.classes[n.Text]; n.Kind != Ident || dup {
+				break
+			}
+			if len(p.names) < ast.MaxClasses {
+				p.names = append(p.names, n.Text)
+				p.classes[n.Text] = ast.ClassType(len(p.names))
+			} else {
+				if p.over == nil {
+					p.over = map[string]bool{}
+				}
+				p.over[n.Text] = true
+			}
+		}
+	}
+}
+
+// classDecl reads `CLASS Name { f T ᛬ g U }`: the fields of a class, in the
+// order that Name(...) takes their values. 段階 1 has no methods.
+func (p *parser) classDecl() (*ast.ClassDecl, error) {
+	if p.depth > 0 {
+		return nil, &Error{Pos: p.tok.Pos, Msg: "CLASS is only allowed at the top level, not inside a block"}
+	}
+	d := &ast.ClassDecl{Pos: p.tok.Pos}
+	p.next()
+	if p.tok.Kind != Ident {
+		return nil, p.unexpected("class name")
+	}
+	d.Name, d.NamePos = p.tok.Text, p.tok.Pos
+	if _, dup := p.records[d.Name]; dup {
+		return nil, &Error{Pos: d.NamePos, Msg: d.Name + " is already declared as a STRUCT"}
+	}
+	if p.declared[d.Name] {
+		return nil, &Error{Pos: d.NamePos, Msg: "CLASS " + d.Name + " is already declared"}
+	}
+	d.Type = p.classes[d.Name]
+	if d.Type == ast.Invalid {
+		return nil, tooManyClasses(d.NamePos)
+	}
+	p.declared[d.Name] = true
+	p.next()
+	if !p.isOp("{") {
+		return nil, p.unexpected(`"{"`)
+	}
+	p.next()
+	for !p.isOp("}") {
+		if p.tok.Kind != Ident {
+			return nil, p.unexpected(`field name or "}"`)
+		}
+		f := ast.FieldDecl{Name: p.tok.Text, NamePos: p.tok.Pos}
+		if d.Field(f.Name) >= 0 {
+			return nil, &Error{Pos: f.NamePos, Msg: "duplicate field " + f.Name}
+		}
+		p.next()
+		t, err := p.typeName()
+		if err != nil {
+			return nil, err
+		}
+		f.Type = t
+		d.Fields = append(d.Fields, f)
+		if p.tok.Kind == StmtEnd {
+			p.next()
+		} else if !p.isOp("}") {
+			return nil, p.unexpected(`᛬ or "}"`)
+		}
+	}
+	p.next() // "}"
+	return d, nil
+}
+
+// namedType reads the name of a declared STRUCT or of a CLASS of the
+// program as a type.
+func (p *parser) namedType() (ast.Type, error) {
+	t, ok := p.records[p.tok.Text]
+	if !ok {
+		t, ok = p.classes[p.tok.Text]
+	}
+	if !ok && p.over[p.tok.Text] {
+		return ast.Invalid, tooManyClasses(p.tok.Pos)
+	}
+	if !ok {
+		return ast.Invalid, &Error{Pos: p.tok.Pos, Msg: "undefined type " + p.tok.Text + " (declare it with STRUCT before it is used, or with CLASS)"}
+	}
+	p.next()
+	return t, nil
+}
+
+// isTypeName reports whether the current token names a declared STRUCT or
+// a CLASS of the program.
+func (p *parser) isTypeName() bool {
+	if p.tok.Kind != Ident {
+		return false
+	}
+	_, ok := p.classes[p.tok.Text]
+	return ok || p.isRecordName()
+}
+
+// isClassName reports whether the current token names a CLASS.
+func (p *parser) isClassName() bool {
+	_, ok := p.classes[p.tok.Text]
+	return p.tok.Kind == Ident && ok
+}
+
+func tooManyClasses(pos ast.Pos) error {
+	return &Error{Pos: pos, Msg: "too many CLASSes in one program (at most " + strconv.Itoa(ast.MaxClasses) + ")"}
+}

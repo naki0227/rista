@@ -3,6 +3,7 @@
 # Runic examples are from the Scandinavian Runic-text Database (Samnordisk runtextdatabas, http://www.nordiska.uu.se/forskn/samnord.htm), read through https://rundata.info/.
 # "HÍ" is the University of Iceland Python course notes; "ModIs" is modern Icelandic. The rune spellings follow the rules of ADR 0016 段階 4.
 # Columns are tab-separated. "-" marks a column that does not apply.
+# adoption "pending" marks a word that has no spelling in this pack yet (form and translit are left empty): a program that uses it cannot be written or converted into this pack.
 meaning	form	translit	modern_is	historical	original_meaning	period	phonetic	rune_spelling	attestation	source	adoption	note
 VAR	ᛒᚱᛅᚢᛏᛅ	brauta	breyta 女「変数」	breyta 動	「変える、変わる」（Zoëga: to change, alter）	ON	-	ᛒᚱᛅᚢᛏᛅ	attested	https://norse.ulver.com/dct/zoega/b.html	adopted	ON の動詞、名詞「変数」は ModIs（HÍ 講義ノート: Breyta (variable)）。RUN なし。同じ綴り: brauta（braut の属格複数）
 TRUE	ᛋᛅᛏ	sat	satt	satt（sannr の中性）	「本当の」（Zoëga: sannr (1) true）	ON	-	ᛋᛅᛏ	attested	https://norse.ulver.com/dct/zoega/s.html	adopted	RUN: Sö 175 sant（n を書く）、Or Barnes4 sat（短枝）。FALSE と1ルーン差なので、認識では必ず人が確かめる。同じ綴り: sat（sitja の過去）
@@ -15,6 +16,8 @@ CONTINUE	ᚠᚱᛅᛘ	fram	fram	fram 副	「前へ; まっすぐ」（Zoëga: fo
 FUNC	ᚢᛁᚱᚴ	uirk	fall（公式の訳語）	verk 中	「仕事、行い; 作品」（Zoëga: work, deed）	ON	-	ᚢᛁᚱᚴ	attested	https://norse.ulver.com/dct/zoega/v.html	adopted	使い方は coined。Tölvuorðasafn の訳語は fall だが、ᚠᛅᛚ は短く TRUE・CONTINUE と距離2になるため verk を採る
 RETURN	ᛋᚴᛁᛚᛅ	skila	skila	skila 動	「返す」（CV: skila e-u, to bring back, return a thing）	ON	-	ᛋᚴᛁᛚᛅ	attested	https://norse.ulver.com/dct/cleasby/s.html	adopted	HÍ 講義ノート: return-skipun … skilar。同じ綴り: skella
 STRUCT	ᛋᛘᛁᚦ	smiþ	smíð 女（計算機用語ではない）	smíð 女	「作ること; 技の作品、構造物」（Zoëga: work of skill or art, structure）	ON	-	ᛋᛘᛁᚦ	attested	https://norse.ulver.com/dct/zoega/s.html	adopted	RUN: Sm 144 smiþa（短枝、9世紀後半、"handiwork"）、N B448 s(m)iþ（中世）。予約語の使い方は coined。同じ綴り: smið（smiðr「鍛冶屋」の対格）。FOR ᛘᛁᚦᛅᚾ と ᛘᛁᚦ を共有する
+CLASS			-	-	-	-	-	-	-	-	pending	綴りは未定（ADR 0024、D0024-13 にオーナーの答えがない）。このパックでは CLASS を書けず、変換は「no spelling yet」の誤りになる。ADR 0024 の候補 kyn ᚴᚢᚾ は未審査
+NIL			-	-	-	-	-	-	-	-	pending	綴りは未定（ADR 0024、D0024-13 にオーナーの答えがない）。このパックでは NIL を書けず、変換は「no spelling yet」の誤りになる。ADR 0024 の候補 ekki・engi は未審査
 TYPE_INT	ᚼᛅᛁᛚᛏᛅᛚᛅ	hailtala	heiltala	heill＋tala	「まるごとの数」（Zoëga: heill whole, tala number）	ModIs	-	ᚼᛅᛁᛚᛏᛅᛚᛅ	coined	https://cs.hi.is/python/kafli04/	adopted	ModIs「整数」（HÍ: heiltala (int)）。部品は ON。型名としての使い方は coined
 TYPE_BOOL	ᚱᚬᚴᛁᛚᛏᛁ	rąkilti	rökgildi	rǫk＋gildi	「理の値」（Zoëga: rök, reason, ground）	ModIs	-	ᚱᚬᚴᛁᛚᛏᛁ	coined	https://cs.hi.is/python/kafli04/	adopted	ModIs（HÍ: rökgildi (bool)）。ǫ→ᚬ と kg→ᚴ は Rista の規則化。別案 sanngildi ᛋᛅᚾᚴᛁᛚᛏᛁ
 TYPE_STRING	ᛋᛏᚱᛁᚾᚴᛦ	strinkʀ	strengur	strengr 男	「ひも、綱; 弓弦」（Zoëga: string, cord, rope）	ON	-	ᛋᛏᚱᛁᚾᚴᛦ	attested	https://norse.ulver.com/dct/zoega/s.html	adopted	計算機の意味は ModIs（HÍ: strengur (str)）。語末 ᛦ は *-iz 由来（再建）

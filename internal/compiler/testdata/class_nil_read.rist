@@ -1,0 +1,7 @@
+CLASS Node {
+    val Int᛬
+    next Node᛬
+}
+n := Node(1᛫ Node(2᛫ NIL))᛬
+print(n.next.val)᛬
+print(n.next.next.val)

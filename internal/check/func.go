@@ -20,12 +20,26 @@ func (c *checker) declareFuncs(stmts []ast.Stmt) error {
 		if err := c.nameInUse(d.Name, d.NamePos); err != nil {
 			return err
 		}
+		if err := c.funcClasses(d); err != nil {
+			return err
+		}
 		if _, dup := c.info.Funcs[d.Name]; dup {
 			return errorf(d.NamePos, "function %s is already declared", d.Name)
 		}
 		c.info.Funcs[d.Name] = d
 	}
 	return nil
+}
+
+// funcClasses rejects a parameter or result of a class that the program
+// does not declare.
+func (c *checker) funcClasses(d *ast.FuncDecl) error {
+	for _, p := range d.Params {
+		if err := c.knownClasses(p.Type, p.NamePos); err != nil {
+			return err
+		}
+	}
+	return c.knownClasses(d.Result, d.NamePos)
 }
 
 // funcBody checks a function body in a scope of its own: it sees its
@@ -52,7 +66,7 @@ func (c *checker) funcBody(d *ast.FuncDecl) error {
 		return err
 	}
 	if d.Result != ast.Invalid && !terminates(d.Body) {
-		return errorf(d.Pos, "missing RETURN at the end of %s, which returns %s", d.Name, d.Result.String())
+		return errorf(d.Pos, "missing RETURN at the end of %s, which returns %s", d.Name, c.str(d.Result))
 	}
 	return nil
 }
@@ -64,19 +78,19 @@ func (c *checker) returnStmt(r *ast.Return) error {
 	want := c.fn.Result
 	if r.Value == nil {
 		if want != ast.Invalid {
-			return errorf(r.Pos, "RETURN needs a %s value in %s", want.String(), c.fn.Name)
+			return errorf(r.Pos, "RETURN needs a %s value in %s", c.str(want), c.fn.Name)
 		}
 		return nil
 	}
 	if want == ast.Invalid {
 		return errorf(r.Value.ExprPos(), "%s returns no value", c.fn.Name)
 	}
-	t, err := c.typedExpr(r.Value)
+	t, err := c.typedExprAs(r.Value, want)
 	if err != nil {
 		return err
 	}
-	if t != want {
-		return errorf(r.Value.ExprPos(), "cannot return a %s value from %s, which returns %s", t.String(), c.fn.Name, want.String())
+	if !ast.Assignable(t, want) {
+		return errorf(r.Value.ExprPos(), "cannot return a %s value from %s, which returns %s", c.str(t), c.fn.Name, c.str(want))
 	}
 	return nil
 }
@@ -90,6 +104,9 @@ func (c *checker) call(e *ast.Call) (ast.Type, error) {
 	if t, ok := c.records[e.Name]; ok {
 		return c.construct(e, t)
 	}
+	if d, ok := c.classes[e.Name]; ok {
+		return c.constructObject(e, d)
+	}
 	d, ok := c.info.Funcs[e.Name]
 	if !ok {
 		if _, isVar := c.lookup(e.Name); isVar {
@@ -101,12 +118,13 @@ func (c *checker) call(e *ast.Call) (ast.Type, error) {
 		return ast.Invalid, errorf(e.Pos, "%s takes %s argument(s), got %s", e.Name, strconv.Itoa(len(d.Params)), strconv.Itoa(len(e.Args)))
 	}
 	for i, a := range e.Args {
-		t, err := c.expr(a)
+		want := d.Params[i].Type
+		t, err := c.exprAs(a, want)
 		if err != nil {
 			return ast.Invalid, err
 		}
-		if want := d.Params[i].Type; t != want {
-			return ast.Invalid, errorf(a.ExprPos(), "argument %s of %s must be %s, got %s", strconv.Itoa(i+1), e.Name, want.String(), t.String())
+		if !ast.Assignable(t, want) {
+			return ast.Invalid, errorf(a.ExprPos(), "argument %s of %s must be %s, got %s", strconv.Itoa(i+1), e.Name, c.str(want), c.str(t))
 		}
 	}
 	return d.Result, nil

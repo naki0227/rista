@@ -28,7 +28,11 @@ type Info struct {
 	Strs    map[*ast.StringLit]string // each literal as the interpreter stores a String (package text)
 	Funcs   map[string]*ast.FuncDecl  // every function, by name
 	Records map[string]ast.Type       // every STRUCT, by name
-	Reads   bool                      // the program calls a read function
+	Classes map[string]*ast.ClassDecl // every CLASS, by name (class.go)
+	// ClassNames[n-1] is the name of class n of the program
+	// (ast.Program.Classes): class numbers belong to one program.
+	ClassNames []string
+	Reads      bool // the program calls a read function
 }
 
 // Check type-checks prog. Each block opens a scope. It fills in the type of `:=`
@@ -39,13 +43,16 @@ func Check(prog *ast.Program) (*Info, error) {
 	c := &checker{
 		info: &Info{
 			Types: map[ast.Expr]ast.Type{}, Ints: map[*ast.IntLit]int64{}, Floats: map[*ast.FloatLit]float64{},
-			Strs: map[*ast.StringLit]string{}, Funcs: map[string]*ast.FuncDecl{},
+			Strs: map[*ast.StringLit]string{}, Funcs: map[string]*ast.FuncDecl{}, ClassNames: prog.Classes,
 		},
 	}
 	if err := nesting(prog.Stmts, 0); err != nil {
 		return nil, err
 	}
 	if err := c.declareStructs(prog.Stmts); err != nil {
+		return nil, err
+	}
+	if err := c.declareClasses(prog.Stmts); err != nil {
 		return nil, err
 	}
 	if err := c.declareFuncs(prog.Stmts); err != nil {
@@ -59,10 +66,11 @@ func Check(prog *ast.Program) (*Info, error) {
 
 type checker struct {
 	info    *Info
-	scopes  []map[string]ast.Type // innermost last
-	loops   int                   // number of enclosing FOR loops
-	fn      *ast.FuncDecl         // function being checked, nil at the top level
-	records map[string]ast.Type   // every STRUCT, by name (structs.go)
+	scopes  []map[string]ast.Type     // innermost last
+	loops   int                       // number of enclosing FOR loops
+	fn      *ast.FuncDecl             // function being checked, nil at the top level
+	records map[string]ast.Type       // every STRUCT, by name (structs.go)
+	classes map[string]*ast.ClassDecl // every CLASS, by name (class.go)
 }
 
 // stmts checks a statement list in a new scope.
@@ -124,15 +132,21 @@ func (c *checker) stmt(s ast.Stmt) error {
 		if _, ok := c.lookup(s.Name); ok {
 			return errorf(s.NamePos, "%s is already declared in an enclosing block", s.Name)
 		}
+		if err := c.knownClasses(s.Type, s.NamePos); err != nil {
+			return err
+		}
 		if s.Init != nil {
-			t, err := c.typedExpr(s.Init)
+			t, err := c.typedExprAs(s.Init, s.Type)
 			if err != nil {
 				return err
 			}
+			if s.Inferred && t == ast.Nil {
+				return errorf(s.Init.ExprPos(), nilNeedsType)
+			}
 			if s.Inferred {
 				s.Type = t
-			} else if t != s.Type {
-				return errorf(s.Init.ExprPos(), "cannot initialize %s (%s) with a %s value", s.Name, s.Type.String(), t.String())
+			} else if !ast.Assignable(t, s.Type) {
+				return errorf(s.Init.ExprPos(), "cannot initialize %s (%s) with a %s value", s.Name, c.str(s.Type), c.str(t))
 			}
 		}
 		inner[s.Name] = s.Type
@@ -141,12 +155,12 @@ func (c *checker) stmt(s ast.Stmt) error {
 		if !ok {
 			return errorf(s.Pos, "undefined: %s", s.Name)
 		}
-		t, err := c.typedExpr(s.Value)
+		t, err := c.typedExprAs(s.Value, want)
 		if err != nil {
 			return err
 		}
-		if t != want {
-			return errorf(s.Value.ExprPos(), "cannot assign a %s value to %s (%s)", t.String(), s.Name, want.String())
+		if !ast.Assignable(t, want) {
+			return errorf(s.Value.ExprPos(), "cannot assign a %s value to %s (%s)", c.str(t), s.Name, c.str(want))
 		}
 	case *ast.SetIndex:
 		want, err := c.typedExpr(s.Target)
@@ -156,12 +170,12 @@ func (c *checker) stmt(s ast.Stmt) error {
 		if c.info.Types[s.Target.X] == ast.String {
 			return errorf(s.Target.Pos, "cannot assign to a character of a String: a String does not change (make a new one with + or join)")
 		}
-		t, err := c.typedExpr(s.Value)
+		t, err := c.typedExprAs(s.Value, want)
 		if err != nil {
 			return err
 		}
-		if t != want {
-			return errorf(s.Value.ExprPos(), "cannot assign a %s value to an element of type %s", t.String(), want.String())
+		if !ast.Assignable(t, want) {
+			return errorf(s.Value.ExprPos(), "cannot assign a %s value to an element of type %s", c.str(t), c.str(want))
 		}
 	case *ast.SetField:
 		return c.setField(s)
@@ -170,12 +184,17 @@ func (c *checker) stmt(s ast.Stmt) error {
 		if len(c.scopes) != 1 || c.fn != nil {
 			return errorf(s.Pos, "STRUCT is only allowed at the top level, not inside a block")
 		}
+	case *ast.ClassDecl:
+		// declareClasses has recorded it.
+		if len(c.scopes) != 1 || c.fn != nil {
+			return errorf(s.Pos, "CLASS is only allowed at the top level, not inside a block")
+		}
 	case *ast.Print:
 		t, err := c.typedExpr(s.Value)
 		if err != nil {
 			return err
 		}
-		return noOutput("print", s.Value.ExprPos(), t)
+		return c.noOutput("print", s.Value.ExprPos(), t)
 	default:
 		return c.control(s)
 	}
@@ -188,7 +207,7 @@ func (c *checker) cond(keyword string, e ast.Expr) error {
 		return err
 	}
 	if t != ast.Bool {
-		return errorf(e.ExprPos(), "%s condition must be Bool, got %s", keyword, t.String())
+		return errorf(e.ExprPos(), "%s condition must be Bool, got %s", keyword, c.str(t))
 	}
 	return nil
 }
@@ -227,6 +246,8 @@ func (c *checker) exprType(e ast.Expr) (ast.Type, error) {
 		return c.floatLit(e)
 	case *ast.BoolLit:
 		return ast.Bool, nil
+	case *ast.NilLit:
+		return ast.Nil, nil
 	case *ast.StringLit:
 		c.info.Strs[e] = text.Encode(e.Value)
 		return ast.String, nil
@@ -238,6 +259,9 @@ func (c *checker) exprType(e ast.Expr) (ast.Type, error) {
 			}
 			if _, isRecord := c.records[e.Name]; isRecord {
 				return ast.Invalid, errorf(e.Pos, "%s is a STRUCT; make a value of it with %s(...)", e.Name, e.Name)
+			}
+			if _, isClass := c.classes[e.Name]; isClass {
+				return ast.Invalid, errorf(e.Pos, "%s is a CLASS; make an object of it with %s(...)", e.Name, e.Name)
 			}
 			return ast.Invalid, errorf(e.Pos, "undefined: %s", e.Name)
 		}
@@ -253,7 +277,7 @@ func (c *checker) exprType(e ast.Expr) (ast.Type, error) {
 		if err != nil {
 			return ast.Invalid, err
 		}
-		return unary(e, x)
+		return c.unary(e, x)
 	case *ast.Binary:
 		return c.binary(e)
 	case *ast.Index:
@@ -261,7 +285,7 @@ func (c *checker) exprType(e ast.Expr) (ast.Type, error) {
 	case *ast.Selector:
 		return c.selector(e)
 	case *ast.ArrayLit:
-		return c.arrayLit(e)
+		return c.arrayLit(e, ast.Invalid)
 	}
 	panic("check: unknown expression")
 }
@@ -282,20 +306,24 @@ func (c *checker) binary(e *ast.Binary) (ast.Type, error) {
 		if x == y && (numeric(x) || x == ast.String) {
 			return x, nil
 		}
-		return ast.Invalid, errorf(e.Pos, "operator + needs two Int, two Float or two String operands, got %s and %s", x.String(), y.String())
+		return ast.Invalid, errorf(e.Pos, "operator + needs two Int, two Float or two String operands, got %s and %s", c.str(x), c.str(y))
 	case "-", "*", "/", "%", "<", ">", "<=", ">=", "&", "|", "^", "<<", ">>":
-		return arith(e, x, y)
+		return c.arith(e, x, y)
 	case "&&", "||":
 		if x != ast.Bool || y != ast.Bool {
-			return ast.Invalid, errorf(e.Pos, "operator %s needs Bool operands, got %s and %s", e.Op, x.String(), y.String())
+			return ast.Invalid, errorf(e.Pos, "operator %s needs Bool operands, got %s and %s", e.Op, c.str(x), c.str(y))
 		}
 		return ast.Bool, nil
 	case "==", "!=":
+		// Two objects are equal when they are the same object (ADR 0024, 3).
+		if objects, err := c.compareObjects(e, x, y); objects || err != nil {
+			return ast.Bool, err
+		}
 		if err := compareRefs(e, x, y); err != nil {
 			return ast.Invalid, err
 		}
 		if x != y {
-			return ast.Invalid, errorf(e.Pos, "operator %s needs operands of the same type, got %s and %s", e.Op, x.String(), y.String())
+			return ast.Invalid, errorf(e.Pos, "operator %s needs operands of the same type, got %s and %s", e.Op, c.str(x), c.str(y))
 		}
 		return ast.Bool, nil // two records are equal when every field is
 	}

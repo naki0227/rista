@@ -37,6 +37,9 @@ func (c *checker) nameInUse(name string, pos ast.Pos) error {
 	if _, ok := c.records[name]; ok {
 		return errorf(pos, "%s is already declared as a STRUCT", name)
 	}
+	if _, ok := c.classes[name]; ok {
+		return errorf(pos, "%s is already declared as a CLASS", name)
+	}
 	return nil
 }
 
@@ -46,8 +49,14 @@ func (c *checker) selector(e *ast.Selector) (ast.Type, error) {
 	if err != nil {
 		return ast.Invalid, err
 	}
+	if x.IsClass() {
+		return c.objectField(e, x)
+	}
+	if x == ast.Nil {
+		return ast.Invalid, errorf(e.Pos, "NIL has no fields")
+	}
 	if !x.IsRecord() {
-		return ast.Invalid, errorf(e.Pos, "a %s value has no fields", x.String())
+		return ast.Invalid, errorf(e.Pos, "a %s value has no fields", c.str(x))
 	}
 	r := x.Record()
 	i := r.Field(e.Name)
@@ -64,31 +73,32 @@ func (c *checker) setField(s *ast.SetField) error {
 	if err != nil {
 		return err
 	}
-	x := s.Target.X
-	for {
-		f, ok := x.(*ast.Selector)
-		if !ok {
-			break
-		}
-		x = f.X
-	}
-	switch x := x.(type) {
-	case *ast.Ident:
-	case *ast.Index:
-		if c.info.Types[x.X] == ast.String {
+	if !c.fieldRoot(s.Target) {
+		if x, ok := root(s.Target).(*ast.Index); ok && c.info.Types[x.X] == ast.String {
 			return errorf(s.Target.Pos, "a character of a String has no fields")
 		}
-	default:
-		return errorf(s.Target.Pos, "cannot assign to a field of this value: assign to a field of a variable or of an element")
+		return errorf(s.Target.Pos, "cannot assign to a field of this value: assign to a field of a variable, of an element or of an object")
 	}
-	t, err := c.typedExpr(s.Value)
+	t, err := c.typedExprAs(s.Value, want)
 	if err != nil {
 		return err
 	}
-	if t != want {
-		return errorf(s.Value.ExprPos(), "cannot assign a %s value to field %s (%s)", t.String(), s.Target.Name, want.String())
+	if !ast.Assignable(t, want) {
+		return errorf(s.Value.ExprPos(), "cannot assign a %s value to field %s (%s)", c.str(t), s.Target.Name, c.str(want))
 	}
 	return nil
+}
+
+// root returns the expression below the chain of fields of s.
+func root(s *ast.Selector) ast.Expr {
+	var x ast.Expr = s
+	for {
+		f, ok := x.(*ast.Selector)
+		if !ok {
+			return x
+		}
+		x = f.X
+	}
 }
 
 // construct checks R(a ᛫ b ...), which makes a record from a value for
@@ -104,7 +114,7 @@ func (c *checker) construct(e *ast.Call, t ast.Type) (ast.Type, error) {
 			return ast.Invalid, err
 		}
 		if f := r.Fields[i]; at != f.Type {
-			return ast.Invalid, errorf(a.ExprPos(), "field %s of %s is %s, got %s", f.Name, r.Name, f.Type.String(), at.String())
+			return ast.Invalid, errorf(a.ExprPos(), "field %s of %s is %s, got %s", f.Name, r.Name, c.str(f.Type), c.str(at))
 		}
 	}
 	return t, nil

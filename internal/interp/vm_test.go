@@ -45,6 +45,7 @@ var balancePrograms = []struct{ src, input, want string }{
 	{"VAR s String᛬ s = s + ᚛a᚜᛬ s = s + ᚛bc᚜ + toString(1)᛬ s = s + ᚛d᚜᛬ t := s᛬ s = s + ᚛e᚜᛬ print(t)᛬ print(s)᛬ print(len(s))᛬ print(s[5] + slice(s᛫ 0᛫ 2))", "", "abc1d\nabc1de\n6\neab\n"},
 	{"FUNC f(s String) String { s = s + ᚛!᚜ + s[0]᛬ RETURN s }᛬ s := ᚛ab᚜᛬ s = s + f(s)᛬ s = s + ᚛.᚜᛬ print(s)", "", "abab!a.\n"},
 	{"STRUCT P { x Int᛬ s String }᛬ STRUCT E { p P᛬ w Float }᛬ VAR z E᛬ e := E(P(1᛫ ᚛a᚜)᛫ 2.5)᛬ e.p.x = 3᛬ ps := [e.p᛫ z.p]᛬ ps[1].s = ᚛b᚜᛬ VAR m Map[Int]P᛬ m[7] = ps[0]᛬ m[7].x = m[7].x + 1᛬ print(e.p.x + ps[0].x + m[7].x)᛬ print(ps[1].s + e.p.s)᛬ print(e.p == ps[0])᛬ print(z != E(P(0᛫ ᚛᚜)᛫ 0.0))᛬ print(e.p < ps[0])᛬ print(e.p > z.p)᛬ print(z.p <= e.p)᛬ print(e.p >= e.p)", "", "10\nba\ntrue\nfalse\nfalse\ntrue\ntrue\ntrue\n"},
+	{"STRUCT P { x Int᛬ s String }᛬ CLASS N { v Int᛬ p P᛬ s String᛬ next N᛬ a []N }᛬ VAR z N᛬ VAR e []N᛬ n := N(1᛫ P(2᛫ ᚛a᚜)᛫ ᚛b᚜᛫ z᛫ e)᛬ m := N(3᛫ n.p᛫ n.s᛫ n᛫ [n])᛬ m.p.x = 5᛬ m.next.v = n.v + m.p.x᛬ m.a[0].s = ᚛c᚜᛬ print(n.v + n.p.x)᛬ print(n.s + m.p.s)᛬ print(m.next == n)᛬ print(m.next != NIL)᛬ print(z == NIL)", "", "8\nca\ntrue\ntrue\ntrue\n"},
 	{"s := ᚛héllo᚜᛬ print(s < ᚛i᚜)᛬ print(s > ᚛i᚜)᛬ print(s <= s)᛬ print(s >= ᚛z᚜)", "", "true\nfalse\ntrue\nfalse\n"},
 }
 

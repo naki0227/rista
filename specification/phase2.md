@@ -172,6 +172,8 @@ print(e.to)
 - インタプリタでは、変わらない配列（Int・Bool・Float の欄と String の欄の2列）で持つ。欄を書き換えると新しいレコードを作る。C++ では `struct`（`operator==` は `= default`）。
 - ステップ実行では `Edge{to: 3 cost: 10}` と表示する。
 
+参照のオブジェクト（`CLASS`）と `NIL` は [language-spec.md](language-spec.md) の「クラス（`CLASS`）と `NIL`」。
+
 ## 小数（`Float`）
 
 [ADR 0009](../docs/adr/0009-float.md)。64ビット（C++ の `double`）にすることはオーナーが決めた。細部は提案のまま。

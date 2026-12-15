@@ -1,0 +1,43 @@
+CLASS Cell {
+    y Int᛬
+    x Int᛬
+    parent Cell᛬
+    depth Int᛬
+}
+grid := [᚛..#....᚜᛫ ᚛.##.##.᚜᛫ ᚛......#᚜᛫ ᚛#.#.#..᚜᛫ ᚛..#...G᚜]᛬
+h := len(grid)᛬
+w := len(grid[0])᛬
+VAR seen [][]Cell᛬
+VAR r Int᛬
+FOR r < h { VAR line []Cell᛬ VAR c Int᛬ FOR c < w { push(line᛫ NIL)᛬ c = c + 1 }᛬ push(seen᛫ line)᛬ r = r + 1 }᛬
+VAR none Cell᛬
+start := Cell(0᛫ 0᛫ none᛫ 0)᛬
+seen[0][0] = start᛬
+queue := [start]᛬
+dy := [1᛫ -1᛫ 0᛫ 0]᛬
+dx := [0᛫ 0᛫ 1᛫ -1]᛬
+VAR head Int᛬
+VAR goal Cell᛬
+FOR head < len(queue) {
+    cur := queue[head]᛬
+    head = head + 1᛬
+    IF grid[cur.y][cur.x] == ᚛G᚜ { goal = cur᛬ BREAK }᛬
+    VAR k Int᛬
+    FOR k < 4 {
+        ny := cur.y + dy[k]᛬
+        nx := cur.x + dx[k]᛬
+        k = k + 1᛬
+        IF ny < 0 || ny >= h || nx < 0 || nx >= w { CONTINUE }᛬
+        IF grid[ny][nx] == ᚛#᚜ || seen[ny][nx] != NIL { CONTINUE }᛬
+        next := Cell(ny᛫ nx᛫ cur᛫ cur.depth + 1)᛬
+        seen[ny][nx] = next᛬
+        push(queue᛫ next)
+    }
+}᛬
+print(goal.depth)᛬
+VAR path []String᛬
+p := goal᛬
+FOR p != NIL { push(path᛫ toString(p.y) + ᚛,᚜ + toString(p.x))᛬ p = p.parent }᛬
+reverse(path)᛬
+print(join(path᛫ ᚛ ᚜))᛬
+print(seen[4][6] == goal && seen[0][0].parent == NIL)

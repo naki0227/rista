@@ -101,6 +101,9 @@ func (l *lowerer) circle(n *node) ([]ast.Stmt, error) {
 			if _, ok := s.(*ast.StructDecl); ok {
 				return nil, &Error{ID: seg.ID, Msg: "draw a STRUCT as a rectangle inside the outermost circle, with its name inside and one field per line"}
 			}
+			if _, ok := s.(*ast.ClassDecl); ok {
+				return nil, &Error{ID: seg.ID, Msg: "a magic circle cannot hold a CLASS yet; write the program in the linear notation (ADR 0024)"}
+			}
 			if _, ok := s.(*ast.FuncDecl); ok && n.depth > 0 {
 				return nil, &Error{ID: seg.ID, Msg: "FUNC is only allowed in the outermost circle"}
 			}

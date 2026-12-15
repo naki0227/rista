@@ -44,7 +44,7 @@ func (g *gen) structs(prog *ast.Program) string {
 		}
 		b.WriteString("struct " + RecordName(d.Name) + " {\n")
 		for _, f := range d.Fields {
-			b.WriteString("    " + cppType(f.Type) + " " + fieldName(f.Name) + "{};\n")
+			b.WriteString("    " + g.cppType(f.Type) + " " + fieldName(f.Name) + "{};\n")
 		}
 		// The defaulted <=> compares the fields in order, as the
 		// interpreter orders records (ADR 0015, stage 3), and gives ==.
@@ -57,13 +57,16 @@ func (g *gen) structs(prog *ast.Program) string {
 // the record is an element read in place (ref.go), so the reference is
 // not used after anything that may change the array.
 func (g *gen) selector(b *block, e *ast.Selector) string {
+	if path, x, obj := g.objectPath(e); obj != nil {
+		return g.objectField(b, e, path, x, obj)
+	}
 	x, ref := g.elem(b, e.X)
 	text := x + "." + fieldName(e.Name)
 	if !ref {
 		return text
 	}
 	t := g.temp()
-	b.add("const %s %s = %s;", cppType(g.info.Types[e]), t, text)
+	b.add("const %s %s = %s;", g.cppType(g.info.Types[e]), t, text)
 	return t
 }
 
@@ -73,13 +76,17 @@ func (g *gen) construct(b *block, e *ast.Call) string {
 	for i, a := range e.Args {
 		args[i] = g.expr(b, a)
 	}
-	return cppType(g.info.Types[e]) + "{" + strings.Join(args, ", ") + "}"
+	return g.cppType(g.info.Types[e]) + "{" + strings.Join(args, ", ") + "}"
 }
 
 // setField emits x.f = v: the record below the fields is reached, in the
 // variable, the element or the map value, its index or key checked after
 // the value is evaluated, as the interpreter does.
 func (g *gen) setField(b *block, s *ast.SetField) {
+	if path, x, obj := g.objectPath(s.Target); obj != nil {
+		g.setObjectField(b, s, path, x, obj)
+		return
+	}
 	var names []string
 	var x ast.Expr = s.Target
 	for {
@@ -102,11 +109,11 @@ func (g *gen) setField(b *block, s *ast.SetField) {
 		if m := g.info.Types[x.X]; m.IsMap() {
 			g.maps = true
 			g.helpers["rista_map_ref"] = true
-			b.add("rista_map_ref%s(%s, %s, %s)%s = %s;", mapArgs(m), a, i, cString(x.Pos.String()), path, v)
+			b.add("rista_map_ref%s(%s, %s, %s)%s = %s;", g.mapArgs(m), a, i, cString(x.Pos.String()), path, v)
 			return
 		}
 		k := g.temp()
-		b.add("const std::size_t %s = rista_index<%s>(%s, %s, %s);", k, cppType(g.info.Types[x]), a, i, cString(x.Pos.String()))
+		b.add("const std::size_t %s = rista_index<%s>(%s, %s, %s);", k, g.cppType(g.info.Types[x]), a, i, cString(x.Pos.String()))
 		b.add("(*%s)[%s]%s = %s;", a, k, path, v)
 	default:
 		panic("cppgen: a field of a value that is not stored")

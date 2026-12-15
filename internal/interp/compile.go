@@ -164,7 +164,7 @@ func (c *compiler) stmt(s ast.Stmt) {
 	at := -1
 	if debugBuild && c.dbg != nil {
 		switch s.(type) {
-		case *ast.Block, *ast.FuncDecl, *ast.StructDecl, *ast.For: // a FOR stops at its condition (loop)
+		case *ast.Block, *ast.FuncDecl, *ast.StructDecl, *ast.ClassDecl, *ast.For: // a FOR stops at its condition (loop)
 		default:
 			at = c.stop(s.StmtPos())
 		}
@@ -212,8 +212,8 @@ func (c *compiler) stmt(s ast.Stmt) {
 		c.emit(op, 0, s.Target.Pos)
 	case *ast.SetField:
 		c.setField(s)
-	case *ast.StructDecl:
-		// A STRUCT makes no code.
+	case *ast.StructDecl, *ast.ClassDecl:
+		// A STRUCT or a CLASS makes no code.
 	case *ast.Print:
 		c.read(s.Value)
 		c.emit(opPrint, int32(c.info.Types[s.Value]), s.Pos)

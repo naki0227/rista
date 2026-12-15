@@ -62,7 +62,7 @@ export const ATTESTATIONS = {
   coined: { text: "新造", mark: "+" },
 };
 
-export const ADOPTIONS = { adopted: "採用", candidate: "候補", rejected: "不採用" };
+export const ADOPTIONS = { adopted: "採用", candidate: "候補", rejected: "不採用", pending: "未定" };
 
 // cell is how a column shows: "-" does not apply, "" is not filled in yet.
 export function cell(value) {

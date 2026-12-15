@@ -63,3 +63,29 @@ func MapFloatKeyMessage(k float64) string { return KeyPrefix + floats.Format(k) 
 // there. The key is left out: it can be long, and it may be input that
 // the message should not repeat.
 const MapKeyHidden = "the key is not in the map"
+
+// NilMessage is the diagnostic for reading or writing a field of NIL, the
+// zero value of a class (ADR 0024, 6).
+const NilMessage = "the object is NIL"
+
+// DefaultElements is the default element budget of a run (ADR 0008): the
+// interpreter counts arrays and objects against it, and the generated C++
+// counts objects against the same number (ADR 0024, D0024-17).
+const DefaultElements = 1 << 24
+
+// DefaultElementsText is DefaultElements in decimal, a constant for the
+// helpers of the generated C++ (TestDefaultElementsText checks it).
+const DefaultElementsText = "16777216"
+
+// ElementLimitPrefix and ElementLimitSuffix build the diagnostic of a run
+// that makes more elements than its budget around the budget.
+const (
+	ElementLimitPrefix = "array limit exceeded (more than "
+	ElementLimitSuffix = " elements made in one run)"
+)
+
+// ElementLimitMessage is the diagnostic of a run that makes more than n
+// elements.
+func ElementLimitMessage(n int) string {
+	return ElementLimitPrefix + strconv.Itoa(n) + ElementLimitSuffix
+}

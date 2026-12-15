@@ -12,11 +12,11 @@ func FuncName(name string) string {
 	return "f_" + strings.ReplaceAll(name, "_", "u_")
 }
 
-func resultType(t ast.Type) string {
+func (g *gen) resultType(t ast.Type) string {
 	if t == ast.Invalid {
 		return "void"
 	}
-	return cppType(t)
+	return g.cppType(t)
 }
 
 // signature returns the C++ declaration of d; with unused set, every
@@ -27,19 +27,19 @@ func resultType(t ast.Type) string {
 // cannot see the caller's variables (phase2.md), so nothing can change
 // the String while the call runs; an element of an array is passed by
 // reference only when the callee cannot reach the array (argRef).
-func signature(d *ast.FuncDecl, unused bool) string {
+func (g *gen) signature(d *ast.FuncDecl, unused bool) string {
 	set := assigned(d.Body.Stmts, map[string]bool{})
 	params := make([]string, len(d.Params))
 	for i, p := range d.Params {
-		params[i] = cppType(p.Type) + " " + Name(p.Name)
+		params[i] = g.cppType(p.Type) + " " + Name(p.Name)
 		if (p.Type == ast.String || p.Type.IsRef() || p.Type.IsRecord()) && !set[p.Name] {
-			params[i] = "const " + cppType(p.Type) + "& " + Name(p.Name)
+			params[i] = "const " + g.cppType(p.Type) + "& " + Name(p.Name)
 		}
 		if unused {
 			params[i] = "[[maybe_unused]] " + params[i]
 		}
 	}
-	return resultType(d.Result) + " " + FuncName(d.Name) + "(" + strings.Join(params, ", ") + ")"
+	return g.resultType(d.Result) + " " + FuncName(d.Name) + "(" + strings.Join(params, ", ") + ")"
 }
 
 // funcs returns prototypes and definitions of every function, in source
@@ -58,10 +58,10 @@ func (g *gen) funcs(prog *ast.Program) string {
 		for _, p := range d.Params {
 			g.uses(p.Type)
 		}
-		protos.WriteString(signature(d, false) + ";\n")
+		protos.WriteString(g.signature(d, false) + ";\n")
 		body := &block{indent: 1}
 		g.stmts(body, d.Body.Stmts)
-		defs.WriteString(signature(d, true) + " {\n" + body.String() + "}\n\n")
+		defs.WriteString(g.signature(d, true) + " {\n" + body.String() + "}\n\n")
 	}
 	if protos.Len() == 0 {
 		return ""
@@ -145,6 +145,6 @@ func (g *gen) arg(b *block, e *ast.Call, i int) string {
 func (g *gen) call(b *block, e *ast.Call) string {
 	text := g.args(b, e)
 	t := g.temp()
-	b.add("const %s %s = %s;", cppType(g.info.Types[e]), t, text)
+	b.add("const %s %s = %s;", g.cppType(g.info.Types[e]), t, text)
 	return t
 }

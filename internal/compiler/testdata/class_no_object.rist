@@ -1,0 +1,8 @@
+CLASS N {
+    v Int᛬
+    next N᛬
+}
+VAR o N᛬
+print(o == NIL)᛬
+VAR a []N = [o᛫ o]᛬
+print(a[0] == a[1])

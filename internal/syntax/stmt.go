@@ -20,7 +20,7 @@ func ParseIn(src string, pk *lexicon.Pack) (*ast.Program, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &ast.Program{Stmts: stmts}, nil
+	return &ast.Program{Stmts: stmts, Classes: p.names}, nil
 }
 
 // ParseStmt reads exactly one statement (an optional trailing ᛬ is allowed).
@@ -57,7 +57,7 @@ func ParseStmtWith(unit, src string, pk *lexicon.Pack, records map[string]ast.Ty
 // endsWithBlock reports whether s ends with "}", so it needs no ᛬ after it.
 func endsWithBlock(s ast.Stmt) bool {
 	switch s.(type) {
-	case *ast.Block, *ast.If, *ast.For, *ast.FuncDecl, *ast.StructDecl:
+	case *ast.Block, *ast.If, *ast.For, *ast.FuncDecl, *ast.StructDecl, *ast.ClassDecl:
 		return true
 	}
 	return false
@@ -184,6 +184,8 @@ func (p *parser) stmt() (ast.Stmt, error) {
 		return p.funcDecl()
 	case start.Kind == KwStruct:
 		return p.structDecl()
+	case start.Kind == KwClass:
+		return p.classDecl()
 	case start.Kind == KwReturn:
 		return p.returnStmt()
 	case start.Kind == Ident:
@@ -203,6 +205,9 @@ func (p *parser) stmt() (ast.Stmt, error) {
 			call, err := p.callArgs(start)
 			if err != nil {
 				return nil, err
+			}
+			if p.isOp(".") { // f().x = v writes a field of the object f returns
+				return p.assignTo(call)
 			}
 			return &ast.CallStmt{Call: call}, nil
 		case p.isOp(":="):
@@ -224,13 +229,18 @@ func (p *parser) stmt() (ast.Stmt, error) {
 		}
 		return nil, p.unexpected(`":=", "=", "[", "." or "("`)
 	}
-	return nil, p.unexpected("a statement (VAR, assignment, call, IF, FOR, RETURN, FUNC, STRUCT or a block)")
+	return nil, p.unexpected("a statement (VAR, assignment, call, IF, FOR, RETURN, FUNC, STRUCT, CLASS or a block)")
 }
 
 // setIndex reads `name[i]... = value` or `name.f... = value` after the
 // name, with any mix of indexes and fields.
 func (p *parser) setIndex(name Token) (ast.Stmt, error) {
-	x, err := p.indexes(&ast.Ident{Pos: name.Pos, Name: name.Text})
+	return p.assignTo(&ast.Ident{Pos: name.Pos, Name: name.Text})
+}
+
+// assignTo reads the indexes and fields after root, then `= value`.
+func (p *parser) assignTo(root ast.Expr) (ast.Stmt, error) {
+	x, err := p.indexes(root)
 	if err != nil {
 		return nil, err
 	}

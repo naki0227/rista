@@ -54,7 +54,7 @@ func elemType(t ast.Type) ast.Type {
 // already evaluated.
 func (g *gen) heapCall(e *ast.Call, args []string) string {
 	g.arrays, g.heaps = true, true
-	elem := cppType(g.info.Types[e.Args[0]].HeapElem())
+	elem := g.cppType(g.info.Types[e.Args[0]].HeapElem())
 	if e.Name == "push" {
 		return "rista_heap_push<" + elem + ">(" + args[0] + ", " + args[1] + ")"
 	}

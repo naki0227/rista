@@ -113,13 +113,14 @@ func (m *machine) alloc(n int) string {
 func (m *machine) count(n int) string {
 	m.elements += n
 	if m.elements > m.limits.Elements {
-		return "array limit exceeded (more than " + strconv.Itoa(m.limits.Elements) + " elements made in one run)"
+		return arrays.ElementLimitMessage(m.limits.Elements)
 	}
 	return ""
 }
 
 // deepCopy copies a and every array, heap, set or map inside it. Records
-// are shared: they never change (record.go).
+// are shared: they never change (record.go). Objects are shared too: copy
+// never copies an object (ADR 0024, 3), so it stops on a cycle of them.
 func (m *machine) deepCopy(a *array) (*array, string) {
 	if a.tree != nil {
 		return m.copySet(a)
@@ -130,7 +131,7 @@ func (m *machine) deepCopy(a *array) (*array, string) {
 	}
 	c := &array{elem: a.elem}
 	switch {
-	case a.elem.IsRecord(): // records never change (record.go)
+	case a.elem.IsRecord() || a.elem.IsClass(): // records never change (record.go); objects are shared (object.go)
 		c.arrs = append([]*array(nil), a.arrs...)
 	case a.elem.IsRef():
 		c.arrs = make([]*array, n)
@@ -165,7 +166,7 @@ func (m *machine) fill(n int64, v value, elem ast.Type) (*array, string) {
 	}
 	a := &array{elem: elem}
 	switch {
-	case elem.IsRecord():
+	case elem.IsRecord() || elem.IsClass(): // fill(n ᛫ obj) shares one object n times (ADR 0024, 3)
 		a.arrs = make([]*array, n)
 		for i := range a.arrs {
 			a.arrs[i] = v.a

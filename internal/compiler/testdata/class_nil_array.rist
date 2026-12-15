@@ -1,0 +1,22 @@
+CLASS C {
+    x Int᛬
+    k []C᛬
+}
+FUNC f(a []C) Int {
+    RETURN len(a)᛬
+}
+FUNC g() [][]C {
+    RETURN [[NIL]]᛬
+}
+VAR a []C = [NIL]᛬
+a = [NIL᛫ NIL]᛬
+b := [[C(1᛫ [NIL])]᛫ [NIL]]᛬
+VAR d [][]C᛬
+push(d᛫ [NIL᛫ NIL᛫ NIL])᛬
+d[0] = [NIL]᛬
+b[0][0].k = [NIL᛫ NIL]᛬
+VAR m Map[Int][]C᛬
+m[1] = [NIL]᛬
+print(len(a) + f([NIL]) + len(g()[0]) + len(b[1]) + len(d[0]) + len(b[0][0].k) + len(m[1]))᛬
+print(b[1][0] == NIL)᛬
+print(b[0][0].k[1] == NIL)᛬

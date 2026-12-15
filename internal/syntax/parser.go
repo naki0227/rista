@@ -18,11 +18,15 @@ type Error struct {
 func (e *Error) Error() string { return e.Pos.String() + ": " + e.Msg }
 
 type parser struct {
-	lex     *Lexer
-	tok     Token
-	depth   int                 // enclosing blocks, parentheses and unary operators
-	heights map[ast.Expr]int    // height of each parsed expression; 0 if absent
-	records map[string]ast.Type // the STRUCTs declared so far (structs.go)
+	lex      *Lexer
+	tok      Token
+	depth    int                 // enclosing blocks, parentheses and unary operators
+	heights  map[ast.Expr]int    // height of each parsed expression; 0 if absent
+	records  map[string]ast.Type // the STRUCTs declared so far (structs.go)
+	classes  map[string]ast.Type // every CLASS of the source (class.go)
+	names    []string            // names[n-1] is the name of class n (ast.Program.Classes)
+	declared map[string]bool     // the CLASSes declared so far
+	over     map[string]bool     // CLASSes past ast.MaxClasses (class.go)
 }
 
 // maxDepth bounds the nesting of blocks, parentheses and operators so
@@ -73,10 +77,12 @@ func newParser(unit, src string, pack *lexicon.Pack) *parser {
 // were declared in other fragments (a magic circle parses each segment on
 // its own).
 func newParserWith(unit, src string, pack *lexicon.Pack, records map[string]ast.Type) *parser {
-	p := &parser{lex: NewLexerIn(unit, src, pack), heights: map[ast.Expr]int{}, records: map[string]ast.Type{}}
+	p := &parser{lex: NewLexerIn(unit, src, pack), heights: map[ast.Expr]int{}, records: map[string]ast.Type{},
+		classes: map[string]ast.Type{}, declared: map[string]bool{}}
 	for name, t := range records {
 		p.records[name] = t
 	}
+	p.findClasses(unit, src, pack)
 	p.next()
 	return p
 }
@@ -229,6 +235,9 @@ func (p *parser) primary() (ast.Expr, error) {
 	case t.Kind == KwTrue || t.Kind == KwFalse:
 		p.next()
 		return &ast.BoolLit{Pos: t.Pos, Value: t.Kind == KwTrue}, nil
+	case t.Kind == KwNil:
+		p.next()
+		return &ast.NilLit{Pos: t.Pos}, nil
 	case t.Kind == Ident:
 		p.next()
 		if p.isOp("(") {
