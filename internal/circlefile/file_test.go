@@ -72,24 +72,6 @@ func TestGolden(t *testing.T) {
 	}
 }
 
-// turn rotates every point of d by deg degrees about the origin, scales by s and moves by (dx, dy).
-func turn(d spatial.Diagram, deg, s, dx, dy float64) spatial.Diagram {
-	a := deg * math.Pi / 180
-	m := func(p spatial.Point) spatial.Point {
-		return spatial.Point{X: s*(p.X*math.Cos(a)-p.Y*math.Sin(a)) + dx, Y: s*(p.X*math.Sin(a)+p.Y*math.Cos(a)) + dy}
-	}
-	var out spatial.Diagram
-	for _, c := range d.Circles {
-		c.Center, c.Start, c.Radius = m(c.Center), m(c.Start), c.Radius*s
-		c.Segments = append([]spatial.Segment(nil), c.Segments...)
-		for k := range c.Segments {
-			c.Segments[k].At = m(c.Segments[k].At)
-		}
-		out.Circles = append(out.Circles, c)
-	}
-	return out
-}
-
 // Turned, scaled and moved, saved and opened: the same program ("回転/拡大縮小・再保存で意味が保たれる").
 func TestTurnedRoundTrip(t *testing.T) {
 	names, _ := filepath.Glob("testdata/ok/*.ristc")

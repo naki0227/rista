@@ -1,19 +1,21 @@
 // Where the editor screen puts what it adds, and what an operation added (docs/adr/0017-spatial-editor.md,
 // 段階 6, 試案). No DOM.
 import { clockwiseDeg, parents } from "../geometry.mjs";
+import { shapes } from "./structure.mjs";
 
 // freeAngle is the middle of the widest gap of circle id, between its start marker, its statements and its
-// child circles, in degrees clockwise from the marker: a new item there is the farthest from the others.
+// child circles and rectangles, in degrees clockwise from the marker: a new item there is the farthest from the others.
 // The new item comes in that gap, so its place in the reading order is the gap's.
 export function freeAngle(d, id) {
   const c = d.circles.find((o) => o.id === id);
   if (!c) return 180;
-  const of = parents(d.circles);
+  const all = shapes(d);
+  const of = parents(all);
   const angles = [
     0,
     360,
     ...(c.segments ?? []).map((s) => clockwiseDeg(c.center, c.start, s)),
-    ...d.circles.filter((o) => of.get(o) === c).map((o) => clockwiseDeg(c.center, c.start, o.center)),
+    ...all.filter((o) => of.get(o) === c).map((o) => clockwiseDeg(c.center, c.start, o.center)),
   ].sort((a, b) => a - b);
   let widest = -1;
   let at = 180;

@@ -8,7 +8,9 @@ import { readFile } from "node:fs/promises";
 // text in the WASM; and random sequences of operations (mulberry32, 500 × 30) always leave a drawing
 // that the WASM reads without a geometry error, and undo back to the start one step at a time and redo
 // to the end, byte for byte; after undoing half, refused operations keep the redo (review, 2026-12-09);
-// a refusal by an angle or a distance carries how far it was (EditError detail, 段階 6).
+// a refusal by an angle or a distance carries how far it was (EditError detail, 段階 6). A drawing with a
+// STRUCT rectangle (試案 2026-12-11) is among them; scripts/check-editor-rects.mjs checks the rectangles
+// one operation at a time.
 //
 // Usage: node scripts/check-editor.mjs [dir]   (default: dist)
 
@@ -43,10 +45,15 @@ const GEOMETRY = [
   "must be finite and the radius positive", "start marker ᛭ is not on the circumference", "IDs must be", "duplicate",
   "anchor must be finite", "anchor is not on the circumference", "too close to the centre", "order is ambiguous",
   "touches or crosses", "more than 1000 circles", "nested more than",
+  // Rectangles (internal/spatial/rect.go, diagram.go).
+  "corners must", "two corners are at the same place", "is not a rectangle", "is not inside rectangle", "fields is ambiguous",
+  "is inside rectangle", "the outermost shape must be a circle",
 ];
 const geometryError = (r) => r.error !== undefined && GEOMETRY.some((m) => r.error.includes(m));
 
-const drawings = Object.entries(examples).map(([name, code]) => {
+// A STRUCT is drawn as a rectangle (web/layout.mjs); STRUCT is only at the top level.
+const records = "STRUCT Edge { to Int᛬ cost Int }᛬ FUNC w(e Edge) Int { RETURN e.cost }᛬ VAR h Heap[Edge]᛬ push(h᛫ Edge(2᛫ 5))᛬ push(h᛫ Edge(1᛫ 9))᛬ print(w(top(h)))";
+const drawings = Object.entries({ ...examples, records }).map(([name, code]) => {
   const { tree, error } = rista.tree(code);
   assert.equal(error, undefined, name);
   return { name, drawing: freeze(layout(tree)) };

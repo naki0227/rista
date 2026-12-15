@@ -241,6 +241,7 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
   svg.addEventListener("pointerdown", (event) => {
     if (!history || event.button !== 0) return;
     const g = event.target.closest?.("g.circle");
+    if (!g && event.target.closest?.("g.rect")) tell("四角形（STRUCT）はまだ編集できません。入っている円と一緒に動きます");
     if (!g) return choose(null);
     const own = event.target.getAttribute("data-id");
     const kind = own ? "segment" : event.target.classList.contains("start") ? "start" : "circle";

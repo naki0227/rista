@@ -7,8 +7,13 @@
 // the margins are checked on the rounded points. A drawing that is not yet a whole program (no circle,
 // several outermost circles, an empty circle) is kept as a draft (ADR 0017, 決定 2; structure.mjs).
 // IDs never change; a new one is the largest c<n> + 1, or <circle>-<k> with the largest k + 1. No DOM.
+//
+// Rectangles of STRUCTs (diagram.rects, 試案 2026-12-11) are kept by every operation: they move, turn and
+// scale with the circle they are in (and with the whole drawing), go when that circle is removed, and keep
+// what the editor adds away from them. A rectangle and its fields cannot be edited yet: an operation on
+// one is refused with an EditError.
 import { MIN_GAP_DEG, clockwiseDeg, parents, relation, transform } from "../geometry.mjs";
-import { EditError, measured, sameStructure, structure } from "./structure.mjs";
+import { EditError, measured, sameStructure, shapes, structure } from "./structure.mjs";
 
 export { EditError };
 
@@ -18,10 +23,13 @@ export const SAFETY = 1.08; // layout.mjs
 const round = (v) => Math.round(v * 100) / 100;
 const roundPoint = (p) => ({ ...p, x: round(p.x), y: round(p.y) });
 
+const notYet = (id, rect) => new EditError(`${id === rect.id ? "rectangle" : "field"} ${id} is part of rectangle ${rect.id}; rectangles cannot be edited yet`);
+
 function circleOf(d, id) {
   const c = d.circles.find((c) => c.id === id);
-  if (!c) throw new EditError(`no circle ${id}`);
-  return c;
+  if (c) return c;
+  const r = (d.rects ?? []).find((r) => r.id === id);
+  throw r ? notYet(id, r) : new EditError(`no circle ${id}`);
 }
 
 function segmentOf(d, id) {
@@ -29,7 +37,8 @@ function segmentOf(d, id) {
     const segment = (circle.segments ?? []).find((s) => s.id === id);
     if (segment) return { circle, segment };
   }
-  throw new EditError(`no segment ${id}`);
+  const r = (d.rects ?? []).find((r) => r.id === id || r.fields.some((f) => f.id === id));
+  throw r ? notYet(id, r) : new EditError(`no segment ${id}`);
 }
 
 function degrees(deg) {
@@ -75,10 +84,11 @@ function roomAt(after, c, id, point) {
   const deg = clockwiseDeg(c.center, c.start, point); // of the rounded point
   const gap = MIN_GAP_DEG * GAP_MARGIN;
   if (deg < gap || deg > 360 - gap) throw new EditError(`too close to the start marker of circle ${c.id}`, measured("angle", Math.min(deg, 360 - deg), gap));
-  const parentOf = parents(after.circles);
+  const all = shapes(after);
+  const parentOf = parents(all);
   const others = [
     ...(c.segments ?? []).filter((s) => s.id !== id).map((s) => ({ id: s.id, p: s })),
-    ...after.circles.filter((o) => o.id !== id && parentOf.get(o) === c).map((o) => ({ id: o.id, p: o.center })),
+    ...all.filter((o) => o.id !== id && parentOf.get(o) === c).map((o) => ({ id: o.id, p: o.center })),
   ];
   for (const o of others) {
     const diff = Math.abs(clockwiseDeg(c.center, c.start, o.p) - deg);
@@ -86,8 +96,11 @@ function roomAt(after, c, id, point) {
   }
 }
 
-// taken is every name in d: circles and segments share them (internal/spatial).
-const taken = (d) => new Set(d.circles.flatMap((o) => [o.id, ...(o.segments ?? []).map((s) => s.id)]));
+// taken is every name in d: circles, rectangles, segments and fields share them (internal/spatial).
+const taken = (d) => new Set([
+  ...d.circles.flatMap((o) => [o.id, ...(o.segments ?? []).map((s) => s.id)]),
+  ...(d.rects ?? []).flatMap((r) => [r.id, ...r.fields.map((f) => f.id)]),
+]);
 
 // fresh is prefix + the smallest k above the numbers that names of the form prefix<k> use, and above
 // any name in use. Numbers too large to count exactly are left out; the loop still skips what is taken.
@@ -149,6 +162,8 @@ export function setLabel(d, id, label) {
   return commit(d, after, "all");
 }
 
+const tooClose = (o) => new EditError(o.rect ? `this would overlap rectangle ${o.id}` : `too close to circle ${o.id}`);
+
 // addChild draws a circle of radius inside parentID, its centre halfway to the circumference at deg.
 export function addChild(d, parentID, deg, radius) {
   if (!(Number.isFinite(radius) && radius > 0)) throw new EditError("the radius must be a positive number");
@@ -160,13 +175,13 @@ export function addChild(d, parentID, deg, radius) {
   const c = { id: nextCircleID(after), center, radius: r, start: { x: center.x, y: round(center.y - r) }, segments: [] };
   const grown = { ...c, radius: r * SAFETY };
   if (relation(p, grown) !== "contains") throw new EditError(`circle of radius ${r} does not fit in circle ${p.id} there`);
-  for (const o of after.circles) {
-    // Apart from every circle but those that hold it: p and the circles around p.
+  for (const o of shapes(after)) {
+    // Apart from every circle and rectangle but those that hold it: p and the circles around p.
     const r = relation(o, grown);
-    if (r !== "apart" && r !== "contains") throw new EditError(`too close to circle ${o.id}`);
+    if (r !== "apart" && (r !== "contains" || o.rect)) throw tooClose(o);
   }
   after.circles.push(c);
-  if (parents(after.circles).get(c) !== p) throw new EditError(`the new circle would not be a child of circle ${p.id}`);
+  if (parents(shapes(after)).get(c) !== p) throw new EditError(`the new circle would not be a child of circle ${p.id}`);
   roomAt(after, p, c.id, c.center);
   return commit(d, after);
 }
@@ -179,45 +194,54 @@ export function addRoot(d, center, radius) {
   const after = structuredClone(d);
   const c = { id: nextCircleID(after), center: roundPoint(center), radius: round(radius), segments: [] };
   c.start = { x: c.center.x, y: round(c.center.y - c.radius) };
-  for (const o of after.circles) {
-    if (relation(o, { ...c, radius: c.radius * SAFETY }) !== "apart") throw new EditError(`too close to circle ${o.id}`);
+  for (const o of shapes(after)) {
+    if (relation(o, { ...c, radius: c.radius * SAFETY }) !== "apart") throw tooClose(o);
   }
   after.circles.push(c);
   return commit(d, after);
 }
 
-// subtree is circle id with every circle inside it.
+// subtree is circle id with every circle inside it, and the rectangles inside them: {circles, rects}, sets
+// of the objects of d.
 function subtree(d, id) {
-  const of = parents(d.circles);
-  const inside = new Set([circleOf(d, id)]);
+  const all = shapes(d);
+  const of = parents(all);
+  const top = circleOf(d, id);
+  const inside = new Set([top]);
   for (let grew = true; grew; ) {
     grew = false;
-    for (const c of d.circles) if (!inside.has(c) && inside.has(of.get(c))) grew = inside.add(c) && true;
+    for (const c of all) if (!inside.has(c) && inside.has(of.get(c))) grew = inside.add(c) && true;
   }
-  return inside;
+  return { circles: new Set(d.circles.filter((c) => inside.has(c))), rects: new Set(all.filter((c) => c.rect && inside.has(c)).map((c) => c.rect)) };
+}
+
+// moving applies how (transform's options) to circle id with all it holds, rectangles included, in a copy of d.
+function moving(d, id, how) {
+  const after = structuredClone(d);
+  const { circles, rects } = subtree(after, id);
+  for (const c of circles) Object.assign(c, roundAll(transform(c, how)));
+  if (after.rects) after.rects = after.rects.map((r) => (rects.has(r) ? roundRect(transform({ circles: [], rects: [r] }, how).rects[0]) : r));
+  return after;
 }
 
 // moveCircle moves a circle with all it holds by (dx, dy). It stays in the same circle; its place among
 // the items of that circle may change.
 export function moveCircle(d, id, dx, dy) {
   if (!Number.isFinite(dx) || !Number.isFinite(dy)) throw new EditError("the move must be finite");
-  const after = structuredClone(d);
-  for (const c of subtree(after, id)) Object.assign(c, roundAll(transform(c, { dx, dy })));
-  return commit(d, after, "parents");
+  return commit(d, moving(d, id, { dx, dy }), "parents");
 }
 
 // resizeCircle scales a circle with all it holds about its centre; the program must stay the same.
 export function resizeCircle(d, id, factor) {
   if (!(Number.isFinite(factor) && factor > 0)) throw new EditError("the factor must be a positive number");
-  const after = structuredClone(d);
-  const about = circleOf(after, id).center;
-  for (const c of subtree(after, id)) Object.assign(c, roundAll(transform(c, { scale: factor, about })));
-  return commit(d, after, "all");
+  return commit(d, moving(d, id, { scale: factor, about: circleOf(d, id).center }), "all");
 }
 
+// removeCircle removes a circle with all it holds, rectangles included.
 export function removeCircle(d, id) {
   const gone = subtree(d, id);
-  const after = structuredClone({ ...d, circles: d.circles.filter((c) => !gone.has(c)) });
+  const after = structuredClone({ ...d, circles: d.circles.filter((c) => !gone.circles.has(c)) });
+  if (d.rects) after.rects = structuredClone(d.rects.filter((r) => !gone.rects.has(r)));
   return commit(d, after);
 }
 
@@ -238,8 +262,14 @@ export function scaleAll(d, factor) {
 
 function wholly(d, how) {
   const after = structuredClone(d);
-  after.circles = transform(after, how).circles.map(roundAll);
+  const moved = transform(after, how);
+  after.circles = moved.circles.map(roundAll);
+  if (after.rects) after.rects = moved.rects.map(roundRect);
   return commit(d, after, "all");
+}
+
+function roundRect(r) {
+  return { ...r, corners: r.corners.map(roundPoint), fields: r.fields.map(roundPoint) };
 }
 
 function roundAll(c) {
