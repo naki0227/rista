@@ -130,7 +130,7 @@
       AltRate    float64 // 入れた置換を候補として報告する確率（1 = 正直）
   }
   ```
-  乱数は `math/rand` の種つき（標準ライブラリ）。半径は `1 + u·Sigma`（u は [-1, 1] の一様）倍。置換は `testdata/confusions.tsv` の組から選ぶ。
+  乱数は `math/rand` の種つき（標準ライブラリ）。半径は `1 + u·Sigma`（u は [-1, 1] の一様）倍。置換は `testdata/confusions.tsv` の組から選ぶ。四角形のレコードは、すべての円の後に、角と欄のアンカーを四角形を囲む円の半径 × Sigma の円板の中で乱し、見出しと欄の文字も同じ率で読み違え、欄も同じ率で落とす（2026-12-11 追記、試案。四角形のない図の乱数の列は変わらない）。字形の候補は四角形の見出しと欄にも付けられる。
 - `testdata/confusions.tsv`: 試験用の**仮の**混同表（実際の誤読の統計ではない）。文書に名前のある組（ᛋᛅᛏ / ᚢᛋᛅᛏ の ᚢ の有無。ᚷ / × は今のどのパックの表にも × が無いので入れない。ᛁ / 線は区切りの文の中では ᛁ と `|` などの記号の組として、パックにあるものだけ）と、機械的な組（1文字の脱落・重複、数字の 1/7・0/8・3/8）。出典の欄を持ち、文書由来か機械的かを区別する。
 - `bench.go`: `Evaluate(progs []Program, conds []Condition, seeds int) Table`。`Program{Name, Source, Pack}`。表は条件ごとに 4 つの結末の件数、n、黙った誤りの 95% 上限（0 件なら 3/n）。
 - `recogeval_test.go`・`bench_test.go`: 下の試験。`go test -run TestBench -v ./internal/recogeval` で表を出す。
