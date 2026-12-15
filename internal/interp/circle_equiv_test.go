@@ -4,6 +4,7 @@ import (
 	"math"
 	"os"
 	"reflect"
+	"strconv"
 	"testing"
 
 	"github.com/naki0227/rista/internal/ast"
@@ -18,7 +19,9 @@ import (
 // has many items: two children next to each other, 0.55r from the centre
 // and 360/(k+1) degrees apart, are 1.1r·sin(π/(k+1)) apart, which must stay
 // above (r1+r2)(1+RadiusTolerance). With 0.4r·sin(π/(k+1)) that holds for
-// any k (at k = 14 a tenth no longer did).
+// any k (at k = 14 a tenth no longer did). A STRUCT is a rectangle in a
+// child's place, inside a circle of the child's radius, with its fields from
+// the top down.
 func circleLayout(tree *spatial.Tree) spatial.Diagram {
 	var d spatial.Diagram
 	n := 0
@@ -32,12 +35,17 @@ func circleLayout(tree *spatial.Tree) spatial.Diagram {
 		var later []func()
 		for i, it := range t.Items {
 			a := (float64(i+1)*360/float64(k+1) - 90) * math.Pi / 180
+			x, y := cx+0.55*r*math.Cos(a), cy+0.55*r*math.Sin(a)
 			if it.Child != nil {
-				ch, x, y := it.Child, cx+0.55*r*math.Cos(a), cy+0.55*r*math.Sin(a)
+				ch := it.Child
 				later = append(later, func() { place(ch, x, y, child) })
 				continue
 			}
-			c.Segments = append(c.Segments, spatial.Segment{ID: id + "-" + string(rune('a'+i)), At: spatial.Point{X: cx + r*math.Cos(a), Y: cy + r*math.Sin(a)}, Text: it.Text})
+			if st := it.Struct; st != nil {
+				d.Rects = append(d.Rects, rectAt(id+"-r"+strconv.Itoa(i), st, x, y, child))
+				continue
+			}
+			c.Segments = append(c.Segments, spatial.Segment{ID: id + "-" + strconv.Itoa(i), At: spatial.Point{X: cx + r*math.Cos(a), Y: cy + r*math.Sin(a)}, Text: it.Text})
 		}
 		d.Circles = append(d.Circles, c)
 		for _, f := range later {
@@ -46,6 +54,19 @@ func circleLayout(tree *spatial.Tree) spatial.Diagram {
 	}
 	place(tree, 0, 0, 1e6)
 	return d
+}
+
+// rectAt is a rectangle for st centred at (x, y) whose corners are on the
+// circle of radius rad around it, with its fields evenly from the top down.
+func rectAt(id string, st *spatial.TreeStruct, x, y, rad float64) spatial.Rect {
+	w, h := 1.6*rad, 1.2*rad // half the diagonal is rad
+	left, top := x-w/2, y-h/2
+	r := spatial.Rect{ID: id, Label: st.Label, Corners: [4]spatial.Point{{X: left, Y: top}, {X: left + w, Y: top}, {X: left + w, Y: top + h}, {X: left, Y: top + h}}}
+	for k, f := range st.Fields {
+		r.Fields = append(r.Fields, spatial.Segment{ID: id + "-" + strconv.Itoa(k), Text: f,
+			At: spatial.Point{X: left + 0.1*w, Y: top + h*float64(k+1)/float64(len(st.Fields)+1)}})
+	}
+	return r
 }
 
 // circlePrograms are the examples in dirs and a program with every kind of
@@ -86,9 +107,15 @@ func lowerBoth(t *testing.T, name, src string) (lin, cir *ast.Program, li, ci *c
 	return lin, cir, li, ci, d
 }
 
-// diagramIDs are the IDs of the circles and segments of d.
+// diagramIDs are the IDs of the circles, segments, rectangles and fields of d.
 func diagramIDs(d spatial.Diagram) map[string]bool {
 	ids := map[string]bool{}
+	for _, r := range d.Rects {
+		ids[r.ID] = true
+		for _, f := range r.Fields {
+			ids[f.ID] = true
+		}
+	}
 	for _, c := range d.Circles {
 		ids[c.ID] = true
 		for _, s := range c.Segments {

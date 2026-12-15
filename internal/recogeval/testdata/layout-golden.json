@@ -2045,6 +2045,605 @@
    }
   },
   {
+   "name": "examples/records.rist",
+   "tree": {
+    "items": [
+     {
+      "struct": {
+       "fields": [
+        "x Int",
+        "y Int"
+       ],
+       "label": "STRUCT Point"
+      }
+     },
+     {
+      "struct": {
+       "fields": [
+        "prio Int",
+        "name String"
+       ],
+       "label": "STRUCT Task"
+      }
+     },
+     {
+      "struct": {
+       "fields": [
+        "from Point",
+        "to Point"
+       ],
+       "label": "STRUCT Seg"
+      }
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "dx := a.x - b.x"
+        },
+        {
+         "text": "dy := a.y - b.y"
+        },
+        {
+         "text": "RETURN dx * dx + dy * dy"
+        }
+       ],
+       "label": "FUNC dist2(a Point᛫ b Point) Int"
+      }
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "p.x = p.x + 100"
+        },
+        {
+         "text": "RETURN p"
+        }
+       ],
+       "label": "FUNC moved(p Point) Point"
+      }
+     },
+     {
+      "text": "p := Point(1᛫ 2)"
+     },
+     {
+      "text": "q := p"
+     },
+     {
+      "text": "q.x = 10"
+     },
+     {
+      "text": "print(p.x)"
+     },
+     {
+      "text": "print(q.x)"
+     },
+     {
+      "text": "print(dist2(p᛫ q))"
+     },
+     {
+      "text": "r := moved(p)"
+     },
+     {
+      "text": "print(toString(p.x) + ᚛ ᚜ + toString(r.x))"
+     },
+     {
+      "text": "s := Seg(p᛫ Point(4᛫ 6))"
+     },
+     {
+      "text": "print(dist2(s.from᛫ s.to))"
+     },
+     {
+      "text": "ps := fill(0᛫ p)"
+     },
+     {
+      "text": "push(ps᛫ Point(3᛫ 1))"
+     },
+     {
+      "text": "push(ps᛫ Point(1᛫ 5))"
+     },
+     {
+      "text": "push(ps᛫ Point(3᛫ 0))"
+     },
+     {
+      "text": "push(ps᛫ Point(1᛫ 2))"
+     },
+     {
+      "text": "sort(ps)"
+     },
+     {
+      "text": "VAR i Int"
+     },
+     {
+      "text": "FOR i < len(ps)"
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "print(toString(ps[i].x) + ᚛,᚜ + toString(ps[i].y))"
+        },
+        {
+         "text": "i = i + 1"
+        }
+       ],
+       "label": ""
+      }
+     },
+     {
+      "text": "VAR todo Heap[Task]"
+     },
+     {
+      "text": "push(todo᛫ Task(3᛫ ᚛write᚜))"
+     },
+     {
+      "text": "push(todo᛫ Task(1᛫ ᚛read᚜))"
+     },
+     {
+      "text": "push(todo᛫ Task(2᛫ ᚛draw᚜))"
+     },
+     {
+      "text": "FOR len(todo) > 0"
+     },
+     {
+      "circle": {
+       "items": [
+        {
+         "text": "t := pop(todo)"
+        },
+        {
+         "text": "print(t.name)"
+        }
+       ],
+       "label": ""
+      }
+     },
+     {
+      "text": "VAR where Map[String]Point"
+     },
+     {
+      "text": "where[᚛home᚜] = Point(0᛫ 0)"
+     },
+     {
+      "text": "where[᚛work᚜] = Point(3᛫ 4)"
+     },
+     {
+      "text": "print(dist2(where[᚛home᚜]᛫ where[᚛work᚜]))"
+     },
+     {
+      "text": "print(p == Point(1᛫ 2))"
+     },
+     {
+      "text": "print(Point(1᛫ 9) < Point(2᛫ 0))"
+     }
+    ],
+    "label": ""
+   },
+   "diagram": {
+    "circles": [
+     {
+      "id": "c1",
+      "depth": 0,
+      "center": {
+       "x": 0,
+       "y": 0
+      },
+      "radius": 7512.99,
+      "start": {
+       "x": 0,
+       "y": -7512.99
+      },
+      "segments": [
+       {
+        "id": "c1-6",
+        "x": 6397.53,
+        "y": -3939.11,
+        "text": "p := Point(1᛫ 2)"
+       },
+       {
+        "id": "c1-7",
+        "x": 6971.22,
+        "y": -2801.27,
+        "text": "q := p"
+       },
+       {
+        "id": "c1-8",
+        "x": 7344.36,
+        "y": -1582.83,
+        "text": "q.x = 10"
+       },
+       {
+        "id": "c1-9",
+        "x": 7506.22,
+        "y": -318.86,
+        "text": "print(p.x)"
+       },
+       {
+        "id": "c1-10",
+        "x": 7452.14,
+        "y": 954.28,
+        "text": "print(q.x)"
+       },
+       {
+        "id": "c1-11",
+        "x": 7183.67,
+        "y": 2199.97,
+        "text": "print(dist2(p᛫ q))"
+       },
+       {
+        "id": "c1-12",
+        "x": 6708.54,
+        "y": 3382.38,
+        "text": "r := moved(p)"
+       },
+       {
+        "id": "c1-13",
+        "x": 6040.42,
+        "y": 4467.47,
+        "text": "print(toString(p.x) + ᚛ ᚜ + toString(r.x))"
+       },
+       {
+        "id": "c1-14",
+        "x": 5198.53,
+        "y": 5424.05,
+        "text": "s := Seg(p᛫ Point(4᛫ 6))"
+       },
+       {
+        "id": "c1-15",
+        "x": 4207.08,
+        "y": 6224.58,
+        "text": "print(dist2(s.from᛫ s.to))"
+       },
+       {
+        "id": "c1-16",
+        "x": 3094.61,
+        "y": 6846.05,
+        "text": "ps := fill(0᛫ p)"
+       },
+       {
+        "id": "c1-17",
+        "x": 1893.11,
+        "y": 7270.57,
+        "text": "push(ps᛫ Point(3᛫ 1))"
+       },
+       {
+        "id": "c1-18",
+        "x": 637.15,
+        "y": 7485.92,
+        "text": "push(ps᛫ Point(1᛫ 5))"
+       },
+       {
+        "id": "c1-19",
+        "x": -637.15,
+        "y": 7485.92,
+        "text": "push(ps᛫ Point(3᛫ 0))"
+       },
+       {
+        "id": "c1-20",
+        "x": -1893.11,
+        "y": 7270.57,
+        "text": "push(ps᛫ Point(1᛫ 2))"
+       },
+       {
+        "id": "c1-21",
+        "x": -3094.61,
+        "y": 6846.05,
+        "text": "sort(ps)"
+       },
+       {
+        "id": "c1-22",
+        "x": -4207.08,
+        "y": 6224.58,
+        "text": "VAR i Int"
+       },
+       {
+        "id": "c1-23",
+        "x": -5198.53,
+        "y": 5424.05,
+        "text": "FOR i < len(ps)"
+       },
+       {
+        "id": "c1-25",
+        "x": -6708.54,
+        "y": 3382.38,
+        "text": "VAR todo Heap[Task]"
+       },
+       {
+        "id": "c1-26",
+        "x": -7183.67,
+        "y": 2199.97,
+        "text": "push(todo᛫ Task(3᛫ ᚛write᚜))"
+       },
+       {
+        "id": "c1-27",
+        "x": -7452.14,
+        "y": 954.28,
+        "text": "push(todo᛫ Task(1᛫ ᚛read᚜))"
+       },
+       {
+        "id": "c1-28",
+        "x": -7506.22,
+        "y": -318.86,
+        "text": "push(todo᛫ Task(2᛫ ᚛draw᚜))"
+       },
+       {
+        "id": "c1-29",
+        "x": -7344.36,
+        "y": -1582.83,
+        "text": "FOR len(todo) > 0"
+       },
+       {
+        "id": "c1-31",
+        "x": -6397.53,
+        "y": -3939.11,
+        "text": "VAR where Map[String]Point"
+       },
+       {
+        "id": "c1-32",
+        "x": -5639.79,
+        "y": -4963.64,
+        "text": "where[᚛home᚜] = Point(0᛫ 0)"
+       },
+       {
+        "id": "c1-33",
+        "x": -4719.81,
+        "y": -5845.37,
+        "text": "where[᚛work᚜] = Point(3᛫ 4)"
+       },
+       {
+        "id": "c1-34",
+        "x": -3664.05,
+        "y": -6558.95,
+        "text": "print(dist2(where[᚛home᚜]᛫ where[᚛work᚜]))"
+       },
+       {
+        "id": "c1-35",
+        "x": -2502.88,
+        "y": -7083.83,
+        "text": "print(p == Point(1᛫ 2))"
+       },
+       {
+        "id": "c1-36",
+        "x": -1269.7,
+        "y": -7404.92,
+        "text": "print(Point(1᛫ 9) < Point(2᛫ 0))"
+       }
+      ]
+     },
+     {
+      "id": "c5",
+      "depth": 1,
+      "center": {
+       "x": 2359.91,
+       "y": -2922.69
+      },
+      "radius": 288,
+      "start": {
+       "x": 2359.91,
+       "y": -3210.69
+      },
+      "segments": [
+       {
+        "id": "c5-1",
+        "x": 2647.91,
+        "y": -2922.69,
+        "text": "dx := a.x - b.x"
+       },
+       {
+        "id": "c5-2",
+        "x": 2359.91,
+        "y": -2634.69,
+        "text": "dy := a.y - b.y"
+       },
+       {
+        "id": "c5-3",
+        "x": 2071.91,
+        "y": -2922.69,
+        "text": "RETURN dx * dx + dy * dy"
+       }
+      ],
+      "label": "FUNC dist2(a Point᛫ b Point) Int"
+     },
+     {
+      "id": "c6",
+      "depth": 1,
+      "center": {
+       "x": 2819.9,
+       "y": -2481.82
+      },
+      "radius": 225,
+      "start": {
+       "x": 2819.9,
+       "y": -2706.82
+      },
+      "segments": [
+       {
+        "id": "c6-1",
+        "x": 3014.76,
+        "y": -2369.32,
+        "text": "p.x = p.x + 100"
+       },
+       {
+        "id": "c6-2",
+        "x": 2625.04,
+        "y": -2369.32,
+        "text": "RETURN p"
+       }
+      ],
+      "label": "FUNC moved(p Point) Point"
+     },
+     {
+      "id": "c7",
+      "depth": 1,
+      "center": {
+       "x": -3020.21,
+       "y": 2233.74
+      },
+      "radius": 46,
+      "start": {
+       "x": -3020.21,
+       "y": 2187.74
+      },
+      "segments": [
+       {
+        "id": "c7-1",
+        "x": -2980.37,
+        "y": 2256.74,
+        "text": "print(toString(ps[i].x) + ᚛,᚜ + toString(ps[i].y))"
+       },
+       {
+        "id": "c7-2",
+        "x": -3060.05,
+        "y": 2256.74,
+        "text": "i = i + 1"
+       }
+      ]
+     },
+     {
+      "id": "c8",
+      "depth": 1,
+      "center": {
+       "x": -3485.61,
+       "y": -1400.63
+      },
+      "radius": 46,
+      "start": {
+       "x": -3485.61,
+       "y": -1446.63
+      },
+      "segments": [
+       {
+        "id": "c8-1",
+        "x": -3445.77,
+        "y": -1377.63,
+        "text": "t := pop(todo)"
+       },
+       {
+        "id": "c8-2",
+        "x": -3525.45,
+        "y": -1377.63,
+        "text": "print(t.name)"
+       }
+      ]
+     }
+    ],
+    "rects": [
+     {
+      "id": "c2",
+      "depth": 1,
+      "label": "STRUCT Point",
+      "corners": [
+       {
+        "x": 572.85,
+        "y": -3733.46
+       },
+       {
+        "x": 696.85,
+        "y": -3733.46
+       },
+       {
+        "x": 696.85,
+        "y": -3671.46
+       },
+       {
+        "x": 572.85,
+        "y": -3671.46
+       }
+      ],
+      "fields": [
+       {
+        "id": "c2-1",
+        "x": 578.85,
+        "y": -3702.46,
+        "text": "x Int"
+       },
+       {
+        "id": "c2-2",
+        "x": 578.85,
+        "y": -3684.46,
+        "text": "y Int"
+       }
+      ]
+     },
+     {
+      "id": "c3",
+      "depth": 1,
+      "label": "STRUCT Task",
+      "corners": [
+       {
+        "x": 1193.94,
+        "y": -3572.91
+       },
+       {
+        "x": 1308.94,
+        "y": -3572.91
+       },
+       {
+        "x": 1308.94,
+        "y": -3510.91
+       },
+       {
+        "x": 1193.94,
+        "y": -3510.91
+       }
+      ],
+      "fields": [
+       {
+        "id": "c3-1",
+        "x": 1199.94,
+        "y": -3541.91,
+        "text": "prio Int"
+       },
+       {
+        "id": "c3-2",
+        "x": 1199.94,
+        "y": -3523.91,
+        "text": "name String"
+       }
+      ]
+     },
+     {
+      "id": "c4",
+      "depth": 1,
+      "label": "STRUCT Seg",
+      "corners": [
+       {
+        "x": 1779.02,
+        "y": -3310.47
+       },
+       {
+        "x": 1885.02,
+        "y": -3310.47
+       },
+       {
+        "x": 1885.02,
+        "y": -3248.47
+       },
+       {
+        "x": 1779.02,
+        "y": -3248.47
+       }
+      ],
+      "fields": [
+       {
+        "id": "c4-1",
+        "x": 1785.02,
+        "y": -3279.47,
+        "text": "from Point"
+       },
+       {
+        "id": "c4-2",
+        "x": 1785.02,
+        "y": -3261.47,
+        "text": "to Point"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
    "name": "examples/strings.rist",
    "tree": {
     "items": [
