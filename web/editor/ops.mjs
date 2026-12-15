@@ -10,8 +10,9 @@
 //
 // Rectangles of STRUCTs (diagram.rects, 試案 2026-12-11) are kept by every operation: they move, turn and
 // scale with the circle they are in (and with the whole drawing), go when that circle is removed, and keep
-// what the editor adds away from them. A rectangle and its fields cannot be edited yet: an operation on
-// one is refused with an EditError.
+// what the editor adds away from them. The rectangles and their fields themselves are edited by rects.mjs;
+// an operation here on one of them is refused with an EditError that says what it is. The helpers that
+// rects.mjs shares are exported.
 import { MIN_GAP_DEG, clockwiseDeg, parents, relation, transform } from "../geometry.mjs";
 import { EditError, measured, sameStructure, shapes, structure } from "./structure.mjs";
 
@@ -20,16 +21,17 @@ export { EditError };
 export const GAP_MARGIN = 1.5;
 export const SAFETY = 1.08; // layout.mjs
 
-const round = (v) => Math.round(v * 100) / 100;
-const roundPoint = (p) => ({ ...p, x: round(p.x), y: round(p.y) });
+export const round = (v) => Math.round(v * 100) / 100;
+export const roundPoint = (p) => ({ ...p, x: round(p.x), y: round(p.y) });
 
-const notYet = (id, rect) => new EditError(`${id === rect.id ? "rectangle" : "field"} ${id} is part of rectangle ${rect.id}; rectangles cannot be edited yet`);
+// notYours refuses an operation of circles and statements on a rectangle or a field (rects.mjs edits them).
+const notYours = (id, rect) => new EditError(id === rect.id ? `${id} is a rectangle, not a circle` : `${id} is a field of rectangle ${rect.id}, not a statement of a circle`);
 
-function circleOf(d, id) {
+export function circleOf(d, id) {
   const c = d.circles.find((c) => c.id === id);
   if (c) return c;
   const r = (d.rects ?? []).find((r) => r.id === id);
-  throw r ? notYet(id, r) : new EditError(`no circle ${id}`);
+  throw r ? notYours(id, r) : new EditError(`no circle ${id}`);
 }
 
 function segmentOf(d, id) {
@@ -38,16 +40,16 @@ function segmentOf(d, id) {
     if (segment) return { circle, segment };
   }
   const r = (d.rects ?? []).find((r) => r.id === id || r.fields.some((f) => f.id === id));
-  throw r ? notYet(id, r) : new EditError(`no segment ${id}`);
+  throw r ? notYours(id, r) : new EditError(`no segment ${id}`);
 }
 
-function degrees(deg) {
+export function degrees(deg) {
   if (!Number.isFinite(deg)) throw new EditError("the angle must be a finite number");
   return ((deg % 360) + 360) % 360;
 }
 
 // at is the point at deg clockwise from the start marker of c, at distance r from its centre.
-function at(c, deg, r = c.radius) {
+export function at(c, deg, r = c.radius) {
   const a = Math.atan2(c.start.y - c.center.y, c.start.x - c.center.x) + (deg * Math.PI) / 180;
   return { x: round(c.center.x + r * Math.cos(a)), y: round(c.center.y + r * Math.sin(a)) };
 }
@@ -68,7 +70,7 @@ export function checkText(text) {
 
 // commit checks the result: clear, and with the same structure as before when keep is "all", or the
 // same parents when keep is "parents".
-function commit(before, after, keep) {
+export function commit(before, after, keep) {
   const s = structure(after);
   if (keep) {
     const b = structure(before);
@@ -80,7 +82,7 @@ function commit(before, after, keep) {
 
 // roomAt refuses a place for the item id of circle c, at point, that is closer than the margin to the
 // start marker or to another item of c in after.
-function roomAt(after, c, id, point) {
+export function roomAt(after, c, id, point) {
   const deg = clockwiseDeg(c.center, c.start, point); // of the rounded point
   const gap = MIN_GAP_DEG * GAP_MARGIN;
   if (deg < gap || deg > 360 - gap) throw new EditError(`too close to the start marker of circle ${c.id}`, measured("angle", Math.min(deg, 360 - deg), gap));
@@ -97,14 +99,14 @@ function roomAt(after, c, id, point) {
 }
 
 // taken is every name in d: circles, rectangles, segments and fields share them (internal/spatial).
-const taken = (d) => new Set([
+export const taken = (d) => new Set([
   ...d.circles.flatMap((o) => [o.id, ...(o.segments ?? []).map((s) => s.id)]),
   ...(d.rects ?? []).flatMap((r) => [r.id, ...r.fields.map((f) => f.id)]),
 ]);
 
 // fresh is prefix + the smallest k above the numbers that names of the form prefix<k> use, and above
 // any name in use. Numbers too large to count exactly are left out; the loop still skips what is taken.
-function fresh(names, prefix) {
+export function fresh(names, prefix) {
   let k = 0;
   for (const id of names) {
     const m = id.startsWith(prefix) ? /^\d{1,9}$/.exec(id.slice(prefix.length)) : null;
@@ -114,7 +116,7 @@ function fresh(names, prefix) {
   return `${prefix}${k}`;
 }
 
-const nextCircleID = (d) => fresh(taken(d), "c");
+export const nextCircleID = (d) => fresh(taken(d), "c");
 
 const nextSegmentID = (d, c) => fresh(taken(d), `${c.id}-`);
 
@@ -162,7 +164,7 @@ export function setLabel(d, id, label) {
   return commit(d, after, "all");
 }
 
-const tooClose = (o) => new EditError(o.rect ? `this would overlap rectangle ${o.id}` : `too close to circle ${o.id}`);
+export const tooClose = (o) => new EditError(o.rect ? `this would overlap rectangle ${o.id}` : `too close to circle ${o.id}`);
 
 // addChild draws a circle of radius inside parentID, its centre halfway to the circumference at deg.
 export function addChild(d, parentID, deg, radius) {
@@ -268,7 +270,7 @@ function wholly(d, how) {
   return commit(d, after, "all");
 }
 
-function roundRect(r) {
+export function roundRect(r) {
   return { ...r, corners: r.corners.map(roundPoint), fields: r.fields.map(roundPoint) };
 }
 

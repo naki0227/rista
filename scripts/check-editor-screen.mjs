@@ -11,6 +11,7 @@ const { added, asDiagram, find, freeAngle, names } = await import(new URL("edito
 const { refusal } = await import(new URL("editor/words.mjs", base));
 const { EditError, measured, structure } = await import(new URL("editor/structure.mjs", base));
 const ops = await import(new URL("editor/ops.mjs", base));
+const rects = await import(new URL("editor/rects.mjs", base));
 let checks = 0;
 const check = (fn) => (fn(), checks++);
 
@@ -107,6 +108,12 @@ check(() => assert.deepEqual(structure(withBox).order.get("c1"), ["a", "r"]));
 check(() => assert.deepEqual(structure(withBox).order.get("r"), ["f"]));
 check(() => assert.equal(structure(withBox).parent.get("r"), "c1"));
 check(() => assert.ok(Math.abs(freeAngle(withBox, "c1") - 180) < 0.01, `freeAngle ${freeAngle(withBox, "c1")}: the rectangle counts`));
+// find, names and added know rectangles and fields (web/editor/rects.mjs); a new rectangle is chosen, not its field.
+check(() => assert.deepEqual([find(withBox, "r").rect.id, find(withBox, "f").field.text, find(withBox, "f").rect.id], ["r", "a Int", "r"]));
+check(() => assert.deepEqual([...names(withBox)].sort(), ["a", "c1", "f", "r"]));
+const withTwo = rects.addRect(withBox, "c1", freeAngle(withBox, "c1"), 12, "STRUCT Q", ["q Int"]);
+check(() => assert.equal(added(withBox, withTwo), "c2"));
+check(() => assert.equal(added(withBox, rects.addField(withBox, "r", "b Int")), "r-1"));
 const boxes = [
   [{ ...withBox, rects: 1 }, /^rects must be an array$/],
   [{ ...withBox, rects: [null] }, /each rectangle must be an object/],

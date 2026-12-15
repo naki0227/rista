@@ -28,22 +28,33 @@ export function freeAngle(d, id) {
   return at;
 }
 
-// names is every ID of d, circles and statements.
-export const names = (d) => new Set(d.circles.flatMap((c) => [c.id, ...(c.segments ?? []).map((s) => s.id)]));
+// names is every ID of d: circles, statements, rectangles and fields.
+export const names = (d) => new Set([
+  ...d.circles.flatMap((c) => [c.id, ...(c.segments ?? []).map((s) => s.id)]),
+  ...(d.rects ?? []).flatMap((r) => [r.id, ...r.fields.map((f) => f.id)]),
+]);
 
-// added is the one ID that after has and before has not, or null.
+// added is the one ID that after has and before has not, or null. A new rectangle comes with its fields:
+// then it is the rectangle.
 export function added(before, after) {
   const old = names(before);
   const fresh = [...names(after)].filter((id) => !old.has(id));
-  return fresh.length === 1 ? fresh[0] : null;
+  const tops = fresh.filter((id) => !fresh.includes(find(after, id)?.rect?.id) || find(after, id).rect.id === id);
+  return tops.length === 1 ? tops[0] : null;
 }
 
-// find tells what id names in d: {circle} for a circle, {circle, segment} for a statement, or null.
+// find tells what id names in d: {circle} for a circle, {circle, segment} for a statement, {rect} for a
+// rectangle, {rect, field} for a field of one, or null.
 export function find(d, id) {
   for (const circle of d?.circles ?? []) {
     if (circle.id === id) return { circle };
     const segment = (circle.segments ?? []).find((s) => s.id === id);
     if (segment) return { circle, segment };
+  }
+  for (const rect of d?.rects ?? []) {
+    if (rect.id === id) return { rect };
+    const field = rect.fields.find((f) => f.id === id);
+    if (field) return { rect, field };
   }
   return null;
 }
