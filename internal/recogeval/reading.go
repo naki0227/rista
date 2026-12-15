@@ -99,5 +99,12 @@ func clone(d spatial.Diagram) spatial.Diagram {
 		ci.Segments = append([]spatial.Segment(nil), ci.Segments...)
 		c.Circles[i] = ci
 	}
+	if d.Rects != nil {
+		c.Rects = make([]spatial.Rect, len(d.Rects))
+		for i, r := range d.Rects {
+			r.Fields = append([]spatial.Segment(nil), r.Fields...)
+			c.Rects[i] = r
+		}
+	}
 	return c
 }

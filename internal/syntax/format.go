@@ -175,6 +175,12 @@ func precedence(e ast.Expr) int {
 	}
 }
 
+// FormatTypeClasses returns type t as it is written in pack pk, with the
+// class names cls of its program naming its classes.
+func FormatTypeClasses(t ast.Type, pk *lexicon.Pack, cls []string) string {
+	return typeText(t, pk, cls)
+}
+
 // FormatExpr returns the canonical text of an expression.
 func FormatExpr(e ast.Expr) string { return FormatExprIn(e, lexicon.Latin()) }
 

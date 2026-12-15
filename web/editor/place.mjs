@@ -1,19 +1,21 @@
 // Where the editor screen puts what it adds, and what an operation added (docs/adr/0017-spatial-editor.md,
 // 段階 6, 試案). No DOM.
 import { clockwiseDeg, parents } from "../geometry.mjs";
+import { shapes } from "./structure.mjs";
 
 // freeAngle is the middle of the widest gap of circle id, between its start marker, its statements and its
-// child circles, in degrees clockwise from the marker: a new item there is the farthest from the others.
+// child circles and rectangles, in degrees clockwise from the marker: a new item there is the farthest from the others.
 // The new item comes in that gap, so its place in the reading order is the gap's.
 export function freeAngle(d, id) {
   const c = d.circles.find((o) => o.id === id);
   if (!c) return 180;
-  const of = parents(d.circles);
+  const all = shapes(d);
+  const of = parents(all);
   const angles = [
     0,
     360,
     ...(c.segments ?? []).map((s) => clockwiseDeg(c.center, c.start, s)),
-    ...d.circles.filter((o) => of.get(o) === c).map((o) => clockwiseDeg(c.center, c.start, o.center)),
+    ...all.filter((o) => of.get(o) === c).map((o) => clockwiseDeg(c.center, c.start, o.center)),
   ].sort((a, b) => a - b);
   let widest = -1;
   let at = 180;
@@ -26,22 +28,33 @@ export function freeAngle(d, id) {
   return at;
 }
 
-// names is every ID of d, circles and statements.
-export const names = (d) => new Set(d.circles.flatMap((c) => [c.id, ...(c.segments ?? []).map((s) => s.id)]));
+// names is every ID of d: circles, statements, rectangles and fields.
+export const names = (d) => new Set([
+  ...d.circles.flatMap((c) => [c.id, ...(c.segments ?? []).map((s) => s.id)]),
+  ...(d.rects ?? []).flatMap((r) => [r.id, ...r.fields.map((f) => f.id)]),
+]);
 
-// added is the one ID that after has and before has not, or null.
+// added is the one ID that after has and before has not, or null. A new rectangle comes with its fields:
+// then it is the rectangle.
 export function added(before, after) {
   const old = names(before);
   const fresh = [...names(after)].filter((id) => !old.has(id));
-  return fresh.length === 1 ? fresh[0] : null;
+  const tops = fresh.filter((id) => !fresh.includes(find(after, id)?.rect?.id) || find(after, id).rect.id === id);
+  return tops.length === 1 ? tops[0] : null;
 }
 
-// find tells what id names in d: {circle} for a circle, {circle, segment} for a statement, or null.
+// find tells what id names in d: {circle} for a circle, {circle, segment} for a statement, {rect} for a
+// rectangle, {rect, field} for a field of one, or null.
 export function find(d, id) {
   for (const circle of d?.circles ?? []) {
     if (circle.id === id) return { circle };
     const segment = (circle.segments ?? []).find((s) => s.id === id);
     if (segment) return { circle, segment };
+  }
+  for (const rect of d?.rects ?? []) {
+    if (rect.id === id) return { rect };
+    const field = rect.fields.find((f) => f.id === id);
+    if (field) return { rect, field };
   }
   return null;
 }
