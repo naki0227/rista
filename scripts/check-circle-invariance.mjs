@@ -90,6 +90,14 @@ async function checkDir(dir) {
         const drawing = layout(tree);
         const want = strip(rista.runCircle(drawing, input, { pack }));
         const direct = strip(rista.run(text, input, { pack }));
+        // A page example with a CLASS or an INTERFACE (ADR 0024) runs from the code; its drawing is refused
+        // until a magic circle can hold one (段階 5), so it has no meaning to keep under the transforms.
+        if (/^(CLASS|INTERFACE) /m.test(latin)) {
+          assert.equal(direct.error, undefined, `${label}: code`);
+          assert.match(want.error ?? "", /a magic circle cannot hold (a CLASS|an INTERFACE) yet/, `${label}: drawing refused`);
+          results.push({ name, pack, refused: want.error });
+          continue;
+        }
         assert.equal(want.output, direct.output, `${label}: drawing and code`);
         assert.equal(want.error === undefined, direct.error === undefined, `${label}: drawing and code`);
         assert.equal(want.linear, text, `${label}: linear text`);

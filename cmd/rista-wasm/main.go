@@ -61,6 +61,13 @@ func main() {
 	// Language packs (ADR 0016): convert between them and list them.
 	js.Global().Set("ristaConvert", register(convert))
 	js.Global().Set("ristaPacks", register(packs))
+	// ristaCollections returns how many collections the instance has run so
+	// far, or -1 where the build does not count them (collections_go.go). The
+	// page does not use it; the checks read it before and after a run
+	// (scripts/check-wasm-nodes.mjs).
+	js.Global().Set("ristaCollections", js.FuncOf(func(js.Value, []js.Value) any {
+		return collectionCount()
+	}))
 	// The step debugger, only in the build with the tag ristadebug (ADR 0018).
 	registerDebug()
 	select {}

@@ -58,6 +58,7 @@ node --check scripts/check-page-recycle.mjs
 node scripts/check-page.mjs
 node --check scripts/check-wasm.mjs
 node --check scripts/check-wasm-collector.mjs
+node --check scripts/check-wasm-nodes.mjs
 node --check scripts/check-wasm-packs.mjs
 node --check scripts/check-wasm-recycle.mjs
 node --check scripts/check-dictionary.mjs

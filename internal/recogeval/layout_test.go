@@ -207,9 +207,24 @@ func TestLayoutGoldenTrees(t *testing.T) {
 			t.Errorf("%s: the golden tree is stale; run node scripts/check-recog-layout.mjs --write after updating it", c.Name)
 		}
 	}
+	// The examples with a CLASS or an INTERFACE are not in the file: a magic circle cannot hold them yet.
 	files, _ := filepath.Glob("../../examples/*.rist")
-	if n != len(files) {
-		t.Errorf("%d examples in the golden file, %d in examples/", n, len(files))
+	drawable := 0
+	for _, f := range files {
+		src, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		prog, err := syntax.Parse(string(src))
+		if err != nil {
+			t.Fatal(f, err)
+		}
+		if !hasClass(prog) {
+			drawable++
+		}
+	}
+	if n != drawable {
+		t.Errorf("%d examples in the golden file, %d in examples/ that a magic circle can hold", n, drawable)
 	}
 }
 

@@ -25,6 +25,10 @@ func collections() uint32
 //go:linkname growHeap runtime.growHeap
 func growHeap() bool
 
+// Collections returns the number of collections of the instance so far,
+// for the checks of the WASM (scripts/check-wasm-nodes.mjs).
+func Collections() uint32 { return collections() }
+
 // Start is called before the run: collections before it are not its own.
 func (p *Pacer) Start() { p.collections = collections() }
 

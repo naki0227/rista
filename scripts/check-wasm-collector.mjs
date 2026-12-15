@@ -1,14 +1,17 @@
 import assert from "node:assert/strict";
 
+import { checkNodes } from "./check-wasm-nodes.mjs";
+
 // The checks of the garbage collector (ADR 0013, ADR 0014): a part of check-wasm.mjs with a file of
 // its own. loadRista(url) gives a new instance of the WASM at url, and sep separates statements.
+// options.afterBuild: a collection must come after each structure of a million nodes is made.
 //
 // How often the collector runs during a program depends on the size of the heap that the program
 // finds. The instance in which check-wasm.mjs runs its other cases has a heap that has grown, so
 // each program here starts in a new instance, whose heap is 16 MB.
 //
 // Returns how long each program that has a time bound took, for the log of the run.
-export async function checkCollector(loadRista, url, sep) {
+export async function checkCollector(loadRista, url, sep, options) {
   const collectorMs = {};
   // What is alive stays intact while the collector runs. Each of these two programs drops more
   // than fits in the heap that it finds, so the collector runs while the data that is checked at
@@ -102,5 +105,8 @@ export async function checkCollector(loadRista, url, sep) {
     collectorMs.dijkstra = Math.round(runMs);
     assert.ok(runMs < 20000, `Dijkstra with 200,000 edges took ${collectorMs.dijkstra} ms`);
   }
+  // A list and a tree of a million objects, and the same with arrays (check-wasm-nodes.mjs).
+  const { ms, afterBuild } = await checkNodes(loadRista, url, options);
+  Object.assign(collectorMs, ms, { afterBuild });
   return collectorMs;
 }

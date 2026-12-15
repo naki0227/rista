@@ -1,0 +1,101 @@
+ᚴᚢᚾ Node {
+    key ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+    left Node᛬
+    right Node᛬
+}
+ᚴᚢᚾ BST {
+    root Node᛬
+    size ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+    ᚢᛁᚱᚴ insert(k ᚼᛅᛁᛚᛏᛅᛚᛅ) ᚱᚬᚴᛁᛚᛏᛁ {
+        ᛁᚠ ᛋᛁᛅᛚᚠᛦ.root == ᛁᚴᛁ {
+            ᛋᛁᛅᛚᚠᛦ.root = Node(k᛫ ᛁᚴᛁ᛫ ᛁᚴᛁ)᛬
+            ᛋᛁᛅᛚᚠᛦ.size = 1᛬
+            ᛋᚴᛁᛚᛅ ᛋᛅᛏ᛬
+        }
+        p := ᛋᛁᛅᛚᚠᛦ.root᛬
+        ᛘᛁᚦᛅᚾ {
+            ᛁᚠ k == p.key {
+                ᛋᚴᛁᛚᛅ ᚢᛋᛅᛏ᛬
+            }
+            ᛁᚠ k < p.key {
+                ᛁᚠ p.left == ᛁᚴᛁ {
+                    p.left = Node(k᛫ ᛁᚴᛁ᛫ ᛁᚴᛁ)᛬
+                    ᛋᛚᛁᛏᛅ᛬
+                }
+                p = p.left᛬
+            } ᛅᚾᛅᚱᛋ {
+                ᛁᚠ p.right == ᛁᚴᛁ {
+                    p.right = Node(k᛫ ᛁᚴᛁ᛫ ᛁᚴᛁ)᛬
+                    ᛋᛚᛁᛏᛅ᛬
+                }
+                p = p.right᛬
+            }
+        }
+        ᛋᛁᛅᛚᚠᛦ.size = ᛋᛁᛅᛚᚠᛦ.size + 1᛬
+        ᛋᚴᛁᛚᛅ ᛋᛅᛏ᛬
+    }
+    ᚢᛁᚱᚴ has(k ᚼᛅᛁᛚᛏᛅᛚᛅ) ᚱᚬᚴᛁᛚᛏᛁ {
+        p := ᛋᛁᛅᛚᚠᛦ.root᛬
+        ᛘᛁᚦᛅᚾ p != ᛁᚴᛁ {
+            ᛁᚠ k == p.key {
+                ᛋᚴᛁᛚᛅ ᛋᛅᛏ᛬
+            }
+            ᛁᚠ k < p.key {
+                p = p.left᛬
+            } ᛅᚾᛅᚱᛋ {
+                p = p.right᛬
+            }
+        }
+        ᛋᚴᛁᛚᛅ ᚢᛋᛅᛏ᛬
+    }
+    ᚢᛁᚱᚴ inorder() []ᚼᛅᛁᛚᛏᛅᛚᛅ {
+        ᛒᚱᛅᚢᛏᛅ out []ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+        ᛒᚱᛅᚢᛏᛅ stack []Node᛬
+        p := ᛋᛁᛅᛚᚠᛦ.root᛬
+        ᛘᛁᚦᛅᚾ p != ᛁᚴᛁ || len(stack) > 0 {
+            ᛘᛁᚦᛅᚾ p != ᛁᚴᛁ {
+                push(stack᛫ p)᛬
+                p = p.left᛬
+            }
+            p = pop(stack)᛬
+            push(out᛫ p.key)᛬
+            p = p.right᛬
+        }
+        ᛋᚴᛁᛚᛅ out᛬
+    }
+}
+ᚢᛁᚱᚴ height(p Node) ᚼᛅᛁᛚᛏᛅᛚᛅ {
+    ᛁᚠ p == ᛁᚴᛁ {
+        ᛋᚴᛁᛚᛅ 0᛬
+    }
+    ᛋᚴᛁᛚᛅ 1 + max(height(p.left)᛫ height(p.right))᛬
+}
+t := BST(ᛁᚴᛁ᛫ 0)᛬
+n := readInt()᛬
+ᛒᚱᛅᚢᛏᛅ dup ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+ᛒᚱᛅᚢᛏᛅ i ᚼᛅᛁᛚᛏᛅᛚᛅ᛬
+ᛘᛁᚦᛅᚾ i < n {
+    ᛁᚠ !t.insert(readInt()) {
+        dup = dup + 1᛬
+    }
+    i = i + 1᛬
+}
+print(t.inorder())᛬
+print(t.size)᛬
+print(dup)᛬
+print(height(t.root))᛬
+q := readInt()᛬
+i = 0᛬
+ᛘᛁᚦᛅᚾ i < q {
+    k := readInt()᛬
+    ᛁᚠ t.has(k) {
+        print(toString(k) + ᚛ yes᚜)᛬
+    } ᛅᚾᛅᚱᛋ {
+        print(toString(k) + ᚛ no᚜)᛬
+    }
+    i = i + 1᛬
+}
+alias := t᛬
+alias.insert(100)᛬
+print(t.size)᛬
+print(alias == t)᛬

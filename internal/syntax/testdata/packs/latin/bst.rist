@@ -1,0 +1,101 @@
+CLASS Node {
+    key Int᛬
+    left Node᛬
+    right Node᛬
+}
+CLASS BST {
+    root Node᛬
+    size Int᛬
+    FUNC insert(k Int) Bool {
+        IF SELF.root == NIL {
+            SELF.root = Node(k᛫ NIL᛫ NIL)᛬
+            SELF.size = 1᛬
+            RETURN TRUE᛬
+        }
+        p := SELF.root᛬
+        FOR {
+            IF k == p.key {
+                RETURN FALSE᛬
+            }
+            IF k < p.key {
+                IF p.left == NIL {
+                    p.left = Node(k᛫ NIL᛫ NIL)᛬
+                    BREAK᛬
+                }
+                p = p.left᛬
+            } ELSE {
+                IF p.right == NIL {
+                    p.right = Node(k᛫ NIL᛫ NIL)᛬
+                    BREAK᛬
+                }
+                p = p.right᛬
+            }
+        }
+        SELF.size = SELF.size + 1᛬
+        RETURN TRUE᛬
+    }
+    FUNC has(k Int) Bool {
+        p := SELF.root᛬
+        FOR p != NIL {
+            IF k == p.key {
+                RETURN TRUE᛬
+            }
+            IF k < p.key {
+                p = p.left᛬
+            } ELSE {
+                p = p.right᛬
+            }
+        }
+        RETURN FALSE᛬
+    }
+    FUNC inorder() []Int {
+        VAR out []Int᛬
+        VAR stack []Node᛬
+        p := SELF.root᛬
+        FOR p != NIL || len(stack) > 0 {
+            FOR p != NIL {
+                push(stack᛫ p)᛬
+                p = p.left᛬
+            }
+            p = pop(stack)᛬
+            push(out᛫ p.key)᛬
+            p = p.right᛬
+        }
+        RETURN out᛬
+    }
+}
+FUNC height(p Node) Int {
+    IF p == NIL {
+        RETURN 0᛬
+    }
+    RETURN 1 + max(height(p.left)᛫ height(p.right))᛬
+}
+t := BST(NIL᛫ 0)᛬
+n := readInt()᛬
+VAR dup Int᛬
+VAR i Int᛬
+FOR i < n {
+    IF !t.insert(readInt()) {
+        dup = dup + 1᛬
+    }
+    i = i + 1᛬
+}
+print(t.inorder())᛬
+print(t.size)᛬
+print(dup)᛬
+print(height(t.root))᛬
+q := readInt()᛬
+i = 0᛬
+FOR i < q {
+    k := readInt()᛬
+    IF t.has(k) {
+        print(toString(k) + ᚛ yes᚜)᛬
+    } ELSE {
+        print(toString(k) + ᚛ no᚜)᛬
+    }
+    i = i + 1᛬
+}
+alias := t᛬
+alias.insert(100)᛬
+print(t.size)᛬
+print(alias == t)᛬
