@@ -225,6 +225,8 @@ async function checkVariant(directory) {
       }],
       [{ ...sampleCircle, center: null }, { error: "circle: center must have x and y" }],
       [{ ...sampleCircle, segments: "s1" }, { error: "circle: segments must be an array" }],
+      [{ circles: sampleNested.circles, rects: "r" }, { error: "circle: rects must be an array" }],
+      [{ circles: sampleNested.circles, rects: [{ id: "r", label: "STRUCT P", corners: [], fields: [] }] }, { error: "rect r: corners must be an array of 4 points" }],
       [sampleNested, {
         linear: `VAR i Int${sep}\nFOR i < 3 {\n    i = i + 1${sep}\n    IF i == 2 {\n        print(0)${sep}\n    } ELSE {\n        print(i)${sep}\n    }\n}\nprint(i)${sep}\n`,
         output: "1\n0\n3\n3\n",
@@ -268,6 +270,8 @@ async function checkVariant(directory) {
       `x := 7 - 3${sep} VAR big Bool = x > 3${sep} print(x)${sep} print(big)`,
       `VAR i Int${sep} FOR i < 5 { i = i + 1${sep} IF i == 3 { CONTINUE } ELSE IF i > 4 { BREAK } ELSE { {} } print(i * i) }`,
       `FUNC fact(n Int) Int { IF n <= 1 { RETURN 1 } RETURN n * fact(n - 1) }${sep} FUNC p(a Int\u16eb b Bool) { IF b { print(a) } }${sep} p(fact(10)\u16eb TRUE)${sep} FOR { BREAK }`,
+      // A STRUCT is drawn as a rectangle (specification/spatial-grammar.md).
+      `STRUCT Edge { to Int${sep} cost Int }${sep} FUNC w(e Edge) Int { RETURN e.cost }${sep} VAR h Heap[Edge]${sep} push(h\u16eb Edge(2\u16eb 5))${sep} push(h\u16eb Edge(1\u16eb 9))${sep} print(w(top(h)))`,
     ];
     for (const source of roundTrips) {
       const { tree, error } = rista.tree(source);
@@ -275,6 +279,7 @@ async function checkVariant(directory) {
       const direct = rista.run(source);
       const drawn = rista.runCircle(layout(tree));
       assert.equal(drawn.error, direct.error, source);
+      assert.equal(direct.error, undefined, source);
       assert.equal(drawn.output, direct.output, source);
       results.push({ tree, output: drawn.output });
     }

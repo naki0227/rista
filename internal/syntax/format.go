@@ -147,6 +147,9 @@ func precedence(e ast.Expr) int {
 }
 
 // FormatExpr returns the canonical text of an expression.
+// FormatTypeIn returns type t as it is written in pack pk.
+func FormatTypeIn(t ast.Type, pk *lexicon.Pack) string { return typeText(t, pk) }
+
 func FormatExpr(e ast.Expr) string { return FormatExprIn(e, lexicon.Latin()) }
 
 // FormatExprIn is FormatExpr in pack pk.
