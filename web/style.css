@@ -47,6 +47,7 @@ svg text, .runic { font-family: system-ui, var(--runic), serif; }
 }
 .bar h1 { margin: 0; font-size: 1.4rem; letter-spacing: 0.05em; }
 .bar .edition { font-size: 0.85rem; font-weight: normal; color: var(--muted); }
+.bar .revision { margin: 0; color: var(--muted); font-size: 0.75rem; }
 .bar #status { margin: 0; color: var(--muted); font-size: 0.85rem; flex: 1; }
 .bar a { color: var(--accent); font-size: 0.85rem; }
 .workspace {

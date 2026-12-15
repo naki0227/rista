@@ -65,7 +65,7 @@ export function ambiguousAt(center, start, points) {
   return -1;
 }
 
-// transform returns a copy of diagram ({circles: [...]} or one circle)
+// transform returns a copy of diagram ({circles: [...], rects?: [...]} or one circle)
 // scaled by scale and turned clockwise by rotateDeg about the point about,
 // then moved by (dx, dy). It never mirrors, so the meaning is kept. The
 // result is not rounded; IDs, labels and texts are unchanged.
@@ -87,5 +87,75 @@ export function transform(diagram, { rotateDeg = 0, scale = 1, dx = 0, dy = 0, a
     start: map(circle.start),
     segments: (circle.segments ?? []).map((s) => ({ ...s, ...map(s) })),
   });
-  return Array.isArray(diagram.circles) ? { ...diagram, circles: diagram.circles.map(one) } : one(diagram);
+  if (!Array.isArray(diagram.circles)) return one(diagram);
+  const out = { ...diagram, circles: diagram.circles.map(one) };
+  if (Array.isArray(diagram.rects)) out.rects = diagram.rects.map((r) => transformRect(r, map));
+  return out;
+}
+
+// transformRect maps the corners and the field anchors of a STRUCT rectangle with map.
+export const transformRect = (rect, map) => ({ ...rect, corners: rect.corners.map((p) => ({ ...p, ...map(p) })), fields: (rect.fields ?? []).map((f) => ({ ...f, ...map(f) })) });
+
+// Rectangles of STRUCTs (internal/spatial/rect.go, 試案 2026-12-11): {id, label, corners: [4 points
+// clockwise on screen from the top-left corner], fields: [{id, x, y, text}]}. spatial.RectAngleTolerance
+// and spatial.MinFieldGap.
+export const RECT_ANGLE_TOLERANCE = 0.15;
+export const MIN_FIELD_GAP = 0.25;
+
+// rectCircle is the circle around a rectangle (Rect.circle): it places the rectangle among the circles.
+export function rectCircle(rect) {
+  const c = rect.corners;
+  const center = { x: c.reduce((s, p) => s + p.x / 4, 0), y: c.reduce((s, p) => s + p.y / 4, 0) };
+  return { id: rect.id, center, radius: Math.max(...c.map((p) => distance(p, center))), rect };
+}
+
+// rectProblem says what Rect.check refuses about the corners of a rectangle with finite corners (two at
+// one place, a corner far from a right angle, opposite sides of different lengths, corners that do not go
+// clockwise), or returns null.
+export function rectProblem(rect) {
+  const c = rect.corners;
+  for (let i = 0; i < 4; i++) {
+    const [a, b, d] = [c[i], c[(i + 1) % 4], c[(i + 3) % 4]];
+    const u = { x: b.x - a.x, y: b.y - a.y };
+    const v = { x: d.x - a.x, y: d.y - a.y };
+    const lu = Math.hypot(u.x, u.y);
+    const lv = Math.hypot(v.x, v.y);
+    if (lu === 0 || lv === 0) return "two corners are at the same place";
+    if (Math.abs(u.x * v.x + u.y * v.y) / (lu * lv) > RECT_ANGLE_TOLERANCE) return "is not a rectangle: a corner is not close to a right angle";
+  }
+  for (let i = 0; i < 2; i++) {
+    const s = distance(c[i + 1], c[i]);
+    const t = distance(c[(i + 3) % 4], c[(i + 2) % 4]);
+    if (Math.abs(s - t) > TOLERANCE * Math.max(s, t)) return "is not a rectangle: opposite sides differ in length";
+  }
+  if ((c[1].x - c[0].x) * (c[2].y - c[1].y) - (c[1].y - c[0].y) * (c[2].x - c[1].x) <= 0) {
+    return "corners must go clockwise from the top-left corner of the rectangle";
+  }
+  return null;
+}
+
+// rectFields returns the fields of a rectangle from the top down ({order: [ids]}), or {id, problem} for
+// the first field whose anchor is outside the rectangle or whose line is closer to the one above than
+// MIN_FIELD_GAP of the even spacing (Rect.fieldOrder).
+export function rectFields(rect) {
+  const [o, b, , d] = rect.corners;
+  const width = distance(b, o);
+  const height = distance(d, o);
+  const across = { x: (b.x - o.x) / width, y: (b.y - o.y) / width };
+  const down = { x: (d.x - o.x) / height, y: (d.y - o.y) / height };
+  const margin = TOLERANCE * Math.min(width, height);
+  const placed = [];
+  for (const f of rect.fields) {
+    const a = (f.x - o.x) * across.x + (f.y - o.y) * across.y;
+    const h = (f.x - o.x) * down.x + (f.y - o.y) * down.y;
+    if (a < -margin || a > width + margin || h < -margin || h > height + margin) return { id: f.id, problem: `is not inside rectangle ${rect.id}` };
+    placed.push({ id: f.id, h });
+  }
+  placed.sort((p, q) => p.h - q.h);
+  for (let i = 1; i < placed.length; i++) {
+    if (placed[i].h - placed[i - 1].h < (MIN_FIELD_GAP * height) / placed.length) {
+      return { id: placed[i].id, problem: `is too close to the line of ${placed[i - 1].id}, so the order of the fields is ambiguous` };
+    }
+  }
+  return { order: placed.map((p) => p.id) };
 }

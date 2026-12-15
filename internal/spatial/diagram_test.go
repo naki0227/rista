@@ -206,8 +206,8 @@ VAR i Int᛬ FOR i < 3 { i = i + 1᛬ FOR { BREAK } }᛬ print(f(i᛫ TRUE))`
 	}
 }
 
-// layoutForTest places items evenly; a child circle's radius is a quarter
-// of its parent's, which is small enough for the containment margins.
+// layoutForTest places items evenly; a child circle's radius is a tenth
+// of its parent's, and a STRUCT is a rectangle of about that size, which is small enough for the containment margins.
 func layoutForTest(tree *Tree) Diagram {
 	var d Diagram
 	n := 0
@@ -219,6 +219,10 @@ func layoutForTest(tree *Tree) Diagram {
 		var children []func()
 		for i, it := range t.Items {
 			deg := float64(i+1) * 360 / float64(k+1)
+			if it.Struct != nil { // a rectangle, as web/layout.mjs draws a STRUCT
+				d.Rects = append(d.Rects, box(c.ID+"-r"+string(rune('a'+i)), it.Struct.Label, inside(c, deg, 0.55), r*0.15, r*0.1, it.Struct.Fields...))
+				continue
+			}
 			if it.Child != nil {
 				child, cc := it.Child, inside(c, deg, 0.55)
 				children = append(children, func() { place(child, cc, r*0.1) })
