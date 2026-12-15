@@ -68,6 +68,7 @@ node --check scripts/check-circle-invariance.mjs
 node --check scripts/check-editor.mjs
 node --check scripts/check-editor-screen.mjs
 node --check scripts/check-editor-file.mjs
+node --check scripts/check-editor-rects.mjs
 node --check scripts/check-editor-browser.mjs
 for f in web/editor/*.mjs; do node --check "$f"; done
 node --check scripts/check-recog-layout.mjs
@@ -110,6 +111,7 @@ node scripts/check-circle-invariance.mjs dist dist-go
 node scripts/check-editor.mjs dist
 node scripts/check-editor-screen.mjs dist
 node scripts/check-editor-file.mjs dist
+node scripts/check-editor-rects.mjs dist
 # The page in a browser needs Playwright and Chromium, which the repository root does not install; without
 # them the check says it was skipped and never that it ran (RISTA_REQUIRE_BROWSER=1 makes it fail). CI runs
 # it in the job "Browser E2E" with the Playwright of tools/e2e (docs/adr/0023-ci-browser-and-platforms.md).
@@ -136,6 +138,14 @@ grep -F '<a href="https://rista-wasm-go.enludus.com/">標準 Go 版を試す</a>
 grep -F '<title>Rista WASM 試作（標準 Go 版）</title>' dist-go/index.html
 grep -F '<h1>Rista <span class="edition">WASM 試作（標準 Go 版）</span></h1>' dist-go/index.html
 grep -F '<a href="https://rista-wasm.enludus.com/">TinyGo 版を試す</a>' dist-go/index.html
+# The page names the commit it was built from (ADR 0019), and no placeholder is left.
+for page in dist/index.html dist-go/index.html; do
+    grep -Eq '<code id="revision">([0-9a-f]{12}(\+dirty)?|unknown)</code>' "$page"
+    if grep -q '@[A-Z_]*@' "$page"; then
+        echo "$page: a placeholder was not filled" >&2
+        exit 1
+    fi
+done
 grep -qF '<form id="circle-program">' dist/index.html
 grep -qF '<form id="circle-program">' dist-go/index.html
 grep -qF '<svg id="circle-preview"' dist/index.html

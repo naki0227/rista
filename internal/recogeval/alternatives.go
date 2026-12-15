@@ -6,17 +6,26 @@ import (
 )
 
 // target is where an alternative text goes: a segment, or the label of a
-// circle when seg is -1.
-type target struct{ circle, seg int }
+// circle when seg is -1; with rect, a field or the label of a rectangle.
+type target struct {
+	circle, seg int
+	rect        bool
+}
 
 func (g *gate) targets() map[string]target {
 	t := map[string]target{}
 	for ci, c := range g.r.Diagram.Circles {
 		if c.ID != "" {
-			t[c.ID] = target{ci, -1}
+			t[c.ID] = target{ci, -1, false}
 		}
 		for si, s := range c.Segments {
-			t[s.ID] = target{ci, si}
+			t[s.ID] = target{ci, si, false}
+		}
+	}
+	for ri, r := range g.r.Diagram.Rects {
+		t[r.ID] = target{ri, -1, true}
+		for fi, f := range r.Fields {
+			t[f.ID] = target{ri, fi, true}
 		}
 	}
 	return t
@@ -55,6 +64,12 @@ func (g *gate) alternatives() {
 	t := g.targets()
 	d := clone(g.r.Diagram)
 	text := func(tg target) *string {
+		if tg.rect {
+			if tg.seg < 0 {
+				return &d.Rects[tg.circle].Label
+			}
+			return &d.Rects[tg.circle].Fields[tg.seg].Text
+		}
 		if tg.seg < 0 {
 			return &d.Circles[tg.circle].Label
 		}
