@@ -27,6 +27,8 @@
 | 2026-12-14 | D0024-1〜12・14・15・17 | 提案どおり（「おすすめで」） | [ADR 0024](adr/0024-classes.md)（状態を採用に） |
 | 2026-12-14 | D0019-1 の著作権者の行 | 提案どおり（「おすすめで」）: `naki0227 and the Rista contributors` | `LICENSE`・`LICENSE-docs`（PR #62） |
 | 2026-12-14 | D0024-13・16 | 開発側の案どおり（「どっちもあなたのあんで」）: 綴りの委任は `CLASS`・`SELF`・`NIL`・`INTERFACE` にも及ぶ（出典つきで調べて決める）。最上位の `CONST` はメソッドの中から見える | [ADR 0024](adr/0024-classes.md) |
+| 2026-12-16 | D0023-6（と見直しの条件） | `cpp-macos` が通ったので普通のジョブにする（「普通のジョブに書いてもらっていい」）。libc++ だけの失敗は出なかった | [ADR 0023](adr/0023-ci-browser-and-platforms.md) 見直しの条件、`.github/workflows/ci.yml` |
+| 2026-12-16 | 標準 Go 版の WASM で作り終えた後の GC を検査で求めるか | 開発側の推奨どおり（「どっちでもいいよ、推奨で」）: 求めない | TODO.md、[作業報告](work-logs/2026-12-16-macos-ordinary.md) |
 
 下の表の行は、答えをもらった印（**答え済み**）を付けて残しています。ADR 0016 Q1（線形の `.rist` のパックの示し方）は魔法陣ファイルの分だけ答えをもらい、ほかはまだです。
 
@@ -283,7 +285,7 @@ ID の番号は ADR の「決定（提案）」の節の番号と同じです。
 | D0023-3 | Windows で生成 C++ を試すか（MSVC・MinGW・clang-cl） | 試さない | — | 同上 |
 | D0023-4 | ブラウザの確認を Firefox・WebKit にも広げるか（対応するブラウザは D0019-4） | 今は Chromium だけ | — | 同上 |
 | D0023-5 | Playwright の版の上げ方（あわせて action をコミットの SHA で固定するか） | 手で上げる（自動化は別に判断） | — | 同上 |
-| D0023-6 | Apple clang の libc++ で生成 C++ が通らないとき（`double` の `std::from_chars` など）: 意味を変えずに書き直す・Homebrew の LLVM・macOS では試さない | 最初の `cpp-macos` の結果を見てから | — | 同上 |
+| D0023-6（**答え済み** 2026-12-16） | Apple clang の libc++ で生成 C++ が通らないとき（`double` の `std::from_chars` など）: 意味を変えずに書き直す・Homebrew の LLVM・macOS では試さない | 最初の `cpp-macos` の結果を見てから | — | 同上 |
 
 ### ADR 0024 — クラス・メソッド・interface と所有と寿命（採用 2026-12-14）
 
