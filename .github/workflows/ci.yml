@@ -111,19 +111,17 @@ jobs:
         run: RISTA_CPP_DIFF=200 go test -run 'TestCPP(Input|Float|Builtin|Text|Heap|Set|Map|MapRef|Elem|Class)?Differential' -v ./internal/compiler
 
   cpp-macos:
-    # Experimental: the generated C++ with Apple clang and libc++. It is allowed to fail (the job is shown
-    # as failed, the workflow is not) until it has passed once; then it should become an ordinary job
-    # (docs/adr/0023-ci-browser-and-platforms.md, 見直しの条件). Until then it runs only on pushes to main
-    # and by hand, so that pull requests do not show an expected red check.
-    name: Generated C++ with Apple clang (experimental)
-    if: github.event_name != 'pull_request'
+    # The generated C++ with Apple clang and libc++. It was experimental (allowed to fail, pushes to main
+    # only) until it first passed (run 49525126275 on 2026-12-15, after the test timeout was raised);
+    # the owner made it an ordinary job on 2026-12-16 (docs/adr/0023-ci-browser-and-platforms.md,
+    # 見直しの条件).
+    name: Generated C++ with Apple clang
     runs-on: macos-latest
     # The differential tests take longer than go test's default -timeout (10 minutes) on this
     # runner: the runs on main at 6125545 and d31566d both stopped there ("FAIL ... 600.036s").
     # With 30m, run 49518827222 passed every test except TestCPPTextDifferential, still running at
     # 30m: the tests run one after another, about 34 minutes in all on this runner.
     timeout-minutes: 60
-    continue-on-error: true
     env:
       CXX: clang++
       # On arm64 macOS, AddressSanitizer programs can print "malloc: nano zone abandoned ..." to

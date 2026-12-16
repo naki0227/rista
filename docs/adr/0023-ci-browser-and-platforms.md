@@ -130,6 +130,7 @@
 ## 見直し条件
 
 - `cpp-macos` が一度通ったら、`continue-on-error` と `if: github.event_name != 'pull_request'` を外して普通のジョブにする。libc++ だけの失敗が見つかったら、D0023-6 の答えに従って直すか、試さない理由をこの ADR に足す。
+  - 2026-12-16 の追記: `cpp-macos` は 2026-12-15 に、差分テストの時間上限（`go test -timeout`）を 50 分に上げて初めて通った（run 49525126275。それまでの失敗は既定の 10 分で切れていただけで、結果の食い違いは無かった）。libc++ だけの失敗は出なかったので D0023-6 の場面は起きていない。オーナーの答え（2026-12-16「普通のジョブに書いてもらっていい」）で `continue-on-error` と `if: github.event_name != 'pull_request'` を外し、名前の「(experimental)」も外した。PR ごとに macOS のジョブが約 35 分増える。
 - D0019-4 の答えで対応の OS が決まったら、行列をそれに合わせる（対応しない OS を外す、または対応する OS で `tools/check.sh` 相当まで広げる）。
 - `browser` のジョブが 10 分を超えるようになったら、ブラウザのキャッシュか、`check` の `dist/` を成果物として受け渡す形を考える。
 - Playwright の版を上げて headless shell の挙動（`--js-flags=--expose-gc` など）が変わったら、`check-page-browser.mjs` と一緒に見直す。
