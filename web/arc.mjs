@@ -19,17 +19,17 @@ const rad = (deg) => (deg * Math.PI) / 180;
 
 // Combining marks and joiners: they stand on the letter before them.
 const MARKS = [[0x300, 0x36f], [0x1ab0, 0x1aff], [0x1dc0, 0x1dff], [0x200b, 0x200d], [0x20d0, 0x20ff], [0x3099, 0x309a], [0xfe00, 0xfe0f], [0xfe20, 0xfe2f]];
-const NARROW = " .,:;'`|!ijlI()[]{}᛫᛬ᛁ";
-const WIDE = "mwMW@%ᛗᛞᛥ᛭";
+const NARROW = " .,:;'`|!ijlI()[]{}᛫᛬ᛁ‘’‚‹›";
+const WIDE = "mwMW@%ᛗᛞᛥ᛭ЖМФШЩЫЮжмфшщыюÆŒæœ©®";
 
 // width is the room of one character, in letters. It is a table and not a measure of the font, so that Node, the
 // Go copy (internal/recogeval/arc.go) and every browser place the texts alike whatever font has the runes.
 export function width(ch) {
   const c = ch.codePointAt(0);
-  if (MARKS.some(([a, b]) => c >= a && c <= b)) return 0;
+  if (c >= 0x300 && MARKS.some(([a, b]) => c >= a && c <= b)) return 0;
   if (NARROW.includes(ch)) return 0.42;
   if (WIDE.includes(ch)) return 0.95;
-  if (c >= 0x1100 && !(c >= 0x1680 && c <= 0x2fff)) return 1.1; // CJK, fullwidth letters, emoji
+  if (c >= 0x1100 && !(c >= 0x1680 && c < 0x2010)) return 1.1; // dashes, signs, CJK, fullwidth letters, emoji
   return c >= 0x41 && c <= 0x5a ? 0.74 : 0.66;
 }
 
@@ -98,8 +98,9 @@ export const CHILD_WEIGHTS = [4, 8, 16, 32];
 // ringPlan says how the texts of circle are drawn; inside are the centres of the circles and rectangles in it.
 // size is the size of the letters of the ring, texts has for each statement (in reading order) its angle from
 // ᛭, its own size and tight: it has so little room before the next anchor that its letters are smaller than
-// the others, though the ring has room when its statements are spread. Nothing is cut, and nothing overlaps but
-// tight letters at the smallest size, TINY.
+// the others, though the ring has room when its statements are spread. Nothing is cut, and by
+// the table of width no text reaches the next but at the smallest size, TINY; a font whose letters are wider than
+// the table can let neighbours of one text touch.
 const TINY = 0.001;
 export function ringPlan(circle, inside = []) {
   const angle = (p) => clockwiseDeg(circle.center, circle.start, p);
@@ -116,13 +117,19 @@ export function ringPlan(circle, inside = []) {
 }
 
 // letters splits text into what stands together (a letter with its marks) and gives each the angle of its
-// middle from ᛭, in degrees, for a text of ringPlan.
+// middle from ᛭, in degrees, for a text of ringPlan. With run more than 1, so many of them stand together: each
+// is an element of the page, and a drawing with more than LETTERS of them (a file may hold 1 MiB) would stop it.
+// Letters of such drawings are far too small for the bend to be seen, and nothing is left out.
+const LETTERS = 12000;
+export const runOf = (chars) => Math.max(1, Math.ceil(chars / LETTERS));
 const together = typeof Intl.Segmenter === "function" ? new Intl.Segmenter("und", { granularity: "grapheme" }) : null;
-export function letters({ text, at, size }) {
+export function letters({ text, at, size }, run = 1) {
   let from = BEFORE;
   const deg = (em) => at + (em * size * 180) / Math.PI;
   const out = [];
-  for (const ch of together ? Array.from(together.segment(text), (g) => g.segment) : text) {
+  const all = together ? Array.from(together.segment(text), (g) => g.segment) : Array.from(text);
+  for (let i = 0; i < all.length; i += run) {
+    const ch = run === 1 ? all[i] : all.slice(i, i + run).join("");
     const w = advance(ch);
     if (ch.trim() !== "") out.push({ ch, at: deg(from + w / 2) });
     from += w;
@@ -131,25 +138,70 @@ export function letters({ text, at, size }) {
 }
 
 // lines breaks a signature for the centre of a circle, after a space, "(" or "᛫", into the fewest lines whose
-// letters are enough in a disc of radius 1, or else those with the largest letters. It returns {lines, size}.
+// letters are enough in a disc of radius 1, or else those with the largest letters. It returns {lines, size}. It
+// runs at every redraw: each part is measured once, and a break that is too high for a better size ends the search.
+const PARTS = 4000; // more are joined first
 export function lines(signature, enough) {
-  const parts = signature.match(/[^\s(᛫]*[(᛫]*\s*/gu).filter((p) => p !== "");
-  const total = advance(signature);
-  let best = { lines: [signature], size: 0 };
-  for (let limit = total; limit > 0 && best.size < enough; limit -= Math.max(1, total / 40)) {
-    const rows = [];
-    for (const p of parts) {
-      if (rows.length && advance((rows.at(-1) + p).trimEnd()) <= limit) rows[rows.length - 1] += p;
-      else rows.push(p);
-    }
-    const far = Math.max(...rows.map((row, i) => Math.hypot(advance(row.trimEnd()) / 2, Math.abs(i - (rows.length - 1) / 2) * LINE + 0.5)));
-    if (1 / far > best.size) best = { lines: rows.map((row) => row.trimEnd()), size: 1 / far };
+  let parts = signature.match(/[^\s(᛫]*[(᛫]*\s*/gu).filter((p) => p !== "");
+  const run = Math.ceil(parts.length / PARTS);
+  if (run > 1) parts = Array.from({ length: Math.ceil(parts.length / run) }, (_, i) => parts.slice(i * run, (i + 1) * run).join(""));
+  const wide = parts.map((p) => ({ all: advance(p), bare: advance(p.trimEnd()) }));
+  let best = { from: [0], size: 0 };
+  for (let limit = wide.reduce((sum, w) => sum + w.all, 0); limit > 0 && best.size < enough; limit -= Math.max(1, limit / 20)) {
+    const from = []; // the first part of each row, and
+    const widths = []; // the width of each row without the space at its end
+    let sum = 0;
+    wide.forEach(({ all, bare }, i) => {
+      if (i === 0 || sum + bare > limit) {
+        from.push(i);
+        widths.push(0);
+        sum = 0;
+      }
+      if (bare > 0) widths[widths.length - 1] = sum + bare;
+      sum += all;
+    });
+    const high = (k) => Math.abs(k - (widths.length - 1) / 2) * LINE + 0.5;
+    if (high(0) * best.size >= 1) break; // narrower rows are only more
+    const far = widths.reduce((max, w, k) => Math.max(max, Math.hypot(w / 2, high(k))), 0);
+    if (1 / far > best.size) best = { from, size: 1 / far };
   }
-  return best;
+  return { lines: best.from.map((i, k) => parts.slice(i, best.from[k + 1]).join("").trimEnd()), size: best.size };
 }
 export const LINE = 1.2;
 
-// centreRoom is the radius of the disc around the centre of circle that no band of the circles inside enters.
-export function centreRoom(circle, inside) {
-  return Math.min(0.85 * circle.radius, ...inside.map((c) => Math.hypot(c.center.x - circle.center.x, c.center.y - circle.center.y) - c.radius * (1 + TOLERANCE)));
+// roomAt is the radius of the disc around p that no band of the circles inside enters, within the ring.
+const roomAt = (circle, inside, p) =>
+  inside.reduce(
+    (room, c) => Math.min(room, Math.hypot(c.center.x - p.x, c.center.y - p.y) - c.radius * (1 + TOLERANCE)),
+    (1 - TOLERANCE) * circle.radius - Math.hypot(p.x - circle.center.x, p.y - circle.center.y),
+  );
+
+// labelPlan says where the signature of circle stands: {lines, size, center, place}. It stands at the centre. Where
+// a circle inside leaves too little room there (its letters would be under LABEL_MIN of the radius, or as small
+// as the signature is anyway), it stands "beside", in the widest free place; without one it stands at the centre,
+// "over" what is inside, and never smaller. What it means does not depend on its place.
+const LABEL_MAX = 0.13;
+export const LABEL_MIN = 0.04; // every signature of the examples has more
+export function labelPlan(circle, inside) {
+  const r = circle.radius;
+  const text = String(circle.label);
+  const within = (center) => {
+    const room = Math.max(roomAt(circle, inside, center), r * 1e-3);
+    const { lines: rows, size } = lines(text, (LABEL_MAX * r) / room);
+    return { lines: rows, size: Math.min(LABEL_MAX * r, size * room), center };
+  };
+  const all = lines(text, LABEL_MAX / (1 - TOLERANCE));
+  const least = r * Math.min(LABEL_MIN, 0.4 * all.size);
+  const centre = within(circle.center);
+  if (centre.size >= least) return { ...centre, place: "centre" };
+  let free = circle.center;
+  for (let far = 0.1; far < 0.8; far += 0.05) {
+    for (let deg = 0; deg < 360; deg += 10) {
+      const p = { x: circle.center.x + far * r * Math.sin(rad(deg)), y: circle.center.y - far * r * Math.cos(rad(deg)) };
+      if (roomAt(circle, inside, p) > roomAt(circle, inside, free)) free = p;
+    }
+  }
+  const beside = within(free);
+  if (beside.size >= least) return { ...beside, place: "beside" };
+  return { lines: all.lines, size: least, center: circle.center, place: "over" };
 }

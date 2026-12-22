@@ -21,6 +21,7 @@ import { EditError, structure } from "./structure.mjs";
 import { attachPalette } from "./palette.mjs";
 import { attachAddButtons, roomNote } from "./add.mjs";
 import { added, asDiagram, find } from "./place.mjs";
+import { tight } from "./spread.mjs";
 import { EXTENSION, MAX_BYTES, parseCircleFile, serializeCircleFile } from "./file.mjs";
 import { refusal } from "./words.mjs";
 
@@ -72,7 +73,7 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
     const whole = it && !it.segment && !it.field;
     const on = {
       undo: history?.canUndo, redo: history?.canRedo, "to-json": d, save: d, run: d, fit: d, "turn-left": d, "turn-right": d,
-      "zoom-in": d, "zoom-out": d, "add-root": d, spread: it?.circle || (d && roomNote(d)), "add-segment": it?.circle, "add-child": it?.circle, "set-text": it, remove: it,
+      "zoom-in": d, "zoom-out": d, "add-root": d, spread: it?.circle || (d && tight(d).length), "add-segment": it?.circle, "add-child": it?.circle, "set-text": it, remove: it,
       grow: whole, shrink: whole, "add-rect": it?.circle, "add-field": it?.rect, "field-up": it?.field, "field-down": it?.field,
     };
     for (const [id, enabled] of Object.entries(on)) $(id).disabled = !enabled;
@@ -140,7 +141,8 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
   });
   $("to-json").addEventListener("click", () => {
     circleSource.value = JSON.stringify(history.present, null, 2);
-    tell(options.pack && options.pack !== "latin" ? "JSON 欄に書き出しました（JSON 欄はラテン文字のパックで読みます）" : "JSON 欄に書き出しました");
+    const pack = options.pack && options.pack !== "latin" ? "（JSON 欄はラテン文字のパックで読みます）" : "";
+    tell(`JSON 欄に書き出しました${pack}${draft.left() && `。${draft.left()}`}`);
   });
   // A file (file.mjs; ADR 0017 Q1・Q2): it opens only in the pack the page is in (a file in another pack
   // is refused with words that name both), and the drawing keeps the pack it was saved in.
@@ -158,7 +160,7 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
     a.download = `circle${EXTENSION}`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60_000); // not at once: a browser may still be reading it
-    tell(`ファイル circle${EXTENSION} に保存しました（パック ${pack}）`);
+    tell(`ファイル circle${EXTENSION} に保存しました（パック ${pack}）${draft.left() && `。${draft.left()}`}`);
   });
   $("open").addEventListener("change", async () => {
     const file = $("open").files[0];
@@ -185,8 +187,8 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
   $("zoom-out").addEventListener("click", () => apply((d) => ops.scaleAll(d, 1 / SCALE), "全体を縮小"));
   $("grow").addEventListener("click", () => apply(...edits(find(history.present, chosen), chosen).resize(SCALE)));
   $("shrink").addEventListener("click", () => apply(...edits(find(history.present, chosen), chosen).resize(1 / SCALE)));
-  attachAddButtons($, {
-    apply, tell, preview: paint, fit: () => ((view = null), render()),
+  const draft = attachAddButtons($, {
+    apply, tell, choose, preview: paint, fit: () => ((view = null), render()),
     now: () => ({ d: history.present, it: find(history.present, chosen), id: chosen, text: text.value }),
   });
   $("set-text").addEventListener("click", () => apply(...edits(find(history.present, chosen), chosen, text.value).write));
@@ -197,6 +199,7 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
   attachRectButtons($, apply, () => ({ it: find(history.present, chosen), id: chosen, text: text.value }));
   $("remove").addEventListener("click", remove);
   $("run").addEventListener("click", () => {
+    if (draft.left()) tell(`実行しました。${draft.left()}`);
     const run = rista.runCircle(history.present, stdin.value, options);
     $("linear").textContent = run.linear ?? "";
     show($("result"), run, "編集した魔法陣の実行");

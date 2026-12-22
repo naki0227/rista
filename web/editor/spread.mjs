@@ -1,9 +1,10 @@
 // Room for the texts along a ring (docs/adr/0017-spatial-editor.md, 2026-12-22, 試案): which statements have too
 // little of it, and the operations that make more without changing the program. As in ops.mjs an operation returns
 // a new diagram or throws EditError. No DOM.
-import { CHILD_WEIGHTS, need, ringPlan, share } from "../arc.mjs";
+import { CHILD_WEIGHTS, labelPlan, need, ringPlan, share } from "../arc.mjs";
 import { MIN_GAP_DEG, clockwiseDeg, parents, transform } from "../geometry.mjs";
 import { EditError, addChild, addSegment, at, checkText, circleOf, commit, fresh, GAP_MARGIN, roundAll, roundRect, subtree, taken } from "./ops.mjs";
+import { freeAngle } from "./place.mjs";
 import { sameStructure, shapes, structure } from "./structure.mjs";
 
 const GAP = MIN_GAP_DEG * GAP_MARGIN + 0.1; // the margin of ops.mjs, with room for the rounding
@@ -23,6 +24,11 @@ const planOf = (d, c) => ringPlan({ ...c, segments: c.segments ?? [] }, itemsOf(
 
 // tight is the IDs of the statements that are drawn smaller than they could be, for want of room before the next one.
 export const tight = (d) => d.circles.flatMap((c) => planOf(d, c).texts.filter((t) => t.tight).map((t) => t.s.id));
+
+// displaced is the functions whose signature is not drawn at the centre, for want of room there: {id, place} (arc.mjs labelPlan).
+export const displaced = (d) => d.circles.filter((c) => c.label)
+  .map((c) => ({ id: c.id, place: labelPlan(c, itemsOf(d, c).filter((i) => i.shape).map((i) => i.shape)).place }))
+  .filter((c) => c.place !== "centre");
 
 // placed puts items at the angles, those of the shapes too, with all they hold.
 function placed(after, c, items, angles) {
@@ -117,6 +123,12 @@ export function addAfter(d, circleID, id, deg, text) {
   if (found) return commit(d, found.after);
   if (plain) return plain;
   throw new EditError(`there is no room for one more statement on circle ${circleID}`);
+}
+
+// addLast writes text on circle c after its last statement, as the next line of a program.
+export function addLast(d, circleID, text) {
+  const last = itemsOf(d, circleOf(d, circleID)).filter((i) => i.s).at(-1);
+  return addAfter(d, circleID, last?.id ?? null, freeAngle(d, circleID), text);
 }
 
 // childAfter draws a circle inside circleID right after the statement id, where the block of a header belongs, as

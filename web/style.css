@@ -100,7 +100,7 @@ select { font-size: 0.85rem; padding: 0.2rem; }
 svg .ring, svg .link { vector-effect: non-scaling-stroke; }
 svg .ring { fill: none; stroke: currentColor; stroke-width: 1.4; pointer-events: all; cursor: zoom-in; }
 /* The band of the texts lies between the ring line and the outer line (arc.mjs). */
-svg .ring.outer { pointer-events: none; stroke-width: 2; }
+svg .ring.outer { stroke-width: 2; }
 svg .circle:hover > .ring:not(.outer) { fill: currentColor; fill-opacity: 0.05; }
 svg .level-0 { color: var(--level-0); }
 svg .level-1 { color: var(--level-1); }
@@ -119,6 +119,7 @@ svg g.text:hover .hit { stroke-opacity: 0.1; }
 svg g.text.tight { fill: var(--error); }
 svg g.text.tight .hit { stroke: var(--error); stroke-opacity: 0.25; }
 svg .label { text-anchor: middle; font-weight: bold; font-style: italic; paint-order: stroke; stroke: var(--panel); stroke-width: 0.35em; stroke-linejoin: round; }
+svg .label.over { pointer-events: none; }
 svg .anchor { fill: currentColor; }
 svg .anchor.header, svg .text.header { fill: var(--accent); font-weight: bold; }
 svg .link { stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 4 3; opacity: 0.8; }
@@ -183,6 +184,10 @@ svg g.text.current .hit { stroke: var(--accent); stroke-opacity: 0.25; }
 #edit-canvas .chosen > .ring:not(.outer), #edit-canvas .anchor.chosen { stroke: var(--accent); stroke-width: 3; }
 #edit-canvas .text.chosen { fill: var(--accent); font-weight: bold; }
 #edit-canvas g.text.chosen .hit { stroke: var(--accent); stroke-opacity: 0.2; }
+/* A statement without room keeps its colour while it is chosen, that is, written. A draft that is not kept has a dashed band. */
+#edit-canvas g.text.tight.chosen { fill: var(--error); }
+#edit-canvas g.text.tight.chosen .hit { stroke: var(--error); stroke-opacity: 0.35; }
+#edit-canvas .dashes { fill: none; stroke: var(--accent); stroke-opacity: 0.45; pointer-events: none; }
 #edit-message.error { color: var(--error); }
 #edit-text { flex: 1 1 16rem; min-width: 0; font: inherit; padding: 0.2rem 0.4rem; }
 /* The rune palette (web/editor/palette.mjs): every key is at least 44px each way, for fingers. */

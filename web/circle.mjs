@@ -1,6 +1,6 @@
 // Sample magic-circle data and an SVG preview. Coordinates are y-down (as in
 // SVG); statements are read clockwise from the start marker ᛭.
-import { BAND, LINE, centreRoom, letters, lines, ringPlan } from "./arc.mjs";
+import { BAND, LINE, labelPlan, letters, ringPlan, runOf } from "./arc.mjs";
 import { clockwiseDeg, parents as findParents, rectCircle, relation } from "./geometry.mjs";
 
 export const sampleCircle = {
@@ -91,14 +91,14 @@ const upright = (name, attributes, p, deg, size, text) =>
 // drawText draws one text of ringPlan: g.text with a letter each, heads outward, and under them the arc .hit,
 // which takes every press. Letters take none: their boxes are small and WebKit finds them badly. The arc has
 // the whole text as its tooltip, and the group as its name, since a reader would spell the letters.
-function drawText(circle, plan, t, seg, isHeader) {
+function drawText(circle, plan, t, seg, isHeader, run) {
   const turn = (Math.atan2(circle.start.y - circle.center.y, circle.start.x - circle.center.x) * 180) / Math.PI + 90;
   const middle = circle.radius * (1 + (plan.size * BAND) / 2);
   const point = (deg) => {
     const a = ((turn + deg - 90) * Math.PI) / 180;
     return { x: circle.center.x + middle * Math.cos(a), y: circle.center.y + middle * Math.sin(a) };
   };
-  const { letters: all, end } = letters(t);
+  const { letters: all, end } = letters(t, run);
   const g = element("g", { class: `text${isHeader ? " header" : ""}${t.tight ? " tight" : ""}`, role: "img", "aria-label": t.text, ...seg });
   const to = Math.min(end, t.at + 359);
   const [p, q] = [point(t.at), point(to)];
@@ -109,11 +109,9 @@ function drawText(circle, plan, t, seg, isHeader) {
   return g;
 }
 
-// drawLabel draws the signature at the centre, on as many lines as make its letters largest there.
-function drawLabel(circle, inside, size) {
-  const room = centreRoom(circle, inside);
-  const { lines: rows, size: fit } = lines(String(circle.label), size / room);
-  const text = upright("text", { class: "label", "aria-label": String(circle.label) }, circle.center, 0, Math.min(size, fit * room));
+// drawLabel draws the signature of circle where labelPlan puts it.
+function drawLabel(circle, { lines: rows, size, center, place }) {
+  const text = upright("text", { class: `label ${place}`, "aria-label": String(circle.label) }, center, 0, size);
   rows.forEach((row, i) => text.append(element("tspan", { x: 0, y: (i - (rows.length - 1) / 2) * LINE * 16 }, row)));
   return text;
 }
@@ -137,6 +135,8 @@ export function renderCircle(svg, data, header = HEADER) {
   const parents = findParents(circles);
   const depth = (c) => (parents.get(c) ? depth(parents.get(c)) + 1 : 0);
   const links = svg.appendChild(element("g", { class: "links" }));
+  const run = runOf(circles.reduce((sum, c) => c.segments.reduce((n, s) => n + String(s?.text).length, sum), 0));
+  const over = element("g", { class: "function" }); // signatures over what is inside their circle; it takes the presses
   for (const circle of [...circles].sort((a, b) => b.radius - a.radius)) {
     const { x: cx, y: cy } = circle.center;
     const children = circles.filter((c) => parents.get(c) === circle);
@@ -148,14 +148,17 @@ export function renderCircle(svg, data, header = HEADER) {
     // The whole disc takes the click, so a circle can be chosen for zooming.
     g.append(element("circle", { class: "ring", cx, cy, r: circle.radius }));
     g.append(element("circle", { class: "ring outer", cx, cy, r: circle.radius * (1 + plan.size * BAND) }));
-    if (circle.label) g.append(drawLabel(circle, inside, circle.radius * 0.13));
+    if (circle.label) {
+      const at = labelPlan(circle, inside);
+      (at.place === "over" ? over : g).append(drawLabel(circle, at));
+    }
     const next = children.map((c) => ({ c, at: clockwiseDeg(circle.center, circle.start, c.center) })).sort((a, b) => a.at - b.at);
     plan.texts.forEach((t, i) => {
       const { s } = t;
       const isHeader = header.test(t.text);
       // The segment's ID, which the step debugger gets back as pos.unit (web/debug/locate.mjs).
       const seg = { "data-id": String(s.id ?? "") };
-      g.append(drawText(circle, plan, t, seg, isHeader));
+      g.append(drawText(circle, plan, t, seg, isHeader, run));
       g.append(element("circle", { class: isHeader ? "anchor header" : "anchor", cx: s.x, cy: s.y, r: Math.max(size * 0.26, circle.radius * 0.011), ...seg }));
       const child = isHeader && next.find(({ at }) => at >= t.at && at <= (plan.texts[i + 1]?.at ?? 360))?.c;
       if (child) {
@@ -170,6 +173,7 @@ export function renderCircle(svg, data, header = HEADER) {
     g.append(label({ class: "start", x: circle.start.x, y: circle.start.y, "font-size": Math.max(size * 1.5, circle.radius * 0.08) }, "᛭"));
   }
   for (const rect of rects) drawRect(svg, rect, radius);
+  if (over.firstChild) svg.append(over);
   focus(svg, null);
 }
 

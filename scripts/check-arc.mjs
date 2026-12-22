@@ -6,6 +6,8 @@ import { readdir, readFile } from "node:fs/promises";
 // - in the drawing of every example, in every pack, each text ends before the next anchor and before ᛭, none is
 //   drawn small for want of room, the band of each ring stays inside the 15% that is its own, and circles and
 //   rectangles keep their margins,
+// - every signature stands at the centre there, a long one is broken into lines in time, and one whose centre is
+//   covered moves beside or over what covers it and stays large enough to see,
 // - in rings with anchors at random places no two texts overlap, and a text with too little room is marked,
 // - spreading a ring and adding a statement keep the program: order, texts, nesting, and the run.
 // Usage: node scripts/check-arc.mjs [dist]
@@ -17,7 +19,7 @@ const { layout } = await import(new URL("layout.mjs", base));
 const { examples, inputs } = await import(new URL("examples.mjs", base));
 const { shapes, structure } = await import(new URL("editor/structure.mjs", base));
 const ops = await import(new URL("editor/ops.mjs", base));
-const { addAfter, childAfter, spread, tight } = await import(new URL("editor/spread.mjs", base));
+const { addAfter, addLast, childAfter, displaced, spread, tight } = await import(new URL("editor/spread.mjs", base));
 const { loadRista } = await import(new URL("wasm.mjs", base));
 const rista = await loadRista(URL.createObjectURL(new Blob([await readFile(new URL("rista.wasm", base))], { type: "application/wasm" })));
 
@@ -55,6 +57,47 @@ for (const label of ["FUNC insert(k Int) Bool", "CLASS BST", "FUNC f(a Int᛫ b 
 }
 assert.equal(arc.lines("CLASS BST", 0.1).lines.length, 1);
 assert.ok(arc.lines("FUNC insert(k Int) Bool", 0.2).lines.length > 1);
+// A file may hold a signature, or a statement, of 1 MiB: both are planned at every redraw. The first breaking of lines
+// took 88 s for 2,000 parameters.
+const parameters = (n) => `FUNC f(${Array.from({ length: n }, (_, i) => `a${i} Int`).join("᛫ ")}) Int`;
+for (const [n, most] of [[2000, 2000], [100000, 10000]]) {
+  const from = performance.now();
+  const got = arc.lines(parameters(n), 0.2);
+  const ms = performance.now() - from;
+  assert.ok(ms < most, `${n} parameters took ${ms} ms`);
+  assert.equal(got.lines.join("").replaceAll(" ", ""), parameters(n).replaceAll(" ", ""), `${n} parameters`);
+  assert.ok(got.lines.length > 10 && got.size > 0, `${n} parameters: ${got.lines.length} lines`);
+}
+for (const [chars, most] of [[5000, 1], [12000, 1], [12001, 2], [1 << 20, 88]]) assert.equal(arc.runOf(chars), most, `${chars} letters`);
+{
+  const t = { text: "print(᚛e\u0301 b᚜) ᚠ", at: 10, size: 0.01 };
+  const [one, three] = [arc.letters(t), arc.letters(t, 3)];
+  assert.equal(three.letters.map((l) => l.ch).join("").replaceAll(" ", ""), t.text.replaceAll(" ", ""), "letters in runs lose nothing");
+  assert.equal(three.end, one.end);
+  assert.ok(three.letters.length < one.letters.length / 2 && three.letters.every((l, i) => l.at > (three.letters[i - 1]?.at ?? 10)));
+}
+
+// Signatures with a circle over the centre: beside it while there is room, and over it when there is none.
+{
+  const c = { id: "c1", center: { x: 3, y: -4 }, radius: 100, start: { x: 3, y: -104 }, segments: [], label: "FUNC f(n Int) Int" };
+  const child = (x, y, radius) => ({ id: "c2", center: { x: 3 + x, y: -4 + y }, radius, start: { x: 3 + x, y: -4 + y - radius }, segments: [] });
+  for (const [x, y, radius, want] of [[60, 0, 15, "centre"], [0, 0, 25, "beside"], [20, 5, 25, "beside"], [0, 0, 70, "over"], [16, 0, 59, "beside"]]) {
+    const kid = child(x, y, radius);
+    for (const label of [c.label, "CLASS BST", parameters(60)]) {
+      const what = `${label.slice(0, 20)} with a circle of ${radius} at ${x},${y}`;
+      const p = arc.labelPlan({ ...c, label }, [kid]);
+      if (label === c.label) assert.equal(p.place, want, what);
+      const block = Math.max(...p.lines.map((row, i) => Math.hypot(arc.advance(row) / 2, Math.abs(i - (p.lines.length - 1) / 2) * arc.LINE + 0.5))) * p.size;
+      const off = Math.hypot(p.center.x - c.center.x, p.center.y - c.center.y);
+      assert.ok(off + block <= 100, `${what}: it reaches ${off + block} of 100`);
+      if (label !== parameters(60)) assert.ok(p.size >= 100 * arc.LABEL_MIN, `${what}: letters of ${p.size}`);
+      else assert.ok(p.size > 1, `${what}: letters of ${p.size}`);
+      const apart = Math.hypot(p.center.x - kid.center.x, p.center.y - kid.center.y);
+      if (p.place !== "over") assert.ok(apart > block + radius * (1 + TOLERANCE) - 1e-9, `${what}: ${apart} from the circle, ${block} and ${radius}`);
+    }
+    assert.deepEqual(displaced({ circles: [c, kid] }), want === "centre" ? [] : [{ id: "c1", place: want }]);
+  }
+}
 
 // Every example in every pack.
 const programs = { ...examples };
@@ -71,6 +114,7 @@ for (const [name, latin] of Object.entries(programs)) {
     assert.equal(error, undefined, what);
     const d = layout(tree);
     drawings.push({ what, d, pack, name });
+    assert.deepEqual(displaced(d), [], `${what}: signatures away from the centre`);
     const { order } = structure(d); // clear: gaps of 3°, nesting, margins
     for (const c of d.circles) {
       const plan = planOf(d, c);
@@ -184,6 +228,10 @@ assert.ok(kept > 5, `only ${kept} drawings spread`);
     last = d.circles[0].segments.find((s) => !before.has(s.id)).id;
     assert.deepEqual(tight(d), [], `${i + 1} statements`);
   }
+  // The same with Enter: each line after the last statement, whatever circle stands there.
+  let e = { circles: [{ ...d.circles[0], segments: [] }] };
+  for (let i = 0; i < 40; i++) e = addLast(e, "c1", `print(${i})`);
+  assert.deepEqual(e, d, "lines written one after the other");
   assert.equal(rista.runCircle(d).output, Array.from({ length: 40 }, (_, i) => `${i}\n`).join(""));
   assert.throws(() => addAfter(d, "c1", last, 180, "a\nb"), (e) => e instanceof ops.EditError && /U\+000A/.test(e.message));
   assert.throws(() => spread(d, "nope"), (e) => e instanceof ops.EditError && /no circle/.test(e.message));

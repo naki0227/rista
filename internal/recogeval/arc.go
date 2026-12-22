@@ -34,11 +34,11 @@ func letterWidth(c rune) float64 {
 		}
 	}
 	switch {
-	case strings.ContainsRune(" .,:;'`|!ijlI()[]{}᛫᛬ᛁ", c):
+	case strings.ContainsRune(" .,:;'`|!ijlI()[]{}᛫᛬ᛁ‘’‚‹›", c):
 		return 0.42
-	case strings.ContainsRune("mwMW@%ᛗᛞᛥ᛭", c):
+	case strings.ContainsRune("mwMW@%ᛗᛞᛥ᛭ЖМФШЩЫЮжмфшщыюÆŒæœ©®", c):
 		return 0.95
-	case c >= 0x1100 && (c < 0x1680 || c > 0x2fff):
+	case c >= 0x1100 && (c < 0x1680 || c >= 0x2010):
 		return 1.1
 	case c >= 'A' && c <= 'Z':
 		return 0.74
