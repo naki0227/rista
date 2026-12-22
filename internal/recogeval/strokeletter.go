@@ -31,6 +31,18 @@ func (w *pen) letter(ch rune, size float64, place func(x, y float64) spatial.Poi
 		}
 		draw(xy...)
 	}
+	if w.Cross {
+		switch ch {
+		case 'x', 'X', 'g', 'G', 'ᚷ':
+			draw(0, 0, 1, 1)
+			draw(0, 1, 1, 0)
+			return
+		case 't', 'T', 'f', 'F', 'n', 'N', 'ᚾ':
+			draw(0.5, 0, 0.5, 1)
+			draw(0.1, 0.4, 0.9, 0.6)
+			return
+		}
+	}
 	switch ch {
 	case '0', 'o', 'O', 'a', 'd', 'p', 'q', 'b', 'e':
 		bow(0, 355, 0.5, 0.45)
@@ -77,6 +89,9 @@ func (w *pen) stroke(size float64, pts []spatial.Point) {
 	jitter(w.rng, &shift, w.Wobble*size/2)
 	for i, p := range pts {
 		jitter(w.rng, &p, w.Jitter*size)
+		if w.Tremor > 0 {
+			jitter(w.rng, &p, w.Tremor*w.largest)
+		}
 		s[i] = recogstroke.Point{X: p.X + shift.X, Y: p.Y + shift.Y, T: float64(i)}
 	}
 	w.out = append(w.out, s)

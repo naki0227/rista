@@ -101,7 +101,7 @@ func (row *StrokeRow) compare(d spatial.Diagram, ink Inked, res recogstroke.Resu
 		if pt < 0 && pr < 0 || pt >= 0 && pr >= 0 && ofTruth[pt] == pr {
 			row.Parents++
 		}
-		one := row.compareTexts(c, q, texts, sources, res.Reading.Doubts, ink, d, fill)
+		one := row.compareTexts(c, q, texts, sources, res.Reading, ink, d, fill)
 		if started && one && sameOrder(d.Circles, read, i, k, ofRead) {
 			row.Orders++
 		}
@@ -135,17 +135,23 @@ func shown(res recogstroke.Result, strokes []int) bool {
 }
 
 // compareTexts matches the drawn texts of circle c with the segments of the
-// read circle q by the angles that they take up around the true centre. It
-// says whether each drawn text is exactly one segment and the other way.
-func (row *StrokeRow) compareTexts(c, q spatial.Circle, texts []InkedText, sources map[string]recogstroke.Source, doubts []recoggate.Doubt, ink Inked, d spatial.Diagram, fill map[string]string) bool {
+// read circle q by the strokes that they share. It says whether each drawn
+// text is exactly one segment and the other way.
+func (row *StrokeRow) compareTexts(c, q spatial.Circle, texts []InkedText, sources map[string]recogstroke.Source, reading recoggate.Reading, ink Inked, d spatial.Diagram, fill map[string]string) bool {
+	doubts, sigma := reading.Doubts, reading.Sigma
 	const slack = 0.01 // radians, for the jitter of the first and last stroke
 	over := make([][]int, len(texts))
 	under := make([][]int, len(q.Segments))
 	for k, s := range q.Segments {
-		from, to := takenUp(c, ink, sources[s.ID].Strokes)
-		best := 0.0
+		n := make([]int, len(ink.Texts)) // strokes of each text in the segment
+		for _, i := range sources[s.ID].Strokes {
+			if l, ok := ink.Letters[i]; ok {
+				n[l.Text]++
+			}
+		}
+		best := 0
 		for i, t := range texts {
-			if w := math.Min(to, t.To+slack) - math.Max(from, t.From-slack); w > 0 {
+			if w := n[t.index]; w > 0 {
 				over[i] = append(over[i], k)
 				under[k] = append(under[k], i)
 				if w > best {
@@ -199,6 +205,7 @@ func (row *StrokeRow) compareTexts(c, q spatial.Circle, texts []InkedText, sourc
 			}
 		default:
 			row.TextsMatched++
+			row.anchor(c, q, t, q.Segments[over[i][0]].At, sigma)
 			continue
 		}
 		one = false
@@ -206,19 +213,15 @@ func (row *StrokeRow) compareTexts(c, q spatial.Circle, texts []InkedText, sourc
 	return one
 }
 
-// takenUp returns the angles that strokes take up around c, from its start.
-func takenUp(c spatial.Circle, ink Inked, strokes []int) (from, to float64) {
-	from, to = math.Inf(1), math.Inf(-1)
-	for _, i := range strokes {
-		s := ink.Strokes[i]
-		m := s[len(s)/2]
-		mid := turnFrom(c, spatial.Point{X: m.X, Y: m.Y})
-		for _, p := range s {
-			a := mid + math.Remainder(turnFrom(c, spatial.Point{X: p.X, Y: p.Y})-mid, 2*math.Pi)
-			from, to = math.Min(from, a), math.Max(to, a)
-		}
+// anchor counts whether the anchor of a text that was read as one segment is
+// within Sigma of where the text was begun.
+func (row *StrokeRow) anchor(c, q spatial.Circle, t InkedText, at spatial.Point, sigma float64) {
+	a := math.Atan2(c.Start.Y-c.Center.Y, c.Start.X-c.Center.X) + t.From
+	x, y := c.Center.X+c.Radius*math.Cos(a), c.Center.Y+c.Radius*math.Sin(a)
+	row.Anchors++
+	if math.Hypot(x-at.X, y-at.Y) <= sigma*q.Radius {
+		row.AnchorHolds++
 	}
-	return from, to
 }
 
 // sameOrder says whether the child circles come between the same segments,

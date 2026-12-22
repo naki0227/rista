@@ -74,7 +74,7 @@ func FuzzRecognize(f *testing.F) {
 		}
 		noStart := map[string]bool{}
 		for _, i := range res.Issues {
-			noStart[i.ID] = noStart[i.ID] || i.Kind != OpenRing
+			noStart[i.ID] = noStart[i.ID] || i.Kind == NoStart || i.Kind == ManyStarts || i.Kind == DoubtfulStart && !started(res, i.ID)
 		}
 		texts := map[string]string{}
 		for _, c := range res.Reading.Diagram.Circles {
@@ -108,4 +108,13 @@ func FuzzRecognize(f *testing.F) {
 			t.Fatalf("accepted with doubts: %+v", r.Doubts)
 		}
 	})
+}
+
+func started(res Result, id string) bool {
+	for _, s := range res.Starts {
+		if s.ID == id {
+			return true
+		}
+	}
+	return false
 }

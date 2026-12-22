@@ -4,6 +4,7 @@ import (
 	"errors"
 	"math"
 	"reflect"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -55,6 +56,27 @@ func TestBadInput(t *testing.T) {
 	}
 }
 
+// heaps is a ring with n letters in two heaps: their boxes meet and they do
+// not, so that every pair must be compared.
+func heaps(n int) []Stroke {
+	out := []Stroke{ringStroke(0, 0, 100)}
+	for i := 0; i < n; i++ {
+		out = append(out, tilted(45, 110+11.5*math.Mod(float64(i), 2), 20, 90))
+	}
+	return out
+}
+
+// TestWork has an input on either side of maxWork.
+func TestWork(t *testing.T) {
+	if _, err := Recognize(heaps(600)); err != nil {
+		t.Error(err)
+	}
+	var e *Error
+	if _, err := Recognize(heaps(800)); !errors.As(err, &e) || e.Kind != TooComplex {
+		t.Error(err)
+	}
+}
+
 // TestHostile: full inputs made to be slow end soon, read or refused.
 func TestHostile(t *testing.T) {
 	inputs := map[string][]Stroke{}
@@ -71,6 +93,8 @@ func TestHostile(t *testing.T) {
 		}
 		inputs["dots"] = append(inputs["dots"], Stroke{{X: f, Y: math.Mod(f*f, 997)}})
 	}
+	inputs["letters"] = heaps(MaxStrokes - 1)
+	kinds := map[string]ErrorKind{"star": NoCircle, "arcs": TooComplex, "concentric": TooComplex, "rings and lines": TooComplex, "dots": NoCircle, "letters": TooComplex}
 	for name, in := range inputs {
 		n := 0
 		for i := range in {
@@ -87,8 +111,54 @@ func TestHostile(t *testing.T) {
 		if err == nil {
 			everyStrokeOnce(t, in, res)
 		}
+		var e *Error
+		if want := kinds[name]; !errors.As(err, &e) || e.Kind != want {
+			t.Errorf("%s: %v", name, err)
+		}
 		if took > 20*time.Second { // generous: the race detector and other jobs
 			t.Errorf("%s took %v", name, took)
 		}
+	}
+}
+
+// TestMemory: crossing lines come in numbers that grow with the square of the
+// strokes, and a WASM that runs out of memory cannot return an error.
+func TestMemory(t *testing.T) {
+	grid := func(n int) (in []Stroke) {
+		for i := 0; i < n; i++ {
+			e := float64(i) * 1e-5
+			in = append(in, lineStroke(-1, e, 1, e), lineStroke(e, -1, e, 1))
+		}
+		return in
+	}
+	on := ringStroke(0, -100, 100) // through the middle of the grid
+	for _, c := range []struct {
+		name string
+		in   []Stroke
+		kind ErrorKind
+	}{
+		{"no ring", grid(MaxStrokes / 2), NoCircle},
+		{"a ring elsewhere", append(grid(MaxStrokes/2-1), ringStroke(0, 500, 100)), 0},
+		{"on a ring", append(grid(MaxStrokes/2-1), on), TooComplex},
+		{"64 × 64 on a ring", append(grid(64), on), 0},
+		{"65 × 65 on a ring", append(grid(65), on), TooComplex},
+	} {
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		res, err := Recognize(c.in)
+		runtime.ReadMemStats(&after)
+		var e *Error
+		if errors.As(err, &e) != (c.kind != 0) || e != nil && e.Kind != c.kind {
+			t.Errorf("%s: %v", c.name, err)
+		}
+		if e == nil || e.Kind == NoCircle {
+			everyStrokeOnce(t, c.in, res)
+		}
+		if mb := (after.TotalAlloc - before.TotalAlloc) >> 20; mb > 40 {
+			t.Errorf("%s: %d MB", c.name, mb)
+		}
+	}
+	if maxCrosses != 64*64 {
+		t.Error("the cases above are for 4096 crosses")
 	}
 }

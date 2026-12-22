@@ -4,9 +4,11 @@
 // glyphs: every text is left empty for a person to type (Result.Fill), and a
 // person confirms every element whatever the gate says (D0020-1, D0020-3).
 //
-// Nothing is dropped silently: each stroke of the input is a source of an
-// element, or in a Leftover. Rectangles (STRUCT) are not read yet; their
-// strokes are leftovers.
+// No stroke is dropped silently: each one of the input is a source of an
+// element, or in a Leftover. That is said of strokes and not of what they
+// mean: a letter drawn in the same stroke as a ring belongs to the ring, and
+// is only pointed out (ExtraInk) when it leaves the ring steeply enough.
+// Rectangles (STRUCT) are not read yet; their strokes are leftovers.
 //
 // Recognize is deterministic, bounded and uses only package math and sort,
 // so that it can live in the lazily loaded WASM of the page. Every threshold
@@ -45,7 +47,7 @@ const (
 	Empty      ErrorKind = iota + 1 // no strokes, or a stroke without points
 	TooLarge                        // more than MaxStrokes or MaxPoints
 	BadNumber                       // NaN, infinite, or beyond MaxCoord
-	TooComplex                      // more than maxWork
+	TooComplex                      // more than maxWork, or maxCrosses
 	NoCircle                        // no circle found; the Result still has the leftovers
 )
 
@@ -87,9 +89,11 @@ type Leftover struct {
 type IssueKind int
 
 const (
-	NoStart    IssueKind = iota + 1 // no start marker found
-	ManyStarts                      // more than one; none is chosen
-	OpenRing                        // the ring has a gap of more than openGap
+	NoStart       IssueKind = iota + 1 // no start marker found
+	ManyStarts                         // more than one; none is chosen
+	OpenRing                           // the ring has a gap of more than openGap
+	DoubtfulStart                      // a letter is beside it, so it may be one; inside a word it is not taken
+	ExtraInk                           // a stroke of the ring has more than the ring in it
 )
 
 // Issue is an IssueKind at a circle.
@@ -103,6 +107,9 @@ type Issue struct {
 // Circles are r1, r2, … from the largest, and the segments of r1 are r1-s1,
 // r1-s2, … in reading order. A circle without a clear start marker has NaN
 // as its Start, so that the gate refuses it whatever texts are filled in.
+//
+// The gate sees the Reading alone. OpenRing does not stop it and is in no
+// doubt, so whoever shows a Result must show the Issues too.
 type Result struct {
 	// Reading has empty texts, so it does not lower as it is: see Fill.
 	Reading recoggate.Reading
@@ -141,13 +148,20 @@ func Recognize(strokes []Stroke) (Result, error) {
 	}
 	r := newReader(strokes)
 	if !r.findRings() || !r.findStarts() {
-		return Result{}, &Error{TooComplex, -1, "too many strokes that could be circles or start markers"}
+		return Result{}, tooComplex()
 	}
 	res := r.read()
+	if r.work > maxWork {
+		return Result{}, tooComplex()
+	}
 	if len(r.rings) == 0 {
 		return res, &Error{NoCircle, -1, "no circle found"}
 	}
 	return res, nil
+}
+
+func tooComplex() *Error {
+	return &Error{TooComplex, -1, "too many strokes that could be circles, start markers or letters"}
 }
 
 // reader works on strokes scaled into the unit square, so that no threshold

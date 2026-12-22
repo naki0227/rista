@@ -32,6 +32,20 @@ type Pen struct {
 	Loose float64
 	// Stains is the number of short strokes at random places.
 	Stains int
+	// Cross writes x, g and ᚷ as an X, and t, f, n and ᚾ as a t, which a
+	// finder of ᛭ could take for one.
+	Cross bool
+	// Base is the line that the letters stand on, of the drawn ring; 0 is
+	// letterBase, just outside it.
+	Base float64
+	// Tremor is an error of every point relative to the largest circle: a
+	// hand does not shake less in a small circle.
+	Tremor float64
+	// Shift moves a text by up to this part of the room before or after its
+	// place.
+	Shift float64
+	// NoStart leaves ᛭ out.
+	NoStart bool
 }
 
 // Inked is a synthetic drawing with what was drawn where.
@@ -41,6 +55,14 @@ type Inked struct {
 	Texts []InkedText
 	// Rings are the strokes of each circle of the true diagram.
 	Rings [][]int
+	// Letters says what the strokes of the texts on rings are.
+	Letters map[int]InkedLetter
+}
+
+// InkedLetter is the letter Ch, the At-th rune of Texts[Text].
+type InkedLetter struct {
+	Text, At int
+	Ch       rune
 }
 
 // InkedText is where the segment Seg of circle Circle was written: angles
@@ -48,6 +70,7 @@ type Inked struct {
 type InkedText struct {
 	Circle, Seg int
 	From, To    float64
+	index       int // in Texts
 }
 
 // Letter sizes, relative to the advance from one letter to the next.
@@ -62,14 +85,19 @@ const (
 
 type pen struct {
 	Pen
-	rng *rand.Rand
-	out []recogstroke.Stroke
+	rng     *rand.Rand
+	out     []recogstroke.Stroke
+	letters map[int]InkedLetter
+	largest float64 // the radius of the largest circle
 }
 
 // Ink draws d with the pen p. The same arguments give the same strokes. A
 // STRUCT is drawn as four sides with a line of letters per field.
 func Ink(d spatial.Diagram, p Pen, seed int64) Inked {
-	w := &pen{Pen: p, rng: newRand(seed)}
+	w := &pen{Pen: p, rng: newRand(seed), letters: map[int]InkedLetter{}}
+	for _, c := range d.Circles {
+		w.largest = math.Max(w.largest, c.Radius)
+	}
 	var out Inked
 	lo, hi := math.Inf(1), math.Inf(-1)
 	for ci, c := range d.Circles {
@@ -80,7 +108,9 @@ func Ink(d spatial.Diagram, p Pen, seed int64) Inked {
 		for i := first; i < len(w.out); i++ {
 			out.Rings[ci] = append(out.Rings[ci], i)
 		}
-		w.marker(c, edge)
+		if !p.NoStart {
+			w.marker(c, edge)
+		}
 		var stops []float64 // where a text must have ended
 		for _, s := range c.Segments {
 			stops = append(stops, turnFrom(c, s.At))
@@ -94,14 +124,19 @@ func Ink(d spatial.Diagram, p Pen, seed int64) Inked {
 		}
 		for si, s := range c.Segments {
 			from := turnFrom(c, s.At)
-			end := 2 * math.Pi
+			begin, end := 0.0, 2*math.Pi
 			for _, x := range stops {
 				if x > from {
 					end = math.Min(end, x)
+				} else if x < from {
+					begin = math.Max(begin, x)
 				}
 			}
-			to := w.along(c, edge, from, end, s.Text)
-			out.Texts = append(out.Texts, InkedText{ci, si, from, to})
+			if p.Shift > 0 {
+				from += p.Shift * (2*w.rng.Float64() - 1) * math.Min(from-begin, end-from)
+			}
+			to := w.along(c, edge, from, end, s.Text, len(out.Texts))
+			out.Texts = append(out.Texts, InkedText{ci, si, from, to, len(out.Texts)})
 		}
 		if c.Label != "" {
 			w.label(c, kids || len(d.Rects) > 0)
@@ -120,7 +155,7 @@ func Ink(d spatial.Diagram, p Pen, seed int64) Inked {
 		b := spatial.Point{X: a.X + (hi-lo)*0.02*(w.rng.Float64()-0.5), Y: a.Y + (hi-lo)*0.02}
 		w.line((hi-lo)*0.02, a, b)
 	}
-	out.Strokes = w.out
+	out.Strokes, out.Letters = w.out, w.letters
 	return out
 }
 
@@ -177,23 +212,30 @@ func (w *pen) marker(c spatial.Circle, edge func(float64) spatial.Point) {
 }
 
 // along writes text outside the ring from the angle from, and returns where
-// it ends. It uses at most Fill of the way to end.
-func (w *pen) along(c spatial.Circle, edge func(float64) spatial.Point, from, end float64, text string) float64 {
+// it ends. It uses at most Fill of the way to end. The text is the n-th.
+func (w *pen) along(c spatial.Circle, edge func(float64) spatial.Point, from, end float64, text string, n int) float64 {
+	line := w.Base
+	if line == 0 {
+		line = letterBase
+	}
 	rs := []rune(text)
 	step := math.Min(w.Large, w.Fill*(end-from)/w.width(rs))
 	base := math.Atan2(c.Start.Y-c.Center.Y, c.Start.X-c.Center.X)
 	at, last := from, from
-	for _, ch := range rs {
+	for i, ch := range rs {
 		if ch == ' ' {
 			at += step * w.space()
 			continue
 		}
-		left := at
+		left, first := at, len(w.out)
 		w.letter(ch, step*c.Radius, func(x, y float64) spatial.Point {
 			a := base + left + step*letterWide*x
-			f, o := letterBase+step*letterHigh*y, edge(a)
+			f, o := line+step*letterHigh*y, edge(a)
 			return spatial.Point{X: c.Center.X + f*(o.X-c.Center.X), Y: c.Center.Y + f*(o.Y-c.Center.Y)}
 		})
+		for k := first; k < len(w.out); k++ {
+			w.letters[k] = InkedLetter{n, i, ch}
+		}
 		last = at + step*letterWide
 		at += step
 	}

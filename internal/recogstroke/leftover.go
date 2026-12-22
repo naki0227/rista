@@ -2,6 +2,7 @@ package recogstroke
 
 import (
 	"math"
+	"sort"
 
 	"github.com/naki0227/rista/internal/recoggate"
 	"github.com/naki0227/rista/internal/spatial"
@@ -39,7 +40,7 @@ func (r *reader) leftovers(res *Result, k int, strokes []int) {
 	}
 }
 
-// groups joins strokes whose boxes are closer than groupGap of the larger.
+// groups joins strokes that are closer than groupGap of the larger.
 func (r *reader) groups(strokes []int) [][]int {
 	var out [][]int
 	free := append([]int(nil), strokes...)
@@ -47,11 +48,12 @@ func (r *reader) groups(strokes []int) [][]int {
 		group := []int{free[0]}
 		free = free[1:]
 		for k := 0; k < len(group); k++ {
-			a := &r.shapes[group[k]]
 			rest := free[:0]
 			for _, i := range free {
-				b := &r.shapes[i]
-				if apart(a, b) <= groupGap*math.Max(a.size(), b.size()) {
+				if r.work > maxWork {
+					return nil // Recognize returns an error
+				}
+				if reach := groupGap * math.Max(r.shapes[group[k]].size, r.shapes[i].size); r.apart(group[k], i, reach) <= reach {
 					group = append(group, i)
 				} else {
 					rest = append(rest, i)
@@ -65,25 +67,29 @@ func (r *reader) groups(strokes []int) [][]int {
 }
 
 // atCentre says whether a group of strokes is written over the centre of g
-// and stays clear of its ring.
+// and stays clear of its ring. It is over the centre when it goes around it on
+// more than one side, or comes close to it.
 func (r *reader) atCentre(g *ring, group []int) bool {
-
-	lo, hi := r.shapes[group[0]].lo, r.shapes[group[0]].hi
+	var angles []float64
+	over := false
 	for _, i := range group {
-		s := &r.shapes[i]
-		if s.size() > letterLarge*g.r {
+		if r.shapes[i].size > letterLarge*g.r {
 			return false
 		}
-		lo = spatial.Point{X: math.Min(lo.X, s.lo.X), Y: math.Min(lo.Y, s.lo.Y)}
-		hi = spatial.Point{X: math.Max(hi.X, s.hi.X), Y: math.Max(hi.Y, s.hi.Y)}
-		for _, p := range s.pts {
-			if dist(p, g.c) > centreReach*g.r {
+		for _, p := range r.shapes[i].pts {
+			d := dist(p, g.c)
+			if d > centreReach*g.r {
 				return false
 			}
+			over = over || d <= centreNear*g.r
+			angles = append(angles, angleOf(g.c, p))
 		}
 	}
-	dx := math.Max(0, math.Max(lo.X-g.c.X, g.c.X-hi.X))
-	dy := math.Max(0, math.Max(lo.Y-g.c.Y, g.c.Y-hi.Y))
-
-	return math.Hypot(dx, dy) <= centreNear*g.r
+	sort.Float64s(angles)
+	last, gap := angles[len(angles)-1]-2*math.Pi, 0.0
+	for _, a := range angles {
+		gap = math.Max(gap, a-last)
+		last = a
+	}
+	return over || gap < math.Pi
 }

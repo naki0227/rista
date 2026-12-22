@@ -3,6 +3,7 @@ package recogstroke
 import (
 	"math"
 	"reflect"
+	"sort"
 	"testing"
 
 	"github.com/naki0227/rista/internal/spatial"
@@ -101,4 +102,12 @@ func TestInvariance(t *testing.T) {
 		}
 	}
 	sameReading(t, "backwards", base, mustRead(t, back), func(p spatial.Point) spatial.Point { return p }, 1)
+}
+
+// renamed replaces the strokes by their names, in ascending order.
+func renamed(strokes, name []int) {
+	for i, k := range strokes {
+		strokes[i] = name[k]
+	}
+	sort.Ints(strokes)
 }

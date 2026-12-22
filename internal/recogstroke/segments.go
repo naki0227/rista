@@ -55,17 +55,31 @@ func (r *reader) read() Result {
 			res.Starts = append(res.Starts, r.source(id, []int{g.start.a, g.start.b}))
 		case g.starts > 1:
 			res.Issues = append(res.Issues, Issue{ManyStarts, id})
-		default:
+		case g.starts == 0:
 			res.Issues = append(res.Issues, Issue{NoStart, id})
+		}
+		if g.startNear {
+			res.Issues = append(res.Issues, Issue{DoubtfulStart, id})
 		}
 		if g.gap > openGap {
 			res.Issues = append(res.Issues, Issue{OpenRing, id})
+		}
+		if len(g.extra) > 0 {
+			res.Issues = append(res.Issues, Issue{ExtraInk, id})
 		}
 		texts, zero, doubts := r.split(g, onRing[k])
 		for i, t := range texts {
 			sid := id + "-s" + strconv.Itoa(i+1)
 			c.Segments = append(c.Segments, spatial.Segment{ID: sid, At: r.onto(g, zero+t.from)})
 			res.Segments = append(res.Segments, r.source(sid, t.strokes))
+		}
+		if g.start != nil {
+			for _, a := range g.extra {
+				doubts = append(doubts, recoggate.Doubt{Kind: recoggate.Missing, At: part(a - zero)})
+			}
+			if g.startNear {
+				doubts = append(doubts, recoggate.Doubt{Kind: recoggate.Missing})
+			}
 		}
 		for _, d := range doubts {
 			if d.Kind == recoggate.Extra {
@@ -95,69 +109,15 @@ func (r *reader) source(id string, strokes []int) Source {
 	return Source{ID: id, Strokes: s, Min: lo, Max: hi}
 }
 
-// assign gives the free strokes to the ring whose band they are in, or else
-// to the smallest circle around them or the nearest one (rest). Without a
-// ring everything is in rest[0].
-func (r *reader) assign() (onRing, rest [][]int) {
-	onRing, rest = make([][]int, len(r.rings)), make([][]int, max(1, len(r.rings)))
-	type high struct{ i, band, near int }
-	var outer []high // beyond ownBand: the top of a tall letter, or not of this ring
-	for i := range r.shapes {
-		if r.taken[i] {
-			continue
-		}
-		s := &r.shapes[i]
-		band, in, near := -1, -1, 0
-		offBand, offNear := math.Inf(1), math.Inf(1)
-		for k, g := range r.rings {
-			q := dist(s.mid, g.c) / g.r
-			if q >= bandIn && q <= bandOut && s.size() <= letterLarge*g.r && math.Abs(q-1) < offBand {
-				band, offBand = k, math.Abs(q-1)
-			}
-			if q < bandIn {
-				in = k // the rings go from large to small
-			}
-			if d := math.Abs(dist(s.mid, g.c) - g.r); d < offNear {
-				near, offNear = k, d
-			}
-		}
-		if in >= 0 {
-			near = in
-		}
-		if band >= 0 && 1+offBand > ownBand {
-			outer = append(outer, high{i, band, near})
-		} else if band >= 0 {
-			onRing[band] = append(onRing[band], i)
-		} else {
-			rest[near] = append(rest[near], i)
-		}
-	}
-	for _, h := range outer {
-		at := &rest[h.near]
-		for _, i := range onRing[h.band] {
-			if a, b := &r.shapes[h.i], &r.shapes[i]; apart(a, b) <= highGap*math.Max(a.size(), b.size()) {
-				at = &onRing[h.band]
-				break
-			}
-		}
-		*at = append(*at, h.i)
-	}
-	return onRing, rest
-}
-
-// apart is the distance between two bounding boxes.
-func apart(a, b *shape) float64 {
-	dx := math.Max(0, math.Max(a.lo.X-b.hi.X, b.lo.X-a.hi.X))
-	dy := math.Max(0, math.Max(a.lo.Y-b.hi.Y, b.lo.Y-a.hi.Y))
-	return math.Hypot(dx, dy)
-}
-
 // split cuts the strokes on g into texts at the wide gaps, clockwise from
 // the angle zero: the start marker, or without one the widest gap. The
 // doubts have "-s<n>" as the ID of an Extra and nothing for a Missing.
 func (r *reader) split(g *ring, strokes []int) (texts []span, zero float64, doubts []recoggate.Doubt) {
+	if g.start != nil {
+		zero = angleOf(g.c, g.start.at)
+	}
 	if len(strokes) == 0 {
-		return nil, 0, nil
+		return nil, zero, nil
 	}
 	seen := func(from float64) []span {
 		out := make([]span, 0, len(strokes))
@@ -169,14 +129,13 @@ func (r *reader) split(g *ring, strokes []int) (texts []span, zero float64, doub
 				a := at + turn(from+at, angleOf(g.c, p))
 				lo, hi = math.Min(lo, a), math.Max(hi, a)
 			}
-			out = append(out, span{lo, hi, s.size(), []int{i}})
+			out = append(out, span{lo, hi, s.size, []int{i}})
 		}
 		sort.SliceStable(out, func(a, b int) bool { return out[a].from < out[b].from })
 		return out
 	}
 	var all []span
 	if g.start != nil {
-		zero = angleOf(g.c, g.start.at)
 		all = seen(zero)
 	} else {
 		all = seen(0)
@@ -239,6 +198,18 @@ func (r *reader) split(g *ring, strokes []int) (texts []span, zero float64, doub
 		}
 		t.to, t.size = math.Max(t.to, s.to), math.Max(t.size, s.size)
 		t.strokes = append(t.strokes, s.strokes...)
+	}
+	// ᛭ always parts the last text from the first, but a gap there that would
+	// be doubted anywhere else is doubted too: one text may run across it.
+	if n := len(texts); g.start != nil && n > 1 {
+		first, last := &texts[0], &texts[n-1]
+		large := math.Max(first.size, last.size)
+		if large == 0 {
+			large = usual
+		}
+		if (first.from+2*math.Pi-last.to)*g.r < doubtTo*large {
+			doubts = append(doubts, recoggate.Doubt{Kind: recoggate.Extra, ID: "-s" + strconv.Itoa(n)})
+		}
 	}
 	return texts, zero, doubts
 }

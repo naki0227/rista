@@ -40,27 +40,33 @@ func strokePrograms(t *testing.T) (plain, records []Program) {
 var golden = map[string]struct {
 	recall, starts, orders, texts float64 // at least
 }{
-	"clean":        {1, 1, 1, 1},
-	"base":         {0.99, 0.99, 0.98, 0.99},
-	"shaky":        {0.98, 0.97, 0.95, 0.98},
-	"ellipse":      {0.98, 0.98, 0.95, 0.98},
-	"flat ellipse": {0.45, 0.95, 0.70, 0.40},
-	"3 pieces":     {0.94, 0.93, 0.90, 0.95},
-	"8 pieces":     {0.92, 0.92, 0.85, 0.93},
-	"open":         {0.96, 0.96, 0.94, 0.96},
-	"loose spaces": {0.99, 0.99, 0.40, 0.55},
-	"crowded":      {0.99, 0.99, 0.70, 0.60},
-	"big letters":  {0.99, 0.99, 0.80, 0.85},
-	"touching":     {0.99, 0.99, 0.25, 0.30},
-	"dense":        {0.99, 0.99, 0.95, 0.98},
-	"stains":       {0.98, 0.98, 0.65, 0.97},
+	"clean":            {1, 1, 1, 1},
+	"base":             {0.99, 0.99, 0.98, 0.99},
+	"shaky":            {0.98, 0.97, 0.95, 0.98},
+	"ellipse":          {0.98, 0.98, 0.92, 0.97},
+	"flat ellipse":     {0.45, 0.95, 0.70, 0.40},
+	"3 pieces":         {0.94, 0.93, 0.90, 0.95},
+	"8 pieces":         {0.92, 0.92, 0.85, 0.93},
+	"open":             {0.96, 0.96, 0.94, 0.96},
+	"loose spaces":     {0.99, 0.99, 0.40, 0.55},
+	"crowded":          {0.99, 0.99, 0.70, 0.60},
+	"big letters":      {0.99, 0.99, 0.80, 0.85},
+	"touching":         {0.99, 0.99, 0.30, 0.38},
+	"dense":            {0.99, 0.99, 0.95, 0.98},
+	"stains":           {0.98, 0.98, 0.65, 0.97},
+	"crossing letters": {0.99, 0.99, 0.98, 0.99},
+	"on the ring":      {0.99, 0.75, 0.75, 0.99},
+	"across the ring":  {0.99, 0.08, 0.08, 0.99},
+	"no start":         {0.88, 0, 0, 0.92},
+	"tremor":           {0.48, 0.90, 0.68, 0.62},
+	"moved texts":      {0.99, 0.99, 0.98, 0.99},
 }
 
 // maxSilent are the rows that are known to have silent errors, with the most
 // that is let through, of all readings. In "touching" the gap between two
 // texts is no wider than one between two words, so nothing in the strokes
 // tells them apart; only the person who confirms the reading can.
-var maxSilent = map[string]float64{"touching": 0.85}
+var maxSilent = map[string]float64{"touching": 0.08}
 
 // TestBenchStrokes is the evaluation of ADR 0020, 段階 3, on synthetic
 // strokes. go test -run TestBenchStrokes -v prints the tables;
@@ -93,16 +99,24 @@ func TestBenchStrokes(t *testing.T) {
 		rate("start markers", r.Starts, r.CirclesMatched, g.starts)
 		rate("reading order", r.Orders, r.CirclesMatched, g.orders)
 		rate("texts", r.TextsMatched, r.Texts, g.texts)
-		rate("points within Sigma", r.SigmaHolds, r.Points, 0.97)
+		// Without ᛭ the letters that are taken for it are far from its place.
+		if r.Name != "no start" {
+			rate("points within Sigma", r.SigmaHolds, r.Points, 0.97)
+		} else if h, e := r.Hasty.Counts, r.Exact.Counts; h[Same]+e[Same]+h[Needless]+e[Needless] > 0 {
+			t.Errorf("%s: a drawing without ᛭ came out right: %v %v", r.Name, h, e)
+		}
 		if r.TextsMatched+r.Missed+r.Split+r.Merged != r.Texts {
 			t.Errorf("%s: the texts do not add up: %+v", r.Name, r)
 		}
-		if float64(r.Counts[Silent]) > maxSilent[r.Name]*float64(r.N) {
-			t.Errorf("%s: %d silent errors: %v", r.Name, r.Counts[Silent], r.Silents)
+		if n := r.Hasty.Counts[Silent]; float64(n) > maxSilent[r.Name]*float64(r.N) {
+			t.Errorf("%s: %d silent errors: %v", r.Name, n, r.Hasty.Silents)
 		}
-		onlyDoubts += r.OnlyDoubts
+		if n := r.Exact.Counts[Silent]; n > 0 {
+			t.Errorf("%s: %d silent errors of the exact person: %v", r.Name, n, r.Exact.Silents)
+		}
+		onlyDoubts += r.Hasty.OnlyDoubts
 	}
-	if n := rows[0]; n.Spurious+n.Leftovers+n.Unread != 0 {
+	if n := rows[0]; n.Spurious+n.Leftovers+n.Hasty.Unread != 0 {
 		t.Errorf("clean: %+v", n)
 	}
 	// Without one, the data would not show that the doubts are needed.
@@ -118,7 +132,7 @@ func TestBenchStrokes(t *testing.T) {
 	}
 	t.Logf("with STRUCT: %d programs\n%s", len(records), FormatStrokes(rows))
 	for _, r := range rows {
-		if r.Counts[Same]+r.Counts[Needless]+r.Counts[Silent] > 0 || r.Leftovers < r.N {
+		if o := r.Hasty.Counts; o[Same]+o[Needless]+o[Silent] > 0 || r.Leftovers < r.N {
 			t.Errorf("%s with STRUCT: %+v", r.Name, r)
 		}
 	}

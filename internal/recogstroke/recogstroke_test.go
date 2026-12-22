@@ -165,7 +165,7 @@ func TestImperfectRings(t *testing.T) {
 		"two halves":       {[]Stroke{arcStroke(0, 0, 100, 100, 5, 175), arcStroke(0, 0, 100, 100, 355, 185)}, 2, nil},
 		"five pieces": {[]Stroke{arcStroke(0, 0, 100, 100, 5, 65), arcStroke(0, 0, 100, 100, 145, 210), arcStroke(0, 0, 100, 100, 75, 140),
 			arcStroke(0, 0, 100, 100, 290, 350), arcStroke(0, 0, 100, 100, 215, 280)}, 5, nil},
-		"drawn over again": {[]Stroke{ringStroke(0, 0, 100), arcStroke(0, 0, 101, 101, 30, 80)}, 2, nil},
+		"drawn over again": {[]Stroke{ringStroke(0, 0, 100), arcStroke(0, 0, 101, 101, 30, 80)}, 2, []Issue{{ExtraInk, "r1"}}},
 		"square":           {[]Stroke{{{X: -90, Y: -90}, {X: 90, Y: -90}, {X: 90, Y: 90}, {X: -90, Y: 90}, {X: -90, Y: -90}}}, 0, nil},
 	} {
 		in := join(c.rings, rest)

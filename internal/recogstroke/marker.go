@@ -16,6 +16,14 @@ const (
 	crossAngle  = 0.57 // the largest cosine: 55° to 125°
 	crossReach  = 0.35 // from the crossing to the ring, of the mean length
 	crossLarge  = 0.6  // the mean length, of the radius
+	// A letter like X that touches the ring looks the same, but has the rest
+	// of its text beside it. A cross with another stroke within markClear of
+	// its size is doubted; with one within markInside on both sides it is
+	// inside a word, and not taken as ᛭.
+	markClear  = 1.5
+	markInside = 0.5
+	// maxCrosses bounds the memory for the crosses on rings.
+	maxCrosses = 4096
 )
 
 // cross is two strokes that cross like ᛭.
@@ -25,24 +33,43 @@ type cross struct {
 	size float64
 }
 
-// findCrosses looks at every pair of straight strokes outside the rings.
-func (r *reader) findCrosses() []cross {
+// findCrosses looks at every pair of straight strokes outside the rings, and
+// keeps those on a ring. It returns false when there are too many.
+func (r *reader) findCrosses() bool {
 	var lines []int
 	for i := range r.shapes {
 		if !r.taken[i] && r.shapes[i].isStraight() {
 			lines = append(lines, i)
 		}
 	}
-	var out []cross
 	for k, i := range lines {
 		for _, j := range lines[k+1:] {
 			r.work++
-			if c, ok := r.crossing(i, j); ok {
-				out = append(out, c)
+			c, ok := r.crossing(i, j)
+			if !ok || !r.onAny(&c) {
+				continue
+			}
+			if r.crosses = append(r.crosses, c); len(r.crosses) > maxCrosses {
+				return false
 			}
 		}
+		if r.work > maxWork {
+			return false
+		}
 	}
-	return out
+	return true
+}
+
+func (r *reader) onAny(x *cross) bool {
+	for _, g := range r.rings {
+		if _, ok := r.near(g, x); ok {
+			return true
+		}
+		if r.work > maxWork {
+			break
+		}
+	}
+	return false
 }
 
 func (s *shape) isStraight() bool {
@@ -136,7 +163,8 @@ func (r *reader) hasCross(g *ring) bool {
 }
 
 // findStarts gives each cross to the ring it is nearest to. A ring with one
-// has its start marker; with more, none is chosen: that is for a person.
+// has its start marker; with more, none is chosen: that is for a person. Nor
+// is one inside a word.
 // It returns false when that takes more than maxWork.
 func (r *reader) findStarts() bool {
 	for i := range r.crosses {
@@ -166,5 +194,44 @@ func (r *reader) findStarts() bool {
 		}
 		r.taken[g.start.a], r.taken[g.start.b] = true, true
 	}
-	return true
+	// After all of them are taken, so that the marker of one ring is not a
+	// letter beside that of another, whichever comes first.
+	var letters []*ring
+	for _, g := range r.rings {
+		if g.start == nil {
+			continue
+		}
+		before, after := r.beside(g, g.start)
+		if g.startNear = math.Min(before, after) <= markClear; math.Max(before, after) <= markInside {
+			letters = append(letters, g)
+		}
+	}
+	for _, g := range letters {
+		r.taken[g.start.a], r.taken[g.start.b] = false, false
+		g.start = nil
+	}
+	return r.work <= maxWork
+}
+
+// beside is the distance from x to the nearest stroke that could be of a text
+// on g, on either side of it along the ring, of the size of x. Above
+// markClear it is only known to be more than that.
+func (r *reader) beside(g *ring, x *cross) (before, after float64) {
+	at, reach := angleOf(g.c, x.at), markClear*x.size
+	before, after = math.Inf(1), math.Inf(1)
+	for i := range r.shapes {
+		if r.work > maxWork {
+			break
+		}
+		if q := dist(r.shapes[i].mid, g.c) / g.r; r.taken[i] || q < bandIn || q > bandOut {
+			continue
+		}
+		d := math.Min(r.apart(i, x.a, reach), r.apart(i, x.b, reach)) / x.size
+		if turn(at, angleOf(g.c, r.shapes[i].mid)) < 0 {
+			before = math.Min(before, d)
+		} else {
+			after = math.Min(after, d)
+		}
+	}
+	return before, after
 }

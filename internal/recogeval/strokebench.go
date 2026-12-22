@@ -36,6 +36,12 @@ func StrokeConditions() []StrokeCondition {
 		{"touching", "", with(func(p *Pen) { p.Fill, p.Large = 0.92, 0.22 })},
 		{"dense", "dense", base},
 		{"stains", "", with(func(p *Pen) { p.Stains = 3 })},
+		{"crossing letters", "", with(func(p *Pen) { p.Cross = true })},
+		{"on the ring", "", with(func(p *Pen) { p.Cross, p.Base = true, 1 })},
+		{"across the ring", "", with(func(p *Pen) { p.Cross, p.Base = true, 0.97 })},
+		{"no start", "", with(func(p *Pen) { p.Cross, p.Base, p.NoStart = true, 0.97, true })},
+		{"tremor", "", with(func(p *Pen) { p.Tremor = 0.003 })},
+		{"moved texts", "", with(func(p *Pen) { p.Shift = 0.2 })},
 	}
 }
 
@@ -62,18 +68,17 @@ type StrokeRow struct {
 	CirclesShown int
 	// Points are the centres, radii and start markers of the matched
 	// circles; SigmaHolds of them are within the reported Sigma of d.
-	SigmaHolds, Points int
-	Counts             [numOutcomes]int
-	Unread             int // an element had no true text, or no circle was found
-	// OnlyDoubts are the 要確認にした誤り that would have been silent
-	// errors if the recognizer had raised no doubt.
-	OnlyDoubts int
-	Silents    []string
+	// AnchorHolds of the Anchors of the texts that were read as one are within
+	// Sigma of where the text was begun.
+	SigmaHolds, Points   int
+	AnchorHolds, Anchors int
+	// Hasty and Exact are the outcomes for two people who fill in the texts.
+	Hasty, Exact Outcomes
 }
 
 // EvaluateStrokes draws every program with seeds seeds, reads the strokes,
-// fills in the true texts as a person would who looks at each element alone,
-// and asks the gate. It is slower than Evaluate and runs in order.
+// fills in the texts as two people would, and asks the gate. It is slower
+// than Evaluate and runs in order.
 func EvaluateStrokes(progs []Program, conds []StrokeCondition, seeds int) ([]StrokeRow, error) {
 	rows := make([]StrokeRow, len(conds))
 	for k, c := range conds {
@@ -98,25 +103,13 @@ func EvaluateStrokes(progs []Program, conds []StrokeCondition, seeds int) ([]Str
 				res, err := recogstroke.Recognize(ink.Strokes)
 				texts := row.compare(d, ink, res)
 				if err != nil {
-					row.Unread++
+					row.Hasty.Unread++
+					row.Exact.Unread++
 					continue
 				}
-				r, err := res.Fill(texts)
-				if err != nil {
-					row.Unread++
-					continue
-				}
-				o := Classify(Gate(r, p.Pack), truth)
-				row.Counts[o]++
-				if o == Flagged && len(r.Doubts) > 0 {
-					r.Doubts = nil
-					if Classify(Gate(r, p.Pack), truth) == Silent {
-						row.OnlyDoubts++
-					}
-				}
-				if o == Silent && len(row.Silents) < maxSilents {
-					row.Silents = append(row.Silents, p.Name+" ("+p.Pack.ID+") seed "+strconv.Itoa(s))
-				}
+				h, e := outcomes(d, ink, res, texts, p, truth, p.Name+" ("+p.Pack.ID+") seed "+strconv.Itoa(s))
+				row.Hasty.add(h)
+				row.Exact.add(e)
 			}
 		}
 	}
@@ -134,23 +127,31 @@ func FormatStrokes(rows []StrokeRow) string {
 		return strconv.FormatFloat(float64(k)/float64(n), 'f', 3, 64)
 	}
 	it := strconv.Itoa
-	line("条件", "図", "円", "円の適合率", "円の再現率", "見落とした円（余りに出た）", "᛭", "包含", "読み順", "余り", "Sigma の内側")
-	b.WriteString("|---|---|---|---|---|---|---|---|---|---|---|\n")
+	line("条件", "図", "円", "円の適合率", "円の再現率", "見落とした円（余りに出た）", "᛭", "包含", "読み順", "余り", "Sigma の内側", "アンカーが Sigma の内側")
+	b.WriteString("|---|---|---|---|---|---|---|---|---|---|---|---|\n")
 	for _, r := range rows {
 		m := r.CirclesMatched
-		line(r.Name, it(r.N), it(r.Circles), of(m, r.CirclesRead), of(m, r.Circles), it(r.Circles-m)+"（"+it(r.CirclesShown)+"）", of(r.Starts, m), of(r.Parents, m), of(r.Orders, m), it(r.Leftovers), of(r.SigmaHolds, r.Points))
+		line(r.Name, it(r.N), it(r.Circles), of(m, r.CirclesRead), of(m, r.Circles), it(r.Circles-m)+"（"+it(r.CirclesShown)+"）", of(r.Starts, m), of(r.Parents, m), of(r.Orders, m), it(r.Leftovers), of(r.SigmaHolds, r.Points), of(r.AnchorHolds, r.Anchors))
 	}
 	b.WriteString("\n")
-	line("条件", "区切り", "1 対 1", "見落とし（疑い）", "分割（疑い）", "併合（疑い）", "余分", "埋められない", "一致", "余計な確認", "拒否（無効）", "要確認にした誤り", "黙った誤り", "疑いが無ければ黙った誤り")
-	b.WriteString("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n")
+	line("条件", "区切り", "1 対 1", "見落とし（疑い）", "分割（疑い）", "併合（疑い）", "余分")
+	b.WriteString("|---|---|---|---|---|---|---|\n")
 	for _, r := range rows {
-		cells := []string{r.Name, it(r.Texts), it(r.TextsMatched),
-			it(r.Missed) + "（" + it(r.MissedDoubted) + "）", it(r.Split) + "（" + it(r.SplitDoubted) + "）", it(r.Merged) + "（" + it(r.MergedDoubted) + "）",
-			it(r.Spurious), it(r.Unread)}
-		for _, n := range r.Counts {
-			cells = append(cells, it(n))
+		line(r.Name, it(r.Texts), it(r.TextsMatched),
+			it(r.Missed)+"（"+it(r.MissedDoubted)+"）", it(r.Split)+"（"+it(r.SplitDoubted)+"）", it(r.Merged)+"（"+it(r.MergedDoubted)+"）",
+			it(r.Spurious))
+	}
+	b.WriteString("\n")
+	line("条件", "人", "埋められない", "一致", "余計な確認", "拒否（無効）", "要確認にした誤り", "黙った誤り", "疑いが無ければ黙った誤り")
+	b.WriteString("|---|---|---|---|---|---|---|---|---|\n")
+	for _, r := range rows {
+		for i, o := range []Outcomes{r.Hasty, r.Exact} {
+			cells := []string{r.Name, []string{"見落とす", "字のとおり"}[i], it(o.Unread)}
+			for _, n := range o.Counts {
+				cells = append(cells, it(n))
+			}
+			line(append(cells, it(o.OnlyDoubts))...)
 		}
-		line(append(cells, it(r.OnlyDoubts))...)
 	}
 	return b.String()
 }

@@ -17,10 +17,16 @@ type shape struct {
 	length float64
 	lo, hi spatial.Point
 	mid    spatial.Point // mean of pts
+	// rough is every coarse-th of pts. Distances between strokes, and size,
+	// the largest one inside a stroke, are taken between these points and not
+	// between bounding boxes: a box changes when the drawing is turned.
+	rough []spatial.Point
+	size  float64
 }
 
-// size is the diagonal of the bounding box.
-func (s *shape) size() float64 { return math.Hypot(s.hi.X-s.lo.X, s.hi.Y-s.lo.Y) }
+// coarse is the step between the samples that distances are taken from; it
+// divides samples-1, so that both ends are among them.
+const coarse = 3
 
 func newShape(p []spatial.Point) shape {
 	s := shape{lo: p[0], hi: p[0]}
@@ -33,9 +39,11 @@ func newShape(p []spatial.Point) shape {
 	}
 	if s.length == 0 {
 		s.pts, s.mid = []spatial.Point{p[0]}, p[0]
+		s.rough = s.pts
 		return s
 	}
 	s.pts = make([]spatial.Point, 0, samples)
+	s.rough = make([]spatial.Point, 0, samples/coarse+1)
 	done, k := 0.0, 1 // done is the length up to p[k-1]
 	for i := 0; i < samples; i++ {
 		want := s.length * float64(i) / (samples - 1)
@@ -51,6 +59,12 @@ func newShape(p []spatial.Point) shape {
 		s.pts = append(s.pts, q)
 		s.mid.X += q.X / samples
 		s.mid.Y += q.Y / samples
+	}
+	for i := 0; i < samples; i += coarse {
+		for _, q := range s.rough {
+			s.size = math.Max(s.size, dist(s.pts[i], q))
+		}
+		s.rough = append(s.rough, s.pts[i])
 	}
 	return s
 }
