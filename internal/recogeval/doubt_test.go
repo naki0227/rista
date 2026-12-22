@@ -32,6 +32,17 @@ func structDiagram(t testing.TB) (spatial.Diagram, *lexicon.Pack) {
 	return spatial.Diagram{}, nil
 }
 
+// boundaries counts the segments and fields of d.
+func boundaries(d spatial.Diagram) (n int) {
+	for _, c := range d.Circles {
+		n += len(c.Segments)
+	}
+	for _, r := range d.Rects {
+		n += len(r.Fields)
+	}
+	return n
+}
+
 // TestGateDoubts: a doubt always sends the reading to a person and names its
 // element, whatever the program; without the field nothing changes.
 func TestGateDoubts(t *testing.T) {
@@ -66,6 +77,35 @@ func TestGateDoubts(t *testing.T) {
 	// The circle of a one-circle diagram may have no ID.
 	d.Circles[0].ID = ""
 	expect(t, Reading{Diagram: d, Doubts: []Doubt{{Missing, "", 0.4}}}, nil, Confirm, "(circle)")
+}
+
+// TestGateDoubtReasons: the verdict says that a boundary may be missing or
+// one too many however many other reasons there are, since only the first
+// three are kept.
+func TestGateDoubtReasons(t *testing.T) {
+	r := Reading{
+		Diagram:      ring([]string{"print(1)", "print(2)", "print(3)"}, 3.01, 90, 180),
+		Alternatives: map[string][]string{"s1": {"print(7)"}, "s2": {"print(8)"}},
+	}
+	for _, sigma := range []float64{0, 0.01, 0.05, 0.2} {
+		r.Sigma, r.Doubts = sigma, nil
+		others := expect(t, r, nil, Confirm)
+		if !strings.HasSuffix(others.Reason, "…") && sigma > 0 {
+			t.Errorf("sigma %v: only %q; the case does not fill the reasons", sigma, others.Reason)
+		}
+		r.Doubts = []Doubt{{Extra, "s3", 0}, {Missing, "c", 0.4}}
+		v := expect(t, r, nil, Confirm)
+		for _, want := range []string{"a boundary may be missing", "a boundary may be one too many"} {
+			if !strings.Contains(v.Reason, want) {
+				t.Errorf("sigma %v: %q does not say %q", sigma, v.Reason, want)
+			}
+		}
+		for _, id := range append(others.IDs, "c", "s3") {
+			if !contains(v.IDs, id) {
+				t.Errorf("sigma %v: IDs %v lack %s", sigma, v.IDs, id)
+			}
+		}
+	}
 }
 
 func TestGateDoubtsInRectangle(t *testing.T) {
@@ -114,154 +154,6 @@ func TestGateRejectsBadDoubts(t *testing.T) {
 		if v.Kind != Reject || v.Program != "" || !reflect.DeepEqual(v.IDs, c.ids) || !strings.Contains(v.Reason, c.reason) {
 			t.Errorf("%s: %+v", c.name, v)
 		}
-	}
-}
-
-// TestDoubtPlaces: the place that the simulated recognizer reports is where
-// the missed boundary was, and stays when the drawing turns, grows or moves.
-func TestDoubtPlaces(t *testing.T) {
-	o := spatial.Point{X: 5, Y: -3}
-	for _, turned := range []float64{0, 77, 200} {
-		c := spatial.Circle{Center: o, Radius: 40, Start: at(o, 40, turned)}
-		for _, deg := range []float64{0, 4, 90, 180, 270, 359} {
-			if got := turnOf(c, at(o, 40, turned+deg)); math.Abs(got-deg/360) > 1e-9 && math.Abs(got-deg/360) < 1-1e-9 || got < 0 || got >= 1 {
-				t.Errorf("turned %v: %v° is at %v", turned, deg, got)
-			}
-		}
-	}
-	// A rectangle on its side: its top runs down the screen.
-	r := spatial.Rect{Corners: [4]spatial.Point{{X: 100, Y: 0}, {X: 100, Y: 50}, {X: 0, Y: 50}, {X: 0, Y: 0}}}
-	for _, c := range []struct {
-		p    spatial.Point
-		want float64
-	}{{spatial.Point{X: 75, Y: 9}, 0.25}, {spatial.Point{X: 104, Y: 9}, 0}, {spatial.Point{X: -4, Y: 9}, math.Nextafter(1, 0)}} {
-		if got := downOf(r, c.p); got != c.want {
-			t.Errorf("%v is at %v, want %v", c.p, got, c.want)
-		}
-	}
-}
-
-// TestApplyDoubts: every missed boundary is doubted at rate 1 and none at
-// rate 0, the rates leave the rest of the reading alone, and a higher rate
-// keeps the doubts of a lower one.
-func TestApplyDoubts(t *testing.T) {
-	d, pk := structDiagram(t)
-	count := func(d spatial.Diagram) (n int) {
-		for _, c := range d.Circles {
-			n += len(c.Segments)
-		}
-		for _, r := range d.Rects {
-			n += len(r.Fields)
-		}
-		return n
-	}
-	missedInRect := 0
-	for seed := int64(0); seed < 200; seed++ {
-		n := Noise{Seed: seed, Sigma: 0.01, DropRate: 0.3, Reported: 1}
-		none := Apply(d, n)
-		if none.Doubts != nil {
-			t.Fatalf("seed %d: doubts at rate 0: %v", seed, none.Doubts)
-		}
-		var before map[Doubt]bool
-		for _, rate := range []float64{0.3, 0.7, 1} {
-			n.DoubtRate, n.FalseDoubtRate = rate, rate
-			r := Apply(d, n)
-			now := map[Doubt]bool{}
-			for _, x := range r.Doubts {
-				now[x] = true
-			}
-			for x := range before {
-				if !now[x] {
-					t.Fatalf("seed %d: rate %v lost %v", seed, rate, x)
-				}
-			}
-			before = now
-			if rate == 1 {
-				missed, extra := 0, 0
-				for _, x := range r.Doubts {
-					if x.Kind == Extra {
-						extra++
-						continue
-					}
-					missed++
-					if x.ID == d.Rects[0].ID {
-						missedInRect++
-					}
-				}
-				if missed != count(d)-count(r.Diagram) || extra != count(r.Diagram) {
-					t.Fatalf("seed %d: %d missing and %d extra for %d of %d boundaries", seed, missed, extra, count(r.Diagram), count(d))
-				}
-				if v := Gate(r, pk); v.Kind == Accept || strings.Contains(v.Reason, "doubted boundar") {
-					t.Fatalf("seed %d: the simulated doubts are malformed or pass: %+v", seed, v)
-				}
-			}
-			r.Doubts = nil
-			if !reflect.DeepEqual(r, none) {
-				t.Fatalf("seed %d: rate %v changed the reading", seed, rate)
-			}
-		}
-	}
-	if missedInRect == 0 {
-		t.Error("no field was missed; the test shows nothing about rectangles")
-	}
-}
-
-// TestBenchDoubts shows how the silent errors of missed boundaries change
-// under assumed rates of doubt. The rates are assumptions: the table says
-// what a recognizer with them would cost and save, not how one performs.
-func TestBenchDoubts(t *testing.T) {
-	full := fullRun()
-	seeds := 2
-	if full {
-		seeds = 5
-	}
-	progs, _ := programs(t, full)
-	conds := DoubtConditions()
-	old := Conditions()
-	old = old[len(old)-1:]
-	tab, err := Evaluate(progs, append(old, conds...), seeds, confusions(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	before := tab.Rows[0]
-	tab.Rows = tab.Rows[1:]
-	t.Logf("programs %d, seeds %d; the rates are assumptions, not measurements\n%s", len(progs), seeds, tab.FormatDoubts())
-	base := tab.Rows[0]
-	if base.Counts != before.Counts || base.Counts[Silent] == 0 {
-		t.Errorf("without doubts: %v, want the row of Conditions %v with silent errors", base.Counts, before.Counts)
-	}
-	for i, r := range tab.Rows {
-		if r.Counts[Rejected] != base.Counts[Rejected] || r.Wrong() != base.Wrong() {
-			t.Errorf("%v: %v; the doubts must not change what was read (%v)", r.Condition, r.Counts, base.Counts)
-		}
-		if r.Honest() && r.Counts[Silent] > 0 {
-			t.Errorf("%v: %d silent errors although every missed boundary was doubted: %v", r.Condition, r.Counts[Silent], r.Silents)
-		}
-		if r.FalseDoubtRate == 0 && r.Counts[Needless] != base.Counts[Needless] {
-			t.Errorf("%v: needless confirmations without a false doubt: %v", r.Condition, r.Counts)
-		}
-		if i%len(doubtRates) > 0 && r.Counts[Silent] > tab.Rows[i-1].Counts[Silent] {
-			t.Errorf("%v: more silent errors than at a lower rate: %v", r.Condition, r.Counts)
-		}
-	}
-}
-
-func TestFormatDoubts(t *testing.T) {
-	row := func(dr, fr float64, counts ...int) Row {
-		r := Row{Condition: Condition{DropRate: 0.02, DoubtRate: dr, FalseDoubtRate: fr}, N: 20}
-		copy(r.Counts[:], counts)
-		return r
-	}
-	rows := []Row{row(0, 0, 14, 0, 2, 0, 4), row(0.5, 0, 14, 0, 2, 2, 2), row(0.5, 0.01, 11, 3, 2, 3, 1)}
-	got := strings.Split(Table{Rows: rows}.FormatDoubts(), "\n")
-	if want := "| 0.5 | 0.01 | 20 | 11 | 3 | 2 | 3 | 1 | 1 | 25.0% | +3（15.0%） |"; len(got) != 6 || got[4] != want {
-		t.Errorf("%q, want %q", got, want)
-	}
-	if s := (Table{Rows: []Row{row(1, 1)}}).FormatDoubts(); !strings.Contains(s, "| 0 | - | 0 | - | +0（0.0%） |") {
-		t.Error(s)
-	}
-	if s := (Condition{DropRate: 0.02, DoubtRate: 0.5, Calibration: "honest"}).String(); s != "sigma=0 text=0 honest drop=0.02 doubt=0.5 false=0" {
-		t.Error(s)
 	}
 }
 

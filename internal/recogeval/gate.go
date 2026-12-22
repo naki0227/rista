@@ -81,7 +81,9 @@ func errIDs(err error) []string {
 //     program needs confirmation.
 //  4. Doubts: every place where the recognizer suspects a missing or an
 //     extra boundary needs confirmation; the gate cannot know the text
-//     that would be there. A malformed doubt is a Reject.
+//     that would be there. Their reasons, two at most, come before the
+//     others, so that Reason always holds them. A malformed doubt is a
+//     Reject.
 //
 // Otherwise the verdict is Accept, which is not a permission to run: the
 // checks are samples, and a confident misreading of a glyph or a missed
@@ -106,11 +108,13 @@ func Gate(r Reading, pk *lexicon.Pack) Verdict {
 	if v, bad := g.checkDoubts(); bad {
 		return v
 	}
+	// The doubts first: joinReasons keeps three reasons, and that a boundary
+	// may be missing is the one that the listed elements cannot show.
+	g.doubts()
 	if r.Sigma > 0 {
 		g.perturb()
 	}
 	g.alternatives()
-	g.doubts()
 	if len(g.flags) == 0 {
 		return Verdict{Kind: Accept, Program: base}
 	}
