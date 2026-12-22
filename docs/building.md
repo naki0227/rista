@@ -24,7 +24,7 @@ CI の版は [.github/workflows/ci.yml](../.github/workflows/ci.yml) が正本�
 | TinyGo | 0.45.0 | 0.45.0（LLVM 22.1.4、go1.27.4 を使う） | 公式の `tinygo_0.45.0_amd64.deb` を SHA-256 で照合する |
 | Node.js | 24 | v24.23.0 | ルートに npm のパッケージは要らない。ブラウザの確認だけ `tools/e2e` の Playwright を使う |
 | C++ | ランナーの `c++`（GCC 13）、続けて `clang++` | g++ 13.3.0、clang 18.1.3 | C++20。サニタイザに `libclang-rt-dev` が要る（clang） |
-| Playwright + Chromium | `browser` だけ: `tools/e2e/package-lock.json` の Playwright 1.63.0 と、その版の Chromium headless shell | Playwright 1.63.0、Chromium 158.0.8127.88 | `check` には入れない（ブラウザの確認は「skipped」と出る）。手元では任意 |
+| Playwright + ブラウザ | `browser` だけ: `tools/e2e/package-lock.json` の Playwright 1.63.0 と、その版の Chromium headless shell・Firefox・WebKit（ジョブごとに1つ。Firefox と WebKit は最初の CI の結果待ち） | Playwright 1.63.0、Chromium 158.0.8127.88（Firefox・WebKit は動かしていない） | `check` には入れない（ブラウザの確認は「skipped」と出る）。手元では任意 |
 | Python 3 | 使わない | 3.13 | ローカルで `dist/` を配信するときだけ |
 
 ## 準備（Ubuntu 24.04 x86-64）

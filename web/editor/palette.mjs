@@ -81,10 +81,14 @@ export function attachPalette($, field, load = loadDictionary) {
       const mine = ++shown;
       let list = [];
       let note = "";
+      // The drawing is in the new pack already: the letters of the old one would write wrong names.
+      letters.replaceChildren();
+      $("palette-note").textContent = "";
+      stop(buttons()[0]);
       try {
         list = lettersOf(await load(pack));
       } catch (error) {
-        note = `ルーンの文字盤を出せません — ${error.message}`;
+        note = `このパックの字母を読めません — ${error.message}`;
       }
       if (mine !== shown) return;
       letters.replaceChildren(...list.map(letterButton));

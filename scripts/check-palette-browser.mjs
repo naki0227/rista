@@ -6,14 +6,16 @@ import { serveDist } from "./serve-dist.mjs";
 
 // The rune palette of the editor in a browser (web/editor/palette.mjs; docs/adr/0017-spatial-editor.md,
 // 段階 7c, D0017-8), on a desktop window with the mouse and on a narrow one with a touch screen:
-// - its letters are those of the drawing's pack, in Latin there are none, and the marks are always there,
+// - its letters are those of the drawing's pack, however it was loaded (code, file, JSON field); in Latin
+//   there are none, and the marks are always there,
 // - every key is at least 44px each way and inside the window, which does not scroll sideways,
 // - a small program is written with it, runs, is undone and redone, saved, opened again and runs the same,
 // - a key goes to the caret and replaces what is selected; ᚛᚜ leaves the caret between the marks,
 // - with the keyboard alone it is one stop of Tab, with ← → Home End, Enter and Space,
 // - a mouse click ends in the field and a tap does not take the focus there (no on-screen keyboard),
 // - a finger moves a statement on the narrow window without scrolling the page (Chromium only: drag),
-// - a dictionary that fails is told and leaves the marks; one that comes late does not replace a newer pack's.
+// - a dictionary that fails is told and leaves the marks; one that comes late does not replace a newer pack's;
+//   while one is read, the letters of the pack before are gone.
 // Usage: node scripts/check-palette-browser.mjs [DIST] [ENGINE]   (browser-engine.mjs; scripts/check-browser.sh runs it)
 const { engine, ...given } = options();
 const dist = resolve(given.dist);
@@ -37,6 +39,16 @@ async function ready(touch, prepare = () => {}) {
 }
 const letterCount = (page) => page.locator("#edit-letters button").count();
 const waitLetters = (page, n) => page.waitForFunction((n) => document.querySelectorAll("#edit-letters button").length === n, n);
+// The keys that Tab stops at.
+const stops = (page) => page.$$eval("#edit-palette button", (bs) => bs.filter((b) => b.tabIndex === 0).map((b) => b.id || b.dataset.rune));
+
+// targets checks that there are n keys, each large enough and inside the window.
+async function targets(page, n) {
+  const boxes = await page.$$eval("#edit-palette button", (bs) => bs.map((b) => [b.textContent, b.getBoundingClientRect().toJSON()]));
+  const width = await page.evaluate(() => document.documentElement.clientWidth);
+  assert.equal(boxes.length, n);
+  for (const [name, b] of boxes) assert.ok(b.width >= 44 && b.height >= 44 && b.left >= 0 && b.right <= width, `${name}: ${JSON.stringify(b)} in ${width}`);
+}
 
 async function write(touch) {
   const failures = [];
@@ -78,18 +90,17 @@ async function write(touch) {
     assert.equal(await page.getByRole("toolbar").getByRole("button", { name: `${rune} ルーン ${key}`, exact: true }).count(), 1, `name of ${rune}`);
   }
 
-  // Targets, and a window that does not scroll sideways because of them.
-  const boxes = await page.$$eval("#edit-palette button", (bs) => bs.map((b) => [b.textContent, b.getBoundingClientRect().toJSON()]));
-  const width = await page.evaluate(() => document.documentElement.clientWidth);
-  assert.equal(boxes.length, alphabet.length + 3);
-  for (const [name, b] of boxes) assert.ok(b.width >= 44 && b.height >= 44 && b.left >= 0 && b.right <= width, `${name}: ${JSON.stringify(b)} in ${width}`);
+  // Targets.
+  await targets(page, alphabet.length + 3);
 
   // Write the program.
   await choose("c1-1");
   await key("ᛅ");
   // In the field with the mouse; elsewhere after a tap, which would open the on-screen keyboard.
   assert.equal((await focused()) === "edit-text", !touch, `the focus is on ${await focused()}`);
+  assert.deepEqual(await stops(page), ["ᛅ"], "Tab comes back to the key used last");
   assert.match(await text("#edit-palette-said"), /ᛅ ルーン a。欄: ᛅ$/);
+  assert.equal(await page.getAttribute("#edit-palette-said", "role"), "status", "it is announced");
   await put([" ", ":=", " ", "᚛᚜", "ᚱᚢᚾ"]);
   assert.equal(await value(), "ᛅ := ᚛ᚱᚢᚾ᚜");
   await page.click("#edit-set-text");
@@ -129,26 +140,46 @@ async function write(touch) {
   };
   const saved = await save();
   assert.ok(saved.includes('"pack": "younger"') && saved.includes("ᛅ := ᚛ᛋᚢᛚ᚜"), saved);
+  const reopen = async () => {
+    await page.setInputFiles("#edit-open", { name: "circle.ristc", mimeType: "application/json", buffer: Buffer.from(saved) });
+    await page.waitForFunction(() => /ファイル circle\.ristc/.test(document.querySelector("#edit-message").textContent));
+    await waitLetters(page, alphabet.length);
+  };
+  // From a Latin drawing, so that the letters after it are those the file brought.
+  await page.selectOption("#pack", "latin");
   await page.click("#edit-from-code");
+  await waitLetters(page, 0);
   assert.equal(await run(), "1\n2\n3");
-  await page.setInputFiles("#edit-open", { name: "circle.ristc", mimeType: "application/json", buffer: Buffer.from(saved) });
-  await page.waitForFunction(() => /ファイル circle\.ristc/.test(document.querySelector("#edit-message").textContent));
+  await page.selectOption("#pack", "younger");
+  assert.equal(await letterCount(page), 0, "the page's choice alone does not change the drawing's pack");
+  await reopen();
   assert.equal(await run(), "ᛋᚢᛚ\n3", "opened again");
   assert.equal(await save(), saved, "saved again");
-  await waitLetters(page, alphabet.length);
+  // The JSON field is read in Latin.
+  await page.click("#edit-to-json");
+  await page.click("#edit-from-json");
+  assert.match(await text("#edit-message"), /JSON の魔法陣を読み込みました/);
+  await waitLetters(page, 0);
+  await reopen();
 
   // The keyboard alone.
-  const stops = () => page.$$eval("#edit-palette button", (bs) => bs.filter((b) => b.tabIndex === 0).map((b) => b.id || b.dataset.rune));
-  assert.equal((await stops()).length, 1, "one stop of Tab");
+  assert.equal((await stops(page)).length, 1, "one stop of Tab");
   await page.fill("#edit-text", "");
   await page.locator("#edit-palette button").first().focus();
   await page.keyboard.press("End");
   assert.equal(await focused(), runes.at(-1));
+  const outline = await page.evaluate(() => (({ outlineStyle, outlineWidth }) => ({ outlineStyle, outlineWidth }))(getComputedStyle(document.activeElement)));
+  assert.ok(outline.outlineStyle !== "none" && parseFloat(outline.outlineWidth) > 0, `the focus is seen: ${JSON.stringify(outline)}`);
+  // With a modifier the keys are the browser's. Sent as events: a real Alt+Home may leave the page.
+  for (const modifier of ["ctrlKey", "metaKey", "altKey"]) {
+    const left = await page.evaluate((modifier) => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", [modifier]: true, bubbles: true, cancelable: true })), modifier);
+    assert.deepEqual([left, await focused()], [true, runes.at(-1)], `Home with ${modifier}`);
+  }
   await page.keyboard.press("Enter");
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("Space");
   assert.equal(await focused(), runes.at(-2), "the focus stays on the key");
-  assert.deepEqual(await stops(), [runes.at(-2)]);
+  assert.deepEqual(await stops(page), [runes.at(-2)]);
   await page.keyboard.press("Home");
   await page.keyboard.press("ArrowLeft"); // round to the last
   await page.keyboard.press("Enter");
@@ -174,7 +205,7 @@ async function write(touch) {
   await page.selectOption("#pack", "latin");
   await page.click("#edit-from-code");
   await waitLetters(page, 0);
-  assert.equal(await page.locator("#edit-palette button").count(), 3);
+  await targets(page, 3); // without the taller letters in the row
   assert.equal(await text("#edit-palette-note"), "");
   assert.deepEqual(failures, []);
   await page.context().close();
@@ -183,11 +214,22 @@ async function write(touch) {
 async function dictionaries() {
   const failed = await ready(false, (page) => page.route("**/packs/younger.json", (route) => route.abort()));
   await failed.click("#edit-from-code");
-  await failed.waitForFunction(() => /文字盤を出せません/.test(document.querySelector("#edit-palette-note").textContent));
+  await failed.waitForFunction(() => /このパックの字母を読めません/.test(document.querySelector("#edit-palette-note").textContent));
   assert.equal(await letterCount(failed), 0);
   await failed.fill("#edit-text", "");
   await failed.click("#edit-insert-item");
   assert.equal(await failed.inputValue("#edit-text"), "᛫", "the marks work without the dictionary");
+  // It is asked for again at the next load, and the note goes.
+  await failed.unroute("**/packs/younger.json");
+  await failed.click("#edit-from-code");
+  await waitLetters(failed, alphabet.length);
+  assert.equal(await failed.textContent("#edit-palette-note"), "");
+  // A failure after letters were shown does not leave them.
+  await failed.route("**/packs/latin.json", (route) => route.abort());
+  await failed.selectOption("#pack", "latin");
+  await failed.click("#edit-from-code");
+  await failed.waitForFunction(() => document.querySelector("#edit-palette-note").textContent !== "");
+  assert.equal(await letterCount(failed), 0, "no letters of the pack before");
   await failed.context().close();
 
   let answer;
@@ -202,6 +244,25 @@ async function dictionaries() {
   await late.evaluate(async () => (await import("./dictionary.mjs")).loadDictionary("younger")); // the page has read it
   assert.equal(await letterCount(late), 0, "a late dictionary does not give Latin runes");
   await late.context().close();
+
+  // While the new pack's dictionary is read, the old pack's letters are gone.
+  let send;
+  let asked;
+  const sent = new Promise((done) => (send = done));
+  const request = new Promise((done) => (asked = done));
+  const slow = await ready(false, (page) => page.route("**/packs/latin.json", async (route) => (asked(), await sent, route.continue())));
+  await slow.click("#edit-from-code");
+  await waitLetters(slow, alphabet.length);
+  await slow.click(`#edit-letters [data-rune="${alphabet[0].rune}"]`); // the stop of Tab is a key that goes
+  await slow.selectOption("#pack", "latin");
+  await slow.click("#edit-from-code");
+  await request;
+  assert.equal(await letterCount(slow), 0, "no letters while the dictionary is read");
+  assert.deepEqual(await stops(slow), ["edit-insert-item"]);
+  send();
+  await slow.evaluate(async () => (await import("./dictionary.mjs")).loadDictionary("latin"));
+  assert.equal(await letterCount(slow), 0);
+  await slow.context().close();
 }
 
 try {
