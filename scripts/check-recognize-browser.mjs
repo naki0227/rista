@@ -49,7 +49,7 @@ async function screen(touch) {
   assert.equal(seen.fetched, 1);
 
   // Drawn and listed.
-  assert.deepEqual(await page.$$eval("#recognize-canvas", ([s]) => [s.querySelectorAll("g.circle").length, s.querySelectorAll("text.start").length, s.querySelectorAll("text.text").length, s.querySelectorAll(".doubt.missing circle").length]), [1, 1, 4, 1]);
+  assert.deepEqual(await page.$$eval("#recognize-canvas", ([s]) => [s.querySelectorAll("g.circle").length, s.querySelectorAll("text.start").length, s.querySelectorAll("g.text").length, s.querySelectorAll(".doubt.missing circle").length]), [1, 1, 4, 1]);
   const column = (n) => page.$$eval(`#recognize-table tbody tr > :nth-child(${n})`, (c) => c.map((e) => e.firstChild?.textContent ?? ""));
   assert.deepEqual(await column(1), ["1", "1.1", "1.2", "1.3", "1.4"]);
   assert.deepEqual(await column(2), ["円 c", "文 s1", "文 s2", "文 s3", "文 s4"]);
@@ -136,7 +136,7 @@ async function screen(touch) {
   await page.keyboard.press("Enter");
   await page.$eval(`${at.row("文 s3")} .confirm`, (label) => label.click()); // Playwright waits for a disabled one
   assert.deepEqual([await at.runs(), (await at.states()).filter((s) => /確認済み/.test(s))], [false, []]);
-  await clickText(page, '#recognize-canvas text[data-id="s2"]');
+  await clickText(page, '#recognize-canvas .text[data-id="s2"]');
   assert.equal(await at.focused(), "文 s2 tr");
   await page.click(`${at.row("文 s3")} .candidates button:has-text("print(x)")`);
   await at.answered();

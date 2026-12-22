@@ -11,12 +11,22 @@ import (
 // The constants of web/layout.mjs. The page lays a circle tree out with
 // them, so the evaluation measures the same margins that a person sees.
 const (
-	childDistance = 0.5 // child centre, as a fraction of the parent radius
-	layoutSafety  = 1.08
-	boxLine       = 18 // a line of a STRUCT rectangle
-	boxPad        = 8  // above the label and below the last field, together
-	boxChar       = 9  // the width of a character
-	boxMinWidth   = 60
+	layoutSafety = 1.08
+	minRadius    = 46
+	letterSize   = 4.6 // the least size of a letter on a ring
+	labelRoom    = 0.2 // of the radius, around the centre of a circle with a signature
+	boxLine      = 18  // a line of a STRUCT rectangle
+	boxPad       = 8   // above the label and below the last field, together
+	boxChar      = 9   // the width of a character
+	boxMinWidth  = 60
+)
+
+// What measure tries: the letters a child counts as on the ring, and the
+// distance of its centre as a fraction of the radius.
+var (
+	childWeights      = []float64{4, 8, 16, 32}
+	childDistances    = []float64{0.3, 0.4, 0.5, 0.6}
+	childDistancesOfL = []float64{0.5, 0.55, 0.6} // with a signature
 )
 
 // sized is a tree with the radius it needs (measure in web/layout.mjs).
@@ -25,7 +35,10 @@ type sized struct {
 	box      *spatial.TreeStruct // a STRUCT rectangle instead of a circle
 	w, h     float64             // of box
 	radius   float64
-	children []*sized // one per item; nil for a text item
+	children []*sized  // one per item; nil for a text item
+	at       []float64 // the angle of each item
+	distance float64   // of the children, of the radius
+	scale    float64   // how much larger than radius it is drawn, in its parent
 }
 
 // measureBox sizes a STRUCT rectangle (box in web/layout.mjs): the label on
@@ -38,52 +51,137 @@ func measureBox(r *spatial.TreeStruct) *sized {
 	}
 	w := math.Max(boxMinWidth, float64(boxChar*units+16))
 	h := float64(boxLine*(len(r.Fields)+1) + boxPad)
-	return &sized{box: r, w: w, h: h, radius: math.Hypot(w, h) / 2}
+	return &sized{box: r, w: w, h: h, radius: math.Hypot(w, h) / 2, scale: 1}
 }
 
 // round rounds to 0.01 as Math.round(v * 100) / 100 does: halves go up,
 // also for negative values, unlike math.Round.
 func round(v float64) float64 { return math.Floor(v*100+0.5) / 100 }
 
-func angles(n int) []float64 {
-	at := make([]float64, n)
-	for i := range at {
-		at[i] = float64((i+1)*360) / float64(n+1)
-	}
-	return at
+// kid is a child of a circle: its place among the items and its radius with
+// the safety.
+type kid struct {
+	i int
+	r float64
 }
 
+// measure finds the radius a circle needs and where its items go: of the ways
+// to place the children the one that is best for a small circle with large
+// letters.
 func measure(t *spatial.Tree) *sized {
-	s := &sized{tree: t, children: make([]*sized, len(t.Items))}
-	n := len(t.Items)
-	// The label length is that of a JS string: UTF-16 code units.
-	s.radius = math.Max(46, float64(14*n))
-	s.radius = math.Max(s.radius, float64(9*len(utf16.Encode([]rune(t.Label)))))
-	at := angles(n)
-	var kids []int
+	s := &sized{tree: t, children: make([]*sized, len(t.Items)), scale: 1}
+	items := make([]textItem, len(t.Items))
+	var kids []kid
 	for i, it := range t.Items {
-		if it.Child != nil {
+		switch {
+		case it.Child != nil:
 			s.children[i] = measure(it.Child)
-			kids = append(kids, i)
-		} else if it.Struct != nil {
+		case it.Struct != nil:
 			s.children[i] = measureBox(it.Struct)
-			kids = append(kids, i)
+		default:
+			items[i].text = it.Text
+			continue
+		}
+		items[i].kid = true
+		kids = append(kids, kid{i, s.children[i].radius * layoutSafety})
+	}
+	// The label length is that of a JS string: UTF-16 code units.
+	least := math.Max(minRadius, float64(9*len(utf16.Encode([]rune(t.Label)))))
+	label := t.Label != ""
+	weights, distances := childWeights, childDistances
+	if label {
+		distances = childDistancesOfL
+	}
+	if len(kids) == 0 {
+		weights, distances = []float64{0}, []float64{0}
+	}
+	best := math.Inf(1)
+	for _, w := range weights {
+		at := share(items, w)
+		letter := letterFits(items, at)
+		ring := math.Max(least, letterSize/letter)
+		for _, d := range distances {
+			radius := around(kids, at, d, ring, label)
+			if cost := radius / (letter * math.Sqrt(letter)); cost < best*0.999 {
+				best = cost
+				s.radius, s.at, s.distance = radius, at, d
+			}
 		}
 	}
-	tol := spatial.RadiusTolerance
-	for _, i := range kids {
-		s.radius = math.Max(s.radius, layoutSafety*s.children[i].radius*(1+tol)/(1-tol-childDistance))
-	}
-	for a := 0; a < len(kids); a++ {
-		for b := a + 1; b < len(kids); b++ {
-			i, j := kids[a], kids[b]
-			gap := (at[j] - at[i]) * math.Pi / 180
-			chord := 2 * childDistance * math.Sin(math.Min(gap, 2*math.Pi-gap)/2)
-			need := layoutSafety * (s.children[i].radius + s.children[j].radius) * (1 + tol) / chord
-			s.radius = math.Max(s.radius, need)
-		}
+	for k, r := range grown(kids, s.at, s.distance, s.radius, label) {
+		c := s.children[kids[k].i]
+		c.scale = r / c.radius
 	}
 	return s
+}
+
+// around is the radius, at least radius, of a circle whose children lie at
+// distance from its centre.
+func around(kids []kid, at []float64, distance, radius float64, label bool) float64 {
+	tol := spatial.RadiusTolerance
+	for k, a := range kids {
+		radius = math.Max(radius, a.r*(1+tol)/(1-tol-distance))
+		if label {
+			radius = math.Max(radius, a.r*(1+tol)/(distance-labelRoom))
+		}
+		for _, b := range kids[k+1:] {
+			radius = math.Max(radius, (a.r+b.r)*(1+tol)/chord(at, a.i, b.i, distance))
+		}
+	}
+	return radius
+}
+
+// grown returns the radii of the children in a circle of radius: the smaller
+// ones grow to one size as far as the margins allow, and then each one that
+// still has room, up to the largest.
+func grown(kids []kid, at []float64, distance, radius float64, label bool) []float64 {
+	if len(kids) == 0 {
+		return nil
+	}
+	tol := spatial.RadiusTolerance
+	room := 1 - tol - distance
+	if label {
+		room = math.Min(room, distance-labelRoom)
+	}
+	alone := room * radius / (1 + tol)
+	both := func(a, b kid) float64 { return chord(at, a.i, b.i, distance) * radius / (1 + tol) }
+	size := alone
+	for k, a := range kids {
+		for _, b := range kids[k+1:] {
+			sum, large := both(a, b), math.Max(a.r, b.r)
+			if sum/2 >= large {
+				size = math.Min(size, sum/2)
+			} else {
+				size = math.Min(size, sum-large)
+			}
+		}
+	}
+	radii := make([]float64, len(kids))
+	largest := 0.0
+	for k, a := range kids {
+		radii[k] = math.Max(a.r, size)
+		largest = math.Max(largest, radii[k])
+	}
+	for k, a := range kids {
+		most := math.Min(largest, alone)
+		for j, b := range kids {
+			if j != k {
+				most = math.Min(most, both(a, b)-radii[j])
+			}
+		}
+		radii[k] = math.Max(radii[k], most)
+	}
+	for k := range radii {
+		radii[k] /= layoutSafety
+	}
+	return radii
+}
+
+// chord is the distance of the centres of items i and j in a circle of
+// radius 1.
+func chord(at []float64, i, j int, distance float64) float64 {
+	gap := math.Abs(at[j]-at[i]) * math.Pi / 180
+	return 2 * distance * math.Sin(math.Min(gap, 2*math.Pi-gap)/2)
 }
 
 func polar(c spatial.Point, r, degrees float64) spatial.Point {
@@ -134,44 +232,46 @@ func packed(items []spatial.TreeItem, at []float64, gap float64) []float64 {
 func layout(t *spatial.Tree, gap float64) spatial.Diagram {
 	var d spatial.Diagram
 	count := 0
-	var place func(s *sized, center spatial.Point)
-	place = func(s *sized, center spatial.Point) {
+	var place func(s *sized, center spatial.Point, scale float64)
+	place = func(s *sized, center spatial.Point, scale float64) {
+		radius := s.radius * scale
 		count++
 		id := "c" + strconv.Itoa(count)
 		if s.box != nil {
-			d.Rects = append(d.Rects, placeBox(s, center, id))
+			d.Rects = append(d.Rects, placeBox(s, center, id, scale))
 			return
 		}
 		idx := len(d.Circles)
 		d.Circles = append(d.Circles, spatial.Circle{
-			ID: id, Label: s.tree.Label, Center: center, Radius: round(s.radius),
-			Start: spatial.Point{X: center.X, Y: round(center.Y - s.radius)},
+			ID: id, Label: s.tree.Label, Center: center, Radius: round(radius),
+			Start: spatial.Point{X: center.X, Y: round(center.Y - radius)},
 		})
-		at := packed(s.tree.Items, angles(len(s.tree.Items)), gap)
+		at := packed(s.tree.Items, s.at, gap)
 		for i, it := range s.tree.Items {
 			if s.children[i] != nil {
-				place(s.children[i], polar(center, childDistance*s.radius, at[i]))
+				place(s.children[i], polar(center, s.distance*radius, at[i]), scale*s.children[i].scale)
 				continue
 			}
-			seg := spatial.Segment{ID: id + "-" + strconv.Itoa(i+1), At: polar(center, s.radius, at[i]), Text: it.Text}
+			seg := spatial.Segment{ID: id + "-" + strconv.Itoa(i+1), At: polar(center, radius, at[i]), Text: it.Text}
 			d.Circles[idx].Segments = append(d.Circles[idx].Segments, seg)
 		}
 	}
-	place(measure(t), spatial.Point{})
+	place(measure(t), spatial.Point{}, 1)
 	return d
 }
 
 // placeBox draws a STRUCT rectangle upright around center: corners
-// clockwise from the top left, the fields anchored at the left of their
+// clockwise from the top left, scale times as large as box says, the fields anchored at the left of their
 // lines (box in web/layout.mjs).
-func placeBox(s *sized, center spatial.Point, id string) spatial.Rect {
-	left, top := round(center.X-s.w/2), round(center.Y-s.h/2)
-	right, bottom := round(center.X+s.w/2), round(center.Y+s.h/2)
+func placeBox(s *sized, center spatial.Point, id string, scale float64) spatial.Rect {
+	w, h := s.w*scale, s.h*scale
+	left, top := round(center.X-w/2), round(center.Y-h/2)
+	right, bottom := round(center.X+w/2), round(center.Y+h/2)
 	r := spatial.Rect{ID: id, Label: s.box.Label, Corners: [4]spatial.Point{
 		{X: left, Y: top}, {X: right, Y: top}, {X: right, Y: bottom}, {X: left, Y: bottom},
 	}}
 	for k, f := range s.box.Fields {
-		at := spatial.Point{X: round(left + 6), Y: round(top + boxPad/2 + boxLine*(float64(k)+1.5))}
+		at := spatial.Point{X: round(left + 6*scale), Y: round(top + (boxPad/2+boxLine*(float64(k)+1.5))*scale)}
 		r.Fields = append(r.Fields, spatial.Segment{ID: id + "-" + strconv.Itoa(k+1), At: at, Text: f})
 	}
 	return r
