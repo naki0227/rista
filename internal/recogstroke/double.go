@@ -153,12 +153,14 @@ func (r *reader) mergePairs() {
 	r.sortRings()
 }
 
-// sameCentre says whether ring k has the centre of a larger one. No lawful
-// drawing has that, whatever is written.
+// sameCentre says whether ring k has the centre of the circle around it, the
+// smallest that its centre is in. No lawful drawing has that, whatever is
+// written. The centre of a circle farther out is lawful, as in the language.
 func (r *reader) sameCentre(k int) bool {
-	for _, a := range r.rings[:k] {
-		if dist(a.c, r.rings[k].c) < pairOff*a.r {
-			return true
+	for i := k - 1; i >= 0; i-- { // from small to large
+		a := r.rings[i]
+		if d := dist(a.c, r.rings[k].c); d < a.r {
+			return d < pairOff*a.r
 		}
 	}
 	return false
