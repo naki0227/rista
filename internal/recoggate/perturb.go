@@ -50,16 +50,22 @@ func CountPoints(d spatial.Diagram) int {
 // RectRadius is the radius of the circle around a rectangle (centroid to the
 // farthest corner), the circle the reader nests it by; Sigma is relative to it.
 func RectRadius(r spatial.Rect) float64 {
-	var c spatial.Point
-	for _, p := range r.Corners {
-		c.X += p.X / 4
-		c.Y += p.Y / 4
-	}
+	c := middle(r)
 	m := 0.0
 	for _, p := range r.Corners {
 		m = math.Max(m, math.Hypot(p.X-c.X, p.Y-c.Y))
 	}
 	return m
+}
+
+// middle is the centroid of the corners of a rectangle.
+func middle(r spatial.Rect) spatial.Point {
+	var c spatial.Point
+	for _, p := range r.Corners {
+		c.X += p.X / 4
+		c.Y += p.Y / 4
+	}
+	return c
 }
 
 // rectAxes returns the unit vectors along the top side and down the left side

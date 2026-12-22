@@ -77,7 +77,7 @@ RISTA_CPP_DIFF=200 go test -run 'TestCPP(Input|Float|Builtin|Text|Heap|Set|Map|M
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
-ブラウザで `http://127.0.0.1:8000/` を開き、実行を押すとサンプルの出力 `4` と `true` が表示される。末尾に `;` を加えると位置つきの診断が表示される。下の「魔法陣」では、円1つの魔法陣データ（JSON）を SVG で確認し、同じ意味の線形表記と実行結果を表示できる。「言語パック」で予約語の綴り（`latin` と新フサルクの試案 `younger`）を切り替えると、コードを変換し（レイアウトは整え直される）、下の「辞書」で綴りの由来と出典を見られる（[ADR 0016](docs/adr/0016-language-packs.md)、提案）。標準 Go 版だけをビルドするときは `sh scripts/build-wasm.sh go` を実行し、`dist-go/` を配信する。
+ブラウザで `http://127.0.0.1:8000/` を開き、実行を押すとサンプルの出力 `4` と `true` が表示される。末尾に `;` を加えると位置つきの診断が表示される。下の「魔法陣」では、円1つの魔法陣データ（JSON）を SVG で確認し、同じ意味の線形表記と実行結果を表示できる。「言語パック」で予約語の綴り（`latin` と新フサルクの試案 `younger`）を切り替えると、コードを変換し（レイアウトは整え直される）、下の「辞書」で綴りの由来と出典を見られる（[ADR 0016](docs/adr/0016-language-packs.md)、提案）。「読み取った魔法陣を確かめてから実行する」は、認識した図を人が要素ごとに確かめる画面の試作で、手書きや写真の認識器はまだ無く、見本か JSON の読み取りだけを使う（[ADR 0020](docs/adr/0020-recognition.md)、提案）。標準 Go 版だけをビルドするときは `sh scripts/build-wasm.sh go` を実行し、`dist-go/` を配信する。
 
 ### Cloudflare Workers Static Assets
 

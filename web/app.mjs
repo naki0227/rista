@@ -6,6 +6,7 @@ import { DEFAULT_PACK, exampleIn, headerPattern, packLabel, switchPack } from ".
 import { loadDictionary, renderDictionary } from "./dictionary.mjs";
 import { attachDebugger } from "./debug/view.mjs";
 import { attachEditor } from "./editor/view.mjs";
+import { attachConfirmation } from "./recognize/view.mjs";
 
 const $ = (selector) => document.querySelector(selector);
 const form = $("#program");
@@ -211,6 +212,7 @@ try {
   const codeDiagram = () => (draw(), runCircleButton.disabled ? null : diagram);
   attachEditor({ root: $("#circle-editor"), rista, stdin, codeDiagram, codeOptions: withPack, codeHeader: () => header,
     packIDs: () => packs.map((p) => p.id), circleSource, show });
+  attachConfirmation({ root: $("#recognize"), wasmURL: new URL("./rista-recognize.wasm", import.meta.url), rista, stdin, show });
   debugPanel = attachDebugger({ wasmURL: new URL("./rista-debug.wasm", import.meta.url), preview, source, stdin, options: withPack,
     circle: codeDiagram, watch: [source, stdin, packSelect, $("#example")] });
 } catch (error) {

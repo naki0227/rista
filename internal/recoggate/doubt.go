@@ -110,6 +110,18 @@ func DownOf(r spatial.Rect, p spatial.Point) float64 {
 	return within(((p.X-o.X)*dx + (p.Y-o.Y)*dy) / (dx*dx + dy*dy))
 }
 
+// turned is the point of c at a place of a Missing doubt: TurnOf backwards.
+func turned(c spatial.Circle, at float64) spatial.Point {
+	a := math.Atan2(c.Start.Y-c.Center.Y, c.Start.X-c.Center.X) + at*2*math.Pi
+	return spatial.Point{X: c.Center.X + c.Radius*math.Cos(a), Y: c.Center.Y + c.Radius*math.Sin(a)}
+}
+
+// down is the middle of the line of r at a place of a Missing doubt.
+func down(r spatial.Rect, at float64) spatial.Point {
+	a, b, d := r.Corners[0], r.Corners[1], r.Corners[3]
+	return spatial.Point{X: (a.X+b.X)/2 + at*(d.X-a.X), Y: (a.Y+b.Y)/2 + at*(d.Y-a.Y)}
+}
+
 func within(f float64) float64 {
 	return math.Max(0, math.Min(f, math.Nextafter(1, 0)))
 }

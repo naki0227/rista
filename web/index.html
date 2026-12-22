@@ -199,6 +199,55 @@ print(len(᚛ᚱᛁᛊᛏᚨ᚜))</textarea>
     <pre><output id="edit-result" for="edit-canvas"></output></pre>
   </details>
 
+  <details class="advanced" id="recognize">
+    <summary>読み取った魔法陣を確かめてから実行する（試案）</summary>
+    <p><strong>手書きや写真の認識は、まだありません。</strong>ここは、認識器ができたときに使う確認の画面の試作です。読み取りは、下の見本か、JSON の欄に書いたものを使います（<code>latin</code> で読みます）。入れたものは、このページの外に送らず、保存もしません。</p>
+    <p>自動の検査で疑いが見つからなくても、図と見比べて、すべての要素を「確認した」にするまで実行できません。足りない文や余分な文があるときは、確認せずに取り消し、JSON を直して読み込み直します（画面で書き換えた文は、JSON の欄には戻りません）。</p>
+    <div class="actions">
+      <button type="button" data-sample="doubtful" disabled>見本: 疑いのある読み取り</button>
+      <button type="button" data-sample="nested" disabled>見本: 入れ子</button>
+      <button type="button" data-sample="rejected" disabled>見本: 実行できない読み取り</button>
+    </div>
+    <label class="recognize-json">読み取り（JSON: <code>diagram</code>・<code>sigma</code>・<code>alternatives</code>・<code>doubts</code>）
+      <textarea id="recognize-source" rows="6" spellcheck="false" autocomplete="off"></textarea>
+    </label>
+    <div class="actions">
+      <button type="button" id="recognize-load" disabled title="最初に使うときに、確認用の WASM を読み込みます">JSON の読み取りを確かめる</button>
+      <button type="button" id="recognize-retry" hidden>もう一度検査する</button>
+    </div>
+    <p id="recognize-status" class="note" role="status"></p>
+    <div id="recognize-screen" hidden>
+      <div class="recognize-body">
+        <div class="recognize-drawing">
+          <svg id="recognize-canvas" role="img" aria-label="読み取った魔法陣。内容は、読む順の表にあります"></svg>
+          <div class="actions"><button type="button" id="recognize-zoom" aria-pressed="false">選んだ要素の円を拡大</button><button type="button" id="recognize-back" class="narrow">選んだ要素の行へ</button></div>
+          <ul class="legend">
+            <li><span class="key">?</span> まだ確かめていない</li>
+            <li><span class="key">?!</span> 自動の検査に疑いがある（まだ確かめていない）</li>
+            <li><span class="key">✓</span> 確かめた</li>
+            <li><span class="key">✕</span> 実行できない原因</li>
+            <li><span class="key">◌</span> 足りない・余分の疑い</li>
+          </ul>
+        </div>
+        <table id="recognize-table" role="table">
+          <caption>読む順と入れ子（2.1 は、2 番目の要素の中の 1 番目）</caption>
+          <thead role="rowgroup">
+            <tr role="row"><th role="columnheader" scope="col">順</th><th role="columnheader" scope="col">要素</th><th role="columnheader" scope="col">文と候補</th><th role="columnheader" scope="col">疑い</th><th role="columnheader" scope="col">確認</th></tr>
+          </thead>
+          <tbody role="rowgroup"></tbody>
+        </table>
+      </div>
+      <p>同じ意味の線形表記</p>
+      <pre id="recognize-program"></pre>
+      <p id="recognize-left"></p>
+      <div class="actions">
+        <button type="button" id="recognize-cancel">取り消す</button>
+        <button type="button" id="recognize-run" class="primary" disabled aria-describedby="recognize-left">▶ 確かめた魔法陣を実行</button>
+      </div>
+      <pre><output id="recognize-result"></output></pre>
+    </div>
+  </details>
+
   <details class="advanced">
     <summary>魔法陣データ（JSON）を直接編集する</summary>
     <form id="circle-program">

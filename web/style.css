@@ -14,6 +14,7 @@
   --attested: #2e7d4f;
   --reconstructed: #a3530f;
   --coined: #1f5f8b;
+  --error: #c0392b;
   /* Runes (U+16A0–16FF): no font is bundled, so name the common ones; a
      system without them shows boxes but the text is still the program. */
   --runic: "Noto Sans Runic", "Segoe UI Historic", "Segoe UI Symbol", "Junicode", "BabelStone Runic", "Quivira";
@@ -35,6 +36,7 @@
     --attested: #84d1a2;
     --reconstructed: #f0a070;
     --coined: #7cb8e4;
+    --error: #f28b7d;
   }
 }
 * { box-sizing: border-box; }
@@ -48,7 +50,7 @@ svg text, .runic { font-family: system-ui, var(--runic), serif; }
 .bar h1 { margin: 0; font-size: 1.4rem; letter-spacing: 0.05em; }
 .bar .edition { font-size: 0.85rem; font-weight: normal; color: var(--muted); }
 .bar .revision { margin: 0; color: var(--muted); font-size: 0.75rem; }
-.bar #status { margin: 0; color: var(--muted); font-size: 0.85rem; flex: 1; }
+.bar #status { margin: 0; color: var(--muted); font-size: 0.85rem; flex: 1 1 14rem; }
 .bar a { color: var(--accent); font-size: 0.85rem; }
 .workspace {
   display: grid; gap: 1rem; padding: 1rem 1.5rem;
@@ -56,14 +58,14 @@ svg text, .runic { font-family: system-ui, var(--runic), serif; }
   grid-template-areas: "code circle" "output circle" "debug debug";
 }
 @media (max-width: 860px) {
-  .workspace { grid-template-columns: 1fr; grid-template-areas: "code" "circle" "output" "debug"; }
+  .workspace { grid-template-columns: minmax(0, 1fr); grid-template-areas: "code" "circle" "output" "debug"; }
 }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0.9rem 1rem; min-width: 0; }
 .code { grid-area: code; }
 .circle { grid-area: circle; display: flex; flex-direction: column; }
 .output { grid-area: output; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.6rem; }
-.panel-head h2 { margin: 0; font-size: 1rem; }
+.panel-head h2 { margin: 0; font-size: 1rem; white-space: nowrap; }
 textarea {
   width: 100%; font-size: 0.95rem; line-height: 1.5; padding: 0.6rem;
   border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); resize: vertical;
@@ -79,7 +81,8 @@ button:hover:not(:disabled) { border-color: var(--accent); }
 button:disabled { opacity: 0.5; cursor: default; }
 button.primary, #run-circle { background: var(--accent); border-color: var(--accent); color: #fff; }
 select { font-size: 0.85rem; padding: 0.2rem; }
-.examples { font-size: 0.85rem; color: var(--muted); display: flex; gap: 0.4rem; align-items: center; }
+.examples { font-size: 0.85rem; color: var(--muted); display: flex; gap: 0.4rem; align-items: center; min-width: 0; }
+.examples select { min-width: 0; max-width: 100%; }
 .help p, .note { font-size: 0.85rem; color: var(--muted); margin: 0.6rem 0 0; }
 #circle-preview { width: 100%; aspect-ratio: 1; max-height: 70vh; }
 .legend { list-style: none; padding: 0; margin: 0.6rem 0 0; display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; font-size: 0.8rem; color: var(--muted); }
@@ -87,7 +90,7 @@ select { font-size: 0.85rem; padding: 0.2rem; }
 .legend .header { color: var(--accent); }
 .legend .fn { color: var(--fn); font-style: italic; }
 .output pre { margin: 0; min-height: 4rem; white-space: pre-wrap; }
-.output .error { color: #c0392b; }
+.output .error { color: var(--error); }
 .advanced { margin: 0 1.5rem 2rem; }
 .advanced summary { cursor: pointer; color: var(--muted); }
 .advanced form { margin-top: 0.6rem; }
@@ -120,7 +123,7 @@ svg .link { stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 4 3; opa
 .pack-bar .pack-note { margin: 0; flex: 1 1 16rem; }
 .pack-bar .pack-status { margin: 0; flex: 1 1 100%; }
 .pack-bar .pack-status:empty { display: none; }
-.pack-status.error { color: #c0392b; }
+.pack-status.error { color: var(--error); }
 .badge.attested { color: var(--attested); }
 .badge.reconstructed { color: var(--reconstructed); border-style: dashed; }
 .badge.coined { color: var(--coined); border-style: dotted; }
@@ -141,9 +144,9 @@ svg .link { stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 4 3; opa
 .debug-where { display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 0.8rem; margin: 0.6rem 0 0; font-size: 0.9rem; }
 .debug-where dt { color: var(--muted); }
 .debug-where dd { margin: 0; overflow-wrap: anywhere; }
-.debug-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0 1.5rem; }
+.debug-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 0 1.5rem; }
 .debug pre { margin: 0; min-height: 3rem; max-height: 16rem; overflow: auto; white-space: pre-wrap; background: var(--bg); padding: 0.5rem; border-radius: 6px; }
-.debug .error { color: #c0392b; margin: 0.4rem 0 0; }
+.debug .error { color: var(--error); margin: 0.4rem 0 0; }
 .frames { list-style: none; padding: 0; margin: 0; max-height: 20rem; overflow: auto; }
 .frames .frame { border-left: 3px solid var(--line); padding: 0.1rem 0 0.3rem 0.6rem; margin-bottom: 0.4rem; }
 .frames .frame:first-child { border-left-color: var(--accent); }
@@ -164,7 +167,7 @@ svg .text.current { fill: var(--accent); font-weight: bold; text-decoration: und
 #edit-canvas .anchor, #edit-canvas .text, #edit-canvas .start { cursor: grab; }
 #edit-canvas .chosen > .ring:not(.inner), #edit-canvas .anchor.chosen { stroke: var(--accent); stroke-width: 3; }
 #edit-canvas .text.chosen { fill: var(--accent); font-weight: bold; }
-#edit-message.error { color: #c0392b; }
+#edit-message.error { color: var(--error); }
 #edit-text { flex: 1 1 16rem; min-width: 0; font: inherit; padding: 0.2rem 0.4rem; }
 /* The rune palette (web/editor/palette.mjs): every key is at least 44px each way, for fingers. */
 .palette { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; }
@@ -178,3 +181,62 @@ svg .text.current { fill: var(--accent); font-weight: bold; text-decoration: und
 .file-button { display: inline-flex; align-items: center; padding: 0.35rem 0.8rem; border: 1px solid var(--line, #ccc); border-radius: 6px; cursor: pointer; font-size: 0.9rem; }
 .file-button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .file-button:focus-within { outline: 2px solid var(--accent); }
+
+/* The confirmation screen (web/recognize/view.mjs, ADR 0020 段階 2). What is pressed is at least 44px each way. */
+#recognize summary { min-height: 44px; padding: 0.7rem 0; }
+#recognize button, #recognize td textarea, #recognize .confirm { min-width: 44px; min-height: 44px; }
+#recognize button { touch-action: manipulation; overflow-wrap: anywhere; }
+#recognize :is(button, input, textarea, tr):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#recognize pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+#recognize-status { overflow-wrap: anywhere; }
+#recognize-status.error { color: var(--error); }
+.recognize-json { display: block; margin-top: 0.6rem; font-size: 0.85rem; }
+.recognize-json textarea { margin-top: 0.25rem; }
+.recognize-body { display: grid; grid-template-columns: minmax(280px, 2fr) minmax(0, 3fr); gap: 1rem; margin-top: 0.8rem; align-items: start; }
+.recognize-drawing { position: sticky; top: 0.5rem; }
+#recognize-canvas { display: block; width: 100%; aspect-ratio: 1; max-height: 70vh; background: var(--panel); border-radius: 6px; }
+#recognize-canvas :is(.ring, .anchor, .text, .label) { cursor: pointer; }
+#recognize-canvas .chosen > .ring:not(.inner), #recognize-canvas .anchor.chosen { stroke: var(--accent); stroke-width: 3; vector-effect: non-scaling-stroke; }
+#recognize-canvas .text.chosen { font-weight: bold; text-decoration: underline; }
+#recognize-canvas .marks { pointer-events: none; font-weight: bold; }
+#recognize-canvas .marks text { text-anchor: middle; paint-order: stroke; stroke: var(--panel); stroke-width: 0.3em; }
+#recognize-canvas .mark.open, #recognize-canvas .doubt { color: var(--reconstructed); }
+#recognize-canvas .mark.done { color: var(--attested); }
+#recognize-canvas .mark.bad { color: var(--error); }
+#recognize-canvas .doubt circle { fill: none; stroke: currentColor; stroke-width: 2; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+#recognize-table { border-collapse: collapse; width: 100%; font-size: 0.85rem; background: var(--panel); }
+#recognize-table caption { text-align: left; padding: 0.3rem 0; color: var(--muted); }
+#recognize-table :is(th, td) { border: 1px solid var(--line); padding: 0.4rem 0.5rem; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+#recognize-table td:first-child { min-width: 3.5em; }
+#recognize-table td:nth-child(3) { width: 38%; }
+#recognize-table tbody th { font-weight: normal; }
+#recognize-table tbody th strong { display: block; }
+#recognize-table :is(small, .why) { color: var(--muted); }
+#recognize-table .why { margin: 0; padding-left: 1.1em; }
+#recognize-table .why .doubt { color: var(--ink); font-weight: bold; }
+#recognize-table td textarea { display: block; resize: none; overflow: hidden; overflow-wrap: anywhere; line-height: 1.6; width: 100%; font-family: ui-monospace, "SFMono-Regular", Menlo, var(--runic), monospace; font-size: 1rem; padding: 0.3rem 0.5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
+#recognize-table .candidates { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.4rem; }
+#recognize-table .candidates button { font-family: ui-monospace, "SFMono-Regular", Menlo, var(--runic), monospace; }
+#recognize-table .candidates button[aria-pressed=true] { border: 2px solid var(--accent); font-weight: bold; }
+#recognize-table .confirm { display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer; white-space: nowrap; }
+#recognize-table .confirm input { width: 1.4rem; height: 1.4rem; margin: 0; }
+#recognize-table .state { display: block; white-space: nowrap; }
+#recognize-table tr.chosen { background: var(--bg); }
+#recognize .narrow { display: none; }
+/* A press on 確認した while it is off reaches its label, which says why. */
+#recognize-table .confirm input:disabled { pointer-events: none; }
+#recognize-table tr.done { box-shadow: inset 4px 0 0 var(--attested); }
+@media (max-width: 860px) {
+  .recognize-body { grid-template-columns: minmax(0, 1fr); }
+  .recognize-drawing { position: static; }
+  #recognize .narrow { display: inline-block; }
+  /* Each row becomes a card, so nothing scrolls sideways; the roles in the page keep it a table. */
+  #recognize-table, #recognize-table :is(caption, tbody, tr) { display: block; }
+  #recognize-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #recognize-table tr { display: grid; grid-template-columns: auto minmax(0, 1fr); border: 1px solid var(--line); border-radius: 6px; margin-bottom: 0.6rem; }
+  #recognize-table tbody :is(th, td) { border: 0; }
+  #recognize-table td:nth-child(3) { width: auto; }
+  #recognize-table tbody td:nth-child(n + 3) { grid-column: 1 / -1; }
+  #recognize-table tbody td:empty { display: none; }
+  #recognize-table .state { display: inline-block; margin: 0 0.6rem; }
+}

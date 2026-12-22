@@ -90,7 +90,13 @@ func errIDs(err error) []string {
 // segment without a doubt is invisible to them. A person confirms every
 // element before a reading runs (D0020-1).
 // The tolerances of package spatial are not loosened.
-func Gate(r Reading, pk *lexicon.Pack) Verdict {
+func Gate(r Reading, pk *lexicon.Pack) Verdict { return gateWithin(r, pk, math.MaxInt64) }
+
+// gateWithin is Gate with a limit on the work of the perturbations and the
+// alternatives (work.go). Beyond it they are not tried, and every element
+// needs confirmation instead: the limit can only turn an Accept into a
+// Confirm.
+func gateWithin(r Reading, pk *lexicon.Pack, limit int64) Verdict {
 	if pk == nil {
 		pk = lexicon.Latin()
 	}
@@ -101,7 +107,7 @@ func Gate(r Reading, pk *lexicon.Pack) Verdict {
 	if err != nil {
 		return Verdict{Kind: Reject, IDs: errIDs(err), Reason: Clean(err.Error())}
 	}
-	g := &gate{r: r, pk: pk, base: base, flags: map[string]bool{}}
+	g := &gate{r: r, pk: pk, base: base, flags: map[string]bool{}, why: map[string][]string{}}
 	if v, bad := g.checkAlternatives(); bad {
 		return v
 	}
@@ -111,10 +117,14 @@ func Gate(r Reading, pk *lexicon.Pack) Verdict {
 	// The doubts first: joinReasons keeps three reasons, and that a boundary
 	// may be missing is the one that the listed elements cannot show.
 	g.doubts()
-	if r.Sigma > 0 {
-		g.perturb()
+	if g.work() > limit {
+		g.flagAll(r.Diagram, "the reading is too large to check part by part")
+	} else {
+		if r.Sigma > 0 {
+			g.perturb()
+		}
+		g.alternatives()
 	}
-	g.alternatives()
 	if len(g.flags) == 0 {
 		return Verdict{Kind: Accept, Program: base}
 	}
@@ -126,7 +136,7 @@ func Gate(r Reading, pk *lexicon.Pack) Verdict {
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
-	return Verdict{Kind: Confirm, Program: base, IDs: ids, Reason: Clean(joinReasons(g.reasons))}
+	return Verdict{Kind: Confirm, Program: base, IDs: ids, Reason: Clean(joinReasons(g.reasons)), Reasons: g.why}
 }
 
 type gate struct {
@@ -135,6 +145,7 @@ type gate struct {
 	base    string
 	flags   map[string]bool
 	reasons []string
+	why     map[string][]string // the reasons of each flagged element
 }
 
 func (g *gate) differs(d spatial.Diagram) (bool, error) {
@@ -145,13 +156,19 @@ func (g *gate) differs(d spatial.Diagram) (bool, error) {
 func (g *gate) flag(reason string, ids ...string) {
 	for _, id := range ids {
 		g.flags[id] = true // "" is the circle of a one-circle diagram
+		g.why[id] = add(g.why[id], reason)
 	}
-	for _, r := range g.reasons {
-		if r == reason {
-			return
+	g.reasons = add(g.reasons, reason)
+}
+
+// add appends s to list unless it is there.
+func add(list []string, s string) []string {
+	for _, x := range list {
+		if x == s {
+			return list
 		}
 	}
-	g.reasons = append(g.reasons, reason)
+	return append(list, s)
 }
 
 // joinReasons keeps the first three reasons; the IDs say the rest.
