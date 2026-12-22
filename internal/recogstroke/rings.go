@@ -16,12 +16,14 @@ const (
 	closedGap  = 2 * math.Pi / 180 // no more strokes are looked for below it
 	openGap    = 30 * math.Pi / 180
 	minArc     = 15 * math.Pi / 180 // the shortest piece of a ring
+	mostlyNew  = 0.5                // of the turn of a piece that continues a ring
 	joinReach  = 0.8                // between the ends of two pieces, of the radius
 	pieceOff   = 0.2                // the farthest point of a piece from the ring, of the radius
 	letterSize = 0.1                // a loop without ᛭ this small in another circle is a letter,
 	bandLetter = 0.15               // and so is one this small on its ring
 	swingArc   = 5 * math.Pi / 180  // a stroke of the ring that changes its distance
 	ringSwing  = 0.055              // by more than this within swingArc has more than the ring
+	overRing   = 0.03               // a line this near to the ring is drawn over it, of the radius
 	sameRadius = 1e-6               // radii closer than this are equal
 )
 
@@ -37,12 +39,16 @@ type ring struct {
 	// extra are the angles where a stroke of the ring has more than the ring:
 	// it leaves it, or goes over it a second time.
 	extra []float64
+	// pair has the two lines of a circle that is drawn with two (double.go).
+	// mates says of such a line, before that is decided, which two they are.
+	pair, mates *pair
 }
 
 // findRings groups the strokes that go around a circle, the longest first.
 // It returns false when that takes more than maxWork.
 func (r *reader) findRings() bool {
 	var pieces []int // strokes curved enough to be a part of a ring
+	r.own = make([]fit, len(r.shapes))
 	for i := range r.shapes {
 		f, ok := fitCircle(r.shapes, []int{i})
 		if !ok || f.rms > maxRMS {
@@ -51,6 +57,7 @@ func (r *reader) findRings() bool {
 		f.measure(r.shapes, []int{i})
 		if f.cover >= minArc {
 			pieces = append(pieces, i)
+			r.own[i] = f
 		}
 	}
 	sort.SliceStable(pieces, func(a, b int) bool { return r.shapes[pieces[a]].length > r.shapes[pieces[b]].length })
@@ -78,10 +85,12 @@ func (r *reader) findRings() bool {
 		r.rings = append(r.rings, g)
 	}
 	r.sortRings()
+	r.pairUp()
 	if !r.findCrosses() {
 		return false
 	}
 	r.dropLetters()
+	r.mergePairs()
 	return r.work <= maxWork
 }
 
@@ -127,7 +136,7 @@ func (r *reader) grow(seed int, pieces []int) *ring {
 			}
 			f.measure(r.shapes, with)
 			// A piece beside the ring or over it is not a continuation.
-			if f.cover >= g.cover+minArc/2 {
+			if f.cover >= g.cover+minArc/2 && !r.beyond(g, &f, i) {
 				best, idx = f, with
 			}
 		}
@@ -137,6 +146,21 @@ func (r *reader) grow(seed int, pieces []int) *ring {
 		g.fit, g.strokes = best, idx
 	}
 	return g
+}
+
+// beyond says that stroke i is of another line than g, though it would close a
+// gap of it as a part of the circle f: most of it goes beside g, and not over it.
+func (r *reader) beyond(g *ring, f *fit, i int) bool {
+	alone := fit{c: f.c}
+	alone.measure(r.shapes, []int{i})
+	if f.cover-g.cover >= mostlyNew*alone.cover {
+		return false
+	}
+	sum := 0.0
+	for _, p := range r.shapes[i].pts {
+		sum += math.Abs(dist(p, g.c) - g.r)
+	}
+	return sum > overRing*g.r*float64(len(r.shapes[i].pts))
 }
 
 // off is the farthest that stroke i gets from the circle, of its radius. A
@@ -220,12 +244,16 @@ func (r *reader) swing(g *ring, i int) (at, most float64) {
 // retraced adds the pieces drawn over the ring a second time. They may be
 // flat letters on it, so each is extra.
 func (r *reader) retraced(g *ring, pieces []int) {
-	reach := math.Max(0.03, 3*g.rms)
+	reach := math.Max(overRing, 3*g.rms)
 	for _, i := range pieces {
 		if r.taken[i] || r.shapes[i].length < minArc*g.r {
 			continue
 		}
 		r.work += samples
+		// A whole ring that is not on this one is a second line (double.go).
+		if own := &r.own[i]; own.gap <= maxGap && math.Abs(own.r-g.r) > overRing*g.r {
+			continue
+		}
 		if r.off(&g.fit, i) <= reach {
 			r.taken[i] = true
 			g.strokes = append(g.strokes, i)
@@ -237,11 +265,21 @@ func (r *reader) retraced(g *ring, pieces []int) {
 // dropLetters gives back the strokes of loops that are letters (o, 0): small
 // ones beside the ring of a larger circle and very small ones inside it. A
 // loop with a start marker of its own is a circle wherever it is; if the
-// grammar allows none there, the gate refuses it.
+// grammar allows none there, the gate refuses it. The inner line of two goes
+// with the outer one, which comes first.
 func (r *reader) dropLetters() {
 	var kept []*ring
+	in := map[*ring]bool{}
 	for _, g := range r.rings {
 		letter := false
+		if g.mates != nil && g == g.mates.inner {
+			if in[g.mates.outer] {
+				kept = append(kept, g)
+			} else {
+				r.free(g)
+			}
+			continue
+		}
 		for _, big := range kept {
 			d := dist(g.c, big.c) / big.r
 			onBand := d >= bandIn && d <= bandOut && g.r < bandLetter*big.r
@@ -249,12 +287,17 @@ func (r *reader) dropLetters() {
 			letter = letter || onBand || inside
 		}
 		if !letter || r.hasCross(g) {
+			in[g] = true
 			kept = append(kept, g)
 			continue
 		}
-		for _, i := range g.strokes {
-			r.taken[i] = false
-		}
+		r.free(g)
 	}
 	r.rings = kept
+}
+
+func (r *reader) free(g *ring) {
+	for _, i := range g.strokes {
+		r.taken[i] = false
+	}
 }

@@ -68,6 +68,20 @@ func (r *reader) read() Result {
 			res.Issues = append(res.Issues, Issue{ExtraInk, id})
 		}
 		texts, zero, doubts := r.split(g, onRing[k])
+		if r.sameCentre(k) {
+			res.Issues = append(res.Issues, Issue{SameCentre, id})
+		}
+		if g.pair != nil {
+			res.Doubles = append(res.Doubles, r.double(id, g.pair))
+			if at := r.ownCircle(g, texts, zero); at != nil {
+				res.Issues = append(res.Issues, Issue{DoubtfulRings, id})
+				for _, a := range at {
+					if g.start != nil {
+						doubts = append(doubts, recoggate.Doubt{Kind: recoggate.Missing, At: part(a)})
+					}
+				}
+			}
+		}
 		for i, t := range texts {
 			sid := id + "-s" + strconv.Itoa(i+1)
 			c.Segments = append(c.Segments, spatial.Segment{ID: sid, At: r.onto(g, zero+t.from)})
@@ -174,7 +188,7 @@ func (r *reader) split(g *ring, strokes []int) (texts []span, zero float64, doub
 		// for the doubt.
 		right := 0.0
 		for _, n := range all[k:] {
-			if n.from > s.from && (n.from-s.from)*g.r > lookAhead*math.Max(t.size, s.size) {
+			if n.from > s.from && (n.from-s.from)*g.row() > lookAhead*math.Max(t.size, s.size) {
 				break
 			}
 			right = math.Max(right, n.size)
@@ -183,7 +197,7 @@ func (r *reader) split(g *ring, strokes []int) (texts []span, zero float64, doub
 		if small == 0 {
 			small, large = usual, math.Max(usual, large) // dots alone on a side say nothing
 		}
-		gap := (s.from - t.to) * g.r
+		gap := (s.from - t.to) * g.row()
 		cut := !(gap < splitGap*small)
 		if gap >= doubtFrom*small && gap < doubtTo*large {
 			if cut {
@@ -207,7 +221,7 @@ func (r *reader) split(g *ring, strokes []int) (texts []span, zero float64, doub
 		if large == 0 {
 			large = usual
 		}
-		if (first.from+2*math.Pi-last.to)*g.r < doubtTo*large {
+		if (first.from+2*math.Pi-last.to)*g.row() < doubtTo*large {
 			doubts = append(doubts, recoggate.Doubt{Kind: recoggate.Extra, ID: "-s" + strconv.Itoa(n)})
 		}
 	}

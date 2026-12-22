@@ -52,6 +52,8 @@ func bytesOf(in []Stroke) []byte {
 func FuzzRecognize(f *testing.F) {
 	f.Add(bytesOf(nested()))
 	f.Add(bytesOf(rich()))
+	f.Add(bytesOf(picture()))
+	f.Add(bytesOf(join([]Stroke{ringStroke(0, 0, 100), ringStroke(9, 0, 80)}, start(0, 0, 100), word(0, 0, 100, 60, 4, 4), letters(200, 90, 10, 5, 3))))
 	f.Add(bytesOf([]Stroke{{{X: 1, Y: 2}}}))
 	f.Add(bytesOf(join([]Stroke{arcStroke(0, 0, 100, 90, 0, 170), arcStroke(0, 0, 100, 90, 180, 350)}, start(0, 0, 90))))
 	f.Add([]byte{0, 0x80, 0, 0})
