@@ -48,8 +48,12 @@ async function pressedWhileChecking() {
   // The gate finds a doubt about s3 while 確認した of s3 is pressed.
   const place = await middle(page, `${at.row("文 s3")} .confirm`);
   await page.fill(`${at.row("文 s2")} textarea`, "z := 2");
+  // The mouse is there before the check: Playwright waits for the page after each part of a click, so in Firefox
+  // a click with its move would begin only after the answer.
+  await page.mouse.move(...place);
   await page.waitForTimeout(800); // the pause of 400 ms after typing, and well into the check
-  await page.pointAt(...place);
+  await page.mouse.down();
+  await page.mouse.up();
   await at.answered();
   await at.told(REFUSED);
   assert.equal(await page.locator(`${at.row("文 s3")} .why li`).count(), 1, "the doubt about s3");
@@ -57,6 +61,16 @@ async function pressedWhileChecking() {
   assert.match(await at.status(), /疑いのある要素が 1 個/, "what the gate found is still told");
   await at.confirm("文 s3");
   assert.equal(await confirmed(at), 1, "a press after it");
+  // A press that begins while the gate checks and ends when 確認した is on again.
+  await page.fill(`${at.row("文 s2")} textarea`, "z := 4");
+  await page.mouse.move(...(await middle(page, `${at.row("文 s1")} .confirm`)));
+  await page.waitForTimeout(800);
+  await page.mouse.down();
+  await page.waitForSelector("#recognize-table input:enabled");
+  const before = await confirmed(at);
+  await page.mouse.up();
+  await at.told(REFUSED);
+  assert.equal(await confirmed(at), before, "a press that began before the answer");
   // Letting 確認した be pressed does not draw again: a press on the drawing would lose what it is on.
   await page.focus(`${at.row("文 s2")} textarea`); // choosing a row draws too
   await page.evaluate(() => {
@@ -72,9 +86,12 @@ async function pressedWhileChecking() {
   // A press where the table is going to appear.
   await at.load(doubted);
   const there = await middle(page, `${at.row("文 s3")} .confirm`);
-  await page.click("#recognize-load");
+  await page.focus("#recognize-load");
+  await page.mouse.move(...there);
+  await page.keyboard.press("Enter");
   await page.waitForTimeout(300);
-  await page.pointAt(...there);
+  await page.mouse.down();
+  await page.mouse.up();
   await at.answered();
   await at.told(REFUSED);
   assert.equal(await confirmed(at), 0, "a press on a table that was not there");
@@ -206,7 +223,7 @@ async function phone() {
   assert.ok(said.top >= -1 && said.bottom <= 700 && drawn.bottom <= 700, `what the gate said and the drawing: ${JSON.stringify([said, drawn])}`);
   await page.click(`${at.row("文 else-1")} button.narrow`);
   const seen = await box("#recognize-canvas");
-  assert.ok(seen.top >= -1 && seen.bottom <= 700, "the whole drawing");
+  assert.ok(seen.top >= -1 && seen.bottom <= 700, `the whole drawing: ${JSON.stringify([seen, await page.evaluate(() => [scrollY, innerHeight, visualViewport.offsetTop, visualViewport.scale, document.activeElement.id])])}`);
   assert.equal(await page.locator('#recognize-canvas .anchor.chosen[data-id="else-1"]').count(), 1);
   assert.equal(await at.focused(), "recognize-back");
   await page.click("#recognize-back");

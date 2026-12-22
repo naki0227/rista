@@ -39,7 +39,15 @@ export function makeRow(row, parent, on) {
   const box = element("input", { type: "checkbox", "aria-label": `${name} を確認した` });
   box.addEventListener("change", () => on.confirm(box.checked));
   const confirm = element("label", { class: "confirm" }, box, "確認した");
-  confirm.addEventListener("click", () => box.disabled && on.early());
+  // A press that began while 確認した was off confirms nothing, even if it ends after the answer is on the screen.
+  // A click of the keyboard (detail 0) has no such beginning.
+  let began = false;
+  confirm.addEventListener("pointerdown", () => (began = box.disabled));
+  confirm.addEventListener("click", (event) => {
+    if (!box.disabled && !(began && event.detail > 0)) return;
+    event.preventDefault();
+    on.early();
+  });
   const state = element("span", { class: "state", id: `recognize-state-${row.key}` });
   const why = element("ul", { class: "why", id: `recognize-why-${row.key}` });
   box.setAttribute("aria-describedby", `${state.id} ${why.id}`);

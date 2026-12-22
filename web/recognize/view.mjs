@@ -68,7 +68,7 @@ export function attachConfirmation({ root, wasmURL, rista, stdin, show }) {
   function showInDrawing(row) {
     choose(row.key);
     back.focus({ preventScroll: true });
-    svg.scrollIntoView();
+    svg.parentElement.scrollIntoView(); // begins with the drawing
   }
 
   function goToRow(key) {

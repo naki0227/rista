@@ -21,7 +21,9 @@ export async function openScreen({ browser, engine, origin }, touch, prepare = (
   const at = {
     page, seen, text,
     status: () => text("#recognize-status"),
-    told: (pattern) => page.waitForFunction((p) => new RegExp(p).test(document.querySelector("#recognize-status").textContent), pattern.source),
+    // told waits until the status says pattern; its error tells what is on the screen instead.
+    told: (pattern) => page.waitForFunction((p) => new RegExp(p).test(document.querySelector("#recognize-status").textContent), pattern.source, { timeout: 10000 })
+      .catch(async (error) => { throw new Error(`${pattern} was not said: ${JSON.stringify([await at.status(), await at.states()])}`, { cause: error }); }),
     // answered waits until the gate has answered about the texts on the screen.
     answered: () => page.waitForFunction(() => !/検査しています/.test(document.querySelector("#recognize-status").textContent)),
     row: (id) => `#recognize-table tbody tr:has(th strong:text-is("${id}"))`,
