@@ -60,6 +60,15 @@ var golden = map[string]struct {
 	"no start":         {0.88, 0, 0, 0.92},
 	"tremor":           {0.48, 0.90, 0.68, 0.62},
 	"moved texts":      {0.99, 0.99, 0.98, 0.99},
+
+	"band":                   {0.99, 0.90, 0.88, 0.99},
+	"narrow band":            {0.99, 0.98, 0.97, 0.99},
+	"full band":              {0.99, 0.84, 0.45, 0.60},
+	"shaky band":             {0.98, 0.90, 0.88, 0.98},
+	"band, 3 pieces":         {0.94, 0.89, 0.86, 0.95},
+	"band, crossing letters": {0.99, 0.90, 0.88, 0.99},
+	"band, no start":         {0.86, 0, 0, 0.80},
+	"outside two lines":      {0.99, 0.99, 0.98, 0.99},
 }
 
 // maxSilent are the rows that are known to have silent errors, with the most
@@ -100,7 +109,7 @@ func TestBenchStrokes(t *testing.T) {
 		rate("reading order", r.Orders, r.CirclesMatched, g.orders)
 		rate("texts", r.TextsMatched, r.Texts, g.texts)
 		// Without ᛭ the letters that are taken for it are far from its place.
-		if r.Name != "no start" {
+		if !strings.HasSuffix(r.Name, "no start") {
 			rate("points within Sigma", r.SigmaHolds, r.Points, 0.97)
 		} else if h, e := r.Hasty.Counts, r.Exact.Counts; h[Same]+e[Same]+h[Needless]+e[Needless] > 0 {
 			t.Errorf("%s: a drawing without ᛭ came out right: %v %v", r.Name, h, e)

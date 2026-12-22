@@ -46,6 +46,11 @@ type Pen struct {
 	Shift float64
 	// NoStart leaves ᛭ out.
 	NoStart bool
+	// Outer and Inner draw every circle with two lines at these parts of its
+	// radius; 0 for one line.
+	Outer, Inner float64
+	// Mark is where ᛭ stands, of the radius; 0 is 1.
+	Mark float64
 }
 
 // Inked is a synthetic drawing with what was drawn where.
@@ -103,7 +108,7 @@ func Ink(d spatial.Diagram, p Pen, seed int64) Inked {
 	for ci, c := range d.Circles {
 		lo, hi = math.Min(lo, c.Center.X-c.Radius), math.Max(hi, c.Center.X+c.Radius)
 		first := len(w.out)
-		edge := w.ring(c)
+		edge := w.lines(c)
 		out.Rings = append(out.Rings, nil)
 		for i := first; i < len(w.out); i++ {
 			out.Rings[ci] = append(out.Rings[ci], i)
@@ -170,6 +175,24 @@ func within(c, k spatial.Circle) bool {
 	return math.Hypot(c.Center.X-k.Center.X, c.Center.Y-k.Center.Y)+k.Radius < c.Radius
 }
 
+// lines draws the circle with one line or two. Two have errors of their own;
+// the texts and ᛭ keep to the middle between them.
+func (w *pen) lines(c spatial.Circle) func(a float64) spatial.Point {
+	if w.Inner == 0 {
+		return w.ring(c)
+	}
+	line := func(f float64) func(float64) spatial.Point {
+		k := c
+		k.Radius *= f
+		return w.ring(k)
+	}
+	outer, inner := line(w.Outer), line(w.Inner)
+	return func(a float64) spatial.Point {
+		p, q, sum := outer(a), inner(a), w.Outer+w.Inner
+		return spatial.Point{X: c.Center.X + (p.X+q.X-2*c.Center.X)/sum, Y: c.Center.Y + (p.Y+q.Y-2*c.Center.Y)/sum}
+	}
+}
+
 // ring draws the circle clockwise from a random angle. It returns where the
 // ring is at an angle: a person puts ᛭ and the texts on what was drawn.
 func (w *pen) ring(c spatial.Circle) func(a float64) spatial.Point {
@@ -206,6 +229,9 @@ func (w *pen) marker(c spatial.Circle, edge func(float64) spatial.Point) {
 	h := 0.07 * c.Radius
 	a := 0.2 * (w.rng.Float64() - 0.5)
 	o := edge(math.Atan2(c.Start.Y-c.Center.Y, c.Start.X-c.Center.X))
+	if w.Mark != 0 {
+		o = spatial.Point{X: c.Center.X + w.Mark*(o.X-c.Center.X), Y: c.Center.Y + w.Mark*(o.Y-c.Center.Y)}
+	}
 	x, y := h*math.Cos(a), h*math.Sin(a)
 	w.line(h, spatial.Point{X: o.X - x, Y: o.Y - y}, spatial.Point{X: o.X + x, Y: o.Y + y})
 	w.line(h, spatial.Point{X: o.X + y, Y: o.Y - x}, spatial.Point{X: o.X - y, Y: o.Y + x})

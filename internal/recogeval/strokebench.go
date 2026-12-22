@@ -21,6 +21,14 @@ type StrokeCondition struct {
 func StrokeConditions() []StrokeCondition {
 	base := Pen{Wobble: 0.02, Jitter: 0.005, Ellipse: 0.03, Pieces: 1, Break: 5, Fill: 0.6, Large: 0.1, Loose: 0.3}
 	with := func(f func(*Pen)) Pen { p := base; f(&p); return p }
+	// Two lines, as wide apart as the band of ±15% allows but for the errors of
+	// the pen, with ᛭ and the letters between them.
+	band := func(f func(*Pen)) Pen {
+		p := base
+		p.Outer, p.Inner, p.Base, p.Mark = 1.12, 0.85, 0.9, 0.985
+		f(&p)
+		return p
+	}
 	return []StrokeCondition{
 		{"clean", "", Pen{Pieces: 1, Fill: 0.6, Large: 0.1}},
 		{"base", "", base},
@@ -42,6 +50,14 @@ func StrokeConditions() []StrokeCondition {
 		{"no start", "", with(func(p *Pen) { p.Cross, p.Base, p.NoStart = true, 0.97, true })},
 		{"tremor", "", with(func(p *Pen) { p.Tremor = 0.003 })},
 		{"moved texts", "", with(func(p *Pen) { p.Shift = 0.2 })},
+		{"band", "", band(func(p *Pen) {})},
+		{"narrow band", "", band(func(p *Pen) { p.Outer, p.Inner, p.Base, p.Mark, p.Large = 1, 0.88, 0.91, 1, 0.055 })},
+		{"full band", "", band(func(p *Pen) { p.Fill, p.Large, p.Base = 0.9, 0.16, 0.89 })},
+		{"shaky band", "", band(func(p *Pen) { p.Wobble, p.Jitter = 0.08, 0.02 })},
+		{"band, 3 pieces", "", band(func(p *Pen) { p.Pieces, p.Break = 3, 10 })},
+		{"band, crossing letters", "", band(func(p *Pen) { p.Cross = true })},
+		{"band, no start", "", band(func(p *Pen) { p.Cross, p.NoStart = true, true })},
+		{"outside two lines", "", band(func(p *Pen) { p.Outer, p.Inner, p.Base, p.Mark = 1, 0.93, 0, 1 })},
 	}
 }
 
