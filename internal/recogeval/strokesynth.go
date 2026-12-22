@@ -53,7 +53,8 @@ type Pen struct {
 	Mark float64
 	// Lone draws one more cross in every circle that has room for it, as an
 	// ornament: at this part of the radius, alone in the middle of the widest
-	// gap between the texts. The first text then begins close behind ᛭.
+	// gap between the texts. The first text then begins within a letter and a
+	// half behind ᛭, whatever the size of the letters.
 	Lone float64
 }
 
@@ -134,9 +135,6 @@ func Ink(d spatial.Diagram, p Pen, seed int64) Inked {
 		var gaps gap
 		for si, s := range c.Segments {
 			from := turnFrom(c, s.At)
-			if p.Lone != 0 && si == 0 {
-				from = math.Min(from, (9+11*w.rng.Float64())*math.Pi/180)
-			}
 			begin, end := 0.0, 2*math.Pi
 			for _, x := range stops {
 				if x > from {
@@ -144,6 +142,9 @@ func Ink(d spatial.Diagram, p Pen, seed int64) Inked {
 				} else if x < from {
 					begin = math.Max(begin, x)
 				}
+			}
+			if p.Lone != 0 && si == 0 {
+				from = math.Min(from, crossSize+w.step(from, end, s.Text)*(0.3+1.2*w.rng.Float64()))
 			}
 			if p.Shift > 0 {
 				from += p.Shift * (2*w.rng.Float64() - 1) * math.Min(from-begin, end-from)
@@ -236,8 +237,12 @@ func (w *pen) ring(c spatial.Circle) func(a float64) spatial.Point {
 	return at
 }
 
-// loneRoom is the least gap for an ornament: ᛭ is about 8° wide.
-const loneRoom = 60 * math.Pi / 180
+// crossSize is half of ᛭, of the radius, and so about half of its angle too.
+// loneRoom is the least gap for an ornament.
+const (
+	crossSize = 0.07
+	loneRoom  = 60 * math.Pi / 180
+)
 
 // gap finds the widest gap between texts that are given in order.
 type gap struct{ end, width, mid float64 }
@@ -257,7 +262,7 @@ func (w *pen) marker(c spatial.Circle, edge func(float64) spatial.Point) {
 // cross draws ᛭, or what looks like it, at the angle turn from the start marker
 // and the part at of the radius; 0 is 1.
 func (w *pen) cross(c spatial.Circle, edge func(float64) spatial.Point, turn, at float64) {
-	h := 0.07 * c.Radius
+	h := crossSize * c.Radius
 	a := 0.2 * (w.rng.Float64() - 0.5)
 	o := edge(math.Atan2(c.Start.Y-c.Center.Y, c.Start.X-c.Center.X) + turn)
 	if at != 0 {
@@ -276,7 +281,7 @@ func (w *pen) along(c spatial.Circle, edge func(float64) spatial.Point, from, en
 		line = letterBase
 	}
 	rs := []rune(text)
-	step := math.Min(w.Large, w.Fill*(end-from)/w.width(rs))
+	step := w.step(from, end, text)
 	base := math.Atan2(c.Start.Y-c.Center.Y, c.Start.X-c.Center.X)
 	at, last := from, from
 	for i, ch := range rs {
@@ -297,6 +302,11 @@ func (w *pen) along(c spatial.Circle, edge func(float64) spatial.Point, from, en
 		at += step
 	}
 	return last
+}
+
+// step is the way from letter to letter of a text between two angles.
+func (w *pen) step(from, end float64, text string) float64 {
+	return math.Min(w.Large, w.Fill*(end-from)/w.width([]rune(text)))
 }
 
 // width is the room of a text in steps when every space is at its widest.
