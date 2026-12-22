@@ -14,7 +14,7 @@
 - `web/recognize/`: `strokes.mjs`（線と元に戻す）・`found.mjs`（見つけた要素・文・止める理由）は DOM なし。`pen.mjs`（ポインタ）・`paper.mjs`（線と印）・`items.mjs`（一覧）・`draw.mjs`（欄の全体）・`panel.mjs`（2 つの欄をつなぐ）。
 - `view.mjs`: 描いた読み取りを受け取る `open`・取り下げる `close`、「描いた所に戻る」、描いた線の下敷き。確認と実行の条件（`draft.mjs`）は変えていない。
 - `web/editor/palette.mjs`: 書き込む欄を関数でも渡せるようにした（欄が文ごとにあるため）。
-- 検査: `scripts/check-draw.mjs`（ブラウザなし、本物の認識器と関門）、`scripts/check-draw-browser.mjs`（本物のポインタのイベント）、`check-recognize-wasm.mjs` に認識器の入力の検査・上限・スタック。`tools/check.sh` は、関門の WASM に認識器があること、主の WASM に無いことを見る。
+- 検査: `scripts/check-draw.mjs`（ブラウザなし、本物の認識器と関門）、`scripts/check-draw-browser.mjs` と `scripts/check-draw-care.mjs`（本物のポインタのイベント）、`check-recognize-wasm.mjs` に認識器の入力の検査・上限・スタック。`tools/check.sh` は、関門の WASM に認識器があること、主の WASM に無いことを見る。
 - `check-recognize-browser.mjs` の 1 行を、画面の文に合わせて「文字と写真の認識は、まだありません」に変えた。
 
 ## 大きさ（バイト）

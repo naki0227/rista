@@ -93,6 +93,7 @@ node --check scripts/recognize-page.mjs
 node --check scripts/stroke-samples.mjs
 node --check scripts/check-draw.mjs
 node --check scripts/check-draw-browser.mjs
+node --check scripts/check-draw-care.mjs
 node --check scripts/draw-page.mjs
 node --check scripts/browser-engine.mjs
 for f in web/editor/*.mjs; do node --check "$f"; done
