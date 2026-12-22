@@ -34,7 +34,8 @@ type cross struct {
 }
 
 // findCrosses looks at every pair of straight strokes outside the rings, and
-// keeps those on a ring. It returns false when there are too many.
+// keeps those on a ring or between two lines that may be one circle. It
+// returns false when there are too many.
 func (r *reader) findCrosses() bool {
 	var lines []int
 	for i := range r.shapes {
@@ -62,7 +63,7 @@ func (r *reader) findCrosses() bool {
 
 func (r *reader) onAny(x *cross) bool {
 	for _, g := range r.rings {
-		if _, ok := r.near(g, x); ok {
+		if _, ok := r.near(g, x); ok || g.mates != nil && g.mates.between(x) {
 			return true
 		}
 		if r.work > maxWork {
@@ -140,6 +141,14 @@ func toLine(p, a, b spatial.Point) float64 {
 
 // near says whether x can be the start marker of g, and how far off it is.
 func (r *reader) near(g *ring, x *cross) (float64, bool) {
+	if g.pair != nil {
+		a, okA := r.near(g.pair.outer, x)
+		b, okB := r.near(g.pair.inner, x)
+		if okA && (!okB || a <= b) {
+			return a, true
+		}
+		return b, okB
+	}
 	// The cheap bound first: a crossing this far off the circle is not on it.
 	r.work++
 	if x.size > crossLarge*g.r || math.Abs(dist(x.at, g.c)-g.r) > crossReach*x.size+0.5*g.r {
@@ -150,12 +159,18 @@ func (r *reader) near(g *ring, x *cross) (float64, bool) {
 	return d, d <= crossReach
 }
 
+// hasCross says whether there is a cross on g, or on the second line that it may
+// have, or between them.
 func (r *reader) hasCross(g *ring) bool {
+	at := g
+	if g.mates != nil {
+		at = &ring{pair: g.mates}
+	}
 	for i := range r.crosses {
 		if r.work > maxWork {
 			return false
 		}
-		if _, ok := r.near(g, &r.crosses[i]); ok {
+		if _, ok := r.near(at, &r.crosses[i]); ok || at.pair != nil && at.pair.between(&r.crosses[i]) {
 			return true
 		}
 	}
@@ -172,19 +187,22 @@ func (r *reader) findStarts() bool {
 		if r.taken[x.a] || r.taken[x.b] {
 			continue
 		}
-		var best *ring
-		least := math.Inf(1)
-		for _, g := range r.rings {
-			if r.work > maxWork {
-				return false
-			}
-			if d, ok := r.near(g, x); ok && d < least {
-				best, least = g, d
-			}
-		}
-		if best != nil {
+		best := r.nearest(x)
+		if best != nil && best.pair != nil {
+			best.pair.marks = append(best.pair.marks, mark{x, true})
+		} else if best != nil {
 			best.starts++
 			best.start = x
+		} else if g := r.around(x); g != nil {
+			g.pair.marks = append(g.pair.marks, mark{x, g.pair.over(x)})
+		}
+		if r.work > maxWork {
+			return false
+		}
+	}
+	for _, g := range r.rings {
+		if g.pair != nil {
+			r.choose(g)
 		}
 	}
 	for _, g := range r.rings {
@@ -198,7 +216,7 @@ func (r *reader) findStarts() bool {
 	// letter beside that of another, whichever comes first.
 	var letters []*ring
 	for _, g := range r.rings {
-		if g.start == nil {
+		if g.start == nil || g.pair != nil {
 			continue
 		}
 		before, after := r.beside(g, g.start)
@@ -213,6 +231,21 @@ func (r *reader) findStarts() bool {
 	return r.work <= maxWork
 }
 
+// nearest is the ring that x is on, or nil.
+func (r *reader) nearest(x *cross) *ring {
+	var best *ring
+	least := math.Inf(1)
+	for _, g := range r.rings {
+		if r.work > maxWork {
+			break
+		}
+		if d, ok := r.near(g, x); ok && d < least {
+			best, least = g, d
+		}
+	}
+	return best
+}
+
 // beside is the distance from x to the nearest stroke that could be of a text
 // on g, on either side of it along the ring, of the size of x. Above
 // markClear it is only known to be more than that.
@@ -223,7 +256,7 @@ func (r *reader) beside(g *ring, x *cross) (before, after float64) {
 		if r.work > maxWork {
 			break
 		}
-		if q := dist(r.shapes[i].mid, g.c) / g.r; r.taken[i] || q < bandIn || q > bandOut {
+		if q := g.level(r.shapes[i].mid); r.taken[i] || i == x.a || i == x.b || q < bandIn || q > bandOut {
 			continue
 		}
 		d := math.Min(r.apart(i, x.a, reach), r.apart(i, x.b, reach)) / x.size

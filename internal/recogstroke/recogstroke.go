@@ -92,8 +92,10 @@ const (
 	NoStart       IssueKind = iota + 1 // no start marker found
 	ManyStarts                         // more than one; none is chosen
 	OpenRing                           // the ring has a gap of more than openGap
-	DoubtfulStart                      // a letter is beside it, so it may be one; inside a word it is not taken
+	DoubtfulStart                      // a letter is beside it, so it may be one, or another cross may be it; inside a word it is not taken
 	ExtraInk                           // a stroke of the ring has more than the ring in it
+	SameCentre                         // it has the centre of a larger circle, and they are not two lines of one
+	DoubtfulRings                      // it is read as two lines of one circle, and may be a circle in another
 )
 
 // Issue is an IssueKind at a circle.
@@ -117,8 +119,11 @@ type Result struct {
 	// without a marker), Segments one per segment, and Centres one for each
 	// circle with strokes at its centre, whose text a person must type.
 	Rings, Starts, Segments, Centres []Source
-	Leftovers                        []Leftover
-	Issues                           []Issue
+	// Doubles are the circles that are drawn with two lines. Both are in the
+	// source of the ring.
+	Doubles   []Double
+	Leftovers []Leftover
+	Issues    []Issue
 }
 
 // Recognize reads strokes. The error, if any, is an *Error.
@@ -171,6 +176,7 @@ type reader struct {
 	origin  spatial.Point
 	scale   float64
 	shapes  []shape
+	own     []fit // of a stroke that can be a piece of a ring, by itself
 	rings   []*ring
 	crosses []cross
 	taken   []bool // strokes that belong to an element

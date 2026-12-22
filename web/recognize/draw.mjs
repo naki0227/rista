@@ -172,6 +172,7 @@ export function attachDrawing({ root, gate, confirmation }) {
       ...found.problems.map((t) => note(t, "stop")),
       ...found.leftovers.map((l, i) => leftoverItem(`!${i + 1}`, LEFTOVER, cutOut(drawn(l.strokes), l.box), () => erase(l.strokes, `!${i + 1}`))),
       ...found.notes.map((t) => note(t, "look")),
+      ...found.plain.map((t) => note(t, "plain")),
       // Where nothing can be typed yet, the doubts have no rows to be in.
       ...(found.blocked ? found.rows.flatMap((r) => r.doubts.map((d) => note(`${numbered(r)}: ${d.text}`, "look"))) : []),
     );

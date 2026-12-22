@@ -17,15 +17,16 @@ import (
 //	{error, kind, stroke}  when nothing was read. kind is "input" for what is
 //	         not strokes, else "empty", "too-large", "bad-number" or
 //	         "too-complex"; stroke is the index of the stroke at fault or -1.
-//	{reading, noCircle, rings, starts, segments, centres, leftovers, issues}  otherwise.
+//	{reading, noCircle, rings, doubles, starts, segments, centres, leftovers, issues}  otherwise.
 //
 // reading has the shape that recoggate.Check takes, with every text empty,
 // but for one thing: the start of a circle without a clear marker is null, not
 // NaN, so that such a reading is no reading for the gate either. noCircle says
 // that no circle was found; everything is then in leftovers. The sources are
-// {id, strokes, min, max}, the leftovers {circle, strokes, min, max} and the
+// {id, strokes, min, max}, the doubles {id, outer, inner} with a {center, radius}
+// for either line, the leftovers {circle, strokes, min, max} and the
 // issues {kind, id} with "no-start", "many-starts", "open-ring",
-// "doubtful-start" or "extra-ink". Whoever shows the answer shows the
+// "doubtful-start", "extra-ink", "same-centre" or "doubtful-rings". Whoever shows the answer shows the
 // leftovers and the issues too: the gate does not see an open ring.
 func Read(v any) map[string]any {
 	strokes, err := strokesFrom(v)
@@ -38,9 +39,12 @@ func Read(v any) map[string]any {
 		return map[string]any{"error": e.Error(), "kind": errorKinds[e.Kind], "stroke": e.Stroke}
 	}
 	return map[string]any{
-		"reading":   readingData(res.Reading),
-		"noCircle":  e != nil,
-		"rings":     sourcesData(res.Rings),
+		"reading":  readingData(res.Reading),
+		"noCircle": e != nil,
+		"rings":    sourcesData(res.Rings),
+		"doubles": list(res.Doubles, func(d Double) any {
+			return map[string]any{"id": d.ID, "outer": lineData(d.Outer), "inner": lineData(d.Inner)}
+		}),
 		"starts":    sourcesData(res.Starts),
 		"segments":  sourcesData(res.Segments),
 		"centres":   sourcesData(res.Centres),
@@ -51,7 +55,7 @@ func Read(v any) map[string]any {
 
 var errorKinds = [...]string{Empty: "empty", TooLarge: "too-large", BadNumber: "bad-number", TooComplex: "too-complex"}
 
-var issueKinds = [...]string{NoStart: "no-start", ManyStarts: "many-starts", OpenRing: "open-ring", DoubtfulStart: "doubtful-start", ExtraInk: "extra-ink"}
+var issueKinds = [...]string{NoStart: "no-start", ManyStarts: "many-starts", OpenRing: "open-ring", DoubtfulStart: "doubtful-start", ExtraInk: "extra-ink", SameCentre: "same-centre", DoubtfulRings: "doubtful-rings"}
 
 // strokesFrom reads the shape. The number of strokes and points and the size of
 // the numbers are for Recognize to check.
@@ -115,6 +119,10 @@ func readingData(r recoggate.Reading) map[string]any {
 }
 
 func pointData(p spatial.Point) map[string]any { return map[string]any{"x": p.X, "y": p.Y} }
+
+func lineData(l Line) map[string]any {
+	return map[string]any{"center": pointData(l.Center), "radius": l.Radius}
+}
 
 func sourcesData(l []Source) []any {
 	return list(l, func(s Source) any { return drawnData("id", s.ID, s.Strokes, s.Min, s.Max) })

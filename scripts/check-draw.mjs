@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { line, program, ring, start as startMark, word } from "./stroke-samples.mjs";
+import { band, doubled, line, nestedBand, program, ring, start as startMark, word } from "./stroke-samples.mjs";
 
 // Drawing by hand without a browser (web/recognize/strokes.mjs and found.mjs; docs/adr/0020-recognition.md, 段階 3):
 // undo and the limits of the strokes, and that no reading comes out while a line is not read, a circle has no
@@ -209,6 +209,54 @@ part("what does not");
   // A function's circle: what is at the centre needs a text.
   const named = await read(draw(createStrokes(), ...program(), ...[0, 1, 2].map((i) => line(480 + 20 * i, 480, 480 + 20 * i, 520))));
   same([ids(named.blanks()), named.rowOf("r1").needed], [["r1", "r1-s1", "r1-s2"], true]);
+}
+
+// A circle that is drawn with two lines, with the texts between them.
+part("two lines");
+{
+  const [cx, cy, r] = [500, 500, 440];
+  const found = await read(draw(createStrokes(), ...nestedBand()));
+  same([found.blocked, found.problems, ids(found.rows)], [false, [], ["r1", "r1-s1", "r2", "r2-s1", "r1-s2", "r1-s3", "r3", "r3-s1"]], "one circle for two lines");
+  same([found.notes, found.plain], [[], ["円 1、円 1.2、円 1.5 は、二重の線で描いた 1 つの円と読みました。"]], "it is told, and is no doubt");
+  same(found.tableNotes, ["1 円 r1、1.2 円 r2、1.5 円 r3 は、二重の線で描いた 1 つの円と読みました。"]);
+  const [one] = found.rows;
+  same(one.strokes.length, 4, "both lines and ᛭ are its strokes");
+  assert.ok(one.lines.length === 2 && one.lines.every((l, i) => Math.abs(l.radius - [440, 339][i]) < 2), JSON.stringify(one.lines));
+  same([[500, 939], [500, 838], [500, 890], [500, 500]].map(([x, y]) => found.at(x, y)?.id), ["r1", "r1", "r1", "r1"], "a press on either line, between them or inside");
+  const texts = { "r1-s1": "IF 2 > 1", "r2-s1": "print(1)", "r1-s2": "print(2)", "r1-s3": "FOR FALSE", "r3-s1": "print(3)" };
+  for (const [id, text] of Object.entries(texts)) found.setText(id, text);
+  const verdict = await gate.check(found.fill());
+  same([verdict.verdict, verdict.program], ["accept", "IF 2 > 1 {\n    print(1)᛬\n}\nprint(2)᛬\nFOR FALSE {\n    print(3)᛬\n}\n"]);
+  // A line that is no second line stops, with its own words; one that may be a block is told.
+  const wide = await stopped("lines too far apart", [ring(cx, cy, r), ring(cx, cy, 0.6 * r), ...startMark(cx, cy, r), ...word(cx, cy, r, 60)], /^円 1\.\d の中心が、まわりの円の中心とほとんど同じです/);
+  same(wide.problems.length, 1, "not that ᛭ is missing too");
+  await stopped("a ᛭ on each line", [ring(cx, cy, r), ring(cx, cy, 0.8 * r), ...startMark(cx, cy, r), ...startMark(cx, cy, 0.8 * r, 20), ...word(cx, cy, r, 60)], /中心とほとんど同じ/);
+  await stopped("no ᛭", [ring(cx, cy, r), ring(cx, cy, 0.8 * r), ...word(cx, cy, r, 60)], /^円 1 に、読み始めの印 ᛭ が見つかりません/);
+  const two = await read(draw(createStrokes(), ...doubled(cx, cy, 380), ...band(cx, cy, 310, 360, 90), ...word(cx, cy, 380, 200)));
+  same([two.blocked, two.notes.map((t) => t.split("。")[0]), two.plain, two.rowOf("r1").doubts.length], [false, ["円 1 は、二重の線で描いた 1 つの円と読みましたが、内側の線は別の円かもしれません"], [], 1]);
+  // Letters that stand evenly all the way round are one text for the recognizer: that is told.
+  const even = (n, step) => Array.from({ length: n }, (_, i) => band(cx, cy, 361, 414, (i + 1) * step, 1)).flat();
+  const long = await read(draw(createStrokes(), ring(cx, cy, r), ring(cx, cy, 0.77 * r), ...startMark(cx, cy, r), ...even(31, 11.25)));
+  same([long.blocked, ids(long.rows)], [false, ["r1", "r1-s1"]]);
+  says(long.notes.join(), /文 1\.1 は、円を半分より長く回る 1 つの長い文と読みました。.*間を/);
+  const half = await read(draw(createStrokes(), ring(cx, cy, r), ring(cx, cy, 0.77 * r), ...startMark(cx, cy, r), ...band(cx, cy, 361, 414, 95, 15, 11.25)));
+  same([ids(half.rows), half.notes], [["r1", "r1-s1"], []], "half of the way is no long text");
+  // A cross alone between the lines and ᛭ beside a text: neither is taken for sure.
+  const cross = (deg) => { const [x, y] = [cx + 0.885 * r * Math.sin((deg * Math.PI) / 180), cy - 0.885 * r * Math.cos((deg * Math.PI) / 180)]; return [line(x - 26, y, x + 26, y), line(x, y - 26, x, y + 26)]; };
+  const lone = await read(draw(createStrokes(), ring(cx, cy, r), ring(cx, cy, 0.77 * r), ...cross(0), ...cross(180), ...band(cx, cy, 361, 414, 12)));
+  says(lone.notes.join(), /^円 1 の ᛭ は、すぐそばに文字があるか、ほかにも ᛭ に見える十字がある/);
+  same(lone.rowOf("r1").doubts.map((d) => [Math.round(d.x), d.y > cy]), [[cx, true]], "the doubt is where ᛭ was read");
+}
+
+// A small circle at the centre of the outermost one, inside a circle that is not: a lawful block in a block.
+part("a block at the centre of the outer circle");
+{
+  const block = (x, y, r, deg) => [ring(x, y, r), ...startMark(x, y, r), ...word(x, y, r, deg, 3, 5)];
+  const found = await read(draw(createStrokes(), ...block(500, 500, 400, 40), ...block(600, 500, 200, 200), ...block(500, 500, 40, 180)));
+  same([found.blocked, found.problems, found.notes, ids(found.rows)], [false, [], [], ["r1", "r1-s1", "r2", "r2-s1", "r3", "r3-s1"]]);
+  for (const [id, text] of [["r1-s1", "IF 2 > 1"], ["r2-s1", "IF 3 > 1"], ["r3-s1", "print(7)"]]) found.setText(id, text);
+  const { verdict, program: read7 } = await gate.check(found.fill());
+  same([verdict, read7], ["accept", "IF 2 > 1 {\n    IF 3 > 1 {\n        print(7)᛬\n    }\n}\n"]);
 }
 console.log(JSON.stringify({ draw: "ok", dir, checks }));
 process.exit(0); // the instances wait for calls

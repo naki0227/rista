@@ -17,14 +17,14 @@ func (r *reader) assign() (onRing, rest [][]int) {
 		band, in, near := -1, -1, 0
 		offBand, offNear := math.Inf(1), math.Inf(1)
 		for k, g := range r.rings {
-			q := dist(s.mid, g.c) / g.r
+			q := g.level(s.mid)
 			if q >= bandIn && q <= bandOut && s.size <= letterLarge*g.r && math.Abs(q-1) < offBand {
 				band, offBand = k, math.Abs(q-1)
 			}
 			if q < bandIn {
 				in = k // the rings go from large to small
 			}
-			if d := math.Abs(dist(s.mid, g.c) - g.r); d < offNear {
+			if d := g.off(s.mid); d < offNear {
 				near, offNear = k, d
 			}
 		}
