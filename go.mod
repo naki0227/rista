@@ -1,3 +1,3 @@
 module github.com/naki0227/rista
 
-go 1.23.0
+go 1.27.0

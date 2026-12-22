@@ -42,6 +42,9 @@ tinygo test -target wasm -opt z -stack-size 2MB -tags ristadebug \
 sh -n scripts/build-wasm.sh
 sh -n scripts/check-cpp.sh
 sh -n scripts/check-browser.sh
+sh -n scripts/check-release-guard.sh
+# A build for publishing refuses a revision that is +dirty or unknown (ADR 0019, question 2).
+sh scripts/check-release-guard.sh
 node --check web/app.mjs && node --check web/examples.mjs
 node --check web/wasm.mjs
 node --check web/recycle.mjs

@@ -68,7 +68,7 @@ go run ./cmd/rista version                     # 版・VCS のリビジョン・
 
 WASM の標準ツールチェーンは TinyGo とし、今後の機能は TinyGo で動く形で実装する。TinyGo に必要な機能が足りない場合は、TinyGo で動く実装に変えるか TinyGo 自体を改良する案と、標準 Go 版へ切り替える案を、サイズ・速さ・実装や保守の手間で比較し、切り替え前にオーナーの判断を仰ぐ。
 
-TinyGo 0.45、対応する Go（検証環境は 1.27）、Node.js 24 を用意する。引数なしまたは `tinygo` は `dist/` に、`go` は比較用の `dist-go/` に出力する。どちらもビルドしたツールチェーンの `wasm_exec.js` を同梱する。入力範囲と整数の扱いは [ADR 0002](docs/adr/0002-minimal-compiler-prototype.md)、配信方針は [ADR 0003](docs/adr/0003-tinygo-wasm-distribution.md) を参照。
+TinyGo 0.45、Go 1.27 以降、Node.js 24 を用意する。引数なしまたは `tinygo` は `dist/` に、`go` は比較用の `dist-go/` に出力する。どちらもビルドしたツールチェーンの `wasm_exec.js` を同梱する。入力範囲と整数の扱いは [ADR 0002](docs/adr/0002-minimal-compiler-prototype.md)、配信方針は [ADR 0003](docs/adr/0003-tinygo-wasm-distribution.md) を参照。
 
 ```sh
 sh tools/check.sh  # 両版をビルドし、別々の Node.js プロセスで出力と診断の一致を確認
@@ -97,7 +97,7 @@ cf deploy ./dist
 
 デプロイ結果に表示された公開 URL を開き、ローカルと同じ正常入力と不正入力を確認する。計測時は同じブラウザと端末を使い、開発者ツールでキャッシュを無効化してページを5回再読み込みする。各回の「実行可能まで」と、初回クリック時の「実行」を記録する。WASM サイズは画面に表示される展開後のバイト数を使う。起動時間は WASM の取得開始から Go の評価関数が呼び出せるまで、実行時間は JavaScript から評価関数を呼び出して結果を受け取るまで。計測には HTML と JavaScript の取得や画面描画は含まれない。ブラウザのバージョン、端末、回線、日時とともに記録する。
 
-CI（`.github/workflows/ci.yml`）は push to main と PR で `tools/check.sh`、`go test -race ./...`、`scripts/check-cpp.sh` を実行する。TinyGo は公式リリースの deb を SHA-256 照合して導入する。さらに、Playwright（`tools/e2e` で版を固定）の Chromium で両版のページを確かめ（skip を許さない）、macOS・Windows・Linux arm64 で Go の `go vet`・`go test`・`go build` を動かす。これらのジョブは 2026-12-08 に足し、最初の CI ですべて通った（naki0227/rista#45 の CI、head 06620bf、2026-12-08）。他の OS のジョブを毎回の PR で動かすのは、オーナーの判断（D0023-2）が出るまでの仮の既定。これは確かめる範囲で、対応するプラットフォームはオーナーの判断待ち（[ADR 0023](docs/adr/0023-ci-browser-and-platforms.md)、[ADR 0019](docs/adr/0019-release-and-compatibility.md) の D0019-4）。
+CI（`.github/workflows/ci.yml`）は push to main と PR で `tools/check.sh`、`go test -race ./...`、`scripts/check-cpp.sh` を実行する。TinyGo は公式リリースの deb を SHA-256 照合して導入する。さらに、Playwright（`tools/e2e` で版を固定）の Chromium で両版のページを確かめ（skip を許さない）、macOS・Windows・Linux arm64 で Go の `go vet`・`go test`・`go build` を動かす。これらのジョブは 2026-12-08 に足し、最初の CI ですべて通った（naki0227/rista#45 の CI、head 06620bf、2026-12-08）。他の OS のジョブを毎回の PR で動かすのは、オーナーの判断（D0023-2）が出るまでの仮の既定。対応するのは Linux x86-64 で、ほかの OS は CI で確かめているだけ（オーナーの答え 2026-12-22、[building.md](docs/building.md#対応する環境)、[ADR 0023](docs/adr/0023-ci-browser-and-platforms.md)、[ADR 0019](docs/adr/0019-release-and-compatibility.md) の D0019-4）。
 
 ローカルの Node.js 実測と条件は [WASM 作業報告](docs/work-logs/2026-12-05-wasm-prototype.md) を参照。
 TinyGo とのオフライン比較は [TinyGo 作業報告](docs/work-logs/2026-12-06-tinygo-wasm.md) を参照。
