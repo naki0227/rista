@@ -45,7 +45,8 @@ export const lettersOf = (page, svg) => page.$eval(svg, (root) => {
         // Fonts differ in width: two letters may share a third of one at most.
         const width = l.getComputedTextLength() * k;
         const apart = before ? Math.hypot(m.e - before.x, m.f - before.y) - (width + before.width) / 2 : 0;
-        const box = boxed(l);
+        const none = l.textContent > "\u024f" ? boxWidth(l) * k : NaN;
+        const box = Math.abs(none - width) < 1e-3 * none;
         if (box) boxes.add(l.textContent);
         if (apart < -0.35 * 2 * half && !box && !before.box) bad(`${l.textContent} is ${-apart} into the letter before, of ${2 * half}, widths ${before.width} and ${width}, a box ${none}`);
         before = { x: m.e, y: m.f, width, box };
