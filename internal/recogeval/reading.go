@@ -5,7 +5,8 @@
 // library and the packages of this module.
 //
 // A recognizer reports a Reading: its best diagram, how far each point may
-// be from where it was really drawn, and other texts it could have read.
+// be from where it was really drawn, other texts it could have read, and
+// where it doubts its own boundaries.
 // Gate says whether that reading lowers to one program whatever the truth
 // within those bounds is. Noise makes readings from a diagram whose program
 // is known, and Evaluate counts what the gate lets through.
@@ -31,6 +32,10 @@ type Reading struct {
 	// Alternatives maps a segment ID to other texts the recognizer could
 	// have read there, or a circle ID to other centre texts (labels).
 	Alternatives map[string][]string
+	// Doubts are the places where the recognizer suspects a missing or an
+	// extra boundary. None means that it raised no doubt, not that there
+	// is nothing to doubt.
+	Doubts []Doubt
 }
 
 // Kind is the verdict of the gate.
@@ -38,8 +43,8 @@ type Kind int
 
 const (
 	// Accept means that the automatic checks found nothing to doubt. It
-	// is not a permission to run: ADR 0020 proposes that a person still
-	// confirm the reading (Q1, not decided yet).
+	// is not a permission to run: a person still confirms every element
+	// of the reading (D0020-1).
 	Accept Kind = iota
 	// Confirm means that the reading lowers to a program, but the listed
 	// elements could change it within the reported uncertainty.

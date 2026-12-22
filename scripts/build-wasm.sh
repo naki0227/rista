@@ -2,8 +2,15 @@
 set -eu
 
 cd "$(dirname "$0")/.."
-usage='Usage: sh scripts/build-wasm.sh [go|tinygo|stack]'
-if [ "$#" -gt 1 ]; then
+usage='Usage: sh scripts/build-wasm.sh [--release] [go|tinygo|stack]'
+# --release is for a build that will be published (docs/release-checklist.md; ADR 0019, question 2):
+# it fails unless the page can name a clean commit, and it starts from an empty output directory.
+release=no
+if [ "${1-}" = --release ]; then
+    release=yes
+    shift
+fi
+if [ "$#" -gt 1 ] || { [ "$release" = yes ] && [ "${1-}" = stack ]; }; then
     echo "$usage" >&2
     exit 2
 fi
@@ -22,7 +29,43 @@ fi
 stack_size=2MB
 tinygo_flags='-target wasm -opt z -no-debug'
 
+# The commit the page is built from (ADR 0019: the version goes into index.html at build time, not
+# into the WASM, so its size does not change). It is the commit itself, not a tag; "+dirty" marks
+# uncommitted changes, untracked files included whatever status.showUntrackedFiles says. git does not
+# report ignored files, so a build to publish also needs a fresh clone. Only [0-9a-f+dirty] reaches sed.
+page_revision() {
+    revision=$(git rev-parse --short=12 HEAD 2>/dev/null || true)
+    if [ -z "$revision" ]; then
+        revision=unknown
+    elif ! changes=$(git status --porcelain --untracked-files=all 2>/dev/null); then
+        # Whether there are changes is not known: a build to publish must not pass for a clean one.
+        if [ "$release" = yes ]; then
+            revision=unknown
+        fi
+    elif [ -n "$changes" ]; then
+        revision="$revision+dirty"
+    fi
+    if [ "$release" = yes ]; then
+        case "$revision" in
+            unknown | *+dirty)
+                echo "build-wasm.sh --release: the revision is $revision; build from a clean commit (git status)" >&2
+                exit 1
+                ;;
+        esac
+    fi
+}
+# Before the build, so that a refused release build writes nothing.
+page_revision
+started=$revision
+
 mode=${1-tinygo}
+if [ "$release" = yes ]; then
+    # Files of an older build must not be published with this one.
+    case "$mode" in
+        go) rm -rf dist-go ;;
+        tinygo) rm -rf dist ;;
+    esac
+fi
 case "$mode" in
     go)
         out=dist-go
@@ -80,14 +123,11 @@ cp web/editor/structure.mjs web/editor/ops.mjs web/editor/history.mjs web/editor
 # The dictionaries stay out of the WASM.
 rm -rf "$out/packs"
 go run ./tools/packgen -data packs -dict "$out/packs"
-# The commit the page was built from (ADR 0019: the version goes into index.html at build time, not
-# into the WASM, so its size does not change). No tag has been made, so it is the commit itself;
-# "+dirty" marks uncommitted changes. Only [0-9a-f+dirty] reaches sed.
-revision=$(git rev-parse --short=12 HEAD 2>/dev/null || true)
-if [ -z "$revision" ]; then
-    revision=unknown
-elif [ -n "$(git status --porcelain 2>/dev/null)" ]; then
-    revision="$revision+dirty"
+# Again after the build: the sources, or the commit itself, may have changed while it ran.
+page_revision
+if [ "$release" = yes ] && [ "$revision" != "$started" ]; then
+    echo "build-wasm.sh --release: the commit changed during the build from $started to $revision; build again" >&2
+    exit 1
 fi
 sed -e "s/@EDITION@/$edition/g" \
     -e "s/@REVISION@/$revision/g" \

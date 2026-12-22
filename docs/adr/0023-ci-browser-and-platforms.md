@@ -1,6 +1,6 @@
 # ADR 0023 — CI でのブラウザ E2E と他の OS での試験
 
-- 状態: 提案（2026-12-08）。**どのプラットフォームを「対応」とするかは決めない**（[ADR 0019](0019-release-and-compatibility.md) の D0019-4、オーナーの判断待ち）。この ADR は CI で「確かめる」範囲だけを扱う。下の「オーナーに決めてほしいこと」（D0023-1〜6）。
+- 状態: 提案（2026-12-08）。**どのプラットフォームを「対応」とするかは決めない**（[ADR 0019](0019-release-and-compatibility.md) の D0019-4。2026-12-22 に答え済み、下の見直し条件の追記）。この ADR は CI で「確かめる」範囲だけを扱う。下の「オーナーに決めてほしいこと」（D0023-1〜6）。
 - 関連: [ADR 0016](0016-language-packs.md)（ブラウザの確認 `scripts/check-page-browser.mjs` を入れた）、[ADR 0019](0019-release-and-compatibility.md)、[ADR 0021](0021-page-wasm-reinstantiation.md)、[docs/building.md](../building.md)、[CONTRIBUTING.md](../../CONTRIBUTING.md)、[作業報告](../work-logs/2026-12-08-ci-platforms.md)
 
 ## 背景
@@ -141,6 +141,7 @@
 - `cpp-macos` が一度通ったら、`continue-on-error` と `if: github.event_name != 'pull_request'` を外して普通のジョブにする。libc++ だけの失敗が見つかったら、D0023-6 の答えに従って直すか、試さない理由をこの ADR に足す。
   - 2026-12-16 の追記: `cpp-macos` は 2026-12-15 に、差分テストの時間上限（`go test -timeout`）を 50 分に上げて初めて通った（run 49525126275。それまでの失敗は既定の 10 分で切れていただけで、結果の食い違いは無かった）。libc++ だけの失敗は出なかったので D0023-6 の場面は起きていない。オーナーの答え（2026-12-16「普通のジョブに書いてもらっていい」）で `continue-on-error` と `if: github.event_name != 'pull_request'` を外し、名前の「(experimental)」も外した。PR ごとに macOS のジョブが約 35 分増える。
 - D0019-4 の答えで対応の OS が決まったら、行列をそれに合わせる（対応しない OS を外す、または対応する OS で `tools/check.sh` 相当まで広げる）。
+  - 2026-12-22 の追記: D0019-4 の答えは A（Linux x86-64 はすべて対応、ほかの 3 つの OS は CLI を CI で確かめている、ブラウザは Chromium 系）。今の行列のとおりなので、ジョブは変えない。D0023-1〜5 は未回答のまま。
 - `browser` のジョブが 10 分を超えるようになったら、ブラウザのキャッシュか、`check` の `dist/` を成果物として受け渡す形を考える。
 - Playwright の版を上げて headless shell の挙動（`--js-flags=--expose-gc` など）が変わったら、`check-page-browser.mjs` と一緒に見直す。
 - E2E を拡げる（認識・エディタの画面）ときは、`tools/e2e` の Playwright を使い、同じ `RISTA_REQUIRE_BROWSER` の約束に乗せる。

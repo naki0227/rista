@@ -79,11 +79,16 @@ func errIDs(err error) []string {
 //  3. Alternatives: each alternative text is put in alone, and the first
 //     alternatives of all elements together. One that gives another valid
 //     program needs confirmation.
+//  4. Doubts: every place where the recognizer suspects a missing or an
+//     extra boundary needs confirmation; the gate cannot know the text
+//     that would be there. Their reasons, two at most, come before the
+//     others, so that Reason always holds them. A malformed doubt is a
+//     Reject.
 //
 // Otherwise the verdict is Accept, which is not a permission to run: the
 // checks are samples, and a confident misreading of a glyph or a missed
-// segment is invisible to them. ADR 0020 proposes that a person confirm
-// every reading before it runs; the owner has not decided that yet (Q1).
+// segment without a doubt is invisible to them. A person confirms every
+// element before a reading runs (D0020-1).
 // The tolerances of package spatial are not loosened.
 func Gate(r Reading, pk *lexicon.Pack) Verdict {
 	if pk == nil {
@@ -100,6 +105,12 @@ func Gate(r Reading, pk *lexicon.Pack) Verdict {
 	if v, bad := g.checkAlternatives(); bad {
 		return v
 	}
+	if v, bad := g.checkDoubts(); bad {
+		return v
+	}
+	// The doubts first: joinReasons keeps three reasons, and that a boundary
+	// may be missing is the one that the listed elements cannot show.
+	g.doubts()
 	if r.Sigma > 0 {
 		g.perturb()
 	}
