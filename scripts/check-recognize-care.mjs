@@ -202,8 +202,9 @@ async function phone() {
       const label = `${at.row(id)} .confirm`;
       await page.$eval(label, (e) => e.scrollIntoView({ block: "center" }));
       const before = await top(label);
-      await page.click(label);
-      assert.match(await at.status(), new RegExp(`${id} を確認しました`));
+      // At its place, not with page.click: that may scroll by itself before it presses, and does when it tries again.
+      await page.pointAt(...(await middle(page, label)));
+      await at.told(new RegExp(`${id} を確認しました`));
       await page.waitForTimeout(50);
       near(await top(label), before, `${id} with ${length} letters`);
     }
