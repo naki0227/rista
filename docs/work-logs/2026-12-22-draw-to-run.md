@@ -1,6 +1,6 @@
 # 作業報告: 描いてから実行するまで（ADR 0020 段階 3、試案、2026-12-22）
 
-- 日時: 開始 2026-12-22T05:19Z ごろ（最初のビルドの時刻）、この報告 2026-12-22T05:53Z（`date -u`）
+- 日時: 開始 2026-12-22T05:19Z ごろ（最初のビルドの時刻）、この報告 2026-12-22T06:00Z（`date -u`）
 - ブランチ: `claude/draw-to-run`（`claude/stroke-recognizer` の db61af9 から）
 - 設計・未決定の問い: [ADR 0020](../adr/0020-recognition.md) の「追記 — 描いてから実行するまで（試案）」
 
@@ -44,7 +44,7 @@ Go 1.27.4、TinyGo 0.45.0、Node 24.23.0、Chromium 158。
 
 | コマンド | 結果 |
 |---|---|
-| `RISTA_REQUIRE_BROWSER=1 sh tools/check.sh`（Chromium。TinyGo 版・標準 Go 版。gofmt・vet・`go test ./...` を含む） | 終了コード 0（05:52Z。この報告の結果の欄を書き入れる前の木で。違いはこの文書だけ） |
+| `RISTA_REQUIRE_BROWSER=1 sh tools/check.sh`（Chromium。TinyGo 版・標準 Go 版。gofmt・vet・`go test ./...` を含む） | 終了コード 0（06:00Z。この報告の結果の欄を書き入れる前の木で。違いはこの文書だけ） |
 | `CGO_ENABLED=1 go test -race ./internal/recogstroke` | 成功（21 秒） |
 | 幅 320px（暗い配色）・390px・1200px の画面を目で見る | 横にはみ出さない。上の 2 つを直した。320px では、小さい内側の円の番号が重なって読みにくい（番号は一覧にもある） |
 
