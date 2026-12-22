@@ -19,7 +19,8 @@ const base = new URL(`../${dir}/`, import.meta.url);
 const ops = await import(new URL("editor/ops.mjs", base));
 const rects = await import(new URL("editor/rects.mjs", base));
 const { History } = await import(new URL("editor/history.mjs", base));
-const { structure } = await import(new URL("editor/structure.mjs", base));
+const { shapes, structure } = await import(new URL("editor/structure.mjs", base));
+const { clockwiseDeg } = await import(new URL("geometry.mjs", base));
 const { layout } = await import(new URL("layout.mjs", base));
 const { examples, inputs } = await import(new URL("examples.mjs", base));
 const { loadRista } = await import(new URL("wasm.mjs", base));
@@ -84,9 +85,10 @@ for (const { name, drawing } of drawings) {
     assert.ok(after.circles.every((c) => [c.center.x, c.center.y, c.radius].every((v) => Math.round(v * 100) / 100 === v)), `${name}: ${what} rounds`);
     checks++;
   }
-  // A segment added at the middle of the largest gap, then removed again.
-  const angles = structure(drawing).order.get(top.id).length;
-  const added = ops.addSegment(drawing, top.id, 360 / (angles + 1) / 2, "print(1)");
+  // A segment added in the middle between ᛭ and the first item, then removed again.
+  const first = structure(drawing).order.get(top.id)[0];
+  const item = top.segments.find((s) => s.id === first) ?? shapes(drawing).find((s) => s.id === first).center;
+  const added = ops.addSegment(drawing, top.id, clockwiseDeg(top.center, top.start, item) / 2, "print(1)");
   const id = added.circles[0].segments.at(-1).id;
   assert.equal(id, `${top.id}-${Math.max(...top.segments.map((s) => Number(s.id.split("-")[1])) ) + 1}`, `${name}: new segment ID`);
   assert.equal(json(ops.removeSegment(added, id)), json(drawing), `${name}: add then remove`);
@@ -106,12 +108,12 @@ for (const { name, drawing } of drawings) {
 {
   const d = freeze(layout({ items: [{ text: "x := 1" }, { circle: { items: [{ text: "print(x)" }] } }, { text: "print(2)" }, { circle: { items: [{ text: "print(3)" }] } }] }));
   const [outer, a, b] = d.circles;
-  const child = ops.addChild(d, outer.id, 36, 5);
+  const child = ops.addChild(d, outer.id, 80, 5);
   assert.equal(child.circles.at(-1).id, "c4");
   assert.equal(structure(child).parent.get("c4"), outer.id);
-  refuses(() => ops.addChild(d, outer.id, 36, outer.radius), /does not fit/, "a child as large as its parent");
+  refuses(() => ops.addChild(d, outer.id, 80, outer.radius), /does not fit/, "a child as large as its parent");
   refuses(() => ops.moveCircle(d, a.id, b.center.x - a.center.x, b.center.y - a.center.y), /touch|move a circle/, "a circle onto its sibling");
-  refuses(() => ops.resizeCircle(d, a.id, 10), /change the program|touch/, "a circle grown over its sibling");
+  refuses(() => ops.resizeCircle(d, a.id, 2.5), /change the program|touch/, "a circle grown over its sibling");
   const moved = ops.moveCircle(d, a.id, 1, 1);
   assert.equal(json(structure(moved).parent), json(structure(d).parent));
   const gone = ops.removeCircle(d, a.id);
@@ -129,7 +131,7 @@ for (const { name, drawing } of drawings) {
   const d = freeze(layout({ items: [{ text: "print(1)" }, { circle: { items: [] } }, { text: "print(2)" }] }));
   refuses(() => ops.resizeCircle(d, "c2", 0.0001), /radius positive/, "a radius rounded to 0");
   refuses(() => ops.scaleAll(d, 1e-6), /radius positive/, "a drawing scaled to nothing");
-  refuses(() => ops.addChild(d, "c1", 36, 0.001), /radius positive/, "a new radius rounded to 0");
+  refuses(() => ops.addChild(d, "c1", 20, 0.001), /radius positive/, "a new radius rounded to 0");
   refuses(() => ops.resizeCircle(ops.rotateAll(d, 5), "c2", 0.0012), /start marker is not on/, "a start marker rounded off its circle");
   refuses(() => ops.scaleAll(d, 1e300), /finite/, "a drawing scaled past the limits");
   refuses(() => ops.moveCircle(d, "c1", 2e7, 0), /finite/, "a drawing moved past the limits");

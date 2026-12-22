@@ -150,9 +150,9 @@ try {
   const fizzbuzz = await page.inputValue("#source");
   assert.ok(fizzbuzz.includes(packs.spelling(draft, "IF")) && !/\bIF\b/.test(fizzbuzz), fizzbuzz);
   const header = packs.headerPattern(draft);
-  await page.waitForFunction(() => document.querySelectorAll("#circle-preview text.header").length > 0, null, { timeout: 5000 })
+  await page.waitForFunction(() => document.querySelectorAll("#circle-preview .text.header").length > 0, null, { timeout: 5000 })
     .catch(() => {});
-  const headers = await page.$$eval("#circle-preview text.header", (texts) => texts.map((t) => t.textContent));
+  const headers = await page.$$eval("#circle-preview .text.header", (texts) => texts.map((t) => t.getAttribute("aria-label")));
   assert.equal(headers.length, 5, `headers ${JSON.stringify(headers)}`);
   for (const text of headers) assert.ok(header.test(text) && !/^(IF|ELSE|FOR)\b/.test(text), text);
   const fizzRun = await run();

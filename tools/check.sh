@@ -58,6 +58,7 @@ node --check web/app.mjs && node --check web/examples.mjs
 node --check web/wasm.mjs
 node --check web/recycle.mjs
 node --check web/circle.mjs
+node --check web/arc.mjs && node --check web/preview.mjs
 node --check web/geometry.mjs
 node --check web/layout.mjs
 node --check web/packs.mjs
@@ -85,6 +86,7 @@ node --check scripts/check-editor-file.mjs
 node --check scripts/check-editor-rects.mjs
 node --check scripts/check-editor-browser.mjs
 node --check scripts/check-palette.mjs
+node --check scripts/check-arc.mjs && node --check scripts/check-arc-browser.mjs
 node --check scripts/check-palette-browser.mjs
 node --check scripts/check-recognize-screen.mjs
 node --check scripts/check-recognize-browser.mjs
@@ -153,6 +155,8 @@ node scripts/check-editor-screen.mjs dist
 node scripts/check-editor-file.mjs dist
 node scripts/check-editor-rects.mjs dist
 node scripts/check-palette.mjs dist
+# The texts along the rings (ADR 0017, 2026-12-22): they end before the next anchor, and making room keeps the program.
+node scripts/check-arc.mjs dist
 # The state of the confirmation screen (ADR 0020, 段階 2): nothing runs before every element is confirmed.
 node scripts/check-recognize-screen.mjs dist
 # Drawing by hand (段階 3): nothing goes on while a line is not read or a text is blank.
@@ -196,7 +200,7 @@ done
 grep -qF '<form id="circle-program">' dist/index.html
 grep -qF '<form id="circle-program">' dist-go/index.html
 grep -qF '<svg id="circle-preview"' dist/index.html
-test -f dist/style.css && test -f dist/layout.mjs && test -f dist/geometry.mjs && test -f dist-go/geometry.mjs
+test -f dist/style.css && test -f dist/layout.mjs && test -f dist/arc.mjs && test -f dist-go/arc.mjs && test -f dist/geometry.mjs && test -f dist-go/geometry.mjs
 test -f dist/recycle.mjs && test -f dist-go/recycle.mjs
 test -f dist/packs.mjs && test -f dist/dictionary.mjs && test -f dist-go/packs.mjs && test -f dist-go/dictionary.mjs
 # The step debugger's page (ADR 0018, 段階 3) and the WASM it loads, and the gate with its loader, in both builds.

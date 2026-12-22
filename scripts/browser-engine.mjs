@@ -31,22 +31,33 @@ export async function openPage(browser, { touch = false, ...context } = {}) {
   return page;
 }
 
-// clickText clicks or taps the middle of a text of a drawing. The point is that of the text's own box
-// through the drawing's matrix, not Playwright's box of the element: in WebKit that box was 110 to 450 px
+// toMiddle brings the drawing svg to the middle of the window. It scrolls by the box of the drawing: in WebKit
+// scrollIntoView of an svg can leave it below the window (CI, 2026-12-22).
+export const toMiddle = (page, svg) => page.$eval(svg, (el) => {
+  const box = (el.ownerSVGElement ?? el).getBoundingClientRect();
+  scrollBy({ top: box.y + box.height / 2 - innerHeight / 2, behavior: "instant" });
+});
+
+// clickText clicks or taps the middle of a text of a drawing: of its own box, or for a statement along a ring
+// (g.text of web/circle.mjs) of the arc under its letters. The point goes through the drawing's matrix and is not
+// Playwright's box of the element: in WebKit that box was 110 to 450 px
 // from the text, while the browser's own box and hit test were right, so page.click missed it (CI, 2026-12-22). The browser must find the text at that point, or the click is not made and the
 // error says what is there and which boxes the browser and Playwright give.
 export async function clickText(page, selector) {
+  await toMiddle(page, selector);
   const seen = await page.$eval(selector, (el) => {
-    el.ownerSVGElement.scrollIntoView({ block: "center" });
+    const arc = el.querySelector(":scope > .hit");
     const b = el.getBBox();
-    const p = new DOMPoint(b.x + b.width / 2, b.y + b.height / 2).matrixTransform(el.getScreenCTM());
+    const middle = arc ? arc.getPointAtLength(arc.getTotalLength() / 2) : { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    const p = new DOMPoint(middle.x, middle.y).matrixTransform(el.getScreenCTM());
     const name = (n) => (n ? `${n.localName}.${n.getAttribute("class") ?? ""}#${n.getAttribute("data-id") ?? n.id}` : "nothing");
     const at = (dx, dy) => name(document.elementFromPoint(p.x + dx, p.y + dy));
     const around = {};
     for (const dy of [-24, -16, -8, -4, 0, 4, 8, 16, 24]) around[dy] = [-16, 0, 16].map((dx) => at(dx, dy));
-    return { x: p.x, y: p.y, hit: document.elementFromPoint(p.x, p.y) === el, box: [b.x, b.y, b.width, b.height], rect: el.getBoundingClientRect().toJSON(), around };
+    const hit = document.elementFromPoint(p.x, p.y);
+    return { x: p.x, y: p.y, hit: hit === el || (arc !== null && hit === arc), box: [b.x, b.y, b.width, b.height], rect: el.getBoundingClientRect().toJSON(), around };
   });
-  if (!seen.hit) throw new Error(`${selector} is not at the middle of its box: ${JSON.stringify({ ...seen, playwright: await page.locator(selector).boundingBox() })}`);
+  if (!seen.hit) throw new Error(`${selector} is not at its middle: ${JSON.stringify({ ...seen, playwright: await page.locator(selector).boundingBox() })}`);
   await page.pointAt(seen.x, seen.y);
 }
 

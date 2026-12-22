@@ -1,10 +1,11 @@
 #!/bin/sh
 # Run the browser checks (scripts/check-page-browser.mjs; for the step debugger of ADR 0018,
 # scripts/check-debug-browser.mjs; for the editor screen of ADR 0017, scripts/check-editor-browser.mjs
-# and, for its rune palette, scripts/check-palette-browser.mjs; for the confirmation screen of ADR 0020,
+# and, for its rune palette, scripts/check-palette-browser.mjs; for the texts along the rings
+# scripts/check-arc-browser.mjs; for the confirmation screen of ADR 0020,
 # scripts/check-recognize-browser.mjs and scripts/check-recognize-care.mjs, and for drawing by hand
 # scripts/check-draw-browser.mjs, check-draw-care.mjs, check-draw-confirm.mjs and check-draw-pen.mjs) on each built DIST given, e.g. dist
-# dist-go. The page and the editor are checked with the mouse and again with a touch screen; the checks
+# dist-go. The page, the editor and the texts are checked with the mouse and again with a touch screen; the checks
 # of the palette, of the confirmation screen and of drawing do both themselves.
 # RISTA_BROWSERS lists the browsers: chromium (the default), firefox, webkit, e.g. "chromium firefox
 # webkit". A browser that is listed and not installed fails the check; it is never skipped. CI runs each
@@ -20,6 +21,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 page_check=$root/scripts/check-page-browser.mjs
 debug_check=$root/scripts/check-debug-browser.mjs
 editor_check=$root/scripts/check-editor-browser.mjs
+arc_check=$root/scripts/check-arc-browser.mjs
 palette_check=$root/scripts/check-palette-browser.mjs
 recognize_check=$root/scripts/check-recognize-browser.mjs
 care_check=$root/scripts/check-recognize-care.mjs
@@ -68,6 +70,8 @@ for dist in "$@"; do
         node "$debug_check" "$dist" "$browser" || failed=1
         node "$editor_check" "$dist" "$browser" || failed=1
         node "$editor_check" "$dist" "$browser" touch || failed=1
+        node "$arc_check" "$dist" "$browser" || failed=1
+        node "$arc_check" "$dist" "$browser" touch || failed=1
         node "$palette_check" "$dist" "$browser" || failed=1
         node "$recognize_check" "$dist" "$browser" || failed=1
         node "$care_check" "$dist" "$browser" || failed=1
