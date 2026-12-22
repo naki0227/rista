@@ -31,6 +31,28 @@ export async function openPage(browser, { touch = false, ...context } = {}) {
   return page;
 }
 
+// clickText clicks or taps the middle of a text of a drawing. The point is that of the text's own box
+// through the drawing's matrix, not Playwright's box of the element: page.click on such a text missed it in
+// WebKit (CI, 2026-12-22). The browser must find the text at that point, or the click is not made and the
+// error says what is there and which boxes the browser and Playwright give.
+export async function clickText(page, selector) {
+  const seen = await page.$eval(selector, (el) => {
+    el.ownerSVGElement.scrollIntoView({ block: "center" });
+    const b = el.getBBox();
+    const p = new DOMPoint(b.x + b.width / 2, b.y + b.height / 2).matrixTransform(el.getScreenCTM());
+    const name = (n) => (n ? `${n.localName}.${n.getAttribute("class") ?? ""}#${n.getAttribute("data-id") ?? n.id}` : "nothing");
+    const at = (dx, dy) => name(document.elementFromPoint(p.x + dx, p.y + dy));
+    const around = {};
+    for (const dy of [-24, -16, -8, -4, 0, 4, 8, 16, 24]) around[dy] = [-16, 0, 16].map((dx) => at(dx, dy));
+    return { x: p.x, y: p.y, hit: document.elementFromPoint(p.x, p.y) === el, box: [b.x, b.y, b.width, b.height], rect: el.getBoundingClientRect().toJSON(), around };
+  });
+  const playwright = await page.locator(selector).boundingBox();
+  if (!seen.hit) throw new Error(`${selector} is not at the middle of its box: ${JSON.stringify({ ...seen, playwright })}`);
+  const off = Math.hypot(playwright.x + playwright.width / 2 - seen.x, playwright.y + playwright.height / 2 - seen.y);
+  if (off > 4) console.log(JSON.stringify({ note: "Playwright's box of a drawing's text is off", selector, px: Math.round(off), point: [seen.x, seen.y], rect: seen.rect, playwright }));
+  await page.pointAt(seen.x, seen.y);
+}
+
 // drag moves from one point of the window to another with the button or, with finger, a finger down.
 // Playwright has no touch drag; the finger is Chromium's own protocol, so only Chromium has it.
 export async function drag(page, from, to, { steps = 8, finger = false } = {}) {

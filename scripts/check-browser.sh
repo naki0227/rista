@@ -47,18 +47,20 @@ if ! node -e "require('node:module').createRequire(process.argv[1])('playwright'
     echo 'browser check: skipped (no playwright)'
     exit 0
 fi
+# Every check runs even after one fails, so that one run of CI shows all that fails; the end fails then.
+failed=0
 for dist in "$@"; do
     if [ ! -f "$dist/index.html" ]; then
         echo "browser check: $dist/index.html is missing; build it first (sh scripts/build-wasm.sh)" >&2
         exit 1
     fi
     for browser in $listed; do
-        node "$page_check" "$dist" "$browser"
-        node "$page_check" "$dist" "$browser" touch
-        node "$debug_check" "$dist" "$browser"
-        node "$editor_check" "$dist" "$browser"
-        node "$editor_check" "$dist" "$browser" touch
-        node "$palette_check" "$dist" "$browser"
+        node "$page_check" "$dist" "$browser" || failed=1
+        node "$page_check" "$dist" "$browser" touch || failed=1
+        node "$debug_check" "$dist" "$browser" || failed=1
+        node "$editor_check" "$dist" "$browser" || failed=1
+        node "$editor_check" "$dist" "$browser" touch || failed=1
+        node "$palette_check" "$dist" "$browser" || failed=1
     done
 done
 for browser in chromium firefox webkit; do
@@ -67,3 +69,7 @@ for browser in chromium firefox webkit; do
         *) echo "browser check: $browser was not run (RISTA_BROWSERS)" ;;
     esac
 done
+if [ "$failed" -ne 0 ]; then
+    echo 'browser check: failed (see above)' >&2
+    exit 1
+fi

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { drag, launch, openPage, options } from "./browser-engine.mjs";
+import { clickText, drag, launch, openPage, options } from "./browser-engine.mjs";
 import { serveDist } from "./serve-dist.mjs";
 
 // The rune palette of the editor in a browser (web/editor/palette.mjs; docs/adr/0017-spatial-editor.md,
@@ -75,7 +75,7 @@ async function write(touch) {
     }
   };
   const choose = async (id) => {
-    await page.click(`#edit-canvas text[data-id="${id}"]`);
+    await clickText(page, `#edit-canvas text[data-id="${id}"]`);
     assert.equal(await text("#edit-chosen"), `文 ${id}`);
     await page.fill("#edit-text", "");
     await page.locator("#edit-text").blur();
