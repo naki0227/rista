@@ -178,3 +178,57 @@ svg .text.current { fill: var(--accent); font-weight: bold; text-decoration: und
 .file-button { display: inline-flex; align-items: center; padding: 0.35rem 0.8rem; border: 1px solid var(--line, #ccc); border-radius: 6px; cursor: pointer; font-size: 0.9rem; }
 .file-button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .file-button:focus-within { outline: 2px solid var(--accent); }
+
+/* The confirmation screen (web/recognize/view.mjs, ADR 0020 段階 2). What is pressed is at least 44px each way. */
+#recognize summary { min-height: 44px; padding: 0.7rem 0; }
+#recognize button, #recognize td textarea, #recognize .confirm { min-width: 44px; min-height: 44px; }
+#recognize button { touch-action: manipulation; overflow-wrap: anywhere; }
+#recognize :is(button, input, textarea, tr):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#recognize pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+#recognize-status { overflow-wrap: anywhere; }
+#recognize-status.error { color: #c0392b; }
+.recognize-json { display: block; margin-top: 0.6rem; font-size: 0.85rem; }
+.recognize-json textarea { margin-top: 0.25rem; }
+.recognize-body { display: grid; grid-template-columns: minmax(280px, 2fr) minmax(0, 3fr); gap: 1rem; margin-top: 0.8rem; align-items: start; }
+.recognize-drawing { position: sticky; top: 0.5rem; }
+#recognize-canvas { display: block; width: 100%; aspect-ratio: 1; max-height: 70vh; background: var(--panel); border-radius: 6px; }
+#recognize-canvas :is(.ring, .anchor, .text, .label) { cursor: pointer; }
+#recognize-canvas .chosen > .ring:not(.inner), #recognize-canvas .anchor.chosen { stroke: var(--accent); stroke-width: 3; vector-effect: non-scaling-stroke; }
+#recognize-canvas .text.chosen { font-weight: bold; text-decoration: underline; }
+#recognize-canvas .marks { pointer-events: none; font-weight: bold; }
+#recognize-canvas .marks text { text-anchor: middle; paint-order: stroke; stroke: var(--panel); stroke-width: 0.3em; }
+#recognize-canvas .mark.open, #recognize-canvas .doubt { color: var(--reconstructed); }
+#recognize-canvas .mark.done { color: var(--attested); }
+#recognize-canvas .mark.bad { color: #c0392b; }
+#recognize-canvas .doubt circle { fill: none; stroke: currentColor; stroke-width: 2; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+#recognize-table { border-collapse: collapse; width: 100%; font-size: 0.85rem; background: var(--panel); }
+#recognize-table caption { text-align: left; padding: 0.3rem 0; color: var(--muted); }
+#recognize-table :is(th, td) { border: 1px solid var(--line); padding: 0.4rem 0.5rem; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+#recognize-table td:first-child { min-width: 3.5em; }
+#recognize-table td:nth-child(3) { width: 38%; }
+#recognize-table tbody th { font-weight: normal; }
+#recognize-table tbody th strong { display: block; }
+#recognize-table :is(small, .why) { color: var(--muted); }
+#recognize-table .why { margin: 0; padding-left: 1.1em; }
+#recognize-table .why .doubt { color: var(--ink); font-weight: bold; }
+#recognize-table td textarea { display: block; resize: none; overflow: hidden; overflow-wrap: anywhere; line-height: 1.6; width: 100%; font-family: ui-monospace, "SFMono-Regular", Menlo, var(--runic), monospace; font-size: 1rem; padding: 0.3rem 0.5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
+#recognize-table .candidates { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.4rem; }
+#recognize-table .candidates button { font-family: ui-monospace, "SFMono-Regular", Menlo, var(--runic), monospace; }
+#recognize-table .candidates button[aria-pressed=true] { border: 2px solid var(--accent); font-weight: bold; }
+#recognize-table .confirm { display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer; white-space: nowrap; }
+#recognize-table .confirm input { width: 1.4rem; height: 1.4rem; margin: 0; }
+#recognize-table .state { display: block; white-space: nowrap; }
+#recognize-table tr.done { box-shadow: inset 4px 0 0 var(--attested); }
+@media (max-width: 860px) {
+  .recognize-body { grid-template-columns: minmax(0, 1fr); }
+  .recognize-drawing { position: static; }
+  /* Each row becomes a card, so nothing scrolls sideways; the roles in the page keep it a table. */
+  #recognize-table, #recognize-table :is(caption, tbody, tr) { display: block; }
+  #recognize-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #recognize-table tr { display: grid; grid-template-columns: auto minmax(0, 1fr); border: 1px solid var(--line); border-radius: 6px; margin-bottom: 0.6rem; }
+  #recognize-table tbody :is(th, td) { border: 0; }
+  #recognize-table td:nth-child(3) { width: auto; }
+  #recognize-table tbody td:nth-child(n + 3) { grid-column: 1 / -1; }
+  #recognize-table tbody td:empty { display: none; }
+  #recognize-table .state { display: inline; margin-left: 0.6rem; }
+}

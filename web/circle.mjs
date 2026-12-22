@@ -64,11 +64,12 @@ function element(name, attributes, text) {
   return node;
 }
 
-// label is a text of the drawing. Small letters are written at 16 units and scaled down: WebKit lays text
-// out in 1/64 of a unit and finds the text under the pointer in whole units, so in a drawing of radius 1 a
-// press on a statement met the start marker instead (CI, 2026-12-22).
+// label is a text of a drawing (web/recognize/drawing.mjs writes its marks with it too). Small letters are
+// written at 16 units and scaled down: WebKit lays text out in 1/64 of a unit and finds the text under the
+// pointer in whole units, so in a drawing of radius 1 a press on a statement met the start marker instead
+// (CI, 2026-12-22).
 const SMALL = 4;
-function label({ x, y, "font-size": size, ...attributes }, text) {
+export function label({ x, y, "font-size": size, ...attributes }, text) {
   if (!(size < SMALL)) return element("text", { x, y, "font-size": size, ...attributes }, text);
   const k = size / 16;
   return element("text", { x: x / k, y: y / k, "font-size": 16, transform: `scale(${k})`, ...attributes }, text);

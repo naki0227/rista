@@ -64,7 +64,7 @@ node --check web/dictionary.mjs
 node --check web/debug/session.mjs
 node --check web/debug/view.mjs
 node --check web/debug/locate.mjs
-node --check web/recognize/gate.mjs
+for f in web/recognize/*.mjs; do node --check "$f"; done
 node --check scripts/check-page.mjs
 node --check scripts/check-page-recycle.mjs
 node scripts/check-page.mjs
@@ -85,6 +85,8 @@ node --check scripts/check-editor-rects.mjs
 node --check scripts/check-editor-browser.mjs
 node --check scripts/check-palette.mjs
 node --check scripts/check-palette-browser.mjs
+node --check scripts/check-recognize-screen.mjs
+node --check scripts/check-recognize-browser.mjs
 node --check scripts/browser-engine.mjs
 for f in web/editor/*.mjs; do node --check "$f"; done
 node --check scripts/check-recog-layout.mjs
@@ -140,6 +142,8 @@ node scripts/check-editor-screen.mjs dist
 node scripts/check-editor-file.mjs dist
 node scripts/check-editor-rects.mjs dist
 node scripts/check-palette.mjs dist
+# The state of the confirmation screen (ADR 0020, 段階 2): nothing runs before every element is confirmed.
+node scripts/check-recognize-screen.mjs dist
 # The page in a browser needs Playwright and Chromium, which the repository root does not install; without
 # them the check says it was skipped and never that it ran (RISTA_REQUIRE_BROWSER=1 makes it fail). CI runs
 # it, also in Firefox and WebKit (RISTA_BROWSERS), in the jobs "Browser E2E" with the Playwright of tools/e2e
@@ -183,7 +187,7 @@ test -f dist/recycle.mjs && test -f dist-go/recycle.mjs
 test -f dist/packs.mjs && test -f dist/dictionary.mjs && test -f dist-go/packs.mjs && test -f dist-go/dictionary.mjs
 # The step debugger's page (ADR 0018, 段階 3) and the WASM it loads, and the gate with its loader, in both builds.
 for d in dist dist-go; do
-    for f in debug/session.mjs debug/view.mjs debug/locate.mjs rista-debug.wasm recognize/gate.mjs rista-recognize.wasm; do
+    for f in debug/session.mjs debug/view.mjs debug/locate.mjs rista-debug.wasm recognize/gate.mjs recognize/order.mjs recognize/draft.mjs recognize/drawing.mjs recognize/samples.mjs recognize/view.mjs rista-recognize.wasm; do
         test -f "$d/$f" || { echo "$d/$f is missing" >&2; exit 1; }
     done
 done
