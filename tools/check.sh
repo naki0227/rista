@@ -18,13 +18,14 @@ if printf '%s\n' "$wasm_deps" | grep -qE 'internal/(recogeval|recoggate|recogstr
     echo 'cmd/rista-wasm imports internal/recogeval, internal/recoggate or internal/recogstroke' >&2
     exit 1
 fi
-# The WASM of the gate (tag ristarecognize) has the gate, and neither its evaluation nor anything that runs a program.
+# The WASM of the gate (tag ristarecognize) has the gate and the recognizer of pen strokes, and neither its evaluation nor anything that runs a program.
 recognize_deps=$(GOOS=js GOARCH=wasm go list -tags ristarecognize -deps ./cmd/rista-wasm)
 if printf '%s\n' "$recognize_deps" | grep -qE 'internal/(recogeval|recoggate/drawtest|compiler|interp|cppgen|circlefile)$|^encoding/json$'; then
-    echo 'cmd/rista-wasm with the tag ristarecognize imports more than the gate' >&2
+    echo 'cmd/rista-wasm with the tag ristarecognize imports more than the recognizer and the gate' >&2
     exit 1
 fi
 printf '%s\n' "$recognize_deps" | grep -q 'internal/recoggate$'
+printf '%s\n' "$recognize_deps" | grep -q 'internal/recogstroke$'
 # The magic-circle file is host-only too (ADR 0017, 決定 5): encoding/json is not in the page's WASM.
 if printf '%s\n' "$wasm_deps" | grep -qE 'internal/circlefile|^encoding/json$'; then
     echo 'cmd/rista-wasm imports internal/circlefile or encoding/json' >&2
@@ -89,6 +90,7 @@ node --check scripts/check-recognize-screen.mjs
 node --check scripts/check-recognize-browser.mjs
 node --check scripts/check-recognize-care.mjs
 node --check scripts/recognize-page.mjs
+node --check scripts/stroke-samples.mjs
 node --check scripts/browser-engine.mjs
 for f in web/editor/*.mjs; do node --check "$f"; done
 node --check scripts/check-recog-layout.mjs

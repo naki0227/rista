@@ -6,8 +6,10 @@ import { performance } from "node:perf_hooks";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { deepCircles } from "./check-wasm-stack.mjs";
+import { line, program, ring } from "./stroke-samples.mjs";
 
-// The gate for recognized drawings on the page (docs/adr/0020-recognition.md, 段階 2). Each build runs
+// The gate for recognized drawings on the page (docs/adr/0020-recognition.md, 段階 2) and, in the same WASM, the
+// recognizer of pen strokes (段階 3): scripts/stroke-samples.mjs draws for it, and it must refuse what is not strokes. Each build runs
 // in a process of its own (the TinyGo and the Go shims both set globalThis.Go): rista-recognize.wasm,
 // loaded by web/recognize/gate.mjs as the page does, must answer every reading of
 // internal/recoggate/testdata/verdicts.json as the host's gate did (TestVerdictCases), refuse what is
@@ -22,6 +24,7 @@ import { deepCircles } from "./check-wasm-stack.mjs";
 const args = process.argv.slice(2);
 const root = new URL("../", import.meta.url);
 const NAME = "ristaCheckReading";
+const READ = "ristaReadStrokes";
 const wasmURL = (bytes) => URL.createObjectURL(new Blob([bytes], { type: "application/wasm" }));
 
 // near is deepEqual, but a number may differ in its last digits (as in TestVerdictCases).
@@ -87,6 +90,61 @@ async function checkBad(gate) {
   assert.equal((await gate.check(good(), { pack: null })).program, "print(1)\u16ec\n");
 }
 
+// hostile strokes, at the limits of internal/recogstroke: each is read or refused, within a few seconds.
+const hostile = () => ({
+  "one stroke": [ring(500, 500, 300, 99_999)],
+  "many rings": Array.from({ length: 4000 }, (_, k) => ring(500, 500, 1 + k / 10, 24)),
+  "a star": Array.from({ length: 4000 }, (_, k) => line(500, 500, 500 + 400 * Math.cos(k), 500 + 400 * Math.sin(k))),
+  "a grid": Array.from({ length: 3999 }, (_, k) => (k % 2 ? line(0, k / 4, 1000, k / 4) : line(k / 4, 0, k / 4, 1000))),
+});
+
+// checkRead gives the recognizer drawings and what is none. It returns the answers, to compare the builds.
+async function checkRead(gate, bytesOf) {
+  const seen = await gate.read(program());
+  assert.deepEqual([seen.noCircle, seen.segments.map((s) => s.id), seen.leftovers, seen.issues, seen.reading.doubts], [false, ["r1-s1", "r1-s2"], [], [], []]);
+  assert.match((await gate.check(seen.reading)).verdict, /reject|accept|confirm/, "the reading has the shape that the gate takes");
+  const none = await gate.read([line(0, 0, 9, 9)]);
+  assert.deepEqual([none.noCircle, none.leftovers.length], [true, 1]);
+  const answers = [seen, none];
+  const many = (n) => Array.from({ length: n }, () => [0, 0]);
+  const points = (n) => [new Array(2 * n).fill(0)];
+  const sparse = new Array(4_000_000_000);
+  const getter = [];
+  Object.defineProperty(getter, 0, { enumerable: true, get() { throw new Error("no"); } });
+  const bad = [
+    [undefined, "input"], [null, "input"], [7, "input"], ["x", "input"], [{}, "input"], [new Map(), "input"], [[7], "input"], [[[1]], "input"],
+    [[["1", 2]], "input"], [[[1, null]], "input"], [[[1n, 2]], "input"], [[[{}, 2]], "input"], [[() => 0], "input"], [getter, "input"], [sparse, "input"],
+    [[[[[[[[[[[1]]]]]]]]]], "input"], [["x".repeat(2 ** 21)], "input"], [points(200_000), "input"],
+    [[], "empty"], [[[1, 2], []], "empty", 1], [[[1, NaN]], "bad-number", 0], [[[1, Infinity]], "bad-number", 0], [[[1, 2], [1e8, 0]], "bad-number", 1],
+    [many(4001), "too-large"], [points(100_001), "too-large", 0],
+  ];
+  for (const [i, [strokes, kind, stroke = -1]] of bad.entries()) {
+    const got = await gate.read(strokes);
+    assert.deepEqual(Object.keys(got).sort(), ["error", "kind", "stroke"], `bad strokes ${i}`);
+    assert.deepEqual([got.kind, got.stroke], [kind, stroke], `bad strokes ${i}: ${got.error}`);
+  }
+  assert.equal((await gate.read(many(4000))).error, undefined, "4000 strokes are read");
+  assert.equal((await gate.read(points(100_000))).error, undefined, "100000 points are read");
+  let slowest = 0;
+  for (const [name, strokes] of Object.entries(hostile())) {
+    const t0 = performance.now();
+    const got = await gate.read(strokes);
+    slowest = Math.max(slowest, performance.now() - t0);
+    assert.ok(got.kind === "too-complex" || got.reading, `${name}: ${got.error}`);
+  }
+  // Wrong calls of the function itself, which the loader never makes.
+  const go = new globalThis.Go();
+  const { instance } = await WebAssembly.instantiate(bytesOf, go.importObject);
+  Promise.resolve(go.run(instance)).catch(() => {});
+  const { [READ]: read } = globalThis;
+  delete globalThis[READ];
+  delete globalThis[NAME];
+  const extra = { strokes: program(), doubts: [] };
+  for (const call of [[], [undefined], [extra], [{ strokes: program() }, {}], [{ strokes: [[1, 2]], ["__proto__"]: 1 }]]) assert.equal(read(...call).kind, "input", JSON.stringify(call));
+  assert.equal(read({ strokes: program() }).error, undefined, "after the wrong calls");
+  return { answers, slowest: Math.round(slowest) };
+}
+
 // checkLoader checks a WASM that does not come in time, and an instance that stops in the middle of a check.
 async function checkLoader(createGate, url, bytes) {
   let asked = 0;
@@ -109,6 +167,7 @@ async function checkLoader(createGate, url, bytes) {
     }
   };
   assert.deepEqual(await gate.check(good()), { error: "the check stopped before it had an answer" });
+  await assert.rejects(gate.read(program()), /関数を登録しませんでした/);
   globalThis.Go = realGo;
   assert.equal((await gate.check(good())).verdict, "accept", "the next check has an instance of its own");
 }
@@ -124,7 +183,7 @@ async function child(dir) {
     const { instance } = await WebAssembly.instantiate(await readFile(new URL(file, base)), go.importObject);
     Promise.resolve(go.run(instance)).catch(() => {});
     assert.equal(typeof globalThis.ristaEvaluate, "function", `${dir}/${file} registers ristaEvaluate`);
-    assert.equal(globalThis[NAME], undefined, `${dir}/${file} must not register ${NAME}`);
+    for (const name of [NAME, READ]) assert.equal(globalThis[name], undefined, `${dir}/${file} must not register ${name}`);
     delete globalThis.ristaEvaluate;
   }
 
@@ -147,9 +206,11 @@ async function child(dir) {
     answers.push(got);
   }
   await checkBad(gate);
+  const read = await checkRead(gate, bytes);
+  answers.push(...read.answers);
   // Two checks at once each get their own answer.
-  const both = await Promise.all([gate.check(good()), gate.check({})]);
-  assert.deepEqual([both[0].verdict, both[1].error], ["accept", "reading.diagram is missing"]);
+  const both = await Promise.all([gate.check(good()), gate.check({}), gate.read([])]);
+  assert.deepEqual([both[0].verdict, both[1].error, both[2].kind], ["accept", "reading.diagram is missing", "empty"]);
   for (const [name, diagram] of Object.entries(deepDrawings())) {
     for (const sigma of [0, 0.001]) {
       const got = await gate.check({ diagram, sigma });
@@ -167,7 +228,7 @@ async function child(dir) {
   const t0 = performance.now();
   const page = await gate.check({ diagram, sigma: 0.01 });
   assert.equal(page.error, undefined, "a drawing of web/layout.mjs is a reading");
-  return { cases: cases.length, answers, metrics: { bytes: (await stat(new URL("rista-recognize.wasm", base))).size, bstMs: Math.round(performance.now() - t0) } };
+  return { cases: cases.length, answers, metrics: { bytes: (await stat(new URL("rista-recognize.wasm", base))).size, bstMs: Math.round(performance.now() - t0), slowestReadMs: read.slowest } };
 }
 
 async function stack(dir, stackBytes) {
@@ -183,6 +244,11 @@ async function stack(dir, stackBytes) {
       assert.ok(Number.isSafeInteger(got.stackBytes), `${name}: no stackBytes; is ${dir} built with -tags ristastack?`);
       if (got.stackBytes > most) [deepest, most] = [`${name} sigma ${sigma}`, got.stackBytes];
     }
+  }
+  for (const [name, strokes] of Object.entries({ ...hostile(), program: program() })) {
+    const got = globalThis[READ]({ strokes });
+    assert.ok(Number.isSafeInteger(got.stackBytes), `${name}: no stackBytes`);
+    if (got.stackBytes > most) [deepest, most] = [name, got.stackBytes];
   }
   assert.ok(most > 64 * 1024, `the deepest drawing used ${most} bytes; the measurement does not work`);
   console.log(JSON.stringify({ gate: true, stackBytes, deepest, most, margin: Number((stackBytes / most).toFixed(2)) }));
