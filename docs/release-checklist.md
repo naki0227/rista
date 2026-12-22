@@ -31,7 +31,7 @@ version=v0.y.z
 git describe --exact-match --tags HEAD      # $version と出ること
 sh scripts/build-wasm.sh --release          # dist/（TinyGo 版）。+dirty・unknown なら終了コード 1
 out=$(mktemp -d)
-tar --sort=name --mtime="@$(git log -1 --format=%ct)" --owner=0 --group=0 --numeric-owner \
+tar --sort=name --mtime="@$(git log -1 --format=%ct)" --owner=0 --group=0 --numeric-owner --mode=u=rwX,go=rX \
     -cf - -C dist . | gzip -n > "$out/rista-web-$version.tar.gz"      # GNU tar
 (cd "$out" && sha256sum "rista-web-$version.tar.gz" > SHA256SUMS && sha256sum -c SHA256SUMS)
 ```
