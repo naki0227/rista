@@ -111,7 +111,7 @@ for (const { name, drawing } of drawings) {
   assert.equal(structure(child).parent.get("c4"), outer.id);
   refuses(() => ops.addChild(d, outer.id, 36, outer.radius), /does not fit/, "a child as large as its parent");
   refuses(() => ops.moveCircle(d, a.id, b.center.x - a.center.x, b.center.y - a.center.y), /touch|move a circle/, "a circle onto its sibling");
-  refuses(() => ops.resizeCircle(d, a.id, 10), /change the program|touch/, "a circle grown over its sibling");
+  refuses(() => ops.resizeCircle(d, a.id, 2.5), /change the program|touch/, "a circle grown over its sibling");
   const moved = ops.moveCircle(d, a.id, 1, 1);
   assert.equal(json(structure(moved).parent), json(structure(d).parent));
   const gone = ops.removeCircle(d, a.id);
