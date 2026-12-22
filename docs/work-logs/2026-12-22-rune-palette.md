@@ -58,10 +58,26 @@
 
 大きさ: `dist` の2つの WASM は、作り直しても 602,761 と 639,004 バイトのまま。最終の状態での `gofmt`・`go vet`・`go test`・`tools/check.sh` の結果は PR の説明に書く（上の「確認」はレビュー前の実行）。
 
+## CI での Firefox と WebKit（2026-12-22T02:40Z に記入）
+
+最後の結果: [CI](https://github.com/naki0227/rista/actions/runs/50955505527)（head 315cd73）で Chromium・Firefox・WebKit 26.6 がどれも通った。Firefox は最初から通った。WebKit は 4 回落ちた。
+
+エディタの不具合（WebKit だけ。直した）:
+
+- 文をマウスで押した後、フォーカスが図に残らず、矢印キーや Delete が効かなかった。押したときに図を描き直すので、続く mousedown の相手の文字がもう無く、フォーカスが外れると見ている（`document.activeElement` が body だったことは確かめた。仕組みは推測）。ボタンを離したときにフォーカスを図へ戻す。`mousedown` で止める案は効かなかった。
+- 半径 1 の図で、文を押すと ᛭ に当たった。4 単位より小さい文字は 16 単位で書いて縮める（`web/circle.mjs` の `label`）。大きい図の描き方は変わらない。
+
+試験の側の問題:
+
+- Playwright が WebKit で返す図の中の文字の位置が 110〜450 px ずれていた（ブラウザ自身の位置と当たり判定は正しい）。`clickText` は文字の枠から位置を計算し、そこに文字があることを確かめてから押す。
+- WebKit はマウスの位置を整数の px で渡すので、断りの角度が 0.12° になった。1 px 分まで許す。
+- 矢印キーの確認は、前の断りの文が残っていても通りえた。図にフォーカスがあることを先に確かめる。
+
+これで Phase 3 を達成とした（ADR 0017 問い 8）。
+
 ## 確かめていないこと
 
-- Firefox・WebKit（CI で初めて動く）。Playwright の WebKit は Safari そのものではない。実機の Safari・スマートフォン・読み上げソフトは未確認。
-- WebKit のタップが pointer イベントの種類を `touch` と伝えるか。違えば「タップで欄にフォーカスを移さない」の確認が CI で落ちる。
+- Playwright の WebKit は Safari そのものではない。実機の Safari・スマートフォン・読み上げソフトは未確認。
 - Firefox・WebKit での指のドラッグ（Playwright に無い）と、古い WASM のメモリの解放。
 - `go test -race ./...` と生成 C++ の検査は手元で動かしていない（CI で動く。C++ の生成は変えていない）。
 - Vault: この環境では使えないので、参照も更新もしていない。
@@ -72,4 +88,4 @@
 
 ## 次回の最初のコマンド
 
-PR の CI の `Browser E2E (Playwright, Firefox)` と `Browser E2E (Playwright, WebKit)` の結果を見る。落ちたら `scripts/check-palette-browser.mjs` と失敗したスクリプトから。
+認識の段階 2（ADR 0020）へ進む。最初のファイルは `docs/adr/0020-recognition.md` と `internal/recogeval/reading.go`。

@@ -79,7 +79,8 @@
 - ページとエディタの確認は、マウスのほかにタッチ画面のコンテキスト（`hasTouch`）でタップでも動かす。文字盤の確認は両方を自分で動かす。`timeout-minutes` は 20 にした。
 - Chromium だけで確かめること: 古い WASM のメモリの解放（GC を呼ぶ手段が Chromium にしかない）、指でのドラッグ（Playwright に無く、Chromium の DevTools の命令で送る。ほかのブラウザのドラッグはマウス）。各スクリプトは確かめなかったことを `not checked` や `"drag":"mouse"` と出す。
 - **Playwright の WebKit は Safari そのものではない**。同じエンジンの Linux 向けのビルドで、macOS・iOS の Safari の画面・キーボード・ダウンロードの動きは確かめられない。
-- この追記の時点で、Firefox と WebKit は一度も動かしていない（作業環境に無い）。最初の CI の結果で確かめる。
+- 結果（2026-12-22、[CI](https://github.com/naki0227/rista/actions/runs/50955505527)、head 315cd73）: 3 つとも通った。Firefox は最初から通り、WebKit は 4 回落ちてから通った。そのうち 2 つはエディタの不具合で、直した（[作業報告](../work-logs/2026-12-22-rune-palette.md)）。作業環境には Firefox と WebKit が無いので、動かすのは CI だけ。
+- `scripts/check-browser.sh` は、1 つの確認が落ちても残りを動かし、最後に失敗する。1 回の CI で落ちるものを全部見るため。
 - D0023-4（ずっと 3 つで動かすか）と、どのブラウザを「対応」とするか（D0019-4）は、この追記では決めない。行列から 2 行を消せば元に戻る。
 
 ### 2. ジョブ「Go tests」（`platforms`）の行列
