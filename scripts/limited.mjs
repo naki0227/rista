@@ -20,12 +20,14 @@ function place() {
   return new Promise((done) => {
     setTimeout(() => done("it waits, and runs nothing"), 5000);
     const socket = new WebSocket(address);
+    const files = new Map(); // the debugger names the scripts first, then the frames by their numbers
     socket.onerror = () => done("the debugger did not answer");
     socket.onopen = () => ["Debugger.enable", "Debugger.pause"].forEach((method, i) => socket.send(JSON.stringify({ id: i + 1, method })));
     socket.onmessage = ({ data }) => {
       const { method, params } = JSON.parse(data);
+      if (method === "Debugger.scriptParsed") files.set(params.scriptId, params.url);
       if (method !== "Debugger.paused") return;
-      done(params.callFrames.map((f) => `${f.functionName || "(anonymous)"} ${f.url}:${f.location.lineNumber + 1}:${f.location.columnNumber + 1}`).join("\n  "));
+      done(params.callFrames.map((f) => `${f.functionName || "(anonymous)"} ${files.get(f.location.scriptId)}:${f.location.lineNumber + 1}:${f.location.columnNumber + 1}`).join("\n  "));
     };
   });
 }
