@@ -21,6 +21,7 @@ const gate = createGate(URL.createObjectURL(new Blob([await readFile(new URL("ri
 const rista = await start(await WebAssembly.compile(await readFile(new URL("rista.wasm", base))));
 
 let checks = 0;
+const part = (name) => console.error(`draw: ${name} (${Math.round(performance.now())} ms)`); // where it was, if it hangs
 const same = (got, want, what) => (assert.deepEqual(got, want, what), checks++);
 const says = (got, want, what) => (assert.match(got, want, what), checks++);
 
@@ -36,6 +37,7 @@ function draw(paper, ...strokes) {
 const lines = (paper) => paper.items.map((s) => s.points);
 
 // Strokes and undo.
+part("strokes");
 {
   const paper = createStrokes();
   same([paper.undo(), paper.canUndo, paper.extend(1, 1)], [null, false, false], "an empty paper");
@@ -67,6 +69,7 @@ const lines = (paper) => paper.items.map((s) => s.points);
 }
 
 // The limits: of the page, and that they are those of the recognizer.
+part("limits");
 {
   const paper = createStrokes({ maxStrokes: 3, maxPoints: 6 });
   draw(paper, [0, 0, 10, 0], [0, 0, 10, 0]);
@@ -105,6 +108,7 @@ const read = async (paper, texts = new Map()) => {
 const ids = (rows) => rows.map((r) => r.id);
 
 // A whole program: found, typed, checked, confirmed and run.
+part("program");
 {
   const texts = new Map();
   const paper = draw(createStrokes(), ...program());
@@ -150,6 +154,7 @@ const ids = (rows) => rows.map((r) => r.id);
 }
 
 // What stands in the way. Each stops even when every text is there.
+part("what stops");
 async function stopped(what, strokes, problem, leftovers = 0) {
   const found = await read(draw(createStrokes(), ...strokes));
   for (const row of found.rows) found.setText(row.id, "print(1)");
@@ -171,6 +176,7 @@ async function stopped(what, strokes, problem, leftovers = 0) {
 }
 
 // What does not stop, and is said: an open ring, a start beside a letter, more in the line of a ring, and doubts.
+part("what does not");
 {
   const [cx, cy, r] = [500, 500, 340];
   const open = await read(draw(createStrokes(), ring(cx, cy, r, 60, 0.86), ...program().slice(1)));
@@ -205,3 +211,4 @@ async function stopped(what, strokes, problem, leftovers = 0) {
   same([ids(named.blanks()), named.rowOf("r1").needed], [["r1", "r1-s1", "r1-s2"], true]);
 }
 console.log(JSON.stringify({ draw: "ok", dir, checks }));
+process.exit(0); // the instances wait for calls

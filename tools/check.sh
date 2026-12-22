@@ -92,6 +92,7 @@ node --check scripts/check-recognize-care.mjs
 node --check scripts/recognize-page.mjs
 node --check scripts/stroke-samples.mjs
 node --check scripts/check-draw.mjs
+node --check scripts/limited.mjs
 node --check scripts/check-draw-browser.mjs
 node --check scripts/check-draw-care.mjs
 node --check scripts/check-draw-confirm.mjs
@@ -155,7 +156,8 @@ node scripts/check-palette.mjs dist
 # The state of the confirmation screen (ADR 0020, 段階 2): nothing runs before every element is confirmed.
 node scripts/check-recognize-screen.mjs dist
 # Drawing by hand (段階 3): nothing goes on while a line is not read or a text is blank.
-node scripts/check-draw.mjs dist
+# It hung once in CI (docs/work-logs/2026-12-22-draw-to-run.md): after 120 s, some 30 times what it takes, it fails and tells where.
+node scripts/limited.mjs 120 scripts/check-draw.mjs dist
 # The page in a browser needs Playwright and Chromium, which the repository root does not install; without
 # them the check says it was skipped and never that it ran (RISTA_REQUIRE_BROWSER=1 makes it fail). CI runs
 # it, also in Firefox and WebKit (RISTA_BROWSERS), in the jobs "Browser E2E" with the Playwright of tools/e2e
