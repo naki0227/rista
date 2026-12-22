@@ -56,9 +56,13 @@ type Noise struct {
 	// gets one confusion.
 	TextRate float64
 	// DropRate is the chance that a segment is missed: it is left out of
-	// the reading. A Reading cannot report that, so no calibration of it
-	// is honest (Condition.Honest).
+	// the reading.
 	DropRate float64
+	// DoubtRate is the chance that a missed segment is reported as a
+	// Missing doubt at its place, and FalseDoubtRate the chance that a
+	// segment that was read is reported as Extra. Both are assumptions to
+	// compare, not measurements of a recognizer.
+	DoubtRate, FalseDoubtRate float64
 	// Reported is the factor on Sigma that the reading reports (1 honest,
 	// 0.5 overconfident).
 	Reported float64
@@ -79,6 +83,7 @@ func Apply(d spatial.Diagram, n Noise) Reading {
 	}
 	out := clone(d)
 	alts := map[string][]string{}
+	doubts := newDoubter(n)
 	for ci := range out.Circles {
 		c := &out.Circles[ci]
 		u := 2*rng.Float64() - 1
@@ -112,10 +117,14 @@ func Apply(d spatial.Diagram, n Noise) Reading {
 				if rng.Float64() >= n.DropRate {
 					kept = append(kept, s)
 				} else {
+					doubts.dropped(c.ID, turnOf(*c, s.At))
 					delete(alts, s.ID)
 				}
 			}
 			c.Segments = kept
+		}
+		for _, s := range c.Segments {
+			doubts.kept(s.ID)
 		}
 	}
 	// Rectangles come after every circle, so that a drawing without them
@@ -138,13 +147,17 @@ func Apply(d spatial.Diagram, n Noise) Reading {
 				if rng.Float64() >= n.DropRate {
 					kept = append(kept, f)
 				} else {
+					doubts.dropped(r.ID, downOf(*r, f.At))
 					delete(alts, f.ID)
 				}
 			}
 			r.Fields = kept
 		}
+		for _, f := range r.Fields {
+			doubts.kept(f.ID)
+		}
 	}
-	return Reading{Diagram: out, Sigma: n.Reported * sigma, Alternatives: alts}
+	return Reading{Diagram: out, Sigma: n.Reported * sigma, Alternatives: alts, Doubts: doubts.doubts()}
 }
 
 // misread gives *text one confusion with chance TextRate, and reports the
