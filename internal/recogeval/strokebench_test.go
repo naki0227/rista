@@ -111,7 +111,14 @@ func TestBenchStrokes(t *testing.T) {
 		// Without ᛭ the letters that are taken for it are far from its place.
 		if !strings.HasSuffix(r.Name, "no start") {
 			rate("points within Sigma", r.SigmaHolds, r.Points, 0.97)
-		} else if h, e := r.Hasty.Counts, r.Exact.Counts; h[Same]+e[Same]+h[Needless]+e[Needless] > 0 {
+		} else if h, e := r.Hasty.Counts, r.Exact.Counts; r.Name == "band, no start" {
+			// A + between the lines may be taken for ᛭, with a doubt. When it is in
+			// the only text of a circle, a person who types the whole statement
+			// gets the right program, and is asked. None may be accepted.
+			if h[Same]+e[Same]+e[Needless] > 0 {
+				t.Errorf("%s: a drawing without ᛭ was accepted: %v %v", r.Name, h, e)
+			}
+		} else if h[Same]+e[Same]+h[Needless]+e[Needless] > 0 {
 			t.Errorf("%s: a drawing without ᛭ came out right: %v %v", r.Name, h, e)
 		}
 		if r.TextsMatched+r.Missed+r.Split+r.Merged != r.Texts {
