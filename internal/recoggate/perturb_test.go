@@ -1,4 +1,4 @@
-package recogeval
+package recoggate
 
 import (
 	"math"
@@ -10,7 +10,7 @@ import (
 
 func newGate(t *testing.T, r Reading) *gate {
 	t.Helper()
-	base, err := lowerProgram(r.Diagram, lexicon.Latin())
+	base, err := LowerProgram(r.Diagram, lexicon.Latin())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestGateTangentialMove(t *testing.T) {
 	}
 	// Along the eight axes alone, the anchors seem safe.
 	g = newGate(t, Reading{Diagram: d, Sigma: sigma})
-	m := clone(d)
+	m := Clone(d)
 	for i, s := range m.Circles[0].Segments {
 		g.moveEach(m, &m.Circles[0].Segments[i].At, sigma*100, axes, "an anchor", s.ID)
 	}
@@ -85,7 +85,7 @@ func TestCloneKeepsRects(t *testing.T) {
 			Corners: [4]spatial.Point{{X: -30, Y: -20}, {X: 30, Y: -20}, {X: 30, Y: 20}, {X: -30, Y: 20}},
 			Fields:  []spatial.Segment{{ID: "f", Text: "a Int"}}}},
 	}
-	c := clone(d)
+	c := Clone(d)
 	if len(c.Rects) != 1 || c.Rects[0].Label != "STRUCT P" || len(c.Rects[0].Fields) != 1 {
 		t.Fatalf("clone dropped the rectangle: %+v", c.Rects)
 	}
@@ -94,7 +94,7 @@ func TestCloneKeepsRects(t *testing.T) {
 	if d.Rects[0].Fields[0].Text != "a Int" || d.Rects[0].Corners[0].X != -30 {
 		t.Fatal("changing the copy changed the reading")
 	}
-	if clone(spatial.Diagram{}).Rects != nil {
+	if Clone(spatial.Diagram{}).Rects != nil {
 		t.Fatal("a drawing without rectangles gained an empty list")
 	}
 }

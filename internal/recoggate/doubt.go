@@ -1,8 +1,7 @@
-package recogeval
+package recoggate
 
 import (
 	"math"
-	"sort"
 	"strconv"
 
 	"github.com/naki0227/rista/internal/spatial"
@@ -48,7 +47,7 @@ func (g *gate) checkDoubts() (Verdict, bool) {
 	reject := func(id, reason string) (Verdict, bool) {
 		v := Verdict{Kind: Reject, Reason: reason}
 		if id != "" {
-			v.IDs = []string{clean(id)}
+			v.IDs = []string{Clean(id)}
 		}
 		return v, true
 	}
@@ -97,71 +96,20 @@ func (g *gate) doubts() {
 	}
 }
 
-// turnOf is the place of p on c for a Missing doubt: the clockwise turn
+// TurnOf is the place of p on c for a Missing doubt: the clockwise turn
 // from the start marker, in [0, 1).
-func turnOf(c spatial.Circle, p spatial.Point) float64 {
+func TurnOf(c spatial.Circle, p spatial.Point) float64 {
 	a := math.Atan2(p.Y-c.Center.Y, p.X-c.Center.X) - math.Atan2(c.Start.Y-c.Center.Y, c.Start.X-c.Center.X)
 	return within(a/(2*math.Pi) - math.Floor(a/(2*math.Pi)))
 }
 
-// downOf is the place of p in r for a Missing doubt: how far down from the
+// DownOf is the place of p in r for a Missing doubt: how far down from the
 // top side, in [0, 1). An anchor may lie a little outside.
-func downOf(r spatial.Rect, p spatial.Point) float64 {
+func DownOf(r spatial.Rect, p spatial.Point) float64 {
 	o, dx, dy := r.Corners[0], r.Corners[3].X-r.Corners[0].X, r.Corners[3].Y-r.Corners[0].Y
 	return within(((p.X-o.X)*dx + (p.Y-o.Y)*dy) / (dx*dx + dy*dy))
 }
 
 func within(f float64) float64 {
 	return math.Max(0, math.Min(f, math.Nextafter(1, 0)))
-}
-
-// doubter raises the doubts of the simulated recognizer. It draws from its
-// own random numbers, one per boundary whatever the rates are: the reading
-// without its doubts does not depend on the rates, and a higher rate raises
-// every doubt of a lower one and more.
-type doubter struct {
-	missed, spurious float64
-	draw             func() float64
-	out              []Doubt
-}
-
-func newDoubter(n Noise) *doubter {
-	return &doubter{missed: n.DoubtRate, spurious: n.FalseDoubtRate, draw: newRand(n.Seed ^ doubtSeed).Float64}
-}
-
-// doubtSeed separates the random numbers of the doubts from the others.
-const doubtSeed = 0x646f756274
-
-func (d *doubter) dropped(id string, at float64) {
-	if d.draw() < d.missed {
-		d.out = append(d.out, Doubt{Kind: Missing, ID: id, At: at})
-	}
-}
-
-func (d *doubter) kept(id string) {
-	if d.draw() < d.spurious {
-		d.out = append(d.out, Doubt{Kind: Extra, ID: id})
-	}
-}
-
-// doubts returns the doubts without repeats: two boundaries missed at one
-// place are one doubt.
-func (d *doubter) doubts() []Doubt {
-	sort.Slice(d.out, func(i, j int) bool {
-		a, b := d.out[i], d.out[j]
-		if a.ID != b.ID {
-			return a.ID < b.ID
-		}
-		if a.Kind != b.Kind {
-			return a.Kind < b.Kind
-		}
-		return a.At < b.At
-	})
-	var out []Doubt
-	for i, x := range d.out {
-		if i == 0 || x != d.out[i-1] {
-			out = append(out, x)
-		}
-	}
-	return out
 }

@@ -1,4 +1,4 @@
-package recogeval
+package recoggate
 
 import (
 	"math"
@@ -33,10 +33,10 @@ func frame(c, p spatial.Point) []spatial.Point {
 	return []spatial.Point{{X: dx, Y: dy}, {X: -dx, Y: -dy}, {X: -dy, Y: dx}, {X: dy, Y: -dx}}
 }
 
-// countPoints counts what the single moves touch: centre, start marker and
+// CountPoints counts what the single moves touch: centre, start marker and
 // radius of each circle, each anchor, and the corners and field anchors of
 // each rectangle.
-func countPoints(d spatial.Diagram) int {
+func CountPoints(d spatial.Diagram) int {
 	n := 0
 	for _, c := range d.Circles {
 		n += 3 + len(c.Segments)
@@ -47,9 +47,9 @@ func countPoints(d spatial.Diagram) int {
 	return n
 }
 
-// rectRadius is the radius of the circle around a rectangle (centroid to the
+// RectRadius is the radius of the circle around a rectangle (centroid to the
 // farthest corner), the circle the reader nests it by; Sigma is relative to it.
-func rectRadius(r spatial.Rect) float64 {
+func RectRadius(r spatial.Rect) float64 {
 	var c spatial.Point
 	for _, p := range r.Corners {
 		c.X += p.X / 4
@@ -93,7 +93,7 @@ func (g *gate) moveEach(d spatial.Diagram, p *spatial.Point, delta float64, dirs
 
 // perturb runs the single and joint moves of Gate.
 func (g *gate) perturb() {
-	if countPoints(g.r.Diagram) > maxPoints {
+	if CountPoints(g.r.Diagram) > maxPoints {
 		g.flagAll(g.r.Diagram, "the reading has more than "+strconv.Itoa(maxPoints)+" points to check one by one")
 		return
 	}
@@ -103,7 +103,7 @@ func (g *gate) perturb() {
 
 // single moves one point or radius at a time.
 func (g *gate) single() {
-	d := clone(g.r.Diagram)
+	d := Clone(g.r.Diagram)
 	for ci := range d.Circles {
 		c := &d.Circles[ci]
 		delta := g.r.Sigma * c.Radius
@@ -134,7 +134,7 @@ func (g *gate) single() {
 	}
 	for ri := range d.Rects {
 		r := &d.Rects[ri]
-		delta := g.r.Sigma * rectRadius(g.r.Diagram.Rects[ri])
+		delta := g.r.Sigma * RectRadius(g.r.Diagram.Rects[ri])
 		for k := range r.Corners {
 			if !g.flags[r.ID] {
 				g.moveEach(d, &r.Corners[k], delta, axes, "a corner of a rectangle", r.ID)
@@ -156,7 +156,7 @@ func (g *gate) single() {
 func (g *gate) joint() {
 	rng := rand.New(rand.NewSource(jointSeed))
 	for k := 0; k < jointTries; k++ {
-		d := clone(g.r.Diagram)
+		d := Clone(g.r.Diagram)
 		for ci := range d.Circles {
 			c := &d.Circles[ci]
 			delta := g.r.Sigma * g.r.Diagram.Circles[ci].Radius
@@ -178,7 +178,7 @@ func (g *gate) joint() {
 		}
 		for ri := range d.Rects {
 			r := &d.Rects[ri]
-			delta := g.r.Sigma * rectRadius(g.r.Diagram.Rects[ri])
+			delta := g.r.Sigma * RectRadius(g.r.Diagram.Rects[ri])
 			for k := range r.Corners {
 				a := rng.Float64() * 2 * math.Pi
 				r.Corners[k].X += delta * math.Cos(a)

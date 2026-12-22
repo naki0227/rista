@@ -11,11 +11,11 @@ fi
 go vet ./...
 go test ./...
 go build ./...
-# The evaluation of misrecognition and its gate are host-only (ADR 0020, 段階 1): the page's WASM never imports them.
+# The evaluation of misrecognition is host-only, and its gate is only in a WASM of its own (ADR 0020): the page's main WASM never imports them.
 # The list is taken first, so that a failing go list stops the check (sh has no pipefail).
 wasm_deps=$(GOOS=js GOARCH=wasm go list -deps ./cmd/rista-wasm)
-if printf '%s\n' "$wasm_deps" | grep -q 'internal/recogeval'; then
-    echo 'cmd/rista-wasm imports internal/recogeval' >&2
+if printf '%s\n' "$wasm_deps" | grep -qE 'internal/(recogeval|recoggate)'; then
+    echo 'cmd/rista-wasm imports internal/recogeval or internal/recoggate' >&2
     exit 1
 fi
 # The magic-circle file is host-only too (ADR 0017, 決定 5): encoding/json is not in the page's WASM.

@@ -1,4 +1,4 @@
-package recogeval
+package recoggate
 
 import (
 	"sort"
@@ -38,7 +38,7 @@ func (g *gate) checkAlternatives() (Verdict, bool) {
 	n := 0
 	for _, id := range sortedKeys(g.r.Alternatives) {
 		if _, ok := t[id]; !ok {
-			return Verdict{Kind: Reject, IDs: []string{clean(id)}, Reason: "alternative texts for an element that the reading does not have"}, true
+			return Verdict{Kind: Reject, IDs: []string{Clean(id)}, Reason: "alternative texts for an element that the reading does not have"}, true
 		}
 		n += len(g.r.Alternatives[id])
 	}
@@ -62,7 +62,7 @@ func sortedKeys(m map[string][]string) []string {
 // the program invalid alone and give another valid program together.
 func (g *gate) alternatives() {
 	t := g.targets()
-	d := clone(g.r.Diagram)
+	d := Clone(g.r.Diagram)
 	text := func(tg target) *string {
 		if tg.rect {
 			if tg.seg < 0 {
@@ -89,7 +89,7 @@ func (g *gate) alternatives() {
 				first = false
 			}
 			*p = alt
-			if got, err := lowerProgram(d, g.pk); err == nil && got != g.base {
+			if got, err := LowerProgram(d, g.pk); err == nil && got != g.base {
 				g.flag("another text the recognizer could have read gives another valid program", id)
 			}
 		}
@@ -107,7 +107,7 @@ func (g *gate) alternatives() {
 			}
 		}
 	}
-	if got, err := lowerProgram(d, g.pk); err == nil && got != g.base {
+	if got, err := LowerProgram(d, g.pk); err == nil && got != g.base {
 		g.flag("the other texts together give another valid program", together...)
 	}
 }
