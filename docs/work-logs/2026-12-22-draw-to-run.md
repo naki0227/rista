@@ -45,6 +45,7 @@ Go 1.27.4、TinyGo 0.45.0、Node 24.23.0、Chromium 158。
 | コマンド | 結果 |
 |---|---|
 | `RISTA_REQUIRE_BROWSER=1 sh tools/check.sh`（Chromium。TinyGo 版・標準 Go 版。gofmt・vet・`go test ./...` を含む） | 終了コード 0（06:00Z。この報告の結果の欄を書き入れる前の木で。違いはこの文書だけ） |
+| 同じコマンド、レビューの直しの後（db39201） | 終了コード 0（06:33Z。その後の違いはこの文書だけ）。320px（暗い配色）と 1200px の画面も見直した |
 | `CGO_ENABLED=1 go test -race ./internal/recogstroke` | 成功（21 秒） |
 | 幅 320px（暗い配色）・390px・1200px の画面を目で見る | 横にはみ出さない。上の 2 つを直した。320px では、小さい内側の円の番号が重なって読みにくい（番号は一覧にもある） |
 
