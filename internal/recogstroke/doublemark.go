@@ -70,7 +70,11 @@ func (r *reader) choose(g *ring) {
 		}
 		if g.starts = len(marks); g.starts == 1 {
 			g.start = marks[0]
-			g.startNear = how > 0 || lines > 1
+			// Another one on a line, beside a text, may be the real one.
+			if _, ok := r.near(g, marks[0]); ok || g.pair.over(marks[0]) {
+				lines--
+			}
+			g.startNear = how > 0 || lines > 0
 		}
 		return
 	}

@@ -15,20 +15,11 @@ func (r *reader) assign() (onRing, rest [][]int) {
 		}
 		s := &r.shapes[i]
 		band, in, near := -1, -1, 0
-		offBand, offNear, least := math.Inf(1), math.Inf(1), math.Inf(1)
+		offBand, offNear := math.Inf(1), math.Inf(1)
 		for k, g := range r.rings {
 			q := g.level(s.mid)
-			if q >= bandIn && q <= bandOut && s.size <= letterLarge*g.r {
-				off := math.Abs(q - 1)
-				how := off
-				if g.pair != nil && q < 1 {
-					// Circles inside may come close to the inner line, so
-					// what is in the band of one is its own.
-					how = math.Max(off, ownBand-1)
-				}
-				if how < least {
-					band, offBand, least = k, off, how
-				}
+			if q >= bandIn && q <= bandOut && s.size <= letterLarge*g.r && math.Abs(q-1) < offBand {
+				band, offBand = k, math.Abs(q-1)
 			}
 			if q < bandIn {
 				in = k // the rings go from large to small

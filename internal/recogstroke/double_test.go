@@ -42,14 +42,16 @@ func TestDoubleRing(t *testing.T) {
 		inner float64
 		rest  []Stroke
 	}{
-		"᛭ on the outer line":        {76, join(plus(0, 100, 14), band)},
-		"᛭ on the inner line":        {76, join(plus(0, 76, 14), band)},
-		"᛭ between":                  {76, join(plus(0, 88, 14), band)},
-		"᛭ across both lines":        {76, join(plus(0, 88, 34), band)},
-		"texts outside":              {92, join(plus(0, 100, 14), word(0, 0, 100, 60, 4, 4), word(0, 0, 100, 200, 4, 3))},
-		"texts inside":               {96, join(plus(0, 100, 14), letters(60, 90.5, 9, 4, 4), letters(200, 90.5, 9, 4, 3))},
-		"texts across a thin band":   {96, join(plus(0, 98, 14), letters(60, 97, 14, 5, 4), letters(200, 99, 14, 5, 3))},
-		"lines drawn in two strokes": {76, join(plus(0, 88, 14), band)},
+		"᛭ on the outer line":              {76, join(plus(0, 100, 14), band)},
+		"᛭ on the inner line":              {76, join(plus(0, 76, 14), band)},
+		"᛭ between":                        {76, join(plus(0, 88, 14), band)},
+		"᛭ across both lines":              {76, join(plus(0, 88, 34), band)},
+		"texts outside":                    {92, join(plus(0, 100, 14), word(0, 0, 100, 60, 4, 4), word(0, 0, 100, 200, 4, 3))},
+		"texts inside":                     {96, join(plus(0, 100, 14), letters(60, 90.5, 9, 4, 4), letters(200, 90.5, 9, 4, 3))},
+		"texts across a thin band":         {96, join(plus(0, 98, 14), letters(60, 97, 14, 5, 4), letters(200, 99, 14, 5, 3))},
+		"letters that reach over a line":   {76, join(plus(0, 100, 14), letters(60, 80, 12, 5, 4), letters(200, 88, 12, 5, 3))},
+		"an X of a word on the inner line": {76, join(plus(0, 100, 14), letters(60, 88, 12, 5, 4), letters(193, 84, 12, 7, 1), []Stroke{tilted(200, 80, 14, 45), tilted(200, 80, 14, -45)}, letters(207, 84, 12, 7, 1))},
+		"lines drawn in two strokes":       {76, join(plus(0, 88, 14), band)},
 	} {
 		lines := []Stroke{ringStroke(0, 0, 100), ringStroke(0, 0, c.inner)}
 		if name == "lines drawn in two strokes" {
@@ -163,16 +165,19 @@ func TestMarksInTheBand(t *testing.T) {
 		at     float64 // where the start is, or -1
 		issues []IssueKind
 	}{
-		"᛭ and a + in a word":           {join(lines, plus(0, 88, 14), sum(100, 6)), 0, nil},
-		"᛭ and a + with room":           {join(lines, plus(0, 88, 14), sum(100, 12)), 0, nil},
-		"᛭ on a line and a + with room": {join(lines, plus(0, 100, 14), sum(100, 12)), 0, nil},
-		"᛭ near a text and a +":         {join(lines, plus(0, 100, 14), letters(12, 88, 10, 5, 2), sum(100, 12)), 0, []IssueKind{DoubtfulStart}},
-		"only a + in a word":            {join(lines, sum(100, 6)), -1, []IssueKind{NoStart}},
-		"only a + with room":            {join(lines, sum(100, 12)), 100, []IssueKind{DoubtfulStart}},
-		"two +":                         {join(lines, sum(100, 12), sum(250, 12)), -1, []IssueKind{ManyStarts}},
-		"two ᛭":                         {join(lines, plus(0, 88, 14), plus(180, 88, 14), letters(90, 88, 10, 5, 2)), -1, []IssueKind{ManyStarts}},
-		"two ᛭ on one line":             {join(lines, plus(0, 100, 14), plus(180, 100, 14), letters(90, 88, 10, 5, 2)), -1, []IssueKind{ManyStarts}},
-		"a clear ᛭ and one at a text":   {join(lines, plus(0, 88, 14), plus(90, 76, 10), letters(100, 88, 10, 5, 2)), 0, nil},
+		"᛭ and a + in a word":                       {join(lines, plus(0, 88, 14), sum(100, 6)), 0, nil},
+		"᛭ and a + with room":                       {join(lines, plus(0, 88, 14), sum(100, 12)), 0, nil},
+		"᛭ on a line and a + with room":             {join(lines, plus(0, 100, 14), sum(100, 12)), 0, nil},
+		"᛭ near a text and a +":                     {join(lines, plus(0, 100, 14), letters(12, 88, 10, 5, 2), sum(100, 12)), 0, []IssueKind{DoubtfulStart}},
+		"only a + in a word":                        {join(lines, sum(100, 6)), -1, []IssueKind{NoStart}},
+		"only a + with room":                        {join(lines, sum(100, 12)), 100, []IssueKind{DoubtfulStart}},
+		"two +":                                     {join(lines, sum(100, 12), sum(250, 12)), -1, []IssueKind{ManyStarts}},
+		"two ᛭":                                     {join(lines, plus(0, 88, 14), plus(180, 88, 14), letters(90, 88, 10, 5, 2)), -1, []IssueKind{ManyStarts}},
+		"two ᛭ on one line":                         {join(lines, plus(0, 100, 14), plus(180, 100, 14), letters(90, 88, 10, 5, 2)), -1, []IssueKind{ManyStarts}},
+		"a clear ᛭ and one at a text":               {join(lines, plus(0, 88, 14), plus(90, 76, 10), letters(100, 88, 10, 5, 2)), 0, []IssueKind{DoubtfulStart}},
+		"a clear ᛭ on a line, and one at a text":    {join(lines, plus(0, 100, 14), plus(90, 100, 10), letters(100, 88, 10, 5, 2)), 0, []IssueKind{DoubtfulStart}},
+		"᛭ with room on one side and a + with less": {join(lines, plus(0, 88, 14), letters(12, 88, 10, 5, 2), sum(100, 12)), 0, []IssueKind{DoubtfulStart}},
+		"᛭ on a line and a + as near to a text":     {join(lines, plus(0, 100, 14), letters(12, 88, 10, 5, 2), plus(100, 88, 10), letters(112, 88, 10, 5, 2)), 0, []IssueKind{DoubtfulStart}},
 	} {
 		res := mustRead(t, c.in)
 		if len(res.Rings) != 1 || !reflect.DeepEqual(issuesOf(res, "r1"), c.issues) {
@@ -259,5 +264,49 @@ func TestDoubleInvariance(t *testing.T) {
 				t.Errorf("mixed: %+v, want %+v", res.Segments[i], base.Segments[i])
 			}
 		}
+	}
+}
+
+// TestTroubleOfOneLine: what is wrong with either line is said of the circle.
+func TestTroubleOfOneLine(t *testing.T) {
+	rest := join(plus(0, 100, 14), letters(60, 90, 10, 5, 4))
+	hook := func(r float64) Stroke { return append(ringStroke(0, 0, r), pointAt(2, r+8)) }
+	open := func(r float64) Stroke { return arcStroke(0, 0, r, r, 100, 410) }
+	for name, c := range map[string]struct {
+		outer, inner Stroke
+		want         IssueKind
+	}{
+		"outer open":    {open(100), ringStroke(0, 0, 80), OpenRing},
+		"inner open":    {ringStroke(0, 0, 100), open(80), OpenRing},
+		"more in outer": {hook(100), ringStroke(0, 0, 80), ExtraInk},
+		"more in inner": {ringStroke(0, 0, 100), hook(80), ExtraInk},
+	} {
+		if res := mustRead(t, join([]Stroke{c.outer, c.inner}, rest)); len(res.Doubles) != 1 || !reflect.DeepEqual(res.Issues, []Issue{{c.want, "r1"}}) {
+			t.Errorf("%s: %+v", name, res)
+		}
+	}
+}
+
+// TestSigmaOfBothLines: the uncertainty is that of the worse line.
+func TestSigmaOfBothLines(t *testing.T) {
+	round, oval := ringStroke(0, 0, 100), arcStroke(0, 0, 104, 96, 0, 360)
+	small, flat := ringStroke(0, 0, 80), arcStroke(0, 0, 83, 77, 0, 360)
+	for _, lines := range [][]Stroke{{round, flat}, {oval, small}} {
+		if res := mustRead(t, join(lines, plus(0, 88, 34))); len(res.Doubles) != 1 || res.Reading.Sigma < 0.04 {
+			t.Errorf("%+v", res)
+		}
+	}
+}
+
+// TestSmallDoubles: a letter of two loops is a letter, unless it has a ᛭.
+func TestSmallDoubles(t *testing.T) {
+	base := join([]Stroke{ringStroke(0, 0, 100)}, plus(0, 100, 14), word(0, 0, 100, 60, 4, 4))
+	loops := []Stroke{ringStroke(0, 50, 9), ringStroke(0, 50, 7.2)}
+	mark := []Stroke{lineStroke(-1, 41.9, 1, 41.9), lineStroke(0, 40.9, 0, 42.9)}
+	if res := mustRead(t, join(base, loops)); len(res.Rings) != 1 || len(res.Leftovers) != 1 {
+		t.Errorf("two loops: %+v", res)
+	}
+	if res := mustRead(t, join(base, loops, mark)); len(res.Rings) != 2 || len(res.Starts) != 2 || len(res.Doubles) != 1 {
+		t.Errorf("two loops with ᛭: %+v", res)
 	}
 }

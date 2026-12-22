@@ -124,32 +124,19 @@ func (r *reader) mergePairs() {
 			g.on = append(g.on, x)
 		}
 	}
-	// own says that a cross on g is not in a word; the other crosses do not
-	// make it one, since two ᛭ may be side by side.
-	own := func(p *pair, g *ring) bool {
-		all := append(append([]*cross(nil), p.outer.on...), p.inner.on...)
-		was := make([]bool, 2*len(all))
-		for k, x := range all {
-			was[2*k], was[2*k+1] = r.taken[x.a], r.taken[x.b]
-		}
-		for _, x := range all {
-			r.taken[x.a], r.taken[x.b] = true, true
-		}
-		alone := false
+	own := func(g *ring) bool { // a cross that is not in a word
 		for _, x := range g.on {
-			before, after := r.beside(g, x)
-			alone = alone || math.Max(before, after) > markInside
+			if before, after := r.beside(g, x); math.Max(before, after) > markInside {
+				return true
+			}
 		}
-		for k, x := range all {
-			r.taken[x.a], r.taken[x.b] = was[2*k], was[2*k+1]
-		}
-		return alone
+		return false
 	}
 	var out []*ring
 	for _, g := range r.rings {
 		p := g.mates
 		switch {
-		case p == nil || own(p, p.outer) && own(p, p.inner):
+		case p == nil || own(p.outer) && own(p.inner):
 			out = append(out, g)
 		case g == p.outer:
 			one := &ring{pair: p}
@@ -201,7 +188,7 @@ func (r *reader) ownCircle(g *ring, texts []span, zero float64) []float64 {
 		main = rowOutside
 	}
 	for i, t := range texts {
-		if all&(all-1) != 0 && rows[i] != 0 && rows[i] != main {
+		if all&(all-1) != 0 && rows[i] != main {
 			at = append(at, t.from)
 		}
 	}

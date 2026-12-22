@@ -48,11 +48,16 @@ func TestPairThresholds(t *testing.T) {
 		// whole second line.
 		{"a second line of an oval", []Stroke{arcStroke(0, 0, 104, 96, 0, 360), arcStroke(0, 0, 99.3, 91.7, 0, 360), mark[0], mark[1]}, []Stroke{arcStroke(0, 0, 104, 96, 0, 360), arcStroke(0, 0, 99.3, 91.7, 0, 200), mark[0], mark[1]}, issue(ExtraInk), 0, 1},
 		// A second stroke beside an open ring that closes it, on its line or not.
-		{"mostlyNew", []Stroke{arcStroke(0, 0, 100, 100, 0, 220), arcStroke(0, 0, 94, 94, 110, 320)}, []Stroke{arcStroke(0, 0, 100, 100, 0, 220), arcStroke(0, 0, 94, 94, 130, 320)}, sources, 0, 2},
+		{"mostlyNew", []Stroke{arcStroke(0, 0, 100, 100, 0, 220), arcStroke(0, 0, 94, 94, 110, 320)}, []Stroke{arcStroke(0, 0, 100, 100, 0, 220), arcStroke(0, 0, 94, 94, 114, 320)}, sources, 0, 2},
 		{"overRing of such a stroke", []Stroke{arcStroke(0, 0, 100, 100, 0, 260), arcStroke(0, 0, 98, 98, 80, 320)}, []Stroke{arcStroke(0, 0, 100, 100, 0, 260), arcStroke(0, 0, 96, 96, 80, 320)}, sources, 2, 0},
 		{"doubtTo beside ᛭ between", join(line(76), plus(0, 88, 14), letters(33, 88, 12, 5, 2)), join(line(76), plus(0, 88, 14), letters(30, 88, 12, 5, 2)), issue(DoubtfulStart), 0, 1},
 		{"over both lines", join(line(76), plus(0, 88, 25), letters(35, 88, 12, 5, 2)), join(line(76), plus(0, 88, 23), letters(35, 88, 12, 5, 2)), issue(DoubtfulStart), 0, 1},
 		{"between", join(line(76), plus(0, 98, 5)), join(line(76), plus(0, 103, 5)), starts, 1, 0},
+		{"crossLarge between", join(line(76), plus(0, 88, 59)), join(line(76), plus(0, 88, 61)), starts, 1, 0},
+		// The gaps are measured in the middle of the band, at 93, where 13.2° is 2.15 letters.
+		{"splitGap at the middle", join(line(86), mark, letters(90, 93, 10, 5, 3), letters(113.2, 93, 10, 5, 3)), join(line(86), mark, letters(90, 93, 10, 5, 3), letters(114, 93, 10, 5, 3)), onOuter, 1, 2},
+		// Outside, 1.15 is counted from the outer line and not from the radius, 89.4.
+		{"ownBand outside two lines", join(line(76), mark, letters(180, 114, 6, 0, 1)), join(line(76), mark, letters(180, 116, 6, 0, 1)), leftovers, 0, 1},
 		// The band of the circle ends at 85, and that of the inner line, 95, at 80.75.
 		{"bandIn inside two lines", join(line(95), mark, letters(180, 86, 6, 0, 1)), join(line(95), mark, letters(180, 84, 6, 0, 1)), leftovers, 0, 1},
 		{"a letter of a circle inside", join(line(95), mark, small(180, 82.5)), join(line(95), mark, small(180, 87)), onOuter, 0, 1},
