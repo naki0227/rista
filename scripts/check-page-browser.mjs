@@ -13,7 +13,8 @@ import { serveDist } from "./serve-dist.mjs";
 // - the IF/ELSE/FOR headers of the circle follow the pack,
 // - examples, written in latin, load converted into the pack,
 // - after a heavy run a fresh WASM instance replaces the large one, runs answer as before, and the
-//   memory of the large one is freed (only in Chromium, which can be asked to collect).
+//   memory of the large one is freed (only in Chromium, which can be asked to collect),
+// - in a window 320px wide the page does not scroll sideways.
 // Usage: node scripts/check-page-browser.mjs [DIST] [ENGINE] [touch]   (browser-engine.mjs; tools/check.sh runs it when Playwright is installed)
 const { engine, touch, ...given } = options();
 const dist = resolve(given.dist);
@@ -173,6 +174,12 @@ try {
   assert.deepEqual(links, [...sources, [linked, "noopener noreferrer", "_blank"]]);
   for (const cell of await page.$$("#dictionary-table tbody tr:nth-last-child(-n+3) td")) await cell.hover();
   assert.equal(await page.evaluate(() => window.pwned), undefined);
+
+  // Nothing is cut off on a narrow phone: with every panel open the page does not scroll sideways at 320px.
+  await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+  await page.setViewportSize({ width: 320, height: 740 });
+  const wide = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+  assert.ok(wide[0] <= wide[1], `the page is ${wide[0]}px wide in a window of ${wide[1]}px`);
   assert.deepEqual(failures, []);
 } finally {
   await browser.close();
