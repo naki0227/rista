@@ -75,7 +75,7 @@ async function write(touch) {
     }
   };
   const choose = async (id) => {
-    await clickText(page, `#edit-canvas text[data-id="${id}"]`);
+    await clickText(page, `#edit-canvas .text[data-id="${id}"]`);
     assert.equal(await text("#edit-chosen"), `文 ${id}`);
     await page.fill("#edit-text", "");
     await page.locator("#edit-text").blur();

@@ -19,7 +19,8 @@ import { moveRect } from "./rects.mjs";
 import { attachRectButtons, describe, edits, textOf } from "./chosen.mjs";
 import { EditError, structure } from "./structure.mjs";
 import { attachPalette } from "./palette.mjs";
-import { added, asDiagram, find, freeAngle } from "./place.mjs";
+import { attachAddButtons, roomNote } from "./add.mjs";
+import { added, asDiagram, find } from "./place.mjs";
 import { EXTENSION, MAX_BYTES, parseCircleFile, serializeCircleFile } from "./file.mjs";
 import { refusal } from "./words.mjs";
 
@@ -52,11 +53,12 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
 
   function paint(d) {
     renderCircle(svg, d, header);
+    $("room").textContent = roomNote(d);
     if (view) svg.setAttribute("viewBox", view);
     else view = svg.getAttribute("viewBox");
     if (!chosen) return;
     const it = find(d, chosen);
-    const marks = svg.querySelectorAll(`[data-id="${CSS.escape(chosen)}"]${it?.segment || it?.field ? ":not(g)" : ":is(g.circle, g.rect)"}`);
+    const marks = svg.querySelectorAll(`[data-id="${CSS.escape(chosen)}"]${it?.segment || it?.field ? ":is(.anchor, .text)" : ":is(g.circle, g.rect)"}`);
     for (const m of marks) m.classList.add("chosen");
   }
 
@@ -70,7 +72,7 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
     const whole = it && !it.segment && !it.field;
     const on = {
       undo: history?.canUndo, redo: history?.canRedo, "to-json": d, save: d, run: d, fit: d, "turn-left": d, "turn-right": d,
-      "zoom-in": d, "zoom-out": d, "add-root": d, "add-segment": it?.circle, "add-child": it?.circle, "set-text": it, remove: it,
+      "zoom-in": d, "zoom-out": d, "add-root": d, spread: it?.circle || (d && roomNote(d)), "add-segment": it?.circle, "add-child": it?.circle, "set-text": it, remove: it,
       grow: whole, shrink: whole, "add-rect": it?.circle, "add-field": it?.rect, "field-up": it?.field, "field-down": it?.field,
     };
     for (const [id, enabled] of Object.entries(on)) $(id).disabled = !enabled;
@@ -122,9 +124,6 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
     tell(`${label}を読み込みました`);
     render();
   }
-
-  // The circle that an addition goes into: the chosen circle, or the circle of the chosen statement.
-  const circleOfChosen = () => find(history.present, chosen)?.circle.id;
 
   $("from-code").addEventListener("click", () => {
     const d = codeDiagram();
@@ -186,22 +185,9 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
   $("zoom-out").addEventListener("click", () => apply((d) => ops.scaleAll(d, 1 / SCALE), "全体を縮小"));
   $("grow").addEventListener("click", () => apply(...edits(find(history.present, chosen), chosen).resize(SCALE)));
   $("shrink").addEventListener("click", () => apply(...edits(find(history.present, chosen), chosen).resize(1 / SCALE)));
-  $("add-segment").addEventListener("click", () => {
-    const id = circleOfChosen();
-    apply((d) => ops.addSegment(d, id, freeAngle(d, id), text.value), "文を足");
-  });
-  $("add-child").addEventListener("click", () => {
-    const id = circleOfChosen();
-    const r = find(history.present, id).circle.radius / 4;
-    apply((d) => ops.addChild(d, id, freeAngle(d, id), r), "子の円を足");
-  });
-  $("add-root").addEventListener("click", () => {
-    // Right of everything, as large as the largest circle.
-    const cs = history.present.circles;
-    const r = cs.length ? Math.max(...cs.map((c) => c.radius)) : 100;
-    const x = cs.length ? Math.max(...cs.map((c) => c.center.x + c.radius)) + 1.5 * r : 0;
-    const y = cs.length ? cs[0].center.y : 0;
-    if (apply((d) => ops.addRoot(d, { x, y }, r), "外側の円を足")) (view = null), render();
+  attachAddButtons($, {
+    apply, tell, preview: paint, fit: () => ((view = null), render()),
+    now: () => ({ d: history.present, it: find(history.present, chosen), id: chosen, text: text.value }),
   });
   $("set-text").addEventListener("click", () => apply(...edits(find(history.present, chosen), chosen, text.value).write));
   const remove = () => {
@@ -246,13 +232,18 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
     if (!history || event.button !== 0) return;
     const g = event.target.closest?.("g.circle, g.rect");
     if (!g) return choose(null);
-    const own = event.target.getAttribute("data-id");
+    const own = event.target.closest(".anchor, .text")?.getAttribute("data-id") ?? null;
     const rect = g.matches("g.rect");
     if (rect && own) return choose(own), svg.focus({ preventScroll: true }); // a field is chosen, not dragged
     const kind = rect ? "rect" : own ? "segment" : event.target.classList.contains("start") ? "start" : "circle";
     const id = own ?? g.dataset.id;
     choose(kind === "segment" ? id : g.dataset.id);
-    drag = { kind, id, base: history.present, from: point(event), x: event.clientX, y: event.clientY, next: null };
+    drag = { kind, id, base: history.present, from: point(event), held: 0, x: event.clientX, y: event.clientY, next: null };
+    if (kind === "segment" && !event.target.matches(".anchor")) {
+      // Held by its text, a statement keeps the distance of its anchor from the pointer.
+      const { circle: c, segment } = find(history.present, id);
+      drag.held = clockwiseDeg(c.center, c.start, drag.from) - clockwiseDeg(c.center, c.start, segment);
+    }
     svg.setPointerCapture(event.pointerId);
     svg.focus({ preventScroll: true });
   });
@@ -264,7 +255,7 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
       if (kind === "circle" || kind === "rect") drag.next = (kind === "rect" ? moveRect : ops.moveCircle)(base, id, p.x - drag.from.x, p.y - drag.from.y);
       else {
         const c = find(base, id).circle;
-        const deg = clockwiseDeg(c.center, c.start, p);
+        const deg = clockwiseDeg(c.center, c.start, p) - drag.held;
         drag.next = kind === "segment" ? ops.moveSegment(base, id, deg) : ops.moveStart(base, id, deg);
       }
       tell("");

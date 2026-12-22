@@ -76,7 +76,7 @@ try {
   await page.click("#edit-from-json");
   assert.match(await message(), /JSON の魔法陣を読み込みました/);
   assert.equal(await run(), "4\ntrue");
-  await clickText(page, '#edit-canvas text[data-id="s3"]');
+  await clickText(page, '#edit-canvas .text[data-id="s3"]');
   assert.equal(await text("#edit-chosen"), "文 s3");
   assert.equal(await page.inputValue("#edit-text"), "print(x)");
   // The rune buttons write into the field at the caret; ᚛᚜ leaves the caret between the marks.
@@ -138,7 +138,7 @@ try {
   assert.deepEqual(await anchorOf("s4"), before, "a refused drag leaves s4");
   assert.ok(!(await page.isDisabled("#edit-redo")), "a refused drag keeps the redo");
   // Keys: s1 is at 30°; 5° to the left five times reaches 5°, the sixth (0°) is refused.
-  await clickText(page, '#edit-canvas text[data-id="s1"]');
+  await clickText(page, '#edit-canvas .text[data-id="s1"]');
   assert.equal(await page.evaluate(() => document.activeElement.id), "edit-canvas", "a press leaves the focus on the drawing");
   for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowLeft");
   assert.match(await message(), /start marker of circle c1（角度 0(\.0\d)?°。4\.5° 以上あけてください）/);
@@ -168,7 +168,7 @@ try {
   assert.equal(json.circles[0].segments.length, 5);
 
   // Markup is text.
-  await clickText(page, '#edit-canvas text[data-id="c1-1"]');
+  await clickText(page, '#edit-canvas .text[data-id="c1-1"]');
   await write('<img src=x onerror="window.hacked=1">');
   assert.equal(await page.locator("#edit-canvas img, img[src=x]").count(), 0);
   assert.equal(await page.evaluate(() => window.hacked), undefined);
@@ -185,9 +185,9 @@ try {
   // In another pack, the editor draws the headers and their links as the circle panel does.
   await page.selectOption("#pack", "younger");
   await page.selectOption("#example", "fizzbuzz");
-  await page.waitForFunction(() => document.querySelectorAll("#circle-preview text.header").length === 5);
+  await page.waitForFunction(() => document.querySelectorAll("#circle-preview .text.header").length === 5);
   await page.click("#edit-from-code");
-  assert.equal(await page.locator("#edit-canvas text.header").count(), 5, "headers in the editor");
+  assert.equal(await page.locator("#edit-canvas .text.header").count(), 5, "headers in the editor");
   assert.equal(await page.locator("#edit-canvas line.link").count(), await page.locator("#circle-preview line.link").count(), "links");
   const fizz = await run();
   assert.match(fizz, /FizzBuzz/);
@@ -217,11 +217,11 @@ try {
   assert.match(await message(), /できません — the file is written in pack younger, but the page is in pack latin/);
   assert.equal(await run(), fizz, "a file in another pack leaves the drawing");
   await page.selectOption("#pack", "younger");
-  await page.waitForFunction(() => document.querySelectorAll("#circle-preview text.header").length === 5);
+  await page.waitForFunction(() => document.querySelectorAll("#circle-preview .text.header").length === 5);
   await openFile(saved);
   assert.match(await message(), /ファイル circle\.ristc/);
   assert.match(await message(), /パック younger/);
-  assert.equal(await page.locator("#edit-canvas text.header").count(), 5, "headers of the file's pack");
+  assert.equal(await page.locator("#edit-canvas .text.header").count(), 5, "headers of the file's pack");
   assert.equal(await run(), fizz, "the opened file runs the same");
   assert.equal(await saveFile(), saved, "saving again gives the same bytes");
   await openFile(turned);
@@ -260,7 +260,7 @@ try {
   assert.ok(near, "a place that rounding changes");
   await page.fill("#circle-source", JSON.stringify(unit(near)));
   await page.click("#edit-from-json");
-  await clickText(page, '#edit-canvas text[data-id="b"]');
+  await clickText(page, '#edit-canvas .text[data-id="b"]');
   await write("print(3)");
   await page.click("#edit-to-json");
   const written = await page.inputValue("#circle-source");
@@ -279,11 +279,11 @@ try {
   // A STRUCT rectangle (試案 2026-12-11): the heap orders Edge by its fields from the top down.
   await page.fill("#source", "STRUCT Edge { to Int᛬ cost Int }᛬ FUNC w(e Edge) Int { RETURN e.cost }᛬ VAR h Heap[Edge]᛬ push(h᛫ Edge(2᛫ 5))᛬ push(h᛫ Edge(1᛫ 9))᛬ print(w(top(h)))");
   await page.click("#edit-from-code");
-  await clickText(page, '#edit-canvas text[data-id="c2-1"]');
+  await clickText(page, '#edit-canvas .text[data-id="c2-1"]');
   assert.equal(await text("#edit-chosen"), "欄 c2-1（四角形 c2）");
   await write("dest Int");
   assert.equal(await run(), "9");
-  await clickText(page, '#edit-canvas text[data-id="c2-2"]');
+  await clickText(page, '#edit-canvas .text[data-id="c2-2"]');
   await page.click("#edit-field-up");
   assert.equal(await run(), "1", "cost comes first now");
   await clickText(page, '#edit-canvas g.rect[data-id="c2"] text.label'); // the label chooses the rectangle

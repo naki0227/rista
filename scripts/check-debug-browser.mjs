@@ -104,7 +104,7 @@ try {
   for (let i = 0; i < 8; i++) {
     const now = await marked();
     const id = now[0]?.split(":")[1];
-    assert.deepEqual(now.sort(), [`circle:${id}`, `text:${id}`], `step ${i}: ${JSON.stringify(now)}`);
+    assert.deepEqual(now.sort(), [`circle:${id}`, `g:${id}`], `step ${i}: ${JSON.stringify(now)}`);
     assert.match(await text("#debug-pos"), new RegExp(`^区切り ${id}（\\d+:\\d+） 「.+」$`));
     marks.push(id);
     await page.click("#debug-step");

@@ -205,7 +205,7 @@ export function addRoot(d, center, radius) {
 
 // subtree is circle id with every circle inside it, and the rectangles inside them: {circles, rects}, sets
 // of the objects of d.
-function subtree(d, id) {
+export function subtree(d, id) {
   const all = shapes(d);
   const of = parents(all);
   const top = circleOf(d, id);
@@ -274,6 +274,6 @@ export function roundRect(r) {
   return { ...r, corners: r.corners.map(roundPoint), fields: r.fields.map(roundPoint) };
 }
 
-function roundAll(c) {
+export function roundAll(c) {
   return { ...c, center: roundPoint(c.center), radius: round(c.radius), start: roundPoint(c.start), segments: (c.segments ?? []).map(roundPoint) };
 }

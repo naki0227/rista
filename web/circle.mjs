@@ -1,6 +1,7 @@
 // Sample magic-circle data and an SVG preview. Coordinates are y-down (as in
 // SVG); statements are read clockwise from the start marker ᛭.
-import { clockwiseDeg, parents as findParents } from "./geometry.mjs";
+import { BAND, LINE, centreRoom, letters, lines, ringPlan } from "./arc.mjs";
+import { clockwiseDeg, parents as findParents, rectCircle, relation } from "./geometry.mjs";
 
 export const sampleCircle = {
   center: { x: 120, y: 120 },
@@ -83,7 +84,42 @@ function validCircle(circle) {
 
 const HEADER = /^\s*(IF|ELSE|FOR)\b/;
 
-// renderCircle draws one circle or {circles: [...]} into svg. A header
+// upright draws glyphs at 16 units and scales them to size at p, turned by deg; see label for the 16 units.
+const upright = (name, attributes, p, deg, size, text) =>
+  element(name, { "font-size": 16, transform: `translate(${p.x} ${p.y}) rotate(${deg}) scale(${size / 16})`, ...attributes }, text);
+
+// drawText draws one text of ringPlan: g.text with a letter each, heads outward, and under them the arc .hit,
+// which takes every press. Letters take none: their boxes are small and WebKit finds them badly. The arc has
+// the whole text as its tooltip, and the group as its name, since a reader would spell the letters.
+function drawText(circle, plan, t, seg, isHeader) {
+  const turn = (Math.atan2(circle.start.y - circle.center.y, circle.start.x - circle.center.x) * 180) / Math.PI + 90;
+  const middle = circle.radius * (1 + (plan.size * BAND) / 2);
+  const point = (deg) => {
+    const a = ((turn + deg - 90) * Math.PI) / 180;
+    return { x: circle.center.x + middle * Math.cos(a), y: circle.center.y + middle * Math.sin(a) };
+  };
+  const { letters: all, end } = letters(t);
+  const g = element("g", { class: `text${isHeader ? " header" : ""}${t.tight ? " tight" : ""}`, role: "img", "aria-label": t.text, ...seg });
+  const to = Math.min(end, t.at + 359);
+  const [p, q] = [point(t.at), point(to)];
+  const arc = { class: "hit", d: `M${p.x} ${p.y}A${middle} ${middle} 0 ${to - t.at > 180 ? 1 : 0} 1 ${q.x} ${q.y}`, "stroke-width": circle.radius * plan.size * BAND };
+  g.append(element("path", arc));
+  g.firstChild.append(element("title", {}, t.text));
+  for (const { ch, at } of all) g.append(upright("text", { "aria-hidden": "true" }, point(at), turn + at, circle.radius * t.size, ch));
+  return g;
+}
+
+// drawLabel draws the signature at the centre, on as many lines as make its letters largest there.
+function drawLabel(circle, inside, size) {
+  const room = centreRoom(circle, inside);
+  const { lines: rows, size: fit } = lines(String(circle.label), size / room);
+  const text = upright("text", { class: "label", "aria-label": String(circle.label) }, circle.center, 0, Math.min(size, fit * room));
+  rows.forEach((row, i) => text.append(element("tspan", { x: 0, y: (i - (rows.length - 1) / 2) * LINE * 16 }, row)));
+  return text;
+}
+
+// renderCircle draws one circle or {circles: [...]} into svg. The statements stand along the ring of their
+// circle, between the ring line and a second one (arc.mjs, 試案 2026-12-22). A header
 // statement (IF, ELSE, FOR) is linked to the child circle that holds its
 // block; a function circle shows its signature at the centre. Text is set
 // with textContent, so it is never interpreted as markup. header matches
@@ -92,6 +128,7 @@ export function renderCircle(svg, data, header = HEADER) {
   svg.replaceChildren();
   const circles = (Array.isArray(data?.circles) ? data.circles : [data]).filter(validCircle);
   if (circles.length === 0) return;
+  const rects = (Array.isArray(data?.rects) ? data.rects : []).filter(validRect);
   const outer = circles.reduce((a, b) => (b.radius > a.radius ? b : a));
   const { center, radius } = outer;
   const margin = radius * 0.35;
@@ -101,52 +138,38 @@ export function renderCircle(svg, data, header = HEADER) {
   const depth = (c) => (parents.get(c) ? depth(parents.get(c)) + 1 : 0);
   const links = svg.appendChild(element("g", { class: "links" }));
   for (const circle of [...circles].sort((a, b) => b.radius - a.radius)) {
-    const level = depth(circle);
-    const size = Math.min(radius * 0.075, Math.max(radius * 0.03, circle.radius * 0.16));
-    const g = svg.appendChild(element("g", { class: `circle level-${level % 4}${circle.label ? " function" : ""}`, "data-id": String(circle.id ?? "") }));
-    // The whole disc takes the click, so a circle can be chosen for zooming.
-    g.append(element("circle", { class: "ring", cx: circle.center.x, cy: circle.center.y, r: circle.radius }));
-    g.append(element("circle", { class: "ring inner", cx: circle.center.x, cy: circle.center.y, r: circle.radius * 0.94 }));
-    g.append(label({ class: "start", x: circle.start.x, y: circle.start.y, "font-size": size * 1.5 }, "᛭"));
-    if (circle.label) {
-      // Shrink a long signature so it stays inside the inner ring.
-      const signature = String(circle.label);
-      const fit = (1.7 * circle.radius) / (0.62 * Math.max(1, signature.length));
-      g.append(label({ class: "label", x: circle.center.x, y: circle.center.y, "font-size": Math.min(size * 1.1, fit) }, signature));
-    }
-    // Reading order: segments and child circles by clockwise angle.
+    const { x: cx, y: cy } = circle.center;
     const children = circles.filter((c) => parents.get(c) === circle);
-    const items = [
-      ...circle.segments.filter((s) => Number.isFinite(s?.x) && Number.isFinite(s?.y)).map((s) => ({ s, angle: clockwiseDeg(circle.center, circle.start, s) })),
-      ...children.map((c) => ({ c, angle: clockwiseDeg(circle.center, circle.start, c.center) })),
-    ].sort((a, b) => a.angle - b.angle);
-    items.forEach((item, i) => {
-      if (!item.s) return;
-      const { s } = item;
-      const isHeader = header.test(String(s.text));
+    const boxes = rects.map(rectCircle).filter((r) => relation(circle, r) === "contains" && !children.some((c) => relation(c, r) === "contains"));
+    const inside = [...children, ...boxes];
+    const plan = ringPlan(circle, inside.map((c) => c.center));
+    const size = circle.radius * plan.size;
+    const g = svg.appendChild(element("g", { class: `circle level-${depth(circle) % 4}${circle.label ? " function" : ""}`, "data-id": String(circle.id ?? "") }));
+    // The whole disc takes the click, so a circle can be chosen for zooming.
+    g.append(element("circle", { class: "ring", cx, cy, r: circle.radius }));
+    g.append(element("circle", { class: "ring outer", cx, cy, r: circle.radius * (1 + plan.size * BAND) }));
+    if (circle.label) g.append(drawLabel(circle, inside, circle.radius * 0.13));
+    const next = children.map((c) => ({ c, at: clockwiseDeg(circle.center, circle.start, c.center) })).sort((a, b) => a.at - b.at);
+    plan.texts.forEach((t, i) => {
+      const { s } = t;
+      const isHeader = header.test(t.text);
       // The segment's ID, which the step debugger gets back as pos.unit (web/debug/locate.mjs).
       const seg = { "data-id": String(s.id ?? "") };
-      g.append(element("circle", { class: isHeader ? "anchor header" : "anchor", cx: s.x, cy: s.y, r: size * 0.28, ...seg }));
-      // Text sits just outside the anchor, on the side away from the centre.
-      const dx = s.x - circle.center.x;
-      const dy = s.y - circle.center.y;
-      const len = Math.hypot(dx, dy) || 1;
-      const tx = s.x + (dx / len) * size * 0.9;
-      const ty = s.y + (dy / len) * size * 0.9;
-      const anchor = Math.abs(dx / len) < 0.3 ? "middle" : dx > 0 ? "start" : "end";
-      g.append(label({ class: isHeader ? "text header" : "text", x: tx, y: ty, "font-size": size, "text-anchor": anchor, ...seg }, String(s.text)));
-      const next = items[i + 1];
-      if (isHeader && next?.c) {
-        // Stop the line at the child's ring.
-        const cx = next.c.center.x - s.x;
-        const cy = next.c.center.y - s.y;
-        const cl = Math.hypot(cx, cy) || 1;
-        const end = Math.max(0, cl - next.c.radius) / cl;
-        links.append(element("line", { class: "link", x1: s.x, y1: s.y, x2: s.x + cx * end, y2: s.y + cy * end }));
+      g.append(drawText(circle, plan, t, seg, isHeader));
+      g.append(element("circle", { class: isHeader ? "anchor header" : "anchor", cx: s.x, cy: s.y, r: Math.max(size * 0.26, circle.radius * 0.011), ...seg }));
+      const child = isHeader && next.find(({ at }) => at >= t.at && at <= (plan.texts[i + 1]?.at ?? 360))?.c;
+      if (child) {
+        // Stop the line at the child's outer line.
+        const dx = child.center.x - s.x;
+        const dy = child.center.y - s.y;
+        const long = Math.hypot(dx, dy) || 1;
+        const end = Math.max(0, long - child.radius) / long;
+        links.append(element("line", { class: "link", x1: s.x, y1: s.y, x2: s.x + dx * end, y2: s.y + dy * end }));
       }
     });
+    g.append(label({ class: "start", x: circle.start.x, y: circle.start.y, "font-size": Math.max(size * 1.5, circle.radius * 0.08) }, "᛭"));
   }
-  for (const rect of Array.isArray(data?.rects) ? data.rects : []) drawRect(svg, rect, radius);
+  for (const rect of rects) drawRect(svg, rect, radius);
   focus(svg, null);
 }
 
@@ -158,7 +181,6 @@ function validRect(rect) {
 // drawRect draws a STRUCT rectangle: its outline, the label on the top line
 // and each field at its anchor. The text size follows the line spacing.
 function drawRect(svg, rect, outerRadius) {
-  if (!validRect(rect)) return;
   const [a, b, , d] = rect.corners;
   const size = Math.min(outerRadius * 0.075, (Math.hypot(d.x - a.x, d.y - a.y) / (rect.fields.length + 1)) * 0.7);
   const g = svg.appendChild(element("g", { class: "rect struct", "data-id": String(rect.id ?? "") }));

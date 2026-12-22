@@ -1,6 +1,7 @@
 import { loadRista } from "./wasm.mjs";
-import { focus, parseCircle, renderCircle, sampleCircle, sampleNested } from "./circle.mjs";
+import { parseCircle, renderCircle, sampleCircle, sampleNested } from "./circle.mjs";
 import { layout } from "./layout.mjs";
+import { attachPreview } from "./preview.mjs";
 import { close, examples, inputAt, inputs, item, open, sep } from "./examples.mjs";
 import { DEFAULT_PACK, exampleIn, headerPattern, packLabel, switchPack } from "./packs.mjs";
 import { loadDictionary, renderDictionary } from "./dictionary.mjs";
@@ -56,23 +57,7 @@ function show(target, run, label) {
 let rista;
 let debugPanel; // the ステップ実行 panel, once the page's WASM is ready
 let diagram = null;
-let zoomed = null; // id of the circle shown close up, or null for all
-const zoomOut = $("#zoom-out");
-
-// zoom shows one circle close up, so the small inner circles can be read.
-function zoom(id) {
-  zoomed = id !== null && focus(preview, id) ? id : null;
-  if (zoomed === null) focus(preview, null);
-  preview.classList.toggle("zoomed", zoomed !== null);
-  zoomOut.hidden = zoomed === null;
-}
-preview.addEventListener("click", (event) => {
-  const g = event.target.closest?.("g.circle");
-  const id = g?.dataset.id || null;
-  // The outermost circle, or the one already close up, goes back to all.
-  zoom(id === zoomed || g === preview.querySelector("g.circle") ? null : id);
-});
-zoomOut.addEventListener("click", () => zoom(null));
+const { zoom, again } = attachPreview(preview, $("#zoom-out"), note);
 
 // draw turns the code into a magic circle. A syntax error keeps the last
 // drawing and says why.
@@ -86,8 +71,8 @@ function draw() {
   }
   diagram = layout(tree.tree);
   renderCircle(preview, diagram, header);
-  zoom(zoomed);
-  note.textContent = `円 ${diagram.circles.length} 個、文 ${diagram.circles.reduce((n, c) => n + c.segments.length, 0)} 個 — 円をクリックすると拡大します`;
+  again();
+  note.textContent = `円 ${diagram.circles.length} 個、文 ${diagram.circles.reduce((n, c) => n + c.segments.length, 0)} 個 — 円か文を押すと拡大します`;
   runCircleButton.disabled = false;
 }
 

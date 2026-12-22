@@ -50,7 +50,7 @@ export function drawDraft(svg, draft, chosen, close = false, ink = "") {
   const row = byKey.get(chosen);
   if (!row) return;
   const whole = row.kind === "circle" || row.kind === "rect";
-  for (const m of svg.querySelectorAll(`[data-id="${CSS.escape(row.id)}"]${whole ? ":is(g.circle, g.rect)" : ":not(g)"}`)) m.classList.add("chosen");
+  for (const m of svg.querySelectorAll(`[data-id="${CSS.escape(row.id)}"]${whole ? ":is(g.circle, g.rect)" : ":is(.anchor, .text)"}`)) m.classList.add("chosen");
   if (!close) return;
   let circle = row;
   while (circle.kind !== "circle" && circle.parent !== null) circle = byKey.get(circle.parent);

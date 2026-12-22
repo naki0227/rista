@@ -125,7 +125,7 @@ case "$mode" in
 esac
 
 cp "$shim" "$out/wasm_exec.js"
-cp web/app.mjs web/examples.mjs web/wasm.mjs web/recycle.mjs web/circle.mjs web/arc.mjs web/geometry.mjs web/layout.mjs web/packs.mjs web/dictionary.mjs web/style.css "$out/"
+cp web/app.mjs web/preview.mjs web/examples.mjs web/wasm.mjs web/recycle.mjs web/circle.mjs web/arc.mjs web/geometry.mjs web/layout.mjs web/packs.mjs web/dictionary.mjs web/style.css "$out/"
 # The step debugger's page modules (ADR 0018, 段階 3), imported by app.mjs from ./debug/.
 mkdir -p "$out/debug"
 cp web/debug/session.mjs web/debug/view.mjs web/debug/locate.mjs "$out/debug/"
@@ -133,7 +133,7 @@ cp web/debug/session.mjs web/debug/view.mjs web/debug/locate.mjs "$out/debug/"
 mkdir -p "$out/recognize"
 cp web/recognize/*.mjs "$out/recognize/"
 mkdir -p "$out/editor"
-cp web/editor/structure.mjs web/editor/ops.mjs web/editor/history.mjs web/editor/place.mjs web/editor/words.mjs web/editor/view.mjs web/editor/file.mjs web/editor/rects.mjs web/editor/chosen.mjs web/editor/palette.mjs "$out/editor/"
+cp web/editor/structure.mjs web/editor/ops.mjs web/editor/history.mjs web/editor/place.mjs web/editor/words.mjs web/editor/view.mjs web/editor/file.mjs web/editor/rects.mjs web/editor/chosen.mjs web/editor/add.mjs web/editor/spread.mjs web/editor/palette.mjs "$out/editor/"
 # The 辞書 panel reads dist/packs/<id>.json, made from packs/*.tsv on the host (ADR 0016, 決定 8).
 # The dictionaries stay out of the WASM.
 rm -rf "$out/packs"
