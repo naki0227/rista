@@ -22,10 +22,14 @@ const REFUSED = /検査が終わる前に押した「確認した」は、受け
 
 // hold makes every check of the gate hold the page for ms more, as a large drawing does.
 const hold = (page, ms) => page.evaluate((time) => {
-  const real = Reflect.apply;
+  const real = Reflect.apply; // web/recognize/gate.mjs calls the check with it; wasm_exec.js calls it within one
   Reflect.apply = (f, self, list) => {
+    if (!list[0]?.diagram) return real(f, self, list);
+    const held = Reflect.apply;
+    Reflect.apply = real;
     const got = real(f, self, list);
-    for (const end = performance.now() + (list[0]?.diagram ? time : 0); performance.now() < end; );
+    Reflect.apply = held;
+    for (const end = performance.now() + time; performance.now() < end; );
     return got;
   };
 }, ms);
@@ -53,6 +57,17 @@ async function pressedWhileChecking() {
   assert.match(await at.status(), /疑いのある要素が 1 個/, "what the gate found is still told");
   await at.confirm("文 s3");
   assert.equal(await confirmed(at), 1, "a press after it");
+  // Letting 確認した be pressed does not draw again: a press on the drawing would lose what it is on.
+  await page.focus(`${at.row("文 s2")} textarea`); // choosing a row draws too
+  await page.evaluate(() => {
+    window.redrawn = 0;
+    const status = document.querySelector("#recognize-status");
+    new MutationObserver(() => /検査しています/.test(status.textContent) || window.redrawn++).observe(document.querySelector("#recognize-canvas"), { childList: true });
+  });
+  await page.fill(`${at.row("文 s2")} textarea`, "z := 3");
+  await at.answered();
+  await page.waitForSelector("#recognize-table input:enabled");
+  assert.equal(await page.evaluate(() => window.redrawn), 1, "drawn once, with the answer");
 
   // A press where the table is going to appear.
   await at.load(doubted);

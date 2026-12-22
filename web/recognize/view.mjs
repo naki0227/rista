@@ -119,7 +119,8 @@ export function attachConfirmation({ root, wasmURL, rista, stdin, show }) {
     afterPaint(() => {
       if (mine !== turn) return;
       painted = true;
-      refresh(false);
+      // Only this: drawing again would take away what a person is pressing in the drawing.
+      for (const { box } of cells.values()) box.disabled = draft.phase !== "ready";
     });
   }
 
