@@ -57,6 +57,8 @@ func StrokeConditions() []StrokeCondition {
 		{"band, 3 pieces", "", band(func(p *Pen) { p.Pieces, p.Break = 3, 10 })},
 		{"band, crossing letters", "", band(func(p *Pen) { p.Cross = true })},
 		{"band, no start", "", band(func(p *Pen) { p.Cross, p.NoStart = true, true })},
+		{"band, lone cross", "", band(func(p *Pen) { p.Lone = 0.985 })},
+		{"band, lone cross on a line", "", band(func(p *Pen) { p.Lone = 1.12 })},
 		{"outside two lines", "", band(func(p *Pen) { p.Outer, p.Inner, p.Base, p.Mark = 1, 0.93, 0, 1 })},
 	}
 }

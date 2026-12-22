@@ -92,7 +92,7 @@ const (
 	NoStart       IssueKind = iota + 1 // no start marker found
 	ManyStarts                         // more than one; none is chosen
 	OpenRing                           // the ring has a gap of more than openGap
-	DoubtfulStart                      // a letter is beside it, so it may be one; inside a word it is not taken
+	DoubtfulStart                      // a letter is beside it, so it may be one, or another cross may be it; inside a word it is not taken
 	ExtraInk                           // a stroke of the ring has more than the ring in it
 	SameCentre                         // it has the centre of a larger circle, and they are not two lines of one
 	DoubtfulRings                      // it is read as two lines of one circle, and may be a circle in another

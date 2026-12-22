@@ -64,6 +64,9 @@ func (r *reader) choose(g *ring) {
 		}
 		found[how] = append(found[how], m.cross)
 	}
+	// Those only between the lines with room on one side at least, which a + in
+	// a word has not: one may be ᛭, when what is taken is an ornament.
+	others := len(found[3]) + len(found[4])
 	for how, marks := range found {
 		if len(marks) == 0 {
 			continue
@@ -74,7 +77,7 @@ func (r *reader) choose(g *ring) {
 			if _, ok := r.near(g, marks[0]); ok || g.pair.over(marks[0]) {
 				lines--
 			}
-			g.startNear = how > 0 || lines > 0
+			g.startNear = how > 0 || lines > 0 || others > 0
 		}
 		return
 	}

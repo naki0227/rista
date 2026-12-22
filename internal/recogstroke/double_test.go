@@ -91,6 +91,7 @@ func TestNotOneCircle(t *testing.T) {
 		"two ᛭ one above the other":      {join([]Stroke{outer, ringStroke(0, 0, 78)}, plus(0, 100, 14), plus(0, 78, 11), text), 2},
 		"too far apart":                  {join([]Stroke{outer, ringStroke(0, 0, 60)}, plus(0, 100, 14), text), 2},
 		"a third line":                   {join([]Stroke{outer, ringStroke(0, 0, 92), ringStroke(0, 0, 80)}, plus(0, 100, 14), letters(60, 86, 8, 5, 4)), 3},
+		"a chain of three lines":         {join([]Stroke{outer, ringStroke(0, 0, 80), ringStroke(0, 0, 62)}, plus(0, 100, 14), letters(60, 90, 8, 5, 4)), 3},
 		"a small one about the centre":   {join([]Stroke{outer, ringStroke(0, 0, 30)}, plus(0, 100, 14), plus(0, 30, 4), text), 2},
 		"a small one beside the centre":  {join([]Stroke{outer, ringStroke(0, 14, 30)}, plus(0, 100, 14), plus(90, 30, 4), text), 2},
 		"four lines, in two wide groups": {join([]Stroke{outer, ringStroke(0, 0, 90), ringStroke(0, 0, 60), ringStroke(0, 0, 54)}, plus(0, 100, 14), text), 2},
@@ -177,6 +178,10 @@ func TestMarksInTheBand(t *testing.T) {
 		"a clear ᛭ and one at a text":               {join(lines, plus(0, 88, 14), plus(90, 76, 10), letters(100, 88, 10, 5, 2)), 0, []IssueKind{DoubtfulStart}},
 		"a clear ᛭ on a line, and one at a text":    {join(lines, plus(0, 100, 14), plus(90, 100, 10), letters(100, 88, 10, 5, 2)), 0, []IssueKind{DoubtfulStart}},
 		"᛭ with room on one side and a + with less": {join(lines, plus(0, 88, 14), letters(12, 88, 10, 5, 2), sum(100, 12)), 0, []IssueKind{DoubtfulStart}},
+		"᛭ with less than a gap and a + with less":  {join(lines, plus(0, 88, 14), letters(20, 88, 10, 5, 2), plus(100, 88, 10), letters(112, 88, 10, 5, 2)), 0, []IssueKind{DoubtfulStart}},
+		"a lone cross and ᛭ near a text":            {join(lines, plus(180, 88, 12), plus(0, 88, 12), letters(13, 88, 12, 5, 3)), 180, []IssueKind{DoubtfulStart}},
+		"a lone cross on a line and ᛭ near a text":  {join(lines, plus(180, 100, 12), plus(0, 88, 12), letters(13, 88, 12, 5, 3)), 180, []IssueKind{DoubtfulStart}},
+		"a lone cross and ᛭ less near":              {join(lines, plus(180, 88, 12), plus(0, 88, 12), letters(20, 88, 12, 5, 3)), 180, []IssueKind{DoubtfulStart}},
 		"᛭ on a line and a + as near to a text":     {join(lines, plus(0, 100, 14), letters(12, 88, 10, 5, 2), plus(100, 88, 10), letters(112, 88, 10, 5, 2)), 0, []IssueKind{DoubtfulStart}},
 	} {
 		res := mustRead(t, c.in)

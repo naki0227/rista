@@ -61,14 +61,16 @@ var golden = map[string]struct {
 	"tremor":           {0.48, 0.90, 0.68, 0.62},
 	"moved texts":      {0.99, 0.99, 0.98, 0.99},
 
-	"band":                   {0.99, 0.90, 0.88, 0.99},
-	"narrow band":            {0.99, 0.98, 0.97, 0.99},
-	"full band":              {0.99, 0.84, 0.45, 0.60},
-	"shaky band":             {0.98, 0.90, 0.88, 0.98},
-	"band, 3 pieces":         {0.94, 0.89, 0.86, 0.95},
-	"band, crossing letters": {0.99, 0.90, 0.88, 0.99},
-	"band, no start":         {0.86, 0, 0, 0.80},
-	"outside two lines":      {0.99, 0.99, 0.98, 0.99},
+	"band":                       {0.99, 0.90, 0.88, 0.99},
+	"narrow band":                {0.99, 0.98, 0.97, 0.99},
+	"full band":                  {0.99, 0.84, 0.45, 0.60},
+	"shaky band":                 {0.98, 0.90, 0.88, 0.98},
+	"band, 3 pieces":             {0.94, 0.89, 0.86, 0.95},
+	"band, crossing letters":     {0.99, 0.90, 0.88, 0.99},
+	"band, no start":             {0.86, 0, 0, 0.80},
+	"band, lone cross":           {0.99, 0.90, 0, 0.90},
+	"band, lone cross on a line": {0.99, 0.90, 0, 0.90},
+	"outside two lines":          {0.99, 0.99, 0.98, 0.99},
 }
 
 // maxSilent are the rows that are known to have silent errors, with the most
@@ -108,18 +110,28 @@ func TestBenchStrokes(t *testing.T) {
 		rate("start markers", r.Starts, r.CirclesMatched, g.starts)
 		rate("reading order", r.Orders, r.CirclesMatched, g.orders)
 		rate("texts", r.TextsMatched, r.Texts, g.texts)
-		// Without ᛭ the letters that are taken for it are far from its place.
-		if !strings.HasSuffix(r.Name, "no start") {
-			rate("points within Sigma", r.SigmaHolds, r.Points, 0.97)
-		} else if h, e := r.Hasty.Counts, r.Exact.Counts; r.Name == "band, no start" {
+		h, e := r.Hasty.Counts, r.Exact.Counts
+		switch {
+		case strings.HasPrefix(r.Name, "band, lone cross"):
+			// The ornament is taken for ᛭, so the start is not within Sigma and the
+			// program is another one. It is never accepted, and never silently wrong.
+			if h[Same]+e[Same] > 0 || h[Flagged] == 0 {
+				t.Errorf("%s: %v %v", r.Name, h, e)
+			}
+		case r.Name == "band, no start":
 			// A + between the lines may be taken for ᛭, with a doubt. When it is in
 			// the only text of a circle, a person who types the whole statement
 			// gets the right program, and is asked. None may be accepted.
 			if h[Same]+e[Same]+e[Needless] > 0 {
 				t.Errorf("%s: a drawing without ᛭ was accepted: %v %v", r.Name, h, e)
 			}
-		} else if h[Same]+e[Same]+h[Needless]+e[Needless] > 0 {
-			t.Errorf("%s: a drawing without ᛭ came out right: %v %v", r.Name, h, e)
+		case r.Name == "no start":
+			// Without ᛭ the letters that are taken for it are far from its place.
+			if h[Same]+e[Same]+h[Needless]+e[Needless] > 0 {
+				t.Errorf("%s: a drawing without ᛭ came out right: %v %v", r.Name, h, e)
+			}
+		default:
+			rate("points within Sigma", r.SigmaHolds, r.Points, 0.97)
 		}
 		if r.TextsMatched+r.Missed+r.Split+r.Merged != r.Texts {
 			t.Errorf("%s: the texts do not add up: %+v", r.Name, r)

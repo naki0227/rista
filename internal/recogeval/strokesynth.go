@@ -51,6 +51,10 @@ type Pen struct {
 	Outer, Inner float64
 	// Mark is where ᛭ stands, of the radius; 0 is 1.
 	Mark float64
+	// Lone draws one more cross in every circle that has room for it, as an
+	// ornament: at this part of the radius, alone in the middle of the widest
+	// gap between the texts. The first text then begins close behind ᛭.
+	Lone float64
 }
 
 // Inked is a synthetic drawing with what was drawn where.
@@ -127,8 +131,12 @@ func Ink(d spatial.Diagram, p Pen, seed int64) Inked {
 				stops = append(stops, turnFrom(c, k.Center))
 			}
 		}
+		var gaps gap
 		for si, s := range c.Segments {
 			from := turnFrom(c, s.At)
+			if p.Lone != 0 && si == 0 {
+				from = math.Min(from, (9+11*w.rng.Float64())*math.Pi/180)
+			}
 			begin, end := 0.0, 2*math.Pi
 			for _, x := range stops {
 				if x > from {
@@ -142,6 +150,10 @@ func Ink(d spatial.Diagram, p Pen, seed int64) Inked {
 			}
 			to := w.along(c, edge, from, end, s.Text, len(out.Texts))
 			out.Texts = append(out.Texts, InkedText{ci, si, from, to, len(out.Texts)})
+			gaps.next(from, to)
+		}
+		if gaps.next(2*math.Pi, 0); p.Lone != 0 && gaps.width > loneRoom {
+			w.cross(c, edge, gaps.mid, p.Lone)
 		}
 		if c.Label != "" {
 			w.label(c, kids || len(d.Rects) > 0)
@@ -224,13 +236,32 @@ func (w *pen) ring(c spatial.Circle) func(a float64) spatial.Point {
 	return at
 }
 
+// loneRoom is the least gap for an ornament: ᛭ is about 8° wide.
+const loneRoom = 60 * math.Pi / 180
+
+// gap finds the widest gap between texts that are given in order.
+type gap struct{ end, width, mid float64 }
+
+func (g *gap) next(from, to float64) {
+	if from-g.end > g.width {
+		g.width, g.mid = from-g.end, (from+g.end)/2
+	}
+	g.end = to
+}
+
 // marker draws ᛭ on the ring.
 func (w *pen) marker(c spatial.Circle, edge func(float64) spatial.Point) {
+	w.cross(c, edge, 0, w.Mark)
+}
+
+// cross draws ᛭, or what looks like it, at the angle turn from the start marker
+// and the part at of the radius; 0 is 1.
+func (w *pen) cross(c spatial.Circle, edge func(float64) spatial.Point, turn, at float64) {
 	h := 0.07 * c.Radius
 	a := 0.2 * (w.rng.Float64() - 0.5)
-	o := edge(math.Atan2(c.Start.Y-c.Center.Y, c.Start.X-c.Center.X))
-	if w.Mark != 0 {
-		o = spatial.Point{X: c.Center.X + w.Mark*(o.X-c.Center.X), Y: c.Center.Y + w.Mark*(o.Y-c.Center.Y)}
+	o := edge(math.Atan2(c.Start.Y-c.Center.Y, c.Start.X-c.Center.X) + turn)
+	if at != 0 {
+		o = spatial.Point{X: c.Center.X + at*(o.X-c.Center.X), Y: c.Center.Y + at*(o.Y-c.Center.Y)}
 	}
 	x, y := h*math.Cos(a), h*math.Sin(a)
 	w.line(h, spatial.Point{X: o.X - x, Y: o.Y - y}, spatial.Point{X: o.X + x, Y: o.Y + y})
