@@ -3,7 +3,7 @@
 # scripts/check-debug-browser.mjs; for the editor screen of ADR 0017, scripts/check-editor-browser.mjs
 # and, for its rune palette, scripts/check-palette-browser.mjs; for the confirmation screen of ADR 0020,
 # scripts/check-recognize-browser.mjs and scripts/check-recognize-care.mjs, and for drawing by hand
-# scripts/check-draw-browser.mjs, check-draw-care.mjs, check-draw-confirm.mjs and check-draw-pen.mjs) on each built DIST given, e.g. dist
+# scripts/check-draw-browser.mjs, check-draw-care.mjs, check-draw-confirm.mjs, check-draw-double.mjs and check-draw-pen.mjs) on each built DIST given, e.g. dist
 # dist-go. The page and the editor are checked with the mouse and again with a touch screen; the checks
 # of the palette, of the confirmation screen and of drawing do both themselves.
 # RISTA_BROWSERS lists the browsers: chromium (the default), firefox, webkit, e.g. "chromium firefox
@@ -26,6 +26,7 @@ care_check=$root/scripts/check-recognize-care.mjs
 draw_check=$root/scripts/check-draw-browser.mjs
 draw_care_check=$root/scripts/check-draw-care.mjs
 draw_confirm_check=$root/scripts/check-draw-confirm.mjs
+draw_double_check=$root/scripts/check-draw-double.mjs
 draw_pen_check=$root/scripts/check-draw-pen.mjs
 if [ "$#" -eq 0 ]; then
     echo 'Usage: sh scripts/check-browser.sh DIST...   (DIST relative to the current directory)' >&2
@@ -74,6 +75,7 @@ for dist in "$@"; do
         node "$draw_check" "$dist" "$browser" || failed=1
         node "$draw_care_check" "$dist" "$browser" || failed=1
         node "$draw_confirm_check" "$dist" "$browser" || failed=1
+        node "$draw_double_check" "$dist" "$browser" || failed=1
         node "$draw_pen_check" "$dist" "$browser" || failed=1
     done
 done

@@ -1,7 +1,7 @@
 import { openPage } from "./browser-engine.mjs";
 
 // The drawing panel (web/recognize/draw.mjs) for its browser checks: check-draw-browser.mjs,
-// check-draw-care.mjs, check-draw-confirm.mjs and check-draw-pen.mjs.
+// check-draw-care.mjs, check-draw-confirm.mjs, check-draw-double.mjs and check-draw-pen.mjs.
 export const WASM = "**/rista-recognize.wasm";
 
 // openDraw opens the page of dist in browser and the panel, in a window of width by height. With finger the

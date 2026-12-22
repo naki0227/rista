@@ -42,6 +42,9 @@ type ring struct {
 	// pair has the two lines of a circle that is drawn with two (double.go).
 	// mates says of such a line, before that is decided, which two they are.
 	pair, mates *pair
+	rivals      int      // rings that it could be paired with
+	on          []*cross // the crosses on it, once it has mates
+	dropped     bool     // it is a letter
 }
 
 // findRings groups the strokes that go around a circle, the longest first.
@@ -269,14 +272,13 @@ func (r *reader) retraced(g *ring, pieces []int) {
 // with the outer one, which comes first.
 func (r *reader) dropLetters() {
 	var kept []*ring
-	in := map[*ring]bool{}
 	for _, g := range r.rings {
 		letter := false
 		if g.mates != nil && g == g.mates.inner {
-			if in[g.mates.outer] {
-				kept = append(kept, g)
-			} else {
+			if g.mates.outer.dropped {
 				r.free(g)
+			} else {
+				kept = append(kept, g)
 			}
 			continue
 		}
@@ -287,10 +289,10 @@ func (r *reader) dropLetters() {
 			letter = letter || onBand || inside
 		}
 		if !letter || r.hasCross(g) {
-			in[g] = true
 			kept = append(kept, g)
 			continue
 		}
+		g.dropped = true
 		r.free(g)
 	}
 	r.rings = kept

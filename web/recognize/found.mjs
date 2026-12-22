@@ -13,8 +13,11 @@ const blank = (text) => /^[\s\u0085]*$/.test(text);
 const STOPS = {
   "no-start": "に、読み始めの印 ᛭ が見つかりません。円の線の上に、短い線を 2 本、十字に重ねて描いてください。文字とくっつくと読めないので、まわりを空けてください。",
   "many-starts": "に、᛭ に見える十字が 2 つ以上あります。どれが読み始めか分かりません。1 つだけになるように、「1 つ戻す」で戻すか、描き直してください。",
+  "same-centre": "の中心が、まわりの円の中心とほとんど同じです。1 つの円を二重の線で描くなら、線は 2 本まで、線の間は半径の 4 分の 1 までにして、᛭ は 1 つだけ描いてください。中の円（ブロック）なら、中心をずらして描いてください。",
 };
 const NOTES = {
+  double: "は、二重の線で描いた 1 つの円と読みました。",
+  "doubtful-rings": "は、二重の線で描いた 1 つの円と読みましたが、内側の線は別の円かもしれません。中の円（ブロック）のつもりなら、中心をずらして描き、᛭ も描いてください。",
   "open-ring": "の線に、大きな切れ目があります。1 つの円のつもりか、見てください。",
   "doubtful-start": "の ᛭ は、すぐそばに文字があるので、文字の一部かもしれません。",
   "extra-ink": "の線に、円ではない部分が続いています。円と続けて文字を描いたなら、そこは読んでいません。離して描き直してください。",
@@ -25,7 +28,7 @@ const ADVICE = {
 };
 
 export const NO_CIRCLE = "円が見つかりません。始めと終わりがつながるように、丸い円を 1 つ描いてください（細長い楕円は読めません）。";
-export const LEFTOVER = "どの円や文にもならなかった線です。読んでいない線があると、先へは進めません。消すか、円の線のすぐ外側に描き直してください（四角形はまだ読めません）。";
+export const LEFTOVER = "どの円や文にもならなかった線です。読んでいない線があると、先へは進めません。消すか、円の線のすぐ外側か、二重の線の間に描き直してください（四角形はまだ読めません）。";
 
 const areaOf = ({ min, max }) => (max.x - min.x) * (max.y - min.y);
 const holds = ({ min, max }, x, y, pad) => x >= min.x - pad && x <= max.x + pad && y >= min.y - pad && y <= max.y + pad;
@@ -37,6 +40,7 @@ export function createFound(answer, strokes, texts) {
   const idsOf = (source) => source.strokes.map((i) => strokes[i].id);
   const by = (list) => new Map(list.map((s) => [s.id, s]));
   const [rings, starts, segments, centres] = [answer.rings, answer.starts, answer.segments, answer.centres].map(by);
+  const doubles = by(answer.doubles);
   const { diagram, sigma, doubts } = answer.reading;
   const nowhere = { x: NaN, y: NaN };
   const rows = readingOrder({ circles: diagram.circles.map((c) => ({ ...c, start: c.start ?? nowhere })) });
@@ -46,6 +50,7 @@ export function createFound(answer, strokes, texts) {
     const source = circle ? rings.get(row.id) : written;
     row.box = { min: source.min, max: source.max };
     row.strokes = [...idsOf(source), ...(circle ? [starts.get(row.id), written] : []).flatMap((s) => (s ? idsOf(s) : []))];
+    if (circle) row.lines = doubles.has(row.id) ? [doubles.get(row.id).outer, doubles.get(row.id).inner] : [row.item]; // as it was drawn
     row.needed = written !== undefined;
     row.sameAs = `${row.kind} ${written ? idsOf(written).join(" ") : `without a text ${idsOf(source).join(" ")}`}`;
     row.kept = texts.has(row.sameAs) && !blank(texts.get(row.sameAs));
@@ -53,7 +58,13 @@ export function createFound(answer, strokes, texts) {
   }
   const rowOf = (id) => rows.find((r) => r.id === id);
   const leftovers = answer.leftovers.map((l) => ({ strokes: idsOf(l), box: { min: l.min, max: l.max } }));
-  const said = (table, name = numbered) => answer.issues.filter((i) => table[i.kind]).map((i) => `${name(rowOf(i.id))} ${table[i.kind]}`);
+  // Two lines read as one circle are told, once. A line at the centre of a circle needs no ᛭ of its own.
+  const has = (kind, id) => answer.issues.some((i) => i.kind === kind && i.id === id);
+  const issues = [
+    ...answer.issues.filter((i) => i.kind !== "no-start" || !has("same-centre", i.id)),
+    ...answer.doubles.filter((d) => !has("doubtful-rings", d.id)).map((d) => ({ kind: "double", id: d.id })),
+  ];
+  const said = (table, name = numbered) => issues.filter((i) => table[i.kind]).map((i) => `${name(rowOf(i.id))} ${table[i.kind]}`);
   const problems = [...(answer.noCircle ? [NO_CIRCLE] : []), ...said(STOPS)];
   const textOf = (row) => texts.get(row.sameAs) ?? "";
   const blanks = () => rows.filter((r) => r.needed && blank(textOf(r)));
@@ -76,11 +87,12 @@ export function createFound(answer, strokes, texts) {
     // are there, else the circle whose line is near, else the smallest circle around the point.
     at(x, y) {
       const small = (list, size) => list.sort((a, b) => size(a) - size(b))[0] ?? null;
-      const off = (r) => Math.hypot(x - r.item.center.x, y - r.item.center.y) - r.item.radius;
+      const from = (l) => Math.hypot(x - l.center.x, y - l.center.y) - l.radius;
+      const off = (r) => r.lines.map(from).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
       const circles = rows.filter((r) => r.kind === "circle");
       return small(rows.filter((r) => r.kind === "segment" && holds(r.box, x, y, 12)), (r) => areaOf(r.box))
         ?? small(circles.filter((r) => Math.abs(off(r)) < 25), (r) => Math.abs(off(r)))
-        ?? small(circles.filter((r) => off(r) < 0), (r) => r.item.radius);
+        ?? small(circles.filter((r) => from(r.lines[0]) < 0), (r) => r.item.radius);
     },
 
     // fill returns the reading with the texts for the gate, or null while something stands in the way.

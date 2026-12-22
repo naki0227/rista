@@ -1,5 +1,5 @@
 // What the paper shows (ADR 0020, 段階 3, 試案): the person's strokes, and over them a mark for everything that the
-// recognizer found: a dashed ring and a box with the element's place in the reading order, "!" at lines that were
+// recognizer found: a dashed ring (two for a circle with two lines) and a box with the element's place in the reading order, "!" at lines that were
 // not read, and a dotted circle at a doubt. The marks differ in shape and words, not only in colour.
 import { element } from "../circle.mjs";
 import { SIZE, pathOf } from "./strokes.mjs";
@@ -40,8 +40,8 @@ export function createPaper(svg) {
       for (const row of found.rows) {
         const state = row.id === chosen ? "chosen" : "";
         if (row.kind === "circle") {
-          const { center, radius } = row.item;
-          marks.append(element("circle", { class: `ring-found ${state}`, "data-id": row.id, cx: center.x, cy: center.y, r: radius }));
+          const { center, radius } = row.lines.at(-1);
+          marks.append(...row.lines.map((l) => element("circle", { class: `ring-found ${state}`, "data-id": row.id, cx: l.center.x, cy: l.center.y, r: l.radius })));
           // At the side of the ring where its name is least in the way of ᛭: the lower left, inside.
           name(center.x - (radius - size) * 0.71, center.y + (radius - size) * 0.71, row.path, state);
         } else {

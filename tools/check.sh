@@ -96,6 +96,7 @@ node --check scripts/limited.mjs
 node --check scripts/check-draw-browser.mjs
 node --check scripts/check-draw-care.mjs
 node --check scripts/check-draw-confirm.mjs
+node --check scripts/check-draw-double.mjs
 node --check scripts/check-draw-pen.mjs
 node --check scripts/draw-page.mjs
 node --check scripts/browser-engine.mjs

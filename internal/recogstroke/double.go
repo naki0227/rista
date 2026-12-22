@@ -96,21 +96,20 @@ func (g *ring) row() float64 {
 func (r *reader) pairUp() {
 	type two struct{ outer, inner *ring }
 	var found []two
-	n := map[*ring]int{}
 	for i, a := range r.rings {
 		for _, b := range r.rings[i+1:] {
 			if r.work++; b.r < pairInner*a.r {
 				break // the rings go from large to small
 			}
 			if dist(a.c, b.c) < pairOff*a.r {
-				n[a]++
-				n[b]++
+				a.rivals++
+				b.rivals++
 				found = append(found, two{a, b})
 			}
 		}
 	}
 	for _, t := range found {
-		if n[t.outer] == 1 && n[t.inner] == 1 {
+		if t.outer.rivals == 1 && t.inner.rivals == 1 {
 			p := newPair(t.outer, t.inner)
 			t.outer.mates, t.inner.mates = p, p
 		}
@@ -119,17 +118,16 @@ func (r *reader) pairUp() {
 
 // mergePairs makes one circle of two lines, unless each has a ᛭ of its own.
 func (r *reader) mergePairs() {
-	on := map[*ring][]*cross{}
 	for i := range r.crosses {
 		x := &r.crosses[i]
 		if g := r.nearest(x); g != nil && g.mates != nil {
-			on[g] = append(on[g], x)
+			g.on = append(g.on, x)
 		}
 	}
 	// own says that a cross on g is not in a word; the other crosses do not
 	// make it one, since two ᛭ may be side by side.
 	own := func(p *pair, g *ring) bool {
-		all := append(append([]*cross(nil), on[p.outer]...), on[p.inner]...)
+		all := append(append([]*cross(nil), p.outer.on...), p.inner.on...)
 		was := make([]bool, 2*len(all))
 		for k, x := range all {
 			was[2*k], was[2*k+1] = r.taken[x.a], r.taken[x.b]
@@ -138,7 +136,7 @@ func (r *reader) mergePairs() {
 			r.taken[x.a], r.taken[x.b] = true, true
 		}
 		alone := false
-		for _, x := range on[g] {
+		for _, x := range g.on {
 			before, after := r.beside(g, x)
 			alone = alone || math.Max(before, after) > markInside
 		}
@@ -190,7 +188,7 @@ func (r *reader) ownCircle(g *ring, texts []span, zero float64) []float64 {
 	}
 	rows := make([]int, len(texts))
 	all := 0
-	marks := map[int]bool{}
+	marks := make([]bool, len(r.shapes))
 	for _, m := range p.marks {
 		marks[m.a], marks[m.b] = true, true
 	}
@@ -219,7 +217,7 @@ const (
 
 // rowsOf returns the rows that whole strokes of a text are in, or, when all of
 // them cross a line, the one that their middle is in. Those of marks do not count.
-func (r *reader) rowsOf(g *ring, strokes []int, marks map[int]bool) int {
+func (r *reader) rowsOf(g *ring, strokes []int, marks []bool) int {
 	row := func(d float64) int {
 		switch p := g.pair; {
 		case d < p.inner.r:
