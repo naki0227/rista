@@ -213,6 +213,8 @@ svg .text.current { fill: var(--accent); font-weight: bold; text-decoration: und
 #draw-found li svg { display: block; width: 52px; height: 52px; }
 #draw-rows .picture { padding: 0; }
 #draw-rows :is(.of, small, input) { display: block; }
+/* The palette above does not cover what gets the focus. */
+#draw-rows :is(li, input) { scroll-margin-top: 6.5rem; }
 #draw-rows small { color: var(--muted); }
 #draw-rows input { width: 100%; margin-top: 0.2rem; font-family: ui-monospace, "SFMono-Regular", Menlo, var(--runic), monospace; font-size: 1rem; padding: 0.3rem 0.5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
 #draw-rows .why { grid-column: 1 / -1; margin: 0; }
