@@ -8,12 +8,12 @@ import { toMiddle } from "./browser-engine.mjs";
 export const lettersOf = (page, svg) => page.$eval(svg, (root) => {
   const wrong = [];
   const boxes = new Set();
-  const probe = root.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "text"));
-  const boxed = (l) => {
-    probe.setAttribute("style", `font: ${getComputedStyle(l).font}`);
+  const boxWidth = (l) => { // at the same place: the box is made for the size on the screen
+    const probe = l.parentNode.insertBefore(l.cloneNode(), l);
     probe.textContent = "\u0378";
-    const none = probe.getComputedTextLength();
-    return l.textContent > "\u024f" && Math.abs(none - l.getComputedTextLength()) < 1e-3 * none;
+    const width = probe.getComputedTextLength();
+    probe.remove();
+    return width;
   };
   let count = 0;
   for (const g of root.querySelectorAll("g.circle")) {
@@ -47,7 +47,7 @@ export const lettersOf = (page, svg) => page.$eval(svg, (root) => {
         const apart = before ? Math.hypot(m.e - before.x, m.f - before.y) - (width + before.width) / 2 : 0;
         const box = boxed(l);
         if (box) boxes.add(l.textContent);
-        if (apart < -0.35 * 2 * half && !box && !before.box) bad(`${l.textContent} is ${-apart} into the letter before, of ${2 * half}, widths ${before.width} and ${width}`);
+        if (apart < -0.35 * 2 * half && !box && !before.box) bad(`${l.textContent} is ${-apart} into the letter before, of ${2 * half}, widths ${before.width} and ${width}, a box ${none}`);
         before = { x: m.e, y: m.f, width, box };
         const d = Math.hypot(m.e - cx, m.f - cy);
         if (!(deg > last && deg < next)) bad(`${l.textContent} is at ${deg}°, after ${last}° and before ${next}°`);
@@ -61,7 +61,6 @@ export const lettersOf = (page, svg) => page.$eval(svg, (root) => {
       if (all.length && !(b.width > 0 && b.height > 0)) bad(`its box is ${b.width} × ${b.height}`);
     }
   }
-  probe.remove();
   return { count, wrong: wrong.slice(0, 5), boxes: [...boxes].join("") };
 });
 
