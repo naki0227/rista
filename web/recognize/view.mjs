@@ -9,8 +9,7 @@
 import { parseCircle } from "../circle.mjs";
 import { createDraft } from "./draft.mjs";
 import { drawDraft } from "./drawing.mjs";
-import { createGate } from "./gate.mjs";
-import { makeRow, nameOf, updateRow } from "./row.mjs";
+import { fitFields, makeRow, nameOf, updateRow } from "./row.mjs";
 import { samples } from "./samples.mjs";
 
 const TYPING_MS = 400; // the gate holds the page while it checks, so it waits for a pause in typing
@@ -20,15 +19,16 @@ const EARLY = "検査が終わる前に押した「確認した」は、受け�
 // afterPaint calls then when what was changed just now is on the screen and the presses made before are over.
 const afterPaint = (then) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(then, 0)));
 
-// attachConfirmation wires the panel root. rista runs a circle (web/wasm.mjs), stdin is the page's input,
+// attachConfirmation wires the panel root and returns {open, close} for a reading that was drawn by hand
+// (draw.mjs). gate checks readings (gate.mjs), rista runs a circle (web/wasm.mjs), stdin is the page's input,
 // and show(target, run, label) writes a result as the page does.
-export function attachConfirmation({ root, wasmURL, rista, stdin, show }) {
+export function attachConfirmation({ root, gate, rista, stdin, show }) {
   const $ = (id) => root.querySelector(`#recognize-${id}`);
-  const [source, status, retry, zoom, back, screen, svg, table, program, left, runButton, result] =
-    ["source", "status", "retry", "zoom", "back", "screen", "canvas", "table", "program", "left", "run", "result"].map($);
+  const [source, status, retry, zoom, back, screen, svg, table, program, left, runButton, result, redraw, overlay, notes] =
+    ["source", "status", "retry", "zoom", "back", "screen", "canvas", "table", "program", "left", "run", "result", "redraw", "ink", "notes"].map($);
   const body = table.tBodies[0];
-  const gate = createGate(wasmURL);
   let draft = null;
+  let drawn = null; // what draw.mjs opened, also while the gate checks it: {reading, ink, notes, pressed, back}
   let cells = new Map(); // key -> the parts of a row that change
   let chosen = null;
   let turn = 0; // a new reading, a change or a cancel makes what was awaited before it stale
@@ -54,7 +54,8 @@ export function attachConfirmation({ root, wasmURL, rista, stdin, show }) {
     return parts.tr;
   }
 
-  const draw = () => drawDraft(svg, draft, chosen, zoom.getAttribute("aria-pressed") === "true");
+  const isOn = (button) => button.getAttribute("aria-pressed") === "true";
+  const draw = () => drawDraft(svg, draft, chosen, isOn(zoom), isOn(overlay) ? drawn?.ink : "");
 
   function choose(key) {
     if (chosen === key) return;
@@ -86,17 +87,7 @@ export function attachConfirmation({ root, wasmURL, rista, stdin, show }) {
     if (tr && bottom > 0 && top < window.innerHeight) window.scrollBy(0, tr.getBoundingClientRect().top - top);
   }
 
-  // fit makes every field as high as its text. All are measured before any is set: one layout, not one each.
-  // The table keeps its height meanwhile: a page that shrinks for a moment is scrolled by the browser.
-  function fit() {
-    const inputs = [...cells.values()].map((c) => c.input);
-    const box = table.parentElement;
-    box.style.minHeight = `${box.offsetHeight}px`;
-    for (const input of inputs) input.style.height = "auto";
-    const heights = inputs.map((input) => input.scrollHeight + input.offsetHeight - input.clientHeight);
-    inputs.forEach((input, i) => (input.style.height = `${heights[i]}px`));
-    box.style.minHeight = "";
-  }
+  const fit = () => fitFields([...cells.values()].map((c) => c.input), table.parentElement);
 
   // refresh shows the state of the draft. texts tells whether a text or what is said about one may have changed.
   function refresh(texts = true) {
@@ -213,6 +204,7 @@ export function attachConfirmation({ root, wasmURL, rista, stdin, show }) {
     clearTimeout(timer);
     turn++;
     draft = null;
+    drawn = null;
     chosen = null;
     cancelled = 0;
     early = false;
@@ -226,9 +218,11 @@ export function attachConfirmation({ root, wasmURL, rista, stdin, show }) {
     screen.hidden = true;
   }
 
-  function load(pressed) {
+  // load asks the gate about the reading of the JSON field, or of from (what draw.mjs opened), and shows it.
+  function load(pressed, from = null) {
     clear();
-    const { circle: given, error } = parseCircle(source.value);
+    drawn = from;
+    const { circle: given, error } = from ? { circle: from.reading } : parseCircle(source.value);
     if (error) return tell(`読み取りを読めません — ${error}`, true);
     tell("検査しています…（最初は確認用の WASM を読み込みます）");
     return ask(given, (answer) => {
@@ -236,6 +230,8 @@ export function attachConfirmation({ root, wasmURL, rista, stdin, show }) {
       draft = createDraft(given);
       draft.answered(draft.revision, answer);
       body.replaceChildren(...draft.rows.map(addRow));
+      for (const part of [redraw, overlay]) part.hidden = !drawn;
+      notes.replaceChildren(...(drawn?.notes ?? []).map((text) => Object.assign(document.createElement("li"), { textContent: text })));
       screen.hidden = false;
       answered();
       focusFirst(pressed);
@@ -258,14 +254,25 @@ export function attachConfirmation({ root, wasmURL, rista, stdin, show }) {
   });
   $("cancel").addEventListener("click", () => {
     const mended = draft.revision > 0;
+    const where = drawn ? "描いた所の欄" : "JSON の欄";
     clear();
-    tell(`取り消しました。何も実行していません。${mended ? "画面で書き換えた文は、JSON の欄に戻していません。" : ""}`);
+    tell(`取り消しました。何も実行していません。${mended ? `画面で書き換えた文は、${where}に戻していません。` : ""}`);
     $("load").focus();
   });
-  zoom.addEventListener("click", () => {
-    zoom.setAttribute("aria-pressed", String(zoom.getAttribute("aria-pressed") !== "true"));
-    zoom.textContent = zoom.getAttribute("aria-pressed") === "true" ? "● 選んだ要素の円を拡大" : "選んだ要素の円を拡大";
-    draw();
+  for (const [button, name] of [[zoom, "選んだ要素の円を拡大"], [overlay, "描いた線を重ねる"]]) {
+    button.addEventListener("click", () => {
+      button.setAttribute("aria-pressed", String(!isOn(button)));
+      button.textContent = `${isOn(button) ? "● " : ""}${name}`;
+      draw();
+    });
+  }
+  // The texts go back as they are now.
+  redraw.addEventListener("click", () => {
+    const { back: goBack } = drawn;
+    const now = new Map(draft.rows.map((r) => [r.id, draft.textOf(r)]));
+    clear();
+    tell("描いた所に戻りました。何も実行していません。");
+    goBack(now);
   });
   back.addEventListener("click", () => goToRow(chosen ?? draft.rows[0]?.key));
   window.addEventListener("resize", () => steady(fit));
@@ -286,4 +293,21 @@ export function attachConfirmation({ root, wasmURL, rista, stdin, show }) {
     if (at) choose(at.key);
     tell(`実行は${at ? `${nameOf(at)} で` : ""}誤りになりました — ${run.error}`, true);
   });
+
+  return {
+    // open shows a reading that was drawn, as if it came from the JSON field. It resolves to null, or to why
+    // there is nothing to confirm.
+    async open(from) {
+      root.open = true;
+      await load(from.pressed, from);
+      return drawn === from && !draft ? status.textContent : null;
+    },
+    // close drops a reading that was drawn, also one that the gate is checking, and says why. It leaves a
+    // reading of the JSON field alone.
+    close(why) {
+      if (!drawn) return;
+      clear();
+      tell(why);
+    },
+  };
 }

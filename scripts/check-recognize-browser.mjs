@@ -42,7 +42,7 @@ async function fits({ page }) {
 async function screen(touch) {
   const at = await ready(touch);
   const { page, seen, text } = at;
-  assert.match(await text("#recognize"), /手書きや写真の認識は、まだありません/);
+  assert.match(await text("#recognize"), /文字と写真の認識は、まだありません/);
   assert.equal(seen.fetched, 0, "the WASM of the gate is not fetched before it is used");
   assert.equal(await page.getAttribute("#recognize-status", "role"), "status", "it is announced");
   await at.sample("doubtful");

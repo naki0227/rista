@@ -25,9 +25,12 @@ function place(row, byKey, outer) {
 }
 
 // drawDraft draws draft (web/recognize/draft.mjs) into svg; chosen is the key of the row in use, or null.
-// With close the view is the circle of that row, so that small inner circles can be read.
-export function drawDraft(svg, draft, chosen, close = false) {
+// With close the view is the circle of that row, so that small inner circles can be read. ink is the path of what
+// a person drew by hand, which lies under the drawing, or "".
+export function drawDraft(svg, draft, chosen, close = false, ink = "") {
   renderCircle(svg, draft.diagram);
+  svg.classList.toggle("over-ink", ink !== "");
+  if (ink) svg.prepend(element("path", { class: "ink", d: ink }));
   const byKey = new Map(draft.rows.map((r) => [r.key, r]));
   const outer = Math.max(0, ...draft.diagram.circles.map((c) => c.radius));
   const marks = element("g", { class: "marks" });
