@@ -138,6 +138,9 @@ const confirmedIDs = (draft) => draft.rows.filter((r) => draft.isConfirmed(r.key
 }
 same(unseen("print(\u202e1)\n\u200b\u200b"), ["U+202E", "U+000A", "U+200B"]);
 same(unseen("print(᚛ᚱᛁᛊᛏᚨ  日本᚜)"), []);
+// Fillers, a joiner, variation selectors, the empty braille pattern, a soft hyphen and the spaces that are not U+0020.
+const hidden = ["U+3164", "U+115F", "U+FFA0", "U+034F", "U+FE0F", "U+E0100", "U+2800", "U+00AD", "U+00A0", "U+2003", "U+3000"];
+for (const name of hidden) same(unseen(`a ${String.fromCodePoint(parseInt(name.slice(2), 16))}b`), [name]);
 
 // The order of the rows is the order in which the drawing is read: the compiler's tree of the program that
 // the gate lowered has the same shapes at the same places. Noise in the texts is as the gate read them.

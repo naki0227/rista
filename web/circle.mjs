@@ -57,7 +57,8 @@ export const sampleNested = {
 
 const svgNS = "http://www.w3.org/2000/svg";
 
-function element(name, attributes, text) {
+// element makes an SVG element, for the marks of web/recognize/drawing.mjs too.
+export function element(name, attributes, text) {
   const node = document.createElementNS(svgNS, name);
   for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, String(value));
   if (text !== undefined) node.textContent = text;

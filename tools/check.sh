@@ -87,6 +87,8 @@ node --check scripts/check-palette.mjs
 node --check scripts/check-palette-browser.mjs
 node --check scripts/check-recognize-screen.mjs
 node --check scripts/check-recognize-browser.mjs
+node --check scripts/check-recognize-care.mjs
+node --check scripts/recognize-page.mjs
 node --check scripts/browser-engine.mjs
 for f in web/editor/*.mjs; do node --check "$f"; done
 node --check scripts/check-recog-layout.mjs
@@ -187,7 +189,7 @@ test -f dist/recycle.mjs && test -f dist-go/recycle.mjs
 test -f dist/packs.mjs && test -f dist/dictionary.mjs && test -f dist-go/packs.mjs && test -f dist-go/dictionary.mjs
 # The step debugger's page (ADR 0018, 段階 3) and the WASM it loads, and the gate with its loader, in both builds.
 for d in dist dist-go; do
-    for f in debug/session.mjs debug/view.mjs debug/locate.mjs rista-debug.wasm recognize/gate.mjs recognize/order.mjs recognize/draft.mjs recognize/drawing.mjs recognize/samples.mjs recognize/view.mjs rista-recognize.wasm; do
+    for f in debug/session.mjs debug/view.mjs debug/locate.mjs rista-debug.wasm recognize/gate.mjs recognize/order.mjs recognize/draft.mjs recognize/drawing.mjs recognize/row.mjs recognize/samples.mjs recognize/view.mjs rista-recognize.wasm; do
         test -f "$d/$f" || { echo "$d/$f is missing" >&2; exit 1; }
     done
 done

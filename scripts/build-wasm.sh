@@ -131,7 +131,7 @@ mkdir -p "$out/debug"
 cp web/debug/session.mjs web/debug/view.mjs web/debug/locate.mjs "$out/debug/"
 # The confirmation screen and the loader of rista-recognize.wasm (ADR 0020, 段階 2).
 mkdir -p "$out/recognize"
-cp web/recognize/gate.mjs web/recognize/order.mjs web/recognize/draft.mjs web/recognize/drawing.mjs web/recognize/samples.mjs web/recognize/view.mjs "$out/recognize/"
+cp web/recognize/gate.mjs web/recognize/order.mjs web/recognize/draft.mjs web/recognize/drawing.mjs web/recognize/row.mjs web/recognize/samples.mjs web/recognize/view.mjs "$out/recognize/"
 mkdir -p "$out/editor"
 cp web/editor/structure.mjs web/editor/ops.mjs web/editor/history.mjs web/editor/place.mjs web/editor/words.mjs web/editor/view.mjs web/editor/file.mjs web/editor/rects.mjs web/editor/chosen.mjs web/editor/palette.mjs "$out/editor/"
 # The 辞書 panel reads dist/packs/<id>.json, made from packs/*.tsv on the host (ADR 0016, 決定 8).

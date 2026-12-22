@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
-import { clickText, launch, openPage, options } from "./browser-engine.mjs";
+import { clickText, launch, options } from "./browser-engine.mjs";
+import { WASM, openScreen, reading } from "./recognize-page.mjs";
 import { serveDist } from "./serve-dist.mjs";
 
 // The confirmation screen in a browser (web/recognize/view.mjs; docs/adr/0020-recognition.md, 段階 2), on a
@@ -8,7 +9,7 @@ import { serveDist } from "./serve-dist.mjs";
 // - the gate's WASM is fetched by the first reading, not with the page or by opening the panel,
 // - every circle, start marker and statement is drawn and listed in reading order, with candidates and doubts,
 // - 実行 stays disabled until every element is confirmed; Enter alone never confirms or runs anything; after a
-//   load the focus is on an element that is not confirmed, or on the refused one,
+//   load the focus is on the row of an element that is not confirmed, or of the refused one,
 // - a change of a text or another candidate asks the gate again and takes back the confirmations it touches,
 // - a refused reading cannot be confirmed and names the element, and can be mended,
 // - what is pressed is at least 44px each way and inside the window, which does not scroll sideways; states
@@ -20,47 +21,7 @@ const { engine, ...given } = options();
 const dist = resolve(given.dist);
 const { origin, close: closeServer } = await serveDist(dist);
 const browser = await launch(engine);
-const WASM = "**/rista-recognize.wasm";
-
-// ready opens the page and the panel. fetched counts the requests of the gate's WASM.
-async function ready(touch, prepare = () => {}) {
-  // Firefox has no isMobile in Playwright.
-  const phone = { viewport: { width: 360, height: 740 }, ...(engine === "firefox" ? {} : { isMobile: true }) };
-  const page = await openPage(browser, { touch, ...(touch ? phone : { viewport: { width: 1200, height: 1000 } }) });
-  const seen = { failures: [], fetched: 0 };
-  page.on("pageerror", (error) => seen.failures.push(`page error: ${error.message}`));
-  page.on("console", (message) => message.type() === "error" && seen.failures.push(`console: ${message.text()}`));
-  page.on("request", (request) => request.url().endsWith("/rista-recognize.wasm") && seen.fetched++);
-  await prepare(page);
-  await page.goto(`${origin}/`);
-  await page.waitForFunction(() => !document.querySelector("#recognize-load").disabled);
-  await page.click("#recognize summary");
-  const text = (selector) => page.textContent(selector);
-  const at = {
-    page, seen, text,
-    status: () => text("#recognize-status"),
-    told: (pattern) => page.waitForFunction((p) => new RegExp(p).test(document.querySelector("#recognize-status").textContent), pattern.source),
-    // answered waits until the gate has answered about the texts on the screen.
-    answered: () => page.waitForFunction(() => !/検査しています/.test(document.querySelector("#recognize-status").textContent)),
-    row: (id) => `#recognize-table tbody tr:has(th strong:text-is("${id}"))`,
-    confirm: (id) => page.click(`${at.row(id)} .confirm`),
-    states: () => page.$$eval("#recognize-table .state", (s) => s.map((e) => e.textContent)),
-    runs: async () => !(await page.isDisabled("#recognize-run")),
-    result: () => text("#recognize-result"),
-    // focused names what has the focus: the row's element with the tag, or the ID.
-    focused: () => page.evaluate(() => {
-      const a = document.activeElement;
-      return a.id || `${a.closest("#recognize-table tr")?.querySelector("strong").textContent ?? ""} ${a.localName}${a.type ? `[${a.type}]` : ""}`;
-    }),
-    load: async (reading) => {
-      await page.fill("#recognize-source", typeof reading === "string" ? reading : JSON.stringify(reading));
-      await page.click("#recognize-load");
-      await at.answered();
-    },
-    sample: async (name) => (await page.click(`[data-sample="${name}"]`), await at.answered()),
-  };
-  return at;
-}
+const ready = (touch, prepare) => openScreen({ browser, engine, origin }, touch, prepare);
 
 // fits checks the targets of the screen and that nothing goes out of the window sideways.
 async function fits({ page }) {
@@ -78,9 +39,6 @@ async function fits({ page }) {
   assert.ok(got.scroll <= got.width, `the page is ${got.scroll} wide in ${got.width}`);
 }
 
-const circle = (segments) => ({ id: "c", center: { x: 0, y: 0 }, radius: 100, start: { x: 0, y: -100 }, segments });
-const reading = (...texts) => ({ diagram: { circles: [circle(texts.map((text, i) => ({ id: `s${i + 1}`, x: [100, 0, -100][i], y: [0, 100, 0][i], text })))] }, sigma: 0 });
-
 async function screen(touch) {
   const at = await ready(touch);
   const { page, seen, text } = at;
@@ -96,12 +54,14 @@ async function screen(touch) {
   assert.deepEqual(await column(1), ["1", "1.1", "1.2", "1.3", "1.4"]);
   assert.deepEqual(await column(2), ["円 c", "文 s1", "文 s2", "文 s3", "文 s4"]);
   assert.match(await text(at.row("円 c")), /᛭ から時計回りに 180° の所に、文が足りないかもしれません/);
-  assert.equal(await text(`${at.row("文 s1")} .candidates`), "候補:✓ x := 7 - 3x := 1 - 3");
+  assert.equal(await text(`${at.row("文 s1")} .candidates`), "候補:● x := 7 - 3x := 1 - 3");
   assert.match(await at.status(), /疑いのある要素が 2 個.*残り 5 個/);
   await fits(at);
+  // The elements that the gate doubts have a mark of their own: c for the missing statement, s1 for 7 or 1.
+  assert.deepEqual(await page.$$eval("#recognize-canvas .mark", (m) => m.map((e) => e.textContent)), ["?!", "?!", "?", "?", "?"]);
 
   // The first focus, and Enter: nothing is confirmed and nothing runs.
-  assert.equal(await at.focused(), "円 c input[checkbox]");
+  assert.equal(await at.focused(), "円 c tr");
   for (let i = 0; i < 12; i++) await page.keyboard.press("Enter");
   assert.deepEqual(await at.states(), Array(5).fill("? 未確認"));
   await page.focus(`${at.row("文 s2")} textarea`);
@@ -141,7 +101,7 @@ async function screen(touch) {
   await at.answered();
   assert.match(await at.status(), /確認を 2 個取り消しました/);
   assert.deepEqual(await at.states(), ["? 未確認", "? 未確認", "✓ 確認済み", "✓ 確認済み", "✓ 確認済み"]);
-  assert.equal(await text(`${at.row("文 s1")} .candidates`), "候補:x := 7 - 3✓ x := 1 - 3");
+  assert.equal(await text(`${at.row("文 s1")} .candidates`), "候補:x := 7 - 3● x := 1 - 3");
   assert.match(await text("#recognize-program"), /^x := 1 - 3/);
   await at.confirm("円 c");
   await at.confirm("文 s1");
@@ -197,8 +157,22 @@ async function screen(touch) {
   await page.click("#recognize-zoom");
   assert.equal(await width(), whole);
   await page.click("#recognize-cancel");
-  assert.match(await at.status(), /取り消しました。何も実行していません/);
+  assert.equal(await at.status(), "取り消しました。何も実行していません。");
   assert.deepEqual([await page.isVisible("#recognize-screen"), await at.focused(), await page.locator("#recognize-table tbody tr").count()], [false, "recognize-load", 0]);
+
+  // An error of the run is taken back to its element, in the drawing and in words.
+  await at.load(reading("a := 0", "print(5)", "print(1 / a)"));
+  for (const id of ["円 c", "文 s1", "文 s2", "文 s3"]) await at.confirm(id);
+  await page.focus(`${at.row("文 s1")} textarea`);
+  await page.click("#recognize-run");
+  assert.match(await at.result(), /^5\n診断 — s3:1:9: /);
+  assert.match(await at.status(), /^実行は文 s3 で誤りになりました — s3:1:9: /);
+  assert.deepEqual(await page.$$eval("#recognize-canvas .anchor.chosen, #recognize-table tr.chosen strong", (e) => e.map((n) => n.dataset.id ?? n.textContent)), ["s3", "文 s3"]);
+  // Leaving with a text that was mended here says that the field does not have it.
+  await page.fill(`${at.row("文 s1")} textarea`, "a := 1");
+  await at.answered();
+  await page.click("#recognize-cancel");
+  assert.match(await at.status(), /JSON の欄に戻していません/);
 
   // Markup, a long text, characters that are not seen, and the standard input.
   await page.fill("#stdin", "21");
@@ -207,7 +181,7 @@ async function screen(touch) {
   await fits(at);
   assert.equal(await page.locator("#recognize img").count(), 0);
   assert.equal(await page.inputValue(`${at.row("文 s2")} textarea`), long);
-  assert.match(await text(at.row("文 s3")), /見えない文字があります: U\+200B/);
+  assert.match(await text(at.row("文 s3")), /見えない文字か、空白と見分けにくい文字があります: U\+200B/);
   for (const id of ["円 c", "文 s1", "文 s2", "文 s3"]) await at.confirm(id);
   await page.click("#recognize-run");
   assert.match(await at.result(), /^42\n<img src=x/);
@@ -246,45 +220,12 @@ async function broken(name, answer, touch) {
   await page.context().close();
 }
 
-// interrupted checks a gate that stops working after a reading is on the screen, and a cancel while the
-// WASM is on its way: the late answer shows nothing.
-async function interrupted() {
-  const at = await ready(false);
-  const { page } = at;
-  await at.sample("doubtful");
-  await page.evaluate(() => {
-    window.realInstantiate = WebAssembly.instantiate;
-    WebAssembly.instantiate = () => Promise.reject(new Error("no memory"));
-  });
-  await page.fill(`${at.row("文 s3")} textarea`, "print(2)");
-  await at.told(/検査できませんでした — no memory。実行はできません/);
-  assert.deepEqual([await at.runs(), await page.locator("#recognize-table input:enabled").count()], [false, 0]);
-  await page.evaluate(() => (WebAssembly.instantiate = window.realInstantiate));
-  await page.click("#recognize-retry");
-  await at.answered();
-  assert.deepEqual([await at.focused(), await page.isVisible("#recognize-retry")], ["円 c input[checkbox]", false]);
-  await page.context().close();
-
-  let send;
-  const held = new Promise((done) => (send = done));
-  const slow = await ready(false, (page) => page.route(WASM, async (route) => (await held, route.continue())));
-  await slow.page.click('[data-sample="nested"]');
-  await slow.page.waitForFunction(() => /検査しています/.test(document.querySelector("#recognize-status").textContent));
-  await slow.page.fill("#recognize-source", JSON.stringify(reading("print(7)")));
-  await slow.page.click("#recognize-load");
-  send();
-  await slow.answered();
-  assert.equal(await slow.page.locator("#recognize-table tbody tr").count(), 2, "the newer reading is shown");
-  await slow.page.context().close();
-}
-
 try {
   await screen(false);
   await screen(true);
   await broken("aborted", (route) => route.abort(), false);
   await broken("404", (route) => route.fulfill({ status: 404, body: "" }), true);
   await broken("not a WASM", (route) => route.fulfill({ status: 200, contentType: "application/wasm", body: "<html>" }), false);
-  await interrupted();
   console.log(JSON.stringify({ recognize: "ok", dist, [engine]: browser.version() }));
 } finally {
   await browser.close();

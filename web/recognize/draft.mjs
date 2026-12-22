@@ -22,10 +22,12 @@ function plain({ circles, rects }) {
 
 const fieldOf = (row) => (row.kind === "circle" || row.kind === "rect" ? "label" : "text");
 
-// unseen lists the characters of text that a person cannot see: controls, line breaks and format characters.
-// The gate refuses those that turn the direction of a text around, but not all, e.g. a zero-width space.
+// unseen lists the characters of text that a person cannot see or cannot tell from a plain space: controls,
+// line breaks, format characters, those that Unicode lets a font leave out (fillers, variation selectors), the
+// other spaces and the empty braille pattern. The gate refuses those that turn the direction of a text around,
+// but in a string not the rest. Letters that look like others (Cyrillic а) are not listed.
 export function unseen(text) {
-  const found = text.match(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu) ?? [];
+  const found = text.match(/(?! )[\p{Cc}\p{Cf}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/gu) ?? [];
   return [...new Set(found)].map((c) => `U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}`);
 }
 

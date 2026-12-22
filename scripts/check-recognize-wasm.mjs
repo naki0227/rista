@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFile, stat } from "node:fs/promises";
+import { createServer } from "node:http";
 import { performance } from "node:perf_hooks";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -10,7 +11,8 @@ import { deepCircles } from "./check-wasm-stack.mjs";
 // in a process of its own (the TinyGo and the Go shims both set globalThis.Go): rista-recognize.wasm,
 // loaded by web/recognize/gate.mjs as the page does, must answer every reading of
 // internal/recoggate/testdata/verdicts.json as the host's gate did (TestVerdictCases), refuse what is
-// not a reading, and take the deepest programs. The other WASM files of the build must not have it.
+// not a reading, and take the deepest programs; a WASM that does not come in time and a check that stops in
+// the middle are failures that the next check gets over. The other WASM files of the build must not have it.
 //
 // Usage: node scripts/check-recognize-wasm.mjs [dist dist-go]   (default: dist dist-go)
 //        node scripts/check-recognize-wasm.mjs --stack DIR STACK_BYTES
@@ -85,6 +87,32 @@ async function checkBad(gate) {
   assert.equal((await gate.check(good(), { pack: null })).program, "print(1)\u16ec\n");
 }
 
+// checkLoader checks a WASM that does not come in time, and an instance that stops in the middle of a check.
+async function checkLoader(createGate, url, bytes) {
+  let asked = 0;
+  const server = createServer((_, response) => (++asked === 1 ? response.write(bytes.subarray(0, 100)) : response.end(bytes)));
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  const slow = createGate(`http://127.0.0.1:${server.address().port}/`, { timeoutMs: 1000 });
+  await assert.rejects(slow.check(good()), /取得が 1 秒で終わりませんでした/);
+  assert.equal((await slow.check(good())).verdict, "accept", "the next check fetches it again");
+  assert.equal(asked, 2);
+  server.closeAllConnections();
+  server.close();
+
+  const gate = createGate(url);
+  const realGo = globalThis.Go;
+  globalThis.Go = class extends realGo {
+    run() {
+      globalThis[NAME] = () => {
+        throw new WebAssembly.RuntimeError("unreachable");
+      };
+    }
+  };
+  assert.deepEqual(await gate.check(good()), { error: "the check stopped before it had an answer" });
+  globalThis.Go = realGo;
+  assert.equal((await gate.check(good())).verdict, "accept", "the next check has an instance of its own");
+}
+
 async function child(dir) {
   const base = new URL(`${dir}/`, root);
   await import(new URL("wasm_exec.js", base));
@@ -130,6 +158,8 @@ async function child(dir) {
     }
   }
   assert.equal(fetches, 2, "the WASM is fetched once more, then kept");
+  globalThis.fetch = realFetch;
+  await checkLoader(createGate, url, bytes);
   assert.deepEqual(Object.keys(globalThis).sort(), before, "nothing is left on globalThis");
 
   const golden = JSON.parse(await readFile(new URL("internal/recogeval/testdata/layout-golden.json", root), "utf8"));

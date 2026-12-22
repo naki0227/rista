@@ -82,7 +82,7 @@ sh scripts/build-wasm.sh && sh scripts/build-wasm.sh go
 NODE_PATH=$PWD/tools/e2e/node_modules RISTA_REQUIRE_BROWSER=1 sh scripts/check-browser.sh dist dist-go   # RISTA_BROWSERS="chromium firefox webkit" で 3 つとも
 ```
 
-- `scripts/check-browser.sh DIST...` は、DIST とブラウザ（`RISTA_BROWSERS`、既定は `chromium`）ごとに、ページ・デバッガ・エディタ・文字盤・読み取りの確認の画面（`scripts/check-recognize-browser.mjs`）の確認を動かす（ページ・エディタ・文字盤・確認の画面はタッチでも）。挙げたブラウザが入っていなければ失敗する。DIST と相対の `NODE_PATH` は、呼んだ所のディレクトリから見たもの。Playwright を読めないと `browser check: skipped (no playwright)` と出して 0 で終わるが、`RISTA_REQUIRE_BROWSER=1` なら 1 で失敗する。`DIST/index.html` が無いときも失敗する。
+- `scripts/check-browser.sh DIST...` は、DIST とブラウザ（`RISTA_BROWSERS`、既定は `chromium`）ごとに、ページ・デバッガ・エディタ・文字盤・読み取りの確認の画面（`scripts/check-recognize-browser.mjs` と、うっかり確認にならないことの `scripts/check-recognize-care.mjs`）の確認を動かす（ページ・エディタ・文字盤・確認の画面はタッチでも）。挙げたブラウザが入っていなければ失敗する。DIST と相対の `NODE_PATH` は、呼んだ所のディレクトリから見たもの。Playwright を読めないと `browser check: skipped (no playwright)` と出して 0 で終わるが、`RISTA_REQUIRE_BROWSER=1` なら 1 で失敗する。`DIST/index.html` が無いときも失敗する。
 - `NODE_PATH` は、ルートの外（`tools/e2e/node_modules`）の Playwright を `check-page-browser.mjs` の `require` に見つけさせるため。リポジトリのルートには `package.json` を置かない。
 - 実測（この環境、ブラウザは入れ済み）は [作業報告](work-logs/2026-12-08-ci-platforms.md)。
 

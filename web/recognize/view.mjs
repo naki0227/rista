@@ -2,42 +2,30 @@
 // person confirms every element, and only then can it run (D0020-1). The rules are in draft.mjs; this file
 // shows them. The WASM of the gate is loaded by the first reading, not with the page.
 //
-// Every text of a reading is set with textContent or as the value of a field, never as markup. The fields
-// are in no form and confirming is a checkbox, so Enter never confirms or runs anything by itself; after a
-// load the focus is on an element that is not confirmed.
+// Nothing is confirmed by accident. The gate holds the page for up to some seconds, and what is pressed in
+// that time arrives after its answer, so 確認した is off until the answer has been painted. The focus moves
+// by itself only from the button that was pressed, and to a row, never to a checkbox: neither Enter nor a
+// space typed elsewhere confirms or runs anything. The row in use stays where it is in the window.
 import { parseCircle } from "../circle.mjs";
-import { createDraft, unseen } from "./draft.mjs";
+import { createDraft } from "./draft.mjs";
 import { drawDraft } from "./drawing.mjs";
 import { createGate } from "./gate.mjs";
+import { makeRow, nameOf, updateRow } from "./row.mjs";
 import { samples } from "./samples.mjs";
 
 const TYPING_MS = 400; // the gate holds the page while it checks, so it waits for a pause in typing
 const OPTIONS = { pack: "latin" }; // as the JSON field of the page
-const KINDS = { circle: "円", segment: "文", rect: "四角形", field: "欄" };
-const STATES = { checking: "… 検査中", error: "✕ 読めません", failed: "✕ 検査できません" };
+const EARLY = "検査が終わる前に押した「確認した」は、受け付けていません。";
 
-// element makes an element; children that are texts become text nodes.
-function element(name, attributes = {}, ...children) {
-  const node = document.createElement(name);
-  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
-  node.append(...children);
-  return node;
-}
-
-const nameOf = (row) => `${KINDS[row.kind]} ${row.id || "（ID なし）"}`;
-
-function doubtText(row, doubt) {
-  if (doubt.kind === "extra") return "この文は余分かもしれません";
-  const where = row.kind === "circle" ? `᛭ から時計回りに ${Math.round(doubt.at * 360)}° の所` : `上から ${Math.round(doubt.at * 100)}% の所`;
-  return `${where}に、文が足りないかもしれません`;
-}
+// afterPaint calls then when what was changed just now is on the screen and the presses made before are over.
+const afterPaint = (then) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(then, 0)));
 
 // attachConfirmation wires the panel root. rista runs a circle (web/wasm.mjs), stdin is the page's input,
 // and show(target, run, label) writes a result as the page does.
 export function attachConfirmation({ root, wasmURL, rista, stdin, show }) {
   const $ = (id) => root.querySelector(`#recognize-${id}`);
-  const [source, status, retry, zoom, screen, svg, table, program, left, runButton, result] =
-    ["source", "status", "retry", "zoom", "screen", "canvas", "table", "program", "left", "run", "result"].map($);
+  const [source, status, retry, zoom, back, screen, svg, table, program, left, runButton, result] =
+    ["source", "status", "retry", "zoom", "back", "screen", "canvas", "table", "program", "left", "run", "result"].map($);
   const body = table.tBodies[0];
   const gate = createGate(wasmURL);
   let draft = null;
@@ -46,86 +34,75 @@ export function attachConfirmation({ root, wasmURL, rista, stdin, show }) {
   let turn = 0; // a new reading, a change or a cancel makes what was awaited before it stale
   let timer;
   let cancelled = 0; // confirmations that went since the last answer
+  let painted = false; // the last answer of the gate is on the screen
+  let early = false; // 確認した was pressed while the gate was checking
 
   function tell(text, error = false) {
     if (status.textContent !== text) status.textContent = text;
     status.classList.toggle("error", error);
   }
 
-  // makeRow builds the row of an element once; refresh changes its parts, so that typing is not disturbed.
-  function makeRow(row) {
-    const name = nameOf(row);
-    const parent = draft.rows.find((r) => r.key === row.parent);
-    // A field that grows with its text (fit): a text cut off at the edge would be confirmed unseen.
-    const input = element("textarea", { rows: "1", "aria-label": `${name} の文`, spellcheck: "false", autocomplete: "off", autocapitalize: "off" });
-    if (row.kind === "circle") input.placeholder = "関数の円なら署名";
-    input.addEventListener("keydown", (event) => event.key === "Enter" && !event.isComposing && event.preventDefault());
-    input.addEventListener("input", () => change(row, input.value, TYPING_MS));
-    const candidates = row.candidates.map((text) => {
-      const button = element("button", { type: "button" });
-      button.addEventListener("click", () => change(row, text, 0));
-      return { text, button };
+  function addRow(row) {
+    const parts = makeRow(row, draft.rows.find((r) => r.key === row.parent), {
+      change: (text, typed) => change(row, text, typed ? TYPING_MS : 0),
+      confirm: (on) => confirm(row, on),
+      early: () => refuseEarly(),
+      choose: () => choose(row.key),
+      show: () => showInDrawing(row),
     });
-    const box = element("input", { type: "checkbox", "aria-label": `${name} を確認した` });
-    box.addEventListener("change", () => confirm(row, box.checked));
-    const state = element("span", { class: "state", id: `recognize-state-${row.key}` });
-    const why = element("ul", { class: "why", id: `recognize-why-${row.key}` });
-    box.setAttribute("aria-describedby", `${state.id} ${why.id}`);
-    const doubts = element("td", { role: "cell" });
-    const text = element("td", { role: "cell" }, input);
-    if (candidates.length > 1) text.append(element("div", { class: "candidates", role: "group", "aria-label": `${name} の候補` }, "候補:", ...candidates.map((c) => c.button)));
-    const tr = element("tr", { role: "row", tabindex: "-1", "data-key": row.key },
-      element("td", { role: "cell" }, row.path),
-      element("th", { role: "rowheader", scope: "row" }, element("strong", {}, name),
-        element("small", {}, `${row.kind === "circle" ? "᛭ の位置と中の順も。" : ""}${parent ? `${nameOf(parent)} の中` : "いちばん外"}`)),
-      text, doubts, element("td", { role: "cell" }, element("label", { class: "confirm" }, box, "確認した"), state));
-    tr.addEventListener("focusin", () => choose(row.key));
-    cells.set(row.key, { tr, input, candidates, box, state, why, doubts });
-    return tr;
+    cells.set(row.key, parts);
+    return parts.tr;
   }
 
   const draw = () => drawDraft(svg, draft, chosen, zoom.getAttribute("aria-pressed") === "true");
 
   function choose(key) {
     if (chosen === key) return;
+    cells.get(chosen)?.tr.classList.remove("chosen");
     chosen = key;
+    cells.get(key).tr.classList.add("chosen");
     draw();
   }
 
+  // On a narrow window the drawing is above the table, not beside it: one button goes there, one comes back.
+  function showInDrawing(row) {
+    choose(row.key);
+    back.focus({ preventScroll: true });
+    svg.scrollIntoView();
+  }
+
+  function goToRow(key) {
+    const tr = cells.get(key)?.tr;
+    tr?.focus({ preventScroll: true });
+    tr?.scrollIntoView({ block: "center" });
+  }
+
+  // steady does update and leaves the row in use where it was in the window, if any of it is seen: the texts above
+  // it change their height, and the next press must not meet another row.
+  function steady(update) {
+    const tr = cells.get(chosen)?.tr;
+    const { top, bottom } = tr?.getBoundingClientRect() ?? {};
+    update();
+    if (tr && bottom > 0 && top < window.innerHeight) window.scrollBy(0, tr.getBoundingClientRect().top - top);
+  }
+
   // fit makes every field as high as its text. All are measured before any is set: one layout, not one each.
+  // The table keeps its height meanwhile: a page that shrinks for a moment is scrolled by the browser.
   function fit() {
     const inputs = [...cells.values()].map((c) => c.input);
+    const box = table.parentElement;
+    box.style.minHeight = `${box.offsetHeight}px`;
     for (const input of inputs) input.style.height = "auto";
     const heights = inputs.map((input) => input.scrollHeight + input.offsetHeight - input.clientHeight);
     inputs.forEach((input, i) => (input.style.height = `${heights[i]}px`));
+    box.style.minHeight = "";
   }
 
-  function refresh() {
+  // refresh shows the state of the draft. texts tells whether a text or what is said about one may have changed.
+  function refresh(texts = true) {
     const ready = draft.phase === "ready";
-    for (const row of draft.rows) {
-      const { tr, input, candidates, box, state, why, doubts } = cells.get(row.key);
-      const text = draft.textOf(row);
-      const done = draft.isConfirmed(row.key);
-      if (input !== document.activeElement || input.value !== text) input.value = text;
-      for (const c of candidates) {
-        c.button.textContent = `${c.text === text ? "✓ " : ""}${c.text || "（なし）"}`;
-        c.button.setAttribute("aria-pressed", String(c.text === text));
-      }
-      box.checked = done;
-      box.disabled = !ready;
-      const bad = draft.phase === "rejected" && row.reasons.length > 0;
-      state.textContent = bad ? "✕ 実行できない原因" : (STATES[draft.phase] ?? (done ? "✓ 確認済み" : "? 未確認"));
-      tr.classList.toggle("done", ready && done);
-      const hidden = unseen(text);
-      const lines = [
-        ...(hidden.length ? [element("li", { class: "doubt" }, `見えない文字があります: ${hidden.join(" ")}`)] : []),
-        ...row.doubts.map((d) => element("li", { class: "doubt" }, doubtText(row, d))),
-        ...row.reasons.map((r) => element("li", { lang: "en" }, r)), // the gate's words, not translated (試案)
-      ];
-      why.replaceChildren(...lines);
-      doubts.replaceChildren(...(lines.length ? [why] : []));
-    }
-    fit();
+    for (const row of draft.rows) updateRow(cells.get(row.key), row, draft, ready && painted);
+    if (texts) fit();
     draw();
     program.textContent = draft.program;
     const rest = draft.left;
@@ -133,19 +110,40 @@ export function attachConfirmation({ root, wasmURL, rista, stdin, show }) {
     left.textContent = !ready ? "検査が通るまで、確認も実行もできません。" : rest > 0 ? `未確認: ${rest} 個（全 ${draft.rows.length} 個）。すべて確かめるまで実行できません。` : `${draft.rows.length} 個をすべて確かめました。実行できます。`;
   }
 
-  // focusFirst puts the focus on the first element that is not confirmed, on the one that is refused, or on
-  // 取り消す; never on 実行.
-  function focusFirst() {
-    const bad = draft.phase === "rejected" && draft.rows.find((r) => r.reasons.length);
-    const open = draft.phase === "ready" && draft.rows.find((r) => !draft.isConfirmed(r.key));
-    if (bad) cells.get(bad.key).tr.focus();
-    else if (open) cells.get(open.key).box.focus();
-    else $("cancel").focus();
+  // answered shows what the gate said, and lets 確認した be pressed once that is on the screen.
+  function answered() {
+    const mine = turn;
+    painted = false;
+    refresh();
+    report();
+    afterPaint(() => {
+      if (mine !== turn) return;
+      painted = true;
+      refresh(false);
+    });
+  }
+
+  function refuseEarly() {
+    const checking = draft.phase === "checking";
+    if (!checking && draft.phase !== "ready") return;
+    if (checking) early = true; // said again with the answer
+    if (!status.textContent.includes(EARLY)) steady(() => (status.textContent += EARLY));
+  }
+
+  // focusFirst puts the focus on the row of the first element that is not confirmed, or of the one that is
+  // refused, or on 取り消す; never on a checkbox or 実行. It does nothing when the person has gone elsewhere
+  // since pressed was pressed. What the gate said comes to the top of the window, with the drawing under it.
+  function focusFirst(pressed) {
+    if (![pressed, document.body, null].includes(document.activeElement)) return;
+    const row = draft.rows.find((r) => (draft.phase === "rejected" ? r.reasons.length : !draft.isConfirmed(r.key)));
+    (cells.get(row?.key)?.tr ?? $("cancel")).focus({ preventScroll: true });
+    status.scrollIntoView();
   }
 
   function report() {
-    const went = cancelled ? `書き換えで確認を ${cancelled} 個取り消しました。` : "";
+    const went = `${early ? EARLY : ""}${cancelled ? `書き換えで確認を ${cancelled} 個取り消しました。` : ""}`;
     cancelled = 0;
+    early = false;
     if (draft.phase === "error") return tell(`${went}この読み取りは読めません — ${draft.problem}`, true);
     if (draft.phase === "rejected") {
       const names = draft.rows.filter((r) => r.reasons.length).map(nameOf).join("、");
@@ -171,17 +169,18 @@ export function attachConfirmation({ root, wasmURL, rista, stdin, show }) {
 
   function recheck(then = () => {}) {
     const asked = draft.revision;
-    retry.hidden = true;
     return ask(draft.reading(), (answer) => {
       cancelled += draft.answered(asked, answer);
-      refresh();
-      report();
+      steady(answered);
       then();
+      retry.hidden = true; // not before: it may have the focus
     }, (why) => {
       draft.failed(asked, why);
-      retry.hidden = false;
-      refresh();
-      tell(`検査できませんでした — ${why}。実行はできません。`, true);
+      steady(() => {
+        retry.hidden = false;
+        refresh();
+        tell(`検査できませんでした — ${why}。実行はできません。`, true);
+      });
     });
   }
 
@@ -190,17 +189,23 @@ export function attachConfirmation({ root, wasmURL, rista, stdin, show }) {
     clearTimeout(timer);
     turn++;
     cancelled += draft.setText(row.key, text);
-    result.textContent = "";
-    refresh();
-    tell(`${nameOf(row)} を書き換えました。${cancelled ? `確認を ${cancelled} 個取り消しました。` : ""}検査しています…`);
+    choose(row.key);
+    steady(() => {
+      result.textContent = "";
+      refresh();
+      tell(`${nameOf(row)} を書き換えました。${cancelled ? `確認を ${cancelled} 個取り消しました。` : ""}検査しています…`);
+    });
     timer = setTimeout(() => recheck(), wait);
   }
 
   function confirm(row, on) {
+    choose(row.key);
     draft.confirm(row.key, on);
-    if (!on) result.textContent = "";
-    refresh();
-    tell(`${nameOf(row)} ${on ? "を確認しました" : "の確認を外しました"}。${draft.left ? `残り ${draft.left} 個です。` : "すべて確かめました。実行できます。"}`);
+    steady(() => {
+      if (!on) result.textContent = "";
+      refresh(false);
+      tell(`${nameOf(row)} ${on ? "を確認しました" : "の確認を外しました"}。${draft.left ? `残り ${draft.left} 個です。` : "すべて確かめました。実行できます。"}`);
+    });
   }
 
   function clear() {
@@ -209,6 +214,7 @@ export function attachConfirmation({ root, wasmURL, rista, stdin, show }) {
     draft = null;
     chosen = null;
     cancelled = 0;
+    early = false;
     cells = new Map();
     body.replaceChildren();
     svg.replaceChildren();
@@ -219,7 +225,7 @@ export function attachConfirmation({ root, wasmURL, rista, stdin, show }) {
     screen.hidden = true;
   }
 
-  function load() {
+  function load(pressed) {
     clear();
     const { circle: given, error } = parseCircle(source.value);
     if (error) return tell(`読み取りを読めません — ${error}`, true);
@@ -228,46 +234,55 @@ export function attachConfirmation({ root, wasmURL, rista, stdin, show }) {
       if (answer.error) return tell(`読み取りを読めません — ${answer.error}`, true);
       draft = createDraft(given);
       draft.answered(draft.revision, answer);
-      body.replaceChildren(...draft.rows.map(makeRow));
+      body.replaceChildren(...draft.rows.map(addRow));
       screen.hidden = false;
-      refresh();
-      report();
-      focusFirst();
+      answered();
+      focusFirst(pressed);
     }, (why) => tell(`確認用の WASM を使えません — ${why}。確認も実行もできません。もう一度押すと、やり直します。`, true));
   }
 
-  $("load").addEventListener("click", load);
+  $("load").addEventListener("click", () => load($("load")));
   for (const button of root.querySelectorAll("[data-sample]")) {
     button.addEventListener("click", () => {
       source.value = JSON.stringify(samples[button.dataset.sample], null, 2);
-      load();
+      load(button);
     });
     button.disabled = false;
   }
   $("load").disabled = false;
   retry.addEventListener("click", () => {
+    clearTimeout(timer);
     tell("検査しています…");
-    recheck(focusFirst);
+    recheck(() => focusFirst(retry));
   });
   $("cancel").addEventListener("click", () => {
+    const mended = draft.revision > 0;
     clear();
-    tell("取り消しました。何も実行していません。");
+    tell(`取り消しました。何も実行していません。${mended ? "画面で書き換えた文は、JSON の欄に戻していません。" : ""}`);
     $("load").focus();
   });
   zoom.addEventListener("click", () => {
     zoom.setAttribute("aria-pressed", String(zoom.getAttribute("aria-pressed") !== "true"));
-    zoom.textContent = zoom.getAttribute("aria-pressed") === "true" ? "✓ 選んだ要素の円を拡大" : "選んだ要素の円を拡大";
+    zoom.textContent = zoom.getAttribute("aria-pressed") === "true" ? "● 選んだ要素の円を拡大" : "選んだ要素の円を拡大";
     draw();
   });
-  window.addEventListener("resize", fit);
+  back.addEventListener("click", () => goToRow(chosen ?? draft.rows[0]?.key));
+  window.addEventListener("resize", () => steady(fit));
   // A press on an element of the drawing goes to its row.
   svg.addEventListener("click", (event) => {
     const id = event.target.closest?.("[data-id]")?.dataset.id;
     const row = draft?.rows.find((r) => r.id === id);
-    if (row) cells.get(row.key).tr.focus();
+    if (row) goToRow(row.key);
   });
   runButton.addEventListener("click", () => {
     const diagram = draft?.runnable();
-    if (diagram) show(result, rista.runCircle(diagram, stdin.value, OPTIONS), "確かめた魔法陣の実行");
+    if (!diagram) return;
+    const run = rista.runCircle(diagram, stdin.value, OPTIONS);
+    show(result, run, "確かめた魔法陣の実行");
+    if (!run.error) return tell("実行しました。");
+    // An error in a drawing starts with the ID of its element: "s2:1:9: integer division by zero".
+    const [at] = draft.rows.filter((r) => r.id && run.error.startsWith(`${r.id}:`)).sort((a, b) => b.id.length - a.id.length);
+    if (at) choose(at.key);
+    tell(`実行は${at ? `${nameOf(at)} で` : ""}誤りになりました — ${run.error}`, true);
   });
 }

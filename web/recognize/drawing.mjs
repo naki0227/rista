@@ -1,15 +1,9 @@
 // The drawing of the confirmation screen (ADR 0020, 段階 2): the page's magic circle with a mark at every
-// element (? not confirmed, ✓ confirmed, ✕ the reason of a reject) and at every doubted place. The marks
+// element (? not confirmed, ?! not confirmed and the
+// gate gives a reason to doubt it, ✓ confirmed, ✕ the reason of a reject) and at every doubted place. The marks
 // differ in shape, not only in colour.
-import { focus, label, renderCircle } from "../circle.mjs";
+import { element, focus, label, renderCircle } from "../circle.mjs";
 import { rectCircle } from "../geometry.mjs";
-
-const svgNS = "http://www.w3.org/2000/svg";
-function element(name, attributes) {
-  const node = document.createElementNS(svgNS, name);
-  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, String(value));
-  return node;
-}
 
 const toward = (p, q, length) => {
   const d = Math.hypot(q.x - p.x, q.y - p.y) || 1;
@@ -38,8 +32,9 @@ export function drawDraft(svg, draft, chosen, close = false) {
   const outer = Math.max(0, ...draft.diagram.circles.map((c) => c.radius));
   const marks = element("g", { class: "marks" });
   for (const row of draft.rows) {
-    const bad = draft.phase === "rejected" && row.reasons.length > 0;
-    const [name, glyph] = bad ? ["bad", "✕"] : draft.isConfirmed(row.key) ? ["done", "✓"] : ["open", "?"];
+    const asked = row.reasons.length > 0;
+    const [name, glyph] = asked && draft.phase === "rejected" ? ["bad", "✕"]
+      : draft.isConfirmed(row.key) ? ["done", "✓"] : asked ? ["open asked", "?!"] : ["open", "?"];
     const { x, y, size } = place(row, byKey, outer);
     marks.append(label({ class: `mark ${name}`, "data-key": row.key, x, y, "font-size": size }, glyph));
     for (const doubt of row.doubts) {

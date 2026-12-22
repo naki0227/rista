@@ -2,7 +2,7 @@
 # Run the browser checks (scripts/check-page-browser.mjs; for the step debugger of ADR 0018,
 # scripts/check-debug-browser.mjs; for the editor screen of ADR 0017, scripts/check-editor-browser.mjs
 # and, for its rune palette, scripts/check-palette-browser.mjs; for the confirmation screen of ADR 0020,
-# scripts/check-recognize-browser.mjs) on each built DIST given, e.g. dist
+# scripts/check-recognize-browser.mjs and scripts/check-recognize-care.mjs) on each built DIST given, e.g. dist
 # dist-go. The page and the editor are checked with the mouse and again with a touch screen; the checks
 # of the palette and of the confirmation screen do both themselves.
 # RISTA_BROWSERS lists the browsers: chromium (the default), firefox, webkit, e.g. "chromium firefox
@@ -21,6 +21,7 @@ debug_check=$root/scripts/check-debug-browser.mjs
 editor_check=$root/scripts/check-editor-browser.mjs
 palette_check=$root/scripts/check-palette-browser.mjs
 recognize_check=$root/scripts/check-recognize-browser.mjs
+care_check=$root/scripts/check-recognize-care.mjs
 if [ "$#" -eq 0 ]; then
     echo 'Usage: sh scripts/check-browser.sh DIST...   (DIST relative to the current directory)' >&2
     exit 2
@@ -64,6 +65,7 @@ for dist in "$@"; do
         node "$editor_check" "$dist" "$browser" touch || failed=1
         node "$palette_check" "$dist" "$browser" || failed=1
         node "$recognize_check" "$dist" "$browser" || failed=1
+        node "$care_check" "$dist" "$browser" || failed=1
     done
 done
 for browser in chromium firefox webkit; do

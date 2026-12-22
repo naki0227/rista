@@ -34,16 +34,24 @@ async function instantiate(module) {
 // (internal/recoggate/input.go) and resolves to {error}, or to {verdict, program, ids, reason,
 // elements, doubts} (internal/recoggate/check.go). "accept" is not a permission to run: a person
 // confirms every one of elements first, whatever the verdict (D0020-1). The strings hold recognized
-// text; write them with textContent. It rejects only when the WASM cannot be loaded.
+// text; write them with textContent. It rejects only when the WASM cannot be loaded, also when it has not come
+// after timeoutMs; the next check then fetches it again.
 //
 // The check runs in the page's thread and holds it: about 1 s for a drawing of 150 points.
-export function createGate(wasmURL) {
+export function createGate(wasmURL, { timeoutMs = 60_000 } = {}) {
   let module = null; // the compiled WASM, or the promise of it, shared by the checks
 
   async function load() {
-    const response = await fetch(wasmURL, { cache: "no-store" });
-    if (!response.ok) throw new Error(`認識の確認用の WASM の取得に失敗しました (HTTP ${response.status})`);
-    return WebAssembly.compile(await response.arrayBuffer());
+    const signal = AbortSignal.timeout(timeoutMs); // for the body too
+    let bytes;
+    try {
+      const response = await fetch(wasmURL, { cache: "no-store", signal });
+      if (!response.ok) throw new Error(`認識の確認用の WASM の取得に失敗しました (HTTP ${response.status})`);
+      bytes = await response.arrayBuffer();
+    } catch (error) {
+      throw signal.aborted ? new Error(`認識の確認用の WASM の取得が ${timeoutMs / 1000} 秒で終わりませんでした`) : error;
+    }
+    return WebAssembly.compile(bytes);
   }
 
   return {
