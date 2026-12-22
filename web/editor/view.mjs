@@ -256,8 +256,6 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
     svg.setPointerCapture(event.pointerId);
     svg.focus({ preventScroll: true });
   });
-  // The press leaves the focus on the drawing, for its keys: WebKit took it away again after pointerdown.
-  svg.addEventListener("mousedown", (event) => (event.preventDefault(), svg.focus({ preventScroll: true })));
   svg.addEventListener("pointermove", (event) => {
     if (!drag || (!drag.next && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 3)) return;
     const p = point(event);
@@ -288,7 +286,9 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
     }
     render();
   };
-  svg.addEventListener("pointerup", () => drop(true));
+  // The focus is given again when the button is let go, for the keys: the press redraws the drawing, and WebKit
+  // then takes the focus away, since the mousedown goes to the text that is no longer there (CI, 2026-12-22).
+  svg.addEventListener("pointerup", () => (svg.focus({ preventScroll: true }), drop(true)));
   svg.addEventListener("pointercancel", () => drop(false));
   $("from-code").disabled = false;
   $("from-json").disabled = false;
