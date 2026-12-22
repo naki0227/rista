@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { drag as dragTo, launch, openPage, options } from "./browser-engine.mjs";
 import { serveDist } from "./serve-dist.mjs";
 
 // The editor screen of magic circles in a browser (docs/adr/0017-spatial-editor.md, 段階 6, 試案). It serves
-// a built DIST, opens it in Chromium with Playwright and checks that:
+// a built DIST, opens it in a browser of Playwright and checks that:
 // - the drawing of the code, read into the editor, runs as 魔法陣から実行 does,
 // - a single circle from the JSON field (without an ID) is read, and its statements can be rewritten and added,
 //   with the run following the edit,
@@ -23,15 +23,16 @@ import { serveDist } from "./serve-dist.mjs";
 // - the rune buttons write ᛫ and ᚛᚜ into the field, text that looks like markup stays text, and the JSON field gets the edited drawing back,
 // - a field of a STRUCT rectangle is rewritten and moved up, a field is added to the rectangle and undone, the run following each,
 // - there are no page or console errors.
-// Usage: node scripts/check-editor-browser.mjs [DIST]   (scripts/check-browser.sh runs it with Playwright)
-const dist = resolve(process.argv[2] ?? "dist");
-const { chromium } = createRequire(import.meta.url)("playwright");
+// Usage: node scripts/check-editor-browser.mjs [DIST] [ENGINE] [touch]   (scripts/check-browser.sh runs it with Playwright)
+const { engine, touch, ...given } = options();
+const dist = resolve(given.dist);
+const finger = touch && engine === "chromium"; // the other engines are dragged with the mouse
 const { origin, close: closeServer } = await serveDist(dist);
 
-const browser = await chromium.launch();
+const browser = await launch(engine);
 const failures = [];
 try {
-  const page = await browser.newPage({ viewport: { width: 1200, height: 1400 } });
+  const page = await openPage(browser, { touch, viewport: { width: 1200, height: 1400 } });
   page.on("pageerror", (error) => failures.push(`page error: ${error.message}`));
   page.on("console", (message) => message.type() === "error" && failures.push(`console: ${message.text()}`));
   await page.goto(`${origin}/`);
@@ -53,12 +54,7 @@ try {
       const a = document.querySelector(`#edit-canvas circle.anchor[data-id="${id}"]`);
       return { x: Number(a.getAttribute("cx")), y: Number(a.getAttribute("cy")) };
     }, id);
-  const drag = async (from, to, steps = 8) => {
-    await page.mouse.move(from.x, from.y);
-    await page.mouse.down();
-    await page.mouse.move(to.x, to.y, { steps });
-    await page.mouse.up();
-  };
+  const drag = (from, to, steps = 8) => dragTo(page, from, to, { steps, finger });
   const write = async (value, button = "#edit-set-text") => (await page.fill("#edit-text", value), page.click(button));
   const run = async () => {
     await page.click("#edit-run");
@@ -98,7 +94,7 @@ try {
     const r = document.querySelector('#edit-canvas g.circle[data-id="c1"] .ring');
     return { x: Number(r.getAttribute("cx")) + Number(r.getAttribute("r")) * 0.5, y: Number(r.getAttribute("cy")) };
   });
-  await page.mouse.click(...Object.values(await at(ring.x, ring.y)));
+  await page.pointAt(...Object.values(await at(ring.x, ring.y)));
   assert.equal(await text("#edit-chosen"), "円 c1");
   await write("print(1)", "#edit-add-segment");
   assert.equal(await text("#edit-chosen"), "文 c1-1", "the new statement is chosen");
@@ -293,7 +289,7 @@ try {
   await page.click("#edit-undo");
   assert.equal(await run(), "1");
   assert.equal(failures.length, 0, failures.join("\n"));
-  console.log(JSON.stringify({ editor: "ok", dist }));
+  console.log(JSON.stringify({ editor: "ok", dist, [engine]: browser.version(), touch, drag: finger ? "finger" : "mouse" }));
 } finally {
   await browser.close();
   await closeServer();

@@ -73,6 +73,15 @@
 - 新しい `scripts/check-browser.sh DIST...` が、Playwright を読めなければ `browser check: skipped (no playwright)` と出して 0 で終わる。ただし `RISTA_REQUIRE_BROWSER=1` なら 1 で失敗する。`dist/index.html` が無いときも失敗する。こうして、このジョブは「ブラウザを動かさずに通る」ことがない。`tools/check.sh` も同じスクリプトを呼ぶ（`check` ジョブでは Playwright が無いので skip と出る。これは今までどおり）。
 - `timeout-minutes: 15`。キャッシュしない。
 
+**2026-12-22 の追記**（D0017-8 = B で、Phase 3 を終える前に Firefox・Safari・タッチを確かめることになったため）: ジョブを Chromium・Firefox・WebKit の 3 つの行列にした。
+
+- 動かすブラウザは `RISTA_BROWSERS`（既定は `chromium`）で選ぶ。手元は Chromium だけで動き、動かさなかったブラウザの名前を最後に出す。名前を挙げたブラウザが入っていなければ失敗する（skip しない）。空や知らない名前も失敗する。Chromium のジョブの名前は変えていない。
+- ページとエディタの確認は、マウスのほかにタッチ画面のコンテキスト（`hasTouch`）でタップでも動かす。文字盤の確認は両方を自分で動かす。`timeout-minutes` は 20 にした。
+- Chromium だけで確かめること: 古い WASM のメモリの解放（GC を呼ぶ手段が Chromium にしかない）、指でのドラッグ（Playwright に無く、Chromium の DevTools の命令で送る。ほかのブラウザのドラッグはマウス）。各スクリプトは確かめなかったことを `not checked` や `"drag":"mouse"` と出す。
+- **Playwright の WebKit は Safari そのものではない**。同じエンジンの Linux 向けのビルドで、macOS・iOS の Safari の画面・キーボード・ダウンロードの動きは確かめられない。
+- この追記の時点で、Firefox と WebKit は一度も動かしていない（作業環境に無い）。最初の CI の結果で確かめる。
+- D0023-4（ずっと 3 つで動かすか）と、どのブラウザを「対応」とするか（D0019-4）は、この追記では決めない。行列から 2 行を消せば元に戻る。
+
 ### 2. ジョブ「Go tests」（`platforms`）の行列
 
 - `macos-latest`（arm64）、`windows-latest`（x86-64）、`ubuntu-24.04-arm`（arm64）。`fail-fast: false`（1 つの OS の失敗で他を止めない）。
@@ -110,7 +119,7 @@
 
 - npm の依存が増える（CI と、ブラウザの確認をしたい人の手元だけ。ルートと成果物には入らない）。Playwright のブラウザ（headless shell）のダウンロードはこのリポジトリでハッシュを照合していない。`--with-deps` が入れる apt のパッケージも版を固定せず、ランナーの apt の署名の確認に頼る。
 - GitHub の action（`actions/checkout@v5` など）はタグで指定していて、コミットの SHA で固定していない（この変更の前からそう）。SHA で固定するかは D0023-5 と一緒に考える。
-- Chromium だけ。Firefox・Safari（WebKit）での退行は見つからない。
+- 実機の Safari での退行は見つからない（Firefox と Playwright の WebKit は 2026-12-22 に足した。上の追記）。
 - macOS・Windows では TinyGo・WASM・ページ・シェルスクリプトを試さない。macOS x86-64・Windows arm64 は試さない。
 - Apple clang のジョブは、通るまで失敗を見逃しうる（`continue-on-error`）。PR では動かないので、PR が macOS の生成 C++ を壊しても、`main` に入ってから気づく。
 - 他の OS のジョブが不安定（ランナーの混雑、Windows の遅さ）だと、PR の待ち時間が延びる。

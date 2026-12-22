@@ -47,7 +47,7 @@ In order, it runs:
 - both WASM builds (`sh scripts/build-wasm.sh` into `dist/`, `sh scripts/build-wasm.sh go` into `dist-go/`), then `node scripts/check-wasm.mjs`, which runs the same programs on both builds in separate Node.js processes and compares output and diagnostics (it also checks, in `scripts/check-wasm-recycle.mjs`, that after a heavy run a fresh instance replaces the large one, answers the same, and that the old memory is freed: ADR 0021);
 - prints the size of `dist/rista.wasm` (reported, not checked: there is no size budget yet);
 - `node scripts/check-dictionary.mjs dist dist-go` and `node scripts/check-circle-invariance.mjs dist dist-go` (every page example and `examples/*.rist`, drawn as a circle, moved, scaled and turned, must run the same);
-- the browser check `sh scripts/check-browser.sh dist dist-go` (`node scripts/check-page-browser.mjs` for each build), **only if** `node -e "require('playwright')"` succeeds; otherwise it prints `browser check: skipped (no playwright)` (with `RISTA_REQUIRE_BROWSER=1` it fails instead). A skipped check is not a passed check: say so in your pull request. In CI the job `browser` runs it with Playwright installed;
+- the browser check `sh scripts/check-browser.sh dist dist-go` (the page, the step debugger, the editor and its rune palette, for each build), **only if** `node -e "require('playwright')"` succeeds; otherwise it prints `browser check: skipped (no playwright)` (with `RISTA_REQUIRE_BROWSER=1` it fails instead). A skipped check is not a passed check: say so in your pull request. In CI the job `browser` runs it with Playwright installed;
 - that `dist/rista.wasm` contains no C++ helper text, that each `wasm_exec.js` is the one of the toolchain that built it, and the page titles and links.
 
 `tools/check.sh` exits non-zero on the first failure.
@@ -73,7 +73,7 @@ With `-tags ristadebug`, two more counts can be raised: `RISTA_DEBUG_GEN` / `RIS
 
 ### 4. Browser check (job `browser`)
 
-Installs the Playwright of `tools/e2e` (exact version and sha512 integrity in its `package-lock.json`; the repository root stays free of npm packages) and its Chromium headless shell, builds both WASM editions and runs the browser check with `RISTA_REQUIRE_BROWSER=1`, so the job cannot pass by skipping. Exactly as CI (the second line downloads the browser and installs system packages with `sudo`):
+Installs the Playwright of `tools/e2e` (exact version and sha512 integrity in its `package-lock.json`; the repository root stays free of npm packages) and one browser (a matrix of three jobs: the Chromium headless shell, Firefox and WebKit), builds both WASM editions and runs the browser check with `RISTA_REQUIRE_BROWSER=1` and `RISTA_BROWSERS` naming that browser, so the job cannot pass by skipping. The page and the editor are checked with the mouse and with a touch screen. Without `RISTA_BROWSERS` only Chromium runs, and the check says which browsers it did not run; a browser that is named and not installed fails. Playwright's WebKit is a build of Safari's engine, not Safari itself. As the Chromium job of CI (for another browser, put `firefox` or `webkit` in place of `--only-shell chromium` and set `RISTA_BROWSERS`; the second line downloads the browser and installs system packages with `sudo`):
 
 ```sh
 npm ci --prefix tools/e2e --ignore-scripts --no-audit --no-fund

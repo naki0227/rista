@@ -10,7 +10,7 @@
 | Linux x86-64、Ubuntu 24.04.5 LTS（4 CPU、メモリ 15 GB） | この文書の手順を実行して確かめた |
 | macOS arm64（`macos-latest`）、Windows x86-64（`windows-latest`）、Linux arm64（`ubuntu-24.04-arm`） | CI の `platforms` で Go の部分だけ（`go vet ./...`・`go test ./...`・`go build ./...`）を確かめる（2026-12-08 に足し、最初の CI で 3 つとも通った（naki0227/rista#45 の CI、head 06620bf、2026-12-08））。Linux arm64 では生成 C++ も GCC で確かめ、macOS の Apple clang は実験のジョブ（失敗してもワークフローは通る。通るまでは PR では動かさず、`main` への push と手での実行だけ）。TinyGo・WASM・ページ・`scripts/*.sh` はこれらの OS では確かめていない（POSIX sh・`sha256sum`・`cmp`・TinyGo の deb を前提にしている） |
 | 他のディストリビューション、macOS x86-64、Windows arm64 | **確かめていない** |
-| ブラウザ | CI の `browser` で、Playwright 1.63.0 の Chromium（headless shell）を使い自動で確かめる（2026-12-08 に足した。最初の CI で通った（naki0227/rista#45 の CI、head 06620bf、2026-12-08））。他のブラウザでの自動の確認は無い |
+| ブラウザ | CI の `browser` で、Playwright 1.63.0 の Chromium（headless shell）を使い自動で確かめる（2026-12-08 に足した。最初の CI で通った（naki0227/rista#45 の CI、head 06620bf、2026-12-08））。2026-12-22 に Firefox と WebKit のジョブとタッチの確認を足した（最初の CI の結果待ち）。Playwright の WebKit は Safari そのものではなく、Safari では確かめていない |
 
 CI で確かめていることは「対応」の約束ではない。どのプラットフォームとブラウザを対応とするかはオーナーの判断待ち（[ADR 0019](adr/0019-release-and-compatibility.md) の D0019-4）。CI の範囲の決め方は [ADR 0023](adr/0023-ci-browser-and-platforms.md)（提案）。
 
@@ -77,12 +77,12 @@ CXX=clang++ RISTA_CPP_DIFF=200 RISTA_CPP_DIFF_SEED=100000 go test -run 'TestCPP(
 
 ```sh
 npm ci --prefix tools/e2e --ignore-scripts --no-audit --no-fund       # Playwright 1.63.0（lockfile の sha512 で照合）
-tools/e2e/node_modules/.bin/playwright install --with-deps --only-shell chromium   # headless shell と apt の依存（sudo を使う）
+tools/e2e/node_modules/.bin/playwright install --with-deps --only-shell chromium   # headless shell と apt の依存（sudo を使う）。ほかは firefox、webkit
 sh scripts/build-wasm.sh && sh scripts/build-wasm.sh go
-NODE_PATH=$PWD/tools/e2e/node_modules RISTA_REQUIRE_BROWSER=1 sh scripts/check-browser.sh dist dist-go
+NODE_PATH=$PWD/tools/e2e/node_modules RISTA_REQUIRE_BROWSER=1 sh scripts/check-browser.sh dist dist-go   # RISTA_BROWSERS="chromium firefox webkit" で 3 つとも
 ```
 
-- `scripts/check-browser.sh DIST...` は、DIST ごとに `node scripts/check-page-browser.mjs DIST` を動かす。DIST と相対の `NODE_PATH` は、呼んだ所のディレクトリから見たもの。Playwright を読めないと `browser check: skipped (no playwright)` と出して 0 で終わるが、`RISTA_REQUIRE_BROWSER=1` なら 1 で失敗する。`DIST/index.html` が無いときも失敗する。
+- `scripts/check-browser.sh DIST...` は、DIST とブラウザ（`RISTA_BROWSERS`、既定は `chromium`）ごとに、ページ・デバッガ・エディタ・文字盤の確認を動かす（ページとエディタはタッチでも）。挙げたブラウザが入っていなければ失敗する。DIST と相対の `NODE_PATH` は、呼んだ所のディレクトリから見たもの。Playwright を読めないと `browser check: skipped (no playwright)` と出して 0 で終わるが、`RISTA_REQUIRE_BROWSER=1` なら 1 で失敗する。`DIST/index.html` が無いときも失敗する。
 - `NODE_PATH` は、ルートの外（`tools/e2e/node_modules`）の Playwright を `check-page-browser.mjs` の `require` に見つけさせるため。リポジトリのルートには `package.json` を置かない。
 - 実測（この環境、ブラウザは入れ済み）は [作業報告](work-logs/2026-12-08-ci-platforms.md)。
 
