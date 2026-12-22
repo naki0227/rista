@@ -5,14 +5,18 @@ export const item = "᛫";
 export const open = "᚛";
 export const close = "᚜";
 
-// inputAt puts text at the cursor of a text area; with after, the cursor ends up between text and
-// after (for a string literal's marks). It fires input, as typing would.
-export function inputAt(area, text, after = "") {
+// insertAt puts text at the cursor of a text area or field, in place of what is selected; with after,
+// the cursor ends up between text and after (for a string literal's marks). It fires input, as typing
+// would, and leaves the focus where it is. inputAt also gives the field the focus.
+export function insertAt(area, text, after = "") {
   const { selectionStart: a, selectionEnd: b, value } = area;
   area.value = value.slice(0, a) + text + after + value.slice(b);
   area.selectionStart = area.selectionEnd = a + text.length;
-  area.focus();
   area.dispatchEvent(new Event("input"));
+}
+export function inputAt(area, text, after = "") {
+  insertAt(area, text, after);
+  area.focus();
 }
 export const examples = {
   hello: `print(${open}Hello, world${close})${sep}\nFUNC greet(name String) String {\n    RETURN ${open}ᚺᚨᛚ ${close} + name + ${open}!${close}\n}\nprint(greet(${open}ᚱᛁᛊᛏᚨ${close}))${sep}\nprint(len(${open}ᚱᛁᛊᛏᚨ${close}))`,

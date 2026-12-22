@@ -1,8 +1,9 @@
 #!/bin/sh
 # Run the browser checks (scripts/check-page-browser.mjs; for the step debugger of ADR 0018,
-# scripts/check-debug-browser.mjs; for the editor screen of ADR 0017, scripts/check-editor-browser.mjs)
-# on each built DIST given, e.g. dist dist-go.
-# The page and the editor are checked with the mouse and again with a touch screen.
+# scripts/check-debug-browser.mjs; for the editor screen of ADR 0017, scripts/check-editor-browser.mjs
+# and, for its rune palette, scripts/check-palette-browser.mjs) on each built DIST given, e.g. dist
+# dist-go. The page and the editor are checked with the mouse and again with a touch screen; the palette's
+# check does both itself.
 # RISTA_BROWSERS lists the browsers: chromium (the default), firefox, webkit, e.g. "chromium firefox
 # webkit". A browser that is listed and not installed fails the check; it is never skipped. CI runs each
 # in a job of its own. WebKit here is Playwright's build of the engine of Safari, not Safari itself.
@@ -17,6 +18,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 page_check=$root/scripts/check-page-browser.mjs
 debug_check=$root/scripts/check-debug-browser.mjs
 editor_check=$root/scripts/check-editor-browser.mjs
+palette_check=$root/scripts/check-palette-browser.mjs
 if [ "$#" -eq 0 ]; then
     echo 'Usage: sh scripts/check-browser.sh DIST...   (DIST relative to the current directory)' >&2
     exit 2
@@ -56,6 +58,7 @@ for dist in "$@"; do
         node "$debug_check" "$dist" "$browser"
         node "$editor_check" "$dist" "$browser"
         node "$editor_check" "$dist" "$browser" touch
+        node "$palette_check" "$dist" "$browser"
     done
 done
 for browser in chromium firefox webkit; do

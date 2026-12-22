@@ -165,7 +165,16 @@ svg .text.current { fill: var(--accent); font-weight: bold; text-decoration: und
 #edit-canvas .chosen > .ring:not(.inner), #edit-canvas .anchor.chosen { stroke: var(--accent); stroke-width: 3; }
 #edit-canvas .text.chosen { fill: var(--accent); font-weight: bold; }
 #edit-message.error { color: #c0392b; }
-#edit-text { flex: 1 1 16rem; font: inherit; padding: 0.2rem 0.4rem; }
+#edit-text { flex: 1 1 16rem; min-width: 0; font: inherit; padding: 0.2rem 0.4rem; }
+/* The rune palette (web/editor/palette.mjs): every key is at least 44px each way, for fingers. */
+.palette { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; }
+.palette #edit-letters { display: contents; }
+.palette button { min-width: 44px; min-height: 44px; padding: 0.2rem 0.5rem; line-height: 1.1; touch-action: manipulation; }
+.palette button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.palette .letter .runic { display: block; font-size: 1.2rem; }
+.palette .letter small { color: var(--muted); }
+#edit-palette-note:empty { display: none; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .file-button { display: inline-flex; align-items: center; padding: 0.35rem 0.8rem; border: 1px solid var(--line, #ccc); border-radius: 6px; cursor: pointer; font-size: 0.9rem; }
 .file-button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .file-button:focus-within { outline: 2px solid var(--accent); }

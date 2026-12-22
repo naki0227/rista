@@ -58,7 +58,7 @@ for (const dir of dirs) {
   for (const [id, { head, rows }] of tsv) {
     const where = `${dir}/packs/${id}.json`;
     const dict = JSON.parse(await readFile(new URL(`packs/${id}.json`, base), "utf8"));
-    assert.deepEqual(Object.keys(dict).sort(), ["id", "rows", "script", "status", "title_en", "title_ja"], where);
+    assert.deepEqual(Object.keys(dict).sort(), ["id", "letters", "rows", "script", "status", "title_en", "title_ja"], where);
     assert.deepEqual([dict.id, dict.script, dict.status, dict.title_ja, dict.title_en], head, where);
     assert.equal(dict.rows.length, rows.length, `${where}: rows`);
     dict.rows.forEach((row, i) => {
@@ -70,6 +70,21 @@ for (const dir of dirs) {
       assert.equal(sourceLink(row), row.source_url || null, `${where} row ${i} link`);
       rowCount++;
     });
+
+    // The letters of the rune palette (web/editor/palette.mjs): each is an identifier in the pack, no rune
+    // outside them is, and they cover the spellings. A pack in Latin letters has none.
+    const letters = dict.letters.map((l) => l.rune);
+    assert.equal(new Set(letters).size, letters.length, `${where}: a letter twice`);
+    assert.equal(letters.length === 0, head[1] === "latin", `${where}: letters of a ${head[1]} pack`);
+    for (const l of dict.letters) assert.ok([...l.rune].length === 1 && l.key !== "", `${where}: ${JSON.stringify(l)}`);
+    for (let code = 0x16a0; code <= 0x16ff; code++) {
+      const rune = String.fromCodePoint(code);
+      const run = rista.run(`${rune} := 7᛬ print(${rune})`, "", { pack: id });
+      assert.equal(run.output === "7\n", letters.includes(rune), `${where}: ${rune} as an identifier: ${JSON.stringify(run)}`);
+    }
+    for (const row of dict.rows) {
+      for (const rune of row.form) assert.ok(rune < "\u16a0" || letters.includes(rune), `${where}: ${rune} of ${row.form}`);
+    }
 
     // The spellings the page takes from the dictionary are the ones the WASM writes.
     const converted = rista.convert(program, "latin", id);

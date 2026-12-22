@@ -71,6 +71,8 @@ node --check scripts/check-editor-screen.mjs
 node --check scripts/check-editor-file.mjs
 node --check scripts/check-editor-rects.mjs
 node --check scripts/check-editor-browser.mjs
+node --check scripts/check-palette.mjs
+node --check scripts/check-palette-browser.mjs
 node --check scripts/browser-engine.mjs
 for f in web/editor/*.mjs; do node --check "$f"; done
 node --check scripts/check-recog-layout.mjs
@@ -114,6 +116,7 @@ node scripts/check-editor.mjs dist
 node scripts/check-editor-screen.mjs dist
 node scripts/check-editor-file.mjs dist
 node scripts/check-editor-rects.mjs dist
+node scripts/check-palette.mjs dist
 # The page in a browser needs Playwright and Chromium, which the repository root does not install; without
 # them the check says it was skipped and never that it ran (RISTA_REQUIRE_BROWSER=1 makes it fail). CI runs
 # it, also in Firefox and WebKit (RISTA_BROWSERS), in the jobs "Browser E2E" with the Playwright of tools/e2e
