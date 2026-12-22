@@ -18,13 +18,14 @@ if printf '%s\n' "$wasm_deps" | grep -qE 'internal/(recogeval|recoggate|recogstr
     echo 'cmd/rista-wasm imports internal/recogeval, internal/recoggate or internal/recogstroke' >&2
     exit 1
 fi
-# The WASM of the gate (tag ristarecognize) has the gate, and neither its evaluation nor anything that runs a program.
+# The WASM of the gate (tag ristarecognize) has the gate and the recognizer of pen strokes, and neither its evaluation nor anything that runs a program.
 recognize_deps=$(GOOS=js GOARCH=wasm go list -tags ristarecognize -deps ./cmd/rista-wasm)
 if printf '%s\n' "$recognize_deps" | grep -qE 'internal/(recogeval|recoggate/drawtest|compiler|interp|cppgen|circlefile)$|^encoding/json$'; then
-    echo 'cmd/rista-wasm with the tag ristarecognize imports more than the gate' >&2
+    echo 'cmd/rista-wasm with the tag ristarecognize imports more than the recognizer and the gate' >&2
     exit 1
 fi
 printf '%s\n' "$recognize_deps" | grep -q 'internal/recoggate$'
+printf '%s\n' "$recognize_deps" | grep -q 'internal/recogstroke$'
 # The magic-circle file is host-only too (ADR 0017, 決定 5): encoding/json is not in the page's WASM.
 if printf '%s\n' "$wasm_deps" | grep -qE 'internal/circlefile|^encoding/json$'; then
     echo 'cmd/rista-wasm imports internal/circlefile or encoding/json' >&2
@@ -89,6 +90,14 @@ node --check scripts/check-recognize-screen.mjs
 node --check scripts/check-recognize-browser.mjs
 node --check scripts/check-recognize-care.mjs
 node --check scripts/recognize-page.mjs
+node --check scripts/stroke-samples.mjs
+node --check scripts/check-draw.mjs
+node --check scripts/limited.mjs
+node --check scripts/check-draw-browser.mjs
+node --check scripts/check-draw-care.mjs
+node --check scripts/check-draw-confirm.mjs
+node --check scripts/check-draw-pen.mjs
+node --check scripts/draw-page.mjs
 node --check scripts/browser-engine.mjs
 for f in web/editor/*.mjs; do node --check "$f"; done
 node --check scripts/check-recog-layout.mjs
@@ -146,6 +155,9 @@ node scripts/check-editor-rects.mjs dist
 node scripts/check-palette.mjs dist
 # The state of the confirmation screen (ADR 0020, 段階 2): nothing runs before every element is confirmed.
 node scripts/check-recognize-screen.mjs dist
+# Drawing by hand (段階 3): nothing goes on while a line is not read or a text is blank.
+# It hung once in CI (docs/work-logs/2026-12-22-draw-to-run.md): after 120 s, some 30 times what it takes, it fails and tells where.
+node scripts/limited.mjs 120 scripts/check-draw.mjs dist
 # The page in a browser needs Playwright and Chromium, which the repository root does not install; without
 # them the check says it was skipped and never that it ran (RISTA_REQUIRE_BROWSER=1 makes it fail). CI runs
 # it, also in Firefox and WebKit (RISTA_BROWSERS), in the jobs "Browser E2E" with the Playwright of tools/e2e
@@ -189,7 +201,7 @@ test -f dist/recycle.mjs && test -f dist-go/recycle.mjs
 test -f dist/packs.mjs && test -f dist/dictionary.mjs && test -f dist-go/packs.mjs && test -f dist-go/dictionary.mjs
 # The step debugger's page (ADR 0018, 段階 3) and the WASM it loads, and the gate with its loader, in both builds.
 for d in dist dist-go; do
-    for f in debug/session.mjs debug/view.mjs debug/locate.mjs rista-debug.wasm recognize/gate.mjs recognize/order.mjs recognize/draft.mjs recognize/drawing.mjs recognize/row.mjs recognize/samples.mjs recognize/view.mjs rista-recognize.wasm; do
+    for f in debug/session.mjs debug/view.mjs debug/locate.mjs rista-debug.wasm recognize/gate.mjs recognize/order.mjs recognize/draft.mjs recognize/drawing.mjs recognize/row.mjs recognize/samples.mjs recognize/view.mjs recognize/panel.mjs recognize/draw.mjs recognize/items.mjs recognize/found.mjs recognize/strokes.mjs recognize/paper.mjs recognize/pen.mjs rista-recognize.wasm; do
         test -f "$d/$f" || { echo "$d/$f is missing" >&2; exit 1; }
     done
 done

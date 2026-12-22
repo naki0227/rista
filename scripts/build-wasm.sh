@@ -27,7 +27,7 @@ fi
 # program does not recurse; the file size does not depend on the stack size, but the memory and the
 # time of each call grow with it (docs/adr/0011-stack-machine.md, 「スタックの大きさの見直し」).
 stack_size=2MB
-# The gate for recognized drawings (rista-recognize.wasm) lowers a drawing from within a check, with
+# The WASM for recognized drawings (rista-recognize.wasm: the recognizer of pen strokes and the gate) lowers a drawing from within a check, with
 # larger frames: its deepest drawing (200 nested calls of a drawn function) uses about 1,058 KB, just
 # over half of 2 MB. tools/check.sh measures it in the same way (scripts/check-recognize-wasm.mjs).
 recognize_stack_size=3MB
@@ -85,7 +85,7 @@ case "$mode" in
         GOOS=js GOARCH=wasm go build -o "$out/rista.wasm" ./cmd/rista-wasm
         # The step debugger (ADR 0018), loaded by the page only when it is used.
         GOOS=js GOARCH=wasm go build -tags ristadebug -o "$out/rista-debug.wasm" ./cmd/rista-wasm
-        # The gate for recognized drawings (ADR 0020), loaded by the page only when it is used.
+        # The recognizer of pen strokes and its gate (ADR 0020), loaded by the page only when it is used.
         GOOS=js GOARCH=wasm go build -tags ristarecognize -o "$out/rista-recognize.wasm" ./cmd/rista-wasm
         ;;
     tinygo | stack)
@@ -112,7 +112,7 @@ case "$mode" in
             # does not have it; the page loads this one only when it is used.
             # shellcheck disable=SC2086 # tinygo_flags is a list of flags.
             tinygo build $tinygo_flags -tags ristadebug -stack-size "$stack_size" -o "$out/rista-debug.wasm" ./cmd/rista-wasm
-            # The gate for recognized drawings (ADR 0020): the same flags and the tag ristarecognize,
+            # The recognizer of pen strokes and its gate (ADR 0020): the same flags and the tag ristarecognize,
             # which has a main of its own without the interpreter. The page loads it only when it is used.
             # shellcheck disable=SC2086 # tinygo_flags is a list of flags.
             tinygo build $tinygo_flags -tags ristarecognize -stack-size "$recognize_stack_size" -o "$out/rista-recognize.wasm" ./cmd/rista-wasm
@@ -129,9 +129,9 @@ cp web/app.mjs web/examples.mjs web/wasm.mjs web/recycle.mjs web/circle.mjs web/
 # The step debugger's page modules (ADR 0018, 段階 3), imported by app.mjs from ./debug/.
 mkdir -p "$out/debug"
 cp web/debug/session.mjs web/debug/view.mjs web/debug/locate.mjs "$out/debug/"
-# The confirmation screen and the loader of rista-recognize.wasm (ADR 0020, 段階 2).
+# Drawing by hand, the confirmation screen and the loader of rista-recognize.wasm (ADR 0020, 段階 2 and 3).
 mkdir -p "$out/recognize"
-cp web/recognize/gate.mjs web/recognize/order.mjs web/recognize/draft.mjs web/recognize/drawing.mjs web/recognize/row.mjs web/recognize/samples.mjs web/recognize/view.mjs "$out/recognize/"
+cp web/recognize/*.mjs "$out/recognize/"
 mkdir -p "$out/editor"
 cp web/editor/structure.mjs web/editor/ops.mjs web/editor/history.mjs web/editor/place.mjs web/editor/words.mjs web/editor/view.mjs web/editor/file.mjs web/editor/rects.mjs web/editor/chosen.mjs web/editor/palette.mjs "$out/editor/"
 # The 辞書 panel reads dist/packs/<id>.json, made from packs/*.tsv on the host (ADR 0016, 決定 8).

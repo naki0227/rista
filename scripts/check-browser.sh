@@ -2,9 +2,10 @@
 # Run the browser checks (scripts/check-page-browser.mjs; for the step debugger of ADR 0018,
 # scripts/check-debug-browser.mjs; for the editor screen of ADR 0017, scripts/check-editor-browser.mjs
 # and, for its rune palette, scripts/check-palette-browser.mjs; for the confirmation screen of ADR 0020,
-# scripts/check-recognize-browser.mjs and scripts/check-recognize-care.mjs) on each built DIST given, e.g. dist
+# scripts/check-recognize-browser.mjs and scripts/check-recognize-care.mjs, and for drawing by hand
+# scripts/check-draw-browser.mjs, check-draw-care.mjs, check-draw-confirm.mjs and check-draw-pen.mjs) on each built DIST given, e.g. dist
 # dist-go. The page and the editor are checked with the mouse and again with a touch screen; the checks
-# of the palette and of the confirmation screen do both themselves.
+# of the palette, of the confirmation screen and of drawing do both themselves.
 # RISTA_BROWSERS lists the browsers: chromium (the default), firefox, webkit, e.g. "chromium firefox
 # webkit". A browser that is listed and not installed fails the check; it is never skipped. CI runs each
 # in a job of its own. WebKit here is Playwright's build of the engine of Safari, not Safari itself.
@@ -22,6 +23,10 @@ editor_check=$root/scripts/check-editor-browser.mjs
 palette_check=$root/scripts/check-palette-browser.mjs
 recognize_check=$root/scripts/check-recognize-browser.mjs
 care_check=$root/scripts/check-recognize-care.mjs
+draw_check=$root/scripts/check-draw-browser.mjs
+draw_care_check=$root/scripts/check-draw-care.mjs
+draw_confirm_check=$root/scripts/check-draw-confirm.mjs
+draw_pen_check=$root/scripts/check-draw-pen.mjs
 if [ "$#" -eq 0 ]; then
     echo 'Usage: sh scripts/check-browser.sh DIST...   (DIST relative to the current directory)' >&2
     exit 2
@@ -66,6 +71,10 @@ for dist in "$@"; do
         node "$palette_check" "$dist" "$browser" || failed=1
         node "$recognize_check" "$dist" "$browser" || failed=1
         node "$care_check" "$dist" "$browser" || failed=1
+        node "$draw_check" "$dist" "$browser" || failed=1
+        node "$draw_care_check" "$dist" "$browser" || failed=1
+        node "$draw_confirm_check" "$dist" "$browser" || failed=1
+        node "$draw_pen_check" "$dist" "$browser" || failed=1
     done
 done
 for browser in chromium firefox webkit; do

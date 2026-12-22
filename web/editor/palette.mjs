@@ -37,9 +37,11 @@ function letterButton({ rune, key }) {
   return button;
 }
 
-// attachPalette wires the palette to field and returns {show(pack)}, which puts in the letters of a pack.
+// attachPalette wires the palette to a field, or to what a function gives as the field in use (the drawing's
+// texts, web/recognize/draw.mjs, have one field each), and returns {show(pack)}, which puts in the letters of a pack.
 // $ finds the elements of the panel by the end of their ID, as in view.mjs.
-export function attachPalette($, field, load = loadDictionary) {
+export function attachPalette($, given, load = loadDictionary) {
+  const fieldNow = typeof given === "function" ? given : () => given;
   const bar = $("palette");
   const letters = $("letters");
   const buttons = () => [...bar.querySelectorAll("button")];
@@ -53,14 +55,15 @@ export function attachPalette($, field, load = loadDictionary) {
 
   // Taken before the browser moves the focus to the key; browsers differ in whether they do.
   bar.addEventListener("pointerdown", (event) => {
-    toField = event.pointerType === "mouse" || document.activeElement === field;
+    toField = event.pointerType === "mouse" || document.activeElement === fieldNow();
   });
   bar.addEventListener("mousedown", (event) => event.preventDefault());
   bar.addEventListener("click", (event) => {
     const button = event.target.closest("button");
-    if (!button) return;
-    if (button.id === "edit-insert-string") insertAt(field, open, close);
-    else insertAt(field, button.dataset.rune ?? (button.id === "edit-insert-item" ? item : " "));
+    const field = fieldNow();
+    if (!button || !field) return;
+    if (button === $("insert-string")) insertAt(field, open, close);
+    else insertAt(field, button.dataset.rune ?? (button === $("insert-item") ? item : " "));
     stop(button);
     if (event.detail !== 0 && toField) field.focus(); // detail is 0 for a key press
     toField = false;

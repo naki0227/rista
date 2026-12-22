@@ -16,7 +16,12 @@ function element(name, attributes = {}, ...children) {
 
 export const nameOf = (row) => `${KINDS[row.kind]} ${row.id || "（ID なし）"}`;
 
-function doubtText(row, doubt) {
+// numbered names an element by its place in the reading order, which stands at it on the paper (paper.mjs) and in
+// the first column of the table here. The IDs that the recognizer gives are not on the paper.
+export const numbered = (row) => `${KINDS[row.kind]} ${row.path}`;
+
+// doubtText says a doubt of a reading about row; web/recognize/found.mjs says it too.
+export function doubtText(row, doubt) {
   if (doubt.kind === "extra") return "この文は余分かもしれません";
   const where = row.kind === "circle" ? `᛭ から時計回りに ${Math.round(doubt.at * 360)}° の所` : `上から ${Math.round(doubt.at * 100)}% の所`;
   return `${where}に、文が足りないかもしれません`;
@@ -26,7 +31,7 @@ function doubtText(row, doubt) {
 // confirm(checked), early() for a press on 確認した while that is off, choose() and show().
 export function makeRow(row, parent, on) {
   const name = nameOf(row);
-  // A field that grows with its text (fit in view.mjs): a text cut off at the edge would be confirmed unseen.
+  // A field that grows with its text (fitFields): a text cut off at the edge would be confirmed unseen.
   const input = element("textarea", { rows: "1", "aria-label": `${name} の文`, spellcheck: "false", autocomplete: "off", autocapitalize: "off" });
   if (row.kind === "circle") input.placeholder = "関数の円なら署名";
   input.addEventListener("keydown", (event) => event.key === "Enter" && !event.isComposing && event.preventDefault());
@@ -88,4 +93,14 @@ export function updateRow({ tr, input, candidates, box, state, why, doubts }, ro
   ];
   why.replaceChildren(...lines);
   doubts.replaceChildren(...(lines.length ? [why] : []));
+}
+
+// fitFields makes every field as high as its text. All are measured before any is set: one layout, not one each.
+// box, which is around them, keeps its height meanwhile: a page that shrinks for a moment is scrolled by the browser.
+export function fitFields(inputs, box) {
+  box.style.minHeight = `${box.offsetHeight}px`;
+  for (const input of inputs) input.style.height = "auto";
+  const heights = inputs.map((input) => input.scrollHeight + input.offsetHeight - input.clientHeight);
+  inputs.forEach((input, i) => (input.style.height = `${heights[i]}px`));
+  box.style.minHeight = "";
 }
