@@ -32,8 +32,8 @@ export async function openPage(browser, { touch = false, ...context } = {}) {
 }
 
 // clickText clicks or taps the middle of a text of a drawing. The point is that of the text's own box
-// through the drawing's matrix, not Playwright's box of the element: page.click on such a text missed it in
-// WebKit (CI, 2026-12-22). The browser must find the text at that point, or the click is not made and the
+// through the drawing's matrix, not Playwright's box of the element: in WebKit that box was 110 to 450 px
+// from the text, while the browser's own box and hit test were right, so page.click missed it (CI, 2026-12-22). The browser must find the text at that point, or the click is not made and the
 // error says what is there and which boxes the browser and Playwright give.
 export async function clickText(page, selector) {
   const seen = await page.$eval(selector, (el) => {
@@ -46,10 +46,7 @@ export async function clickText(page, selector) {
     for (const dy of [-24, -16, -8, -4, 0, 4, 8, 16, 24]) around[dy] = [-16, 0, 16].map((dx) => at(dx, dy));
     return { x: p.x, y: p.y, hit: document.elementFromPoint(p.x, p.y) === el, box: [b.x, b.y, b.width, b.height], rect: el.getBoundingClientRect().toJSON(), around };
   });
-  const playwright = await page.locator(selector).boundingBox();
-  if (!seen.hit) throw new Error(`${selector} is not at the middle of its box: ${JSON.stringify({ ...seen, playwright })}`);
-  const off = Math.hypot(playwright.x + playwright.width / 2 - seen.x, playwright.y + playwright.height / 2 - seen.y);
-  if (off > 4) console.log(JSON.stringify({ note: "Playwright's box of a drawing's text is off", selector, px: Math.round(off), point: [seen.x, seen.y], rect: seen.rect, playwright }));
+  if (!seen.hit) throw new Error(`${selector} is not at the middle of its box: ${JSON.stringify({ ...seen, playwright: await page.locator(selector).boundingBox() })}`);
   await page.pointAt(seen.x, seen.y);
 }
 

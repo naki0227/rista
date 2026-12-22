@@ -131,7 +131,10 @@ try {
 
   // Onto the start marker: refused with the amount, and the redo stays.
   await drag(await at(before.x, before.y), await at(120, 30), 1);
-  assert.match(await message(), /できません — too close to the start marker of circle c1（角度 0(\.0\d)?°。4\.5° 以上あけてください）/);
+  // The angle is 0 but for the pointer's place, which WebKit gives in whole pixels: at most the angle of one.
+  const refused = /できません — too close to the start marker of circle c1（角度 (\d+(?:\.\d+)?)°。4\.5° 以上あけてください）/.exec(await message());
+  const pixel = (Math.atan(1 / ((await at(120, 120)).y - (await at(120, 30)).y)) * 180) / Math.PI;
+  assert.ok(refused && Number(refused[1]) <= pixel, `${await message()}, at most ${pixel}°`);
   assert.deepEqual(await anchorOf("s4"), before, "a refused drag leaves s4");
   assert.ok(!(await page.isDisabled("#edit-redo")), "a refused drag keeps the redo");
   // Keys: s1 is at 30°; 5° to the left five times reaches 5°, the sixth (0°) is refused.
