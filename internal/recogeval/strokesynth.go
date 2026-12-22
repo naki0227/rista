@@ -1,0 +1,252 @@
+package recogeval
+
+import (
+	"math"
+	"math/rand"
+
+	"github.com/naki0227/rista/internal/recogstroke"
+	"github.com/naki0227/rista/internal/spatial"
+)
+
+// Pen describes how the synthetic strokes of a diagram are drawn (ADR 0020,
+// 段階 3). It is a stand-in for a hand and not a model of one: no value was
+// measured on handwriting, and the letters are made-up shapes.
+type Pen struct {
+	// Wobble bounds the slow error of a ring and of a letter, and Jitter
+	// that of every point; both relative to the radius of the ring, or to
+	// the size of the letter.
+	Wobble, Jitter float64
+	// Ellipse is e of a ring with axes 1±e, in a random direction, up to it.
+	Ellipse float64
+	// Pieces is the number of strokes of a ring, and Break the gap between
+	// two of them, in degrees. A ring of one piece has the gap at its end.
+	Pieces int
+	Break  float64
+	// Fill is the part of the room up to the next element that a text uses.
+	Fill float64
+	// Large is the largest step from letter to letter, of the radius; the
+	// letters are smaller where Fill leaves less room.
+	Large float64
+	// Loose is how much wider a space may be than the narrowest one, as a
+	// factor: 0 for even spaces.
+	Loose float64
+	// Stains is the number of short strokes at random places.
+	Stains int
+}
+
+// Inked is a synthetic drawing with what was drawn where.
+type Inked struct {
+	Strokes []recogstroke.Stroke
+	// Texts are the drawn texts on the rings of the true diagram.
+	Texts []InkedText
+	// Rings are the strokes of each circle of the true diagram.
+	Rings [][]int
+}
+
+// InkedText is where the segment Seg of circle Circle was written: angles
+// from the start marker, clockwise.
+type InkedText struct {
+	Circle, Seg int
+	From, To    float64
+}
+
+// Letter sizes, relative to the advance from one letter to the next.
+const (
+	letterWide   = 0.7
+	letterHigh   = 1.15
+	letterBase   = 1.03
+	labelStep    = 0.09
+	labelWithKid = 0.3 // the width of a centre text when there are children
+	labelAlone   = 1.0
+)
+
+type pen struct {
+	Pen
+	rng *rand.Rand
+	out []recogstroke.Stroke
+}
+
+// Ink draws d with the pen p. The same arguments give the same strokes. A
+// STRUCT is drawn as four sides with a line of letters per field.
+func Ink(d spatial.Diagram, p Pen, seed int64) Inked {
+	w := &pen{Pen: p, rng: newRand(seed)}
+	var out Inked
+	lo, hi := math.Inf(1), math.Inf(-1)
+	for ci, c := range d.Circles {
+		lo, hi = math.Min(lo, c.Center.X-c.Radius), math.Max(hi, c.Center.X+c.Radius)
+		first := len(w.out)
+		edge := w.ring(c)
+		out.Rings = append(out.Rings, nil)
+		for i := first; i < len(w.out); i++ {
+			out.Rings[ci] = append(out.Rings[ci], i)
+		}
+		w.marker(c, edge)
+		var stops []float64 // where a text must have ended
+		for _, s := range c.Segments {
+			stops = append(stops, turnFrom(c, s.At))
+		}
+		kids := false
+		for ki, k := range d.Circles {
+			if ki != ci && within(c, k) {
+				kids = true
+				stops = append(stops, turnFrom(c, k.Center))
+			}
+		}
+		for si, s := range c.Segments {
+			from := turnFrom(c, s.At)
+			end := 2 * math.Pi
+			for _, x := range stops {
+				if x > from {
+					end = math.Min(end, x)
+				}
+			}
+			to := w.along(c, edge, from, end, s.Text)
+			out.Texts = append(out.Texts, InkedText{ci, si, from, to})
+		}
+		if c.Label != "" {
+			w.label(c, kids || len(d.Rects) > 0)
+		}
+	}
+	for _, r := range d.Rects {
+		w.rect(r)
+	}
+	for i := 0; i < p.Stains; i++ {
+		// Anywhere in the square around the drawing (the outermost circle is
+		// at the origin in every layout).
+		at := func() spatial.Point {
+			return spatial.Point{X: lo + (hi-lo)*w.rng.Float64(), Y: lo + (hi-lo)*w.rng.Float64()}
+		}
+		a := at()
+		b := spatial.Point{X: a.X + (hi-lo)*0.02*(w.rng.Float64()-0.5), Y: a.Y + (hi-lo)*0.02}
+		w.line((hi-lo)*0.02, a, b)
+	}
+	out.Strokes = w.out
+	return out
+}
+
+func turnFrom(c spatial.Circle, p spatial.Point) float64 {
+	a := math.Atan2(p.Y-c.Center.Y, p.X-c.Center.X) - math.Atan2(c.Start.Y-c.Center.Y, c.Start.X-c.Center.X)
+	return math.Mod(a+4*math.Pi, 2*math.Pi)
+}
+
+// within says whether k is inside c, for circles that are clearly nested or
+// clearly apart.
+func within(c, k spatial.Circle) bool {
+	return math.Hypot(c.Center.X-k.Center.X, c.Center.Y-k.Center.Y)+k.Radius < c.Radius
+}
+
+// ring draws the circle clockwise from a random angle. It returns where the
+// ring is at an angle: a person puts ᛭ and the texts on what was drawn.
+func (w *pen) ring(c spatial.Circle) func(a float64) spatial.Point {
+	e, dir := w.Ellipse*w.rng.Float64(), w.rng.Float64()*math.Pi
+	var amp, phase [4]float64 // slow waves of 2 to 5 per turn
+	for k := range amp {
+		amp[k], phase[k] = w.Wobble/4*(2*w.rng.Float64()-1), 2*math.Pi*w.rng.Float64()
+	}
+	at := func(a float64) spatial.Point {
+		r := 1 + e*math.Cos(2*(a-dir))
+		for k := range amp {
+			r += amp[k] * math.Cos(float64(k+2)*a+phase[k])
+		}
+		return spatial.Point{X: c.Center.X + c.Radius*r*math.Cos(a), Y: c.Center.Y + c.Radius*r*math.Sin(a)}
+	}
+	n := max(1, w.Pieces)
+	turn := 2 * math.Pi / float64(n)
+	first := w.rng.Float64() * 2 * math.Pi
+	for k := 0; k < n; k++ {
+		from := first + float64(k)*turn
+		to := from + turn - w.Break*math.Pi/180
+		var pts []spatial.Point
+		m := max(8, 120/n)
+		for i := 0; i <= m; i++ {
+			pts = append(pts, at(from+(to-from)*float64(i)/float64(m)))
+		}
+		w.stroke(c.Radius, pts)
+	}
+	return at
+}
+
+// marker draws ᛭ on the ring.
+func (w *pen) marker(c spatial.Circle, edge func(float64) spatial.Point) {
+	h := 0.07 * c.Radius
+	a := 0.2 * (w.rng.Float64() - 0.5)
+	o := edge(math.Atan2(c.Start.Y-c.Center.Y, c.Start.X-c.Center.X))
+	x, y := h*math.Cos(a), h*math.Sin(a)
+	w.line(h, spatial.Point{X: o.X - x, Y: o.Y - y}, spatial.Point{X: o.X + x, Y: o.Y + y})
+	w.line(h, spatial.Point{X: o.X + y, Y: o.Y - x}, spatial.Point{X: o.X - y, Y: o.Y + x})
+}
+
+// along writes text outside the ring from the angle from, and returns where
+// it ends. It uses at most Fill of the way to end.
+func (w *pen) along(c spatial.Circle, edge func(float64) spatial.Point, from, end float64, text string) float64 {
+	rs := []rune(text)
+	step := math.Min(w.Large, w.Fill*(end-from)/w.width(rs))
+	base := math.Atan2(c.Start.Y-c.Center.Y, c.Start.X-c.Center.X)
+	at, last := from, from
+	for _, ch := range rs {
+		if ch == ' ' {
+			at += step * w.space()
+			continue
+		}
+		left := at
+		w.letter(ch, step*c.Radius, func(x, y float64) spatial.Point {
+			a := base + left + step*letterWide*x
+			f, o := letterBase+step*letterHigh*y, edge(a)
+			return spatial.Point{X: c.Center.X + f*(o.X-c.Center.X), Y: c.Center.Y + f*(o.Y-c.Center.Y)}
+		})
+		last = at + step*letterWide
+		at += step
+	}
+	return last
+}
+
+// width is the room of a text in steps when every space is at its widest.
+func (w *pen) width(rs []rune) float64 {
+	n := 0.0
+	for _, ch := range rs {
+		n++
+		if ch == ' ' {
+			n += w.Loose
+		}
+	}
+	return math.Max(1, n)
+}
+
+func (w *pen) space() float64 { return 1 + w.Loose*w.rng.Float64() }
+
+// row writes text from left, on a line of the page of the given width.
+func (w *pen) row(left, mid, width, step float64, text string) {
+	rs := []rune(text)
+	step = math.Min(step, width/w.width(rs))
+	x0 := left
+	for _, ch := range rs {
+		if ch != ' ' {
+			w.letter(ch, step, func(x, y float64) spatial.Point {
+				return spatial.Point{X: x0 + step*letterWide*x, Y: mid + step*letterHigh*(0.5-y)}
+			})
+		}
+		x0 += step
+	}
+}
+
+func (w *pen) label(c spatial.Circle, kids bool) {
+	width := labelAlone * c.Radius
+	if kids {
+		width = labelWithKid * c.Radius
+	}
+	step := math.Min(labelStep*c.Radius, width/w.width([]rune(c.Label)))
+	n := float64(len([]rune(c.Label)))
+	w.row(c.Center.X-n*step/2, c.Center.Y, width, step, c.Label)
+}
+
+func (w *pen) rect(r spatial.Rect) {
+	size := math.Hypot(r.Corners[2].X-r.Corners[0].X, r.Corners[2].Y-r.Corners[0].Y)
+	for k := range r.Corners {
+		w.line(size, r.Corners[k], r.Corners[(k+1)%4])
+	}
+	left, width := r.Corners[0].X+6, r.Corners[1].X-r.Corners[0].X-12
+	w.row(left, r.Corners[0].Y+boxPad/2+boxLine/2, width, boxChar, r.Label)
+	for _, f := range r.Fields {
+		w.row(left, f.At.Y, width, boxChar, f.Text)
+	}
+}
