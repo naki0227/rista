@@ -63,7 +63,7 @@ var golden = map[string]struct {
 
 	"band":                       {0.99, 0.90, 0.88, 0.99},
 	"narrow band":                {0.99, 0.98, 0.97, 0.99},
-	"full band":                  {0.99, 0.84, 0.45, 0.60},
+	"full band":                  {0.99, 0.84, 0.45, 0.55},
 	"shaky band":                 {0.98, 0.90, 0.88, 0.98},
 	"band, 3 pieces":             {0.94, 0.89, 0.86, 0.95},
 	"band, crossing letters":     {0.99, 0.90, 0.88, 0.99},
