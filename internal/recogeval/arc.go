@@ -9,11 +9,12 @@ import (
 // much of a ring a text needs. It is a copy and may drift; layout-golden.json
 // pins both, as it does layout.go.
 const (
-	textMax   = 0.1 // the largest letter, of the radius of the ring
-	arcBefore = 0.4 // between an anchor and its text, in letters
-	arcAfter  = 0.7 // between a text and what comes next, in letters
-	markerDeg = 3.0 // kept free before the start marker
-	frontDeg  = 30.0
+	textMax   = 0.1  // the largest letter, of the radius of the ring
+	arcBefore = 0.4  // between an anchor and its text, in letters
+	arcAfter  = 0.7  // between a text and what comes next, in letters
+	markerDeg = 10.0 // kept free before the start marker
+	frontDeg  = 40.0
+	apart     = 12.0 // letters, more than its need, for every text
 	floorDeg  = 5.0
 )
 
@@ -63,7 +64,7 @@ func share(items []textItem, child float64) []float64 {
 	weights := make([]float64, len(items))
 	for i, it := range items {
 		if weights[i] = child; !it.kid {
-			weights[i] = textNeed(it.text)
+			weights[i] = textNeed(it.text) + apart
 		}
 	}
 	low := make([]bool, len(items))

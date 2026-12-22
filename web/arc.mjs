@@ -13,7 +13,7 @@ export const READABLE = 0.045; // smaller only where the whole ring has no room 
 export const BAND = 1.36; // the width of the band, in letters
 const BEFORE = 0.4; // between an anchor and its text, and
 const AFTER = 0.7; // between a text and what comes next, both in letters
-const MARKER_DEG = 3; // kept free before the start marker
+const MARKER_DEG = 10; // kept free before the start marker
 
 const rad = (deg) => (deg * Math.PI) / 180;
 
@@ -48,17 +48,19 @@ export function fit(text, gap, last) {
 }
 
 // share spreads the items of a ring over it: needs has the need of each text and null for a circle or a
-// rectangle, which counts as child letters. It returns the angle of each item. The ring is shared by need, but
-// every item gets at least FLOOR_DEG (or an even part of the ring, when there are too many).
-// FRONT_DEG is from the start marker to the first item. With 15° the recognizer of pen strokes took the first text
-// for a part of ᛭ more often (TestBenchStrokes), and people draw what they see on the page.
-const FRONT_DEG = 30;
+// rectangle, which counts as child letters. It returns the angle of each item. The ring is shared by need, with
+// APART letters more for every text, so that the space after a short one is wider than one between two words; every
+// item gets at least FLOOR_DEG (or an even part of the ring, when there are too many). FRONT_DEG is from the start
+// marker to the first item. People draw what they see on the page: with less room (APART 0, FRONT_DEG 15 or 30) the
+// recognizer of pen strokes joined short texts, and took a text for a part of ᛭, more often (TestBenchStrokes).
+const APART = 12;
+const FRONT_DEG = 40;
 const FLOOR_DEG = 5;
 export function share(needs, child) {
   const front = Math.min(FRONT_DEG, 360 / (needs.length + 1));
   const floor = Math.min(FLOOR_DEG, front);
   const back = Math.min(MARKER_DEG, Math.max(0, 360 - front - floor * needs.length)); // from the last item to the marker
-  const weights = needs.map((w) => w ?? child);
+  const weights = needs.map((w) => (w === null ? child : w + APART));
   // Those that need less than the floor get it, and the others share what is left; that can put more under it.
   const low = weights.map(() => false);
   let each = 0; // degrees a letter

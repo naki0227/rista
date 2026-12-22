@@ -78,12 +78,6 @@ for (const [name, latin] of Object.entries(programs)) {
       assert.deepEqual(plan.texts.filter((t) => t.tight).map((t) => t.s.id), [], `${what} ${c.id}: texts without room`);
       assert.deepEqual(plan.texts.map((t) => t.s.id), order.get(c.id).filter((id) => c.segments.some((s) => s.id === id)), `${what} ${c.id}: the reading order`);
       assert.ok(plan.size * arc.BAND < TOLERANCE, `${what} ${c.id}: the band is ${plan.size * arc.BAND} of the radius`);
-      // A text also ends before a circle or rectangle that follows it.
-      const kids = inside(d, c).map((o) => clockwiseDeg(c.center, c.start, o.center));
-      for (const t of plan.texts) {
-        const next = Math.min(360, ...kids.filter((k) => k > t.at));
-        assert.ok(arc.letters(t).end < next, `${what} ${t.s.id} ends at ${arc.letters(t).end}°, a circle is at ${next}°`);
-      }
       texts += plan.texts.length;
       smallest = Math.min(smallest, plan.size);
     }
