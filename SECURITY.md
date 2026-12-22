@@ -1,14 +1,12 @@
 # Security policy
 
-Rista is an early prototype. **Nothing has been released**: there are no tagged releases and no supported versions yet. Where security fixes go, and who handles reports, are not decided either (ADR 0019, owner question 3). The release and compatibility policy in [ADR 0019](docs/adr/0019-release-and-compatibility.md) is partly decided: how releases will be made and which platforms are supported are, the scope of compatibility and the first version are not.
+Rista is an early prototype. **Nothing has been released**: there are no tagged releases and no supported versions yet. Security fixes go to `main`; once there are releases, they go to the latest release only. The release and compatibility policy is in [ADR 0019](docs/adr/0019-release-and-compatibility.md).
 
 ## Reporting a vulnerability
 
-Please do not open a public issue for a vulnerability.
+Please do not open a public issue for a vulnerability. Send it by email to **contact@enludus.com** (the owner's decision of 2026-12-22, ADR 0019, question 3).
 
-The intended channel is GitHub's private vulnerability reporting ("Report a vulnerability" on the repository's Security tab). **Whether it is enabled, and who else can be contacted, are decisions of the repository owner that have not been made yet** (ADR 0019, owner questions). Until the owner decides, if the Security tab offers no way to report privately, the suggested fallback (a proposal, not a decided policy) is a public issue that says only that you have a security report and asks for a private channel, without any details.
-
-There are no promised response times, and how reports are handled is not decided yet (ADR 0019, owner question 3).
+We answer when we can; there is no promised response time.
 
 Please include the Rista commit (`rista version` prints it for a binary built with `go build` inside a git checkout; `go run`, `-buildvcs=false`, a source archive and `go install` print `revision: unknown`, so give the commit hash by hand), how you built or opened it, a minimal program or input, and what you expected.
 

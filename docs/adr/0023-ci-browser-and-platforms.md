@@ -81,7 +81,7 @@
 - **Playwright の WebKit は Safari そのものではない**。同じエンジンの Linux 向けのビルドで、macOS・iOS の Safari の画面・キーボード・ダウンロードの動きは確かめられない。
 - 結果（2026-12-22、[CI](https://github.com/naki0227/rista/actions/runs/50955505527)、head 315cd73）: 3 つとも通った。Firefox は最初から通り、WebKit は 4 回落ちてから通った。そのうち 2 つはエディタの不具合で、直した（[作業報告](../work-logs/2026-12-22-rune-palette.md)）。作業環境には Firefox と WebKit が無いので、動かすのは CI だけ。
 - `scripts/check-browser.sh` は、1 つの確認が落ちても残りを動かし、最後に失敗する。1 回の CI で落ちるものを全部見るため。
-- D0023-4（ずっと 3 つで動かすか）と、どのブラウザを「対応」とするか（D0019-4）は、この追記では決めない。行列から 2 行を消せば元に戻る。
+- D0023-4 は同じ日に「続ける」と答えをもらった（問い 4）。どのブラウザを「対応」と約束するかは D0019-4 のままで、変えていない。
 
 ### 2. ジョブ「Go tests」（`platforms`）の行列
 
@@ -130,7 +130,7 @@
 1. **D0023-1**: 新しいジョブ（`browser`、`platforms` の 3 つ、`cpp-macos`）を、ブランチ保護の必須の確認にするか。提案: `browser` と `platforms` は数回続けて通ったら必須にする。`cpp-macos` は実験の間は必須にしない。ブランチ保護の設定はオーナーの操作。
 2. **D0023-2**: CI の分の使い方。他の OS のジョブを毎回の PR で動かすか、`main` への push と定期実行だけにするか。提案: 公開リポジトリで無料の間は毎回の PR。**この変更は、答えが出るまでの仮の既定として毎回の PR で動かす**（ワークフローの 1 行で戻せる）。これは決定ではない。
 3. **D0023-3**: Windows で生成 C++ を試すか（MSVC・MinGW・clang-cl のどれか）。提案: 試さない（AtCoder の提出先は GCC/Clang）。
-4. **D0023-4**: ブラウザの確認を Firefox・WebKit にも広げるか。提案: 今は Chromium だけ。対応するブラウザは D0019-4 で決める。
+4. **D0023-4**: **答え（2026-12-22）: 続ける**。Chromium・Firefox・WebKit を毎回の CI で動かす。WebKit でエディタの不具合が 2 つ見つかったので、開発側のおすすめを「Chromium だけ」から変えて聞き直した。もとの問い: ブラウザの確認を Firefox・WebKit にも広げるか。提案: 今は Chromium だけ。対応するブラウザは D0019-4 で決める。
 5. **D0023-5**: Playwright の版の上げ方。提案: 手で上げる（`tools/e2e` で `npm install playwright@<版> --save-exact` し、lockfile を見て PR）。Dependabot などの自動化は新しい設定なので、入れるなら別に判断する。あわせて、GitHub の action をコミットの SHA で固定するか。
    - 別案（談話室の指摘、2026-12-08、未採用・未検証）: `browser` ジョブを Playwright 公式のコンテナイメージ（`mcr.microsoft.com/playwright:v1.63.0-noble`）で動かし、`@sha256:<digest>` で固定する。`--with-deps` の apt とブラウザのダウンロードがイメージにまとまり、版が固まる。イメージのタグは lockfile の Playwright と同じ版でなければブラウザが見つからない（Playwright の Docker の説明）。digest で固定するとタグが更新されても気づかないので、採るなら更新の手順を決める: (1) `tools/e2e` の Playwright を上げる、(2) 同じ版のタグのイメージの digest を取り直す、(3) `ci.yml` の `container:` を両方そろえて1つの PR にする。digest の取得とコンテナでの TinyGo の導入（今の `setup-tinygo` は `sudo dpkg` を使う）は試していない。
 6. **D0023-6**: Apple clang の libc++ で生成 C++ が通らないとき（とくに `double` の `std::from_chars` が無いとき）どうするか。案: (a) 生成 C++ の補助関数を、意味（受け付ける綴りと値）を変えずに libc++ でも通る形に書き直す、(b) macOS の CI だけ Homebrew の LLVM（新しい libc++）を使う、(c) macOS では生成 C++ を試さない。提案: 最初の `cpp-macos` の結果を見てから決める。生成 C++ の提出先（AtCoder）は GCC/Clang の Linux なので、(c) でも提出には影響しない。
