@@ -10,11 +10,12 @@ import { parseCircle } from "../circle.mjs";
 import { createDraft } from "./draft.mjs";
 import { drawDraft } from "./drawing.mjs";
 import { fitFields, makeRow, nameOf, updateRow } from "./row.mjs";
+import { EARLY, answerText, leftText, rowOfError } from "./said.mjs";
 import { samples } from "./samples.mjs";
+import { createToggle } from "./toggle.mjs";
 
 const TYPING_MS = 400; // the gate holds the page while it checks, so it waits for a pause in typing
 const OPTIONS = { pack: "latin" }; // as the JSON field of the page
-const EARLY = "検査が終わる前に押した「確認した」は、受け付けていません。";
 
 // afterPaint calls then when what was changed just now is on the screen and the presses made before are over.
 const afterPaint = (then) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(then, 0)));
@@ -28,7 +29,7 @@ export function attachConfirmation({ root, gate, rista, stdin, show }) {
     ["source", "status", "retry", "zoom", "back", "screen", "canvas", "table", "program", "left", "run", "result", "redraw", "ink", "notes"].map($);
   const body = table.tBodies[0];
   let draft = null;
-  let drawn = null; // what draw.mjs opened, also while the gate checks it: {reading, ink, notes, pressed, back}
+  let drawn = null; // what draw.mjs opened (open, below), also while the gate checks it
   let cells = new Map(); // key -> the parts of a row that change
   let chosen = null;
   let turn = 0; // a new reading, a change or a cancel makes what was awaited before it stale
@@ -54,8 +55,8 @@ export function attachConfirmation({ root, gate, rista, stdin, show }) {
     return parts.tr;
   }
 
-  const isOn = (button) => button.getAttribute("aria-pressed") === "true";
-  const draw = () => drawDraft(svg, draft, chosen, isOn(zoom), isOn(overlay) ? drawn?.ink : "");
+  const [close, over] = [zoom, overlay].map((button) => createToggle(button, () => draw()));
+  const draw = () => drawDraft(svg, draft, chosen, close.isOn(), over.isOn() ? drawn?.ink : "");
 
   function choose(key) {
     if (chosen === key) return;
@@ -96,9 +97,8 @@ export function attachConfirmation({ root, gate, rista, stdin, show }) {
     if (texts) fit();
     draw();
     program.textContent = draft.program;
-    const rest = draft.left;
     runButton.disabled = draft.runnable() === null;
-    left.textContent = !ready ? "検査が通るまで、確認も実行もできません。" : rest > 0 ? `未確認: ${rest} 個（全 ${draft.rows.length} 個）。すべて確かめるまで実行できません。` : `${draft.rows.length} 個をすべて確かめました。実行できます。`;
+    left.textContent = leftText(draft);
   }
 
   // answered shows what the gate said, and lets 確認した be pressed once that is on the screen.
@@ -133,17 +133,10 @@ export function attachConfirmation({ root, gate, rista, stdin, show }) {
   }
 
   function report() {
-    const went = `${early ? EARLY : ""}${cancelled ? `書き換えで確認を ${cancelled} 個取り消しました。` : ""}`;
+    const { text, error } = answerText(draft, early, cancelled);
     cancelled = 0;
     early = false;
-    if (draft.phase === "error") return tell(`${went}この読み取りは読めません — ${draft.problem}`, true);
-    if (draft.phase === "rejected") {
-      const names = draft.rows.filter((r) => r.reasons.length).map(nameOf).join("、");
-      return tell(`${went}この読み取りは実行できません${names ? `（${names}）` : ""} — ${draft.problem}`, true);
-    }
-    const asked = draft.rows.filter((r) => r.reasons.length).length;
-    const found = asked ? `自動の検査で、疑いのある要素が ${asked} 個見つかりました。` : "自動の検査では疑いが見つかりませんでした。見落としが無いという意味ではありません。";
-    tell(`${went}${found}図と見比べて、残り ${draft.left} 個を確かめてください。`);
+    tell(text, error);
   }
 
   // ask hands reading to the gate and gives its answer to then, unless something newer came first.
@@ -181,6 +174,7 @@ export function attachConfirmation({ root, gate, rista, stdin, show }) {
     clearTimeout(timer);
     turn++;
     cancelled += draft.setText(row.key, text);
+    drawn?.changed(row.id, text);
     choose(row.key);
     steady(() => {
       result.textContent = "";
@@ -201,6 +195,7 @@ export function attachConfirmation({ root, gate, rista, stdin, show }) {
   }
 
   function clear() {
+    const from = drawn;
     clearTimeout(timer);
     turn++;
     draft = null;
@@ -216,12 +211,14 @@ export function attachConfirmation({ root, gate, rista, stdin, show }) {
     runButton.disabled = true;
     retry.hidden = true;
     screen.hidden = true;
+    from?.gone();
   }
 
   // load asks the gate about the reading of the JSON field, or of from (what draw.mjs opened), and shows it.
   function load(pressed, from = null) {
     clear();
     drawn = from;
+    over.set(true); // off for the drawing before is not off for this one
     const { circle: given, error } = from ? { circle: from.reading } : parseCircle(source.value);
     if (error) return tell(`読み取りを読めません — ${error}`, true);
     tell("検査しています…（最初は確認用の WASM を読み込みます）");
@@ -254,25 +251,17 @@ export function attachConfirmation({ root, gate, rista, stdin, show }) {
   });
   $("cancel").addEventListener("click", () => {
     const mended = draft.revision > 0;
-    const where = drawn ? "描いた所の欄" : "JSON の欄";
+    const from = drawn;
     clear();
-    tell(`取り消しました。何も実行していません。${mended ? `画面で書き換えた文は、${where}に戻していません。` : ""}`);
-    $("load").focus();
+    tell(`取り消しました。何も実行していません。${!mended ? "" : from ? "画面で書き換えた文は、描いた所の欄に入っています。" : "画面で書き換えた文は、JSON の欄に戻していません。"}`);
+    if (from) from.cancelled();
+    else $("load").focus();
   });
-  for (const [button, name] of [[zoom, "選んだ要素の円を拡大"], [overlay, "描いた線を重ねる"]]) {
-    button.addEventListener("click", () => {
-      button.setAttribute("aria-pressed", String(!isOn(button)));
-      button.textContent = `${isOn(button) ? "● " : ""}${name}`;
-      draw();
-    });
-  }
-  // The texts go back as they are now.
   redraw.addEventListener("click", () => {
-    const { back: goBack } = drawn;
-    const now = new Map(draft.rows.map((r) => [r.id, draft.textOf(r)]));
+    const from = drawn;
     clear();
     tell("描いた所に戻りました。何も実行していません。");
-    goBack(now);
+    from.back();
   });
   back.addEventListener("click", () => goToRow(chosen ?? draft.rows[0]?.key));
   window.addEventListener("resize", () => steady(fit));
@@ -288,19 +277,22 @@ export function attachConfirmation({ root, gate, rista, stdin, show }) {
     const run = rista.runCircle(diagram, stdin.value, OPTIONS);
     show(result, run, "確かめた魔法陣の実行");
     if (!run.error) return tell("実行しました。");
-    // An error in a drawing starts with the ID of its element: "s2:1:9: integer division by zero".
-    const [at] = draft.rows.filter((r) => r.id && run.error.startsWith(`${r.id}:`)).sort((a, b) => b.id.length - a.id.length);
+    const at = rowOfError(draft, run.error);
     if (at) choose(at.key);
     tell(`実行は${at ? `${nameOf(at)} で` : ""}誤りになりました — ${run.error}`, true);
   });
 
   return {
-    // open shows a reading that was drawn, as if it came from the JSON field. It resolves to null, or to why
-    // there is nothing to confirm.
+    // open shows a reading that was drawn, as if it came from the JSON field. from has the reading, the ink that
+    // lies under it, the notes to show, the button pressed, and what draw.mjs does about what happens here:
+    // changed(id, text) for a text, gone() when the reading is left in any way, and after it back() or
+    // cancelled() when the person asked for that. It resolves to {shown: true}, to {why} when there is nothing
+    // to confirm, or to {} when the reading was left meanwhile.
     async open(from) {
       root.open = true;
       await load(from.pressed, from);
-      return drawn === from && !draft ? status.textContent : null;
+      if (drawn !== from) return {};
+      return draft ? { shown: true } : { why: status.textContent };
     },
     // close drops a reading that was drawn, also one that the gate is checking, and says why. It leaves a
     // reading of the JSON field alone.

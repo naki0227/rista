@@ -16,6 +16,10 @@ function element(name, attributes = {}, ...children) {
 
 export const nameOf = (row) => `${KINDS[row.kind]} ${row.id || "（ID なし）"}`;
 
+// numbered names an element by its place in the reading order, which stands at it on the paper (paper.mjs) and in
+// the first column of the table here. The IDs that the recognizer gives are not on the paper.
+export const numbered = (row) => `${KINDS[row.kind]} ${row.path}`;
+
 // doubtText says a doubt of a reading about row; web/recognize/found.mjs says it too.
 export function doubtText(row, doubt) {
   if (doubt.kind === "extra") return "この文は余分かもしれません";

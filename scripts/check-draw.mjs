@@ -76,6 +76,15 @@ const lines = (paper) => paper.items.map((s) => s.points);
   same([lines(paper)[2], paper.begin(0, 0)], [[0, 0, 10, 0], false], "what was drawn stays");
   paper.undo();
   same([paper.begin(0, 0), paper.cancel(), paper.begin(0, 0)], [true, undefined, true], "undo and cancel make room");
+  // Undo and clear in the middle of a stroke: its points still count.
+  for (const less of ["undo", "clear"]) {
+    const drawing = createStrokes({ maxPoints: 6 });
+    draw(drawing, [0, 0, 10, 0]);
+    drawing.begin(0, 0);
+    drawing.extend(10, 0);
+    drawing[less]();
+    same([20, 30, 40, 50, 60].map((x) => drawing.extend(x, 0)), [true, true, true, true, false], `${less} in the middle of a stroke`);
+  }
   const few = createStrokes({ maxStrokes: 1 });
   draw(few, [0, 0]);
   same(few.begin(1, 1), false);
@@ -152,8 +161,8 @@ async function stopped(what, strokes, problem, leftovers = 0) {
   const [cx, cy, r] = [500, 500, 340];
   const none = await stopped("no circle", [line(100, 100, 300, 120)], /円が見つかりません/, 1);
   same([none.problems, none.rows], [[NO_CIRCLE], []]);
-  await stopped("no start", [ring(cx, cy, r), ...word(cx, cy, r, 60)], /^円 r1 に、読み始めの印 ᛭ が見つかりません/);
-  await stopped("two starts", [...program(), line(cx - 24, cy + r, cx + 24, cy + r), line(cx, cy + r - 24, cx, cy + r + 24)], /^円 r1 に、᛭ に見える十字が 2 つ以上/);
+  await stopped("no start", [ring(cx, cy, r), ...word(cx, cy, r, 60)], /^円 1 に、読み始めの印 ᛭ が見つかりません/);
+  await stopped("two starts", [...program(), line(cx - 24, cy + r, cx + 24, cy + r), line(cx, cy + r - 24, cx, cy + r + 24)], /^円 1 に、᛭ に見える十字が 2 つ以上/);
   const stain = await stopped("a leftover", [...program(), line(450, 640, 480, 660)], null, 1);
   same([stain.problems, stain.leftovers[0].box.min], [[], { x: 450, y: 640 }]);
   says(LEFTOVER, /先へは進めません/);
@@ -166,7 +175,7 @@ async function stopped(what, strokes, problem, leftovers = 0) {
   const [cx, cy, r] = [500, 500, 340];
   const open = await read(draw(createStrokes(), ring(cx, cy, r, 60, 0.86), ...program().slice(1)));
   same([open.blocked, open.notes.length], [false, 1]);
-  says(open.notes[0], /^円 r1 の線に、大きな切れ目/);
+  says(open.notes[0], /^円 1 の線に、大きな切れ目/);
   const near = await read(draw(createStrokes(), ring(cx, cy, r), ...startMark(cx, cy, r), ...word(cx, cy, r, 6, 3)));
   says(near.notes.join(), /᛭ は、すぐそばに文字がある/);
   const [doubt] = near.rowOf("r1").doubts;
@@ -175,6 +184,18 @@ async function stopped(what, strokes, problem, leftovers = 0) {
   const tail = ring(cx, cy, r);
   tail.push(cx, cy - r + 90);
   says((await read(draw(createStrokes(), tail, ...program().slice(1)))).notes.join(), /円ではない部分が続いています/);
+  // The place of a doubt is clockwise from ᛭, and the doubt and sigma go to the gate, which weighs them.
+  const paper = draw(createStrokes(), ring(cx, cy, r, 60, 0.86), ...startMark(cx, cy, r), ...word(cx, cy, r, 60, 4), ...word(cx, cy, r, 82, 3), ...word(cx, cy, r, 200, 3));
+  const answer = await gate.read(lines(paper));
+  const gap = createFound(answer, paper.items, new Map());
+  const [there] = gap.rowOf("r1").doubts;
+  const deg = (Math.atan2(there.x - cx, cy - there.y) * 180) / Math.PI;
+  assert.ok(Math.abs(deg - there.at * 360) < 2 && deg > 60 && deg < 90, `the doubt at ${there.at * 360}° is drawn at ${deg}°`);
+  same(gap.tableNotes.map((t) => t.slice(0, 8)), ["1 円 r1 の"], "named as in the table of the confirmation");
+  for (const row of gap.rows) if (row.needed) gap.setText(row.id, "print(1)");
+  const filled = gap.fill();
+  assert.ok(answer.reading.sigma > 0 && answer.reading.doubts.length > 0, JSON.stringify(answer.reading));
+  same([filled.sigma, filled.doubts], [answer.reading.sigma, answer.reading.doubts]);
   // Two texts with little room between them, read as one or as two, with a doubt that names it.
   const close = await read(draw(createStrokes(), ring(cx, cy, r), ...startMark(cx, cy, r), ...word(cx, cy, r, 90, 3), ...word(cx, cy, r, 112, 3)));
   const doubts = close.rows.flatMap((row) => row.doubts);

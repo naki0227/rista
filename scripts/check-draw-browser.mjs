@@ -12,7 +12,8 @@ import { line, program, ring, start, word } from "./stroke-samples.mjs";
 // - undo, clear, taking a line away, drawing on, and coming back from the confirmation keep what they should,
 // - a stroke or a text changed while a reading is confirmed takes the reading back,
 // - nothing is wider than the window, and what is pressed is 44px each way.
-// scripts/check-draw-care.mjs checks late answers, resizing, fingers and the limits.
+// scripts/check-draw-care.mjs checks late answers, resizing, fingers and the limits, check-draw-confirm.mjs the way
+// to the confirmation and back, and check-draw-pen.mjs the pointers.
 // Usage: node scripts/check-draw-browser.mjs [DIST] [ENGINE]   (browser-engine.mjs; scripts/check-browser.sh runs it)
 const { engine, ...given } = options();
 const dist = resolve(given.dist);
@@ -42,7 +43,7 @@ async function wholeWay(how) {
   assert.deepEqual(await at.fields(), [["r1-s1", ""], ["r1-s2", ""]]);
 
   // Blank texts: told, and nothing goes on.
-  assert.deepEqual([await at.ready(), await at.text("#draw-left")], [false, "文がまだ空です: 文 r1-s1、文 r1-s2。すべて入れるまで、先へは進めません。"]);
+  assert.deepEqual([await at.ready(), await at.text("#draw-left")], [false, "文がまだ空です: 文 1.1、文 1.2。すべて入れるまで、先へは進めません。"]);
   await page.$eval("#draw-next", (b) => { b.disabled = false; b.click(); });
   assert.equal(await page.isVisible("#recognize-screen"), false, "a button enabled by hand does not get past the rule");
   await page.fill(at.field("r1-s1"), "x := 7 - 3");
@@ -72,7 +73,9 @@ async function wholeWay(how) {
   assert.equal(await page.isDisabled("#recognize-run"), true);
   assert.equal(await page.locator("#recognize-canvas > .ink").count(), 1, "what was drawn lies under the drawing");
   await page.click("#recognize-ink");
-  assert.equal(await page.locator("#recognize-canvas > .ink").count(), 0);
+  // A tap returns before the page has its click.
+  await page.waitForFunction(() => !document.querySelector("#recognize-canvas > .ink"), null, { timeout: 5000 })
+    .catch(async (error) => { throw new Error(`the strokes were not switched off: ${JSON.stringify(await page.$eval("#recognize-ink", (b) => [b.textContent, b.ariaPressed]))}`, { cause: error }); });
   await at.confirmAll();
   await page.click("#recognize-run");
   await page.waitForFunction(() => document.querySelector("#recognize-result").textContent !== "");
@@ -152,7 +155,7 @@ async function failures(how) {
   // No ᛭, then ᛭ drawn on.
   await at.draw(ring(cx, cy, r), ...word(cx, cy, r, 60));
   await at.read();
-  assert.match((await at.notes()).join("\n"), /円 r1 に、読み始めの印 ᛭ が見つかりません/);
+  assert.match((await at.notes()).join("\n"), /円 1 に、読み始めの印 ᛭ が見つかりません/);
   assert.equal(await page.isVisible("#draw-tools"), false, "no text can be typed yet");
   // At the end of the page: the marks go with the first new line, and the page does not get shorter under the pen.
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
@@ -191,8 +194,8 @@ async function failures(how) {
   await at.told(/消した線を全部戻しました。線は 7 本です/);
   await at.read();
   assert.deepEqual(await at.fields(), [["r1-s1", "print(1)"]]);
-  await page.click('#draw-rows button[aria-label="文 r1-s1 の線を消す"]');
-  await at.told(/文 r1-s1 の線を消しました/);
+  await page.click('#draw-rows button[aria-label="文 1.1 の線を消す"]');
+  await at.told(/文 1.1 の線を消しました/);
   assert.equal(await at.count(), 3);
   await done(at);
 }

@@ -10,7 +10,7 @@ import { LEFTOVER, createFound } from "./found.mjs";
 import { foundItem, leftoverItem, note } from "./items.mjs";
 import { createPaper, cutOut } from "./paper.mjs";
 import { attachPen } from "./pen.mjs";
-import { nameOf } from "./row.mjs";
+import { numbered } from "./row.mjs";
 import { MAX_POINTS, MAX_STROKES, SIZE, createStrokes, pathOf } from "./strokes.mjs";
 
 const TOO_MUCH = `これ以上は描けません（線 ${MAX_STROKES} 本、点 ${MAX_POINTS} 個まで）。「1 つ戻す」か「全部消す」で減らしてください。`;
@@ -18,6 +18,8 @@ const UNREADABLE = {
   "too-complex": "線が多すぎるか、込み入りすぎていて読めません。線を減らして描いてください。",
   "too-large": TOO_MUCH,
 };
+const CHECKING = "下の「読み取った魔法陣を確かめてから実行する」で検査しています…";
+const WENT_ON = "下の「読み取った魔法陣を確かめてから実行する」に進みました。要素を 1 つずつ確かめてください。";
 
 // attachDrawing wires the panel root. gate reads strokes (gate.mjs), and confirmation is the screen of view.mjs.
 export function attachDrawing({ root, gate, confirmation }) {
@@ -50,11 +52,12 @@ export function attachDrawing({ root, gate, confirmation }) {
   }
 
   // forget drops the reading. While a stroke is being drawn the panel keeps its height, so that the page does
-  // not get shorter and move the paper under the pen.
-  function forget(drawing = false) {
+  // not get shorter and move the paper under the pen; a button gives the room back.
+  function forget() {
     confirmation.close("描いた線が変わったので、確認をやめました。何も実行していません。");
+    if (!strokes.current) panel.style.minHeight = "";
     if (!found) return;
-    panel.style.minHeight = drawing ? `${panel.offsetHeight}px` : "";
+    if (strokes.current) panel.style.minHeight = `${panel.offsetHeight}px`;
     found = null;
     chosen = null;
     field = null;
@@ -77,7 +80,7 @@ export function attachDrawing({ root, gate, confirmation }) {
   attachPen(paper, strokes, {
     open: () => !writing(),
     began() {
-      forget(true);
+      forget();
       shown.current(strokes.current);
     },
     drew: () => shown.current(strokes.current),
@@ -120,7 +123,7 @@ export function attachDrawing({ root, gate, confirmation }) {
   function typed() {
     const blanks = found.blanks();
     next.disabled = blanks.length > 0;
-    left.textContent = blanks.length ? `文がまだ空です: ${blanks.map(nameOf).join("、")}。すべて入れるまで、先へは進めません。` : "文がそろいました。次の画面で、要素を 1 つずつ確かめてから実行します。";
+    left.textContent = blanks.length ? `文がまだ空です: ${blanks.map(numbered).join("、")}。すべて入れるまで、先へは進めません。` : "文がそろいました。次の画面で、要素を 1 つずつ確かめてから実行します。";
   }
 
   function addRow(row) {
@@ -128,8 +131,8 @@ export function attachDrawing({ root, gate, confirmation }) {
       picture: cutOut(drawn(row.strokes), row.box),
       text: found.hasField(row) ? found.textOf(row) : null,
       typed(text) {
-        found.setText(row.id, text);
         confirmation.close("描いた所の文が変わったので、確認をやめました。何も実行していません。");
+        found.setText(row.id, text);
         typed();
       },
       choose: () => choose(row.id),
@@ -141,11 +144,22 @@ export function attachDrawing({ root, gate, confirmation }) {
         choose(row.id);
         paper.scrollIntoView({ block: "center" });
       },
-      erase: () => erase(row.strokes, nameOf(row)),
+      erase: () => erase(row.strokes, numbered(row)),
     });
     parts.input?.addEventListener("focus", () => (field = parts.input));
+    parts.item.classList.toggle("chosen", row.id === chosen);
     fields.set(row.id, parts);
     return parts.item;
+  }
+
+  // mended takes a text that was changed on the confirmation screen at once, so that none is lost however that
+  // screen is left. A circle that gets a text there gets a field here.
+  function mended(id, text) {
+    found.setText(id, text);
+    const { item, input } = fields.get(id);
+    if (input) input.value = text;
+    else item.replaceWith(addRow(found.rowOf(id)));
+    typed();
   }
 
   // show puts what was found on the screen: the texts to type, or what to mend first.
@@ -159,7 +173,7 @@ export function attachDrawing({ root, gate, confirmation }) {
       ...found.leftovers.map((l, i) => leftoverItem(`!${i + 1}`, LEFTOVER, cutOut(drawn(l.strokes), l.box), () => erase(l.strokes, `!${i + 1}`))),
       ...found.notes.map((t) => note(t, "look")),
       // Where nothing can be typed yet, the doubts have no rows to be in.
-      ...(found.blocked ? found.rows.flatMap((r) => r.doubts.map((d) => note(`${nameOf(r)}: ${d.text}`, "look"))) : []),
+      ...(found.blocked ? found.rows.flatMap((r) => r.doubts.map((d) => note(`${numbered(r)}: ${d.text}`, "look"))) : []),
     );
     tools.hidden = !writing();
     if (writing()) {
@@ -198,24 +212,34 @@ export function attachDrawing({ root, gate, confirmation }) {
     if ([read, document.body, null].includes(document.activeElement)) title.focus({ preventScroll: true });
   }
 
-  // toConfirmation hands the filled reading over. On the way back it brings the texts as they are then.
+  // comeBack shows this panel again, also when it was closed meanwhile.
+  function comeBack(text) {
+    root.open = true;
+    tell(text);
+  }
+
+  // toConfirmation hands the filled reading over. What is changed there comes back at once (mended).
   async function toConfirmation() {
     const reading = writing() ? found.fill() : null;
     if (!reading) return;
-    tell("下の「読み取った魔法陣を確かめてから実行する」で検査しています…");
-    const from = found;
-    const failed = await confirmation.open({
-      reading, ink: pathOf(strokes.items), notes: found.notes, pressed: next,
-      back(now) {
-        for (const [id, text] of now) if (found.rowOf(id)) found.setText(id, text);
-        show();
-        tell("描いた所に戻りました。線と文はそのままです。");
+    const opened = confirmation.open({
+      reading, ink: pathOf(strokes.items), notes: found.tableNotes, pressed: next,
+      changed: mended,
+      gone: () => [CHECKING, WENT_ON].includes(status.textContent) && tell(""), // it is not true any more
+      back() {
+        comeBack("描いた所に戻りました。線と文はそのままです。");
         title.focus({ preventScroll: true });
         root.scrollIntoView();
       },
+      cancelled() {
+        comeBack("確認を取り消しました。線と文はそのままです。文を直すか、もう一度「次へ」を押してください。");
+        (next.disabled ? title : next).focus();
+      },
     });
-    if (found !== from) return;
-    tell(failed ?? "下の「読み取った魔法陣を確かめてから実行する」に進みました。要素を 1 つずつ確かめてください。", Boolean(failed));
+    tell(CHECKING); // after open, which first leaves the reading before
+    const { shown: there, why } = await opened;
+    if (why) tell(why, true);
+    else if (there) tell(WENT_ON);
   }
 
   read.addEventListener("click", readStrokes);
@@ -228,10 +252,12 @@ export function attachDrawing({ root, gate, confirmation }) {
   undo.addEventListener("click", () => {
     const what = { stroke: "最後の線を消しました", clear: "消した線を全部戻しました", remove: "消した線を戻しました" }[strokes.undo()];
     if (what) changed(`${what}。線は ${strokes.items.length} 本です。`);
+    if (undo.disabled) read.focus({ preventScroll: true }); // a button that goes off loses the focus
   });
   clear.addEventListener("click", () => {
     strokes.clear();
     changed("全部消しました。「1 つ戻す」で戻せます。");
+    undo.focus({ preventScroll: true });
   });
   paper.addEventListener("click", (event) => {
     if (!writing()) return;

@@ -42,7 +42,7 @@ async function late(how) {
   // Again, with the pen still down when the answer comes, and the reading asked for twice.
   await page.reload();
   await page.waitForFunction(() => !document.querySelector("#draw-read").disabled);
-  await page.click("#draw summary");
+  await at.openPanel();
   assert.equal(await at.count(), 0, "nothing was stored");
   held = new Promise((go) => (release = go));
   await at.draw(...program());
@@ -61,6 +61,18 @@ async function late(how) {
   await at.told(/線は 10 本です/);
   await at.read();
   assert.deepEqual(await at.fields(), [["r1-s1", ""], ["r1-s2", ""]], "read again");
+
+  // Asked for twice with the same strokes: only the last answer is shown.
+  await page.click("#draw-more");
+  await at.told(/描き足せます/);
+  await page.evaluate(() => {
+    window.titles = 0;
+    new MutationObserver(() => window.titles++).observe(document.querySelector("#draw-title"), { childList: true });
+    for (let i = 0; i < 2; i++) document.querySelector("#draw-read").click();
+  });
+  await at.told(/図の番号と見比べて/);
+  await page.waitForTimeout(500);
+  assert.equal(await page.evaluate(() => window.titles), 1, "times that a reading was shown");
   await done(at);
 }
 
@@ -95,6 +107,7 @@ async function resized() {
   }
   // Drawing goes on at the place that is seen.
   await page.click("#draw-more");
+  await at.told(/描き足せます/);
   await at.draw(...word(cx, cy, r, 150, 3));
   await at.read();
   assert.deepEqual(await at.fields(), [["r1-s1", "x := 1"], ["r1-s2", ""], ["r1-s3", ""]]);
@@ -118,6 +131,9 @@ async function fingers() {
   const side = b.x / 2;
   await at.down([side, b.y + 50]);
   for (let i = 1; i <= 10; i++) await at.move([side, b.y + 50 + i * 20]);
+  // The finger rests before it is lifted (drag in browser-engine.mjs): else the page goes on scrolling below.
+  await page.waitForTimeout(150);
+  await at.move([side, b.y + 250]);
   await at.up();
   await page.waitForFunction((y) => scrollY < y - 100, from, { timeout: 5000 })
     .catch(async (error) => { throw new Error(`beside the paper the page went from ${from} to ${await scrolled()}`, { cause: error }); });

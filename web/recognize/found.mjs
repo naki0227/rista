@@ -4,7 +4,7 @@
 // out is not confirmed: draft.mjs asks the person about every element after this (D0020-1).
 // scripts/check-draw.mjs checks these rules.
 import { readingOrder } from "./order.mjs";
-import { doubtText, nameOf } from "./row.mjs";
+import { doubtText, nameOf, numbered } from "./row.mjs";
 
 // Both what Go's strings.TrimSpace and what JavaScript's trim take for a space.
 const blank = (text) => /^[\s\u0085]*$/.test(text);
@@ -53,7 +53,7 @@ export function createFound(answer, strokes, texts) {
   }
   const rowOf = (id) => rows.find((r) => r.id === id);
   const leftovers = answer.leftovers.map((l) => ({ strokes: idsOf(l), box: { min: l.min, max: l.max } }));
-  const said = (table) => answer.issues.filter((i) => table[i.kind]).map((i) => `${nameOf(rowOf(i.id))} ${table[i.kind]}`);
+  const said = (table, name = numbered) => answer.issues.filter((i) => table[i.kind]).map((i) => `${name(rowOf(i.id))} ${table[i.kind]}`);
   const problems = [...(answer.noCircle ? [NO_CIRCLE] : []), ...said(STOPS)];
   const textOf = (row) => texts.get(row.sameAs) ?? "";
   const blanks = () => rows.filter((r) => r.needed && blank(textOf(r)));
@@ -63,6 +63,7 @@ export function createFound(answer, strokes, texts) {
     leftovers, // lines that belong to nothing
     problems, // the other reasons to stop, in words
     notes: said(NOTES), // what does not stop but must be seen
+    tableNotes: said(NOTES, (row) => `${row.path} ${nameOf(row)}`), // the same, named as in the table of view.mjs
     blocked: problems.length + leftovers.length > 0,
     rowOf,
     textOf,

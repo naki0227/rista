@@ -32,7 +32,7 @@ export function createStrokes({ maxStrokes = MAX_STROKES, maxPoints = MAX_POINTS
 
   const change = (next) => {
     items = next;
-    count = 0;
+    count = current ? current.points.length / 2 : 0; // undo and clear can come in the middle of a stroke
     for (const s of items) count += s.points.length / 2;
     revision++;
   };

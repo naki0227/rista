@@ -7,6 +7,7 @@ import { SIZE } from "./strokes.mjs";
 // room for more.
 export function attachPen(paper, strokes, on) {
   let active = null; // the pointer that draws
+  let byTouch = false; // it is a finger, or the hand
 
   const place = (event) => {
     const box = paper.getBoundingClientRect(); // of now: the page may have moved
@@ -34,9 +35,16 @@ export function attachPen(paper, strokes, on) {
     if (!on.open()) return;
     event.preventDefault(); // no selection of text, and the focus stays where it is
     // A second finger, or the hand beside the pen, draws nothing; neither does the right button.
-    if (active !== null || event.button !== 0) return;
+    if (event.button !== 0) return;
+    if (active !== null) {
+      if (event.pointerType !== "pen" || !byTouch) return;
+      // The hand was put down before the pen: its line goes and the pen draws.
+      strokes.cancel();
+      active = null;
+    }
     if (!strokes.begin(...place(event))) return on.full();
     active = event.pointerId;
+    byTouch = event.pointerType === "touch";
     try {
       paper.setPointerCapture(active); // the stroke goes on when the pointer leaves the paper
     } catch {
@@ -46,8 +54,8 @@ export function attachPen(paper, strokes, on) {
   });
   paper.addEventListener("pointermove", (event) => {
     if (event.pointerId !== active) return;
-    // The button was let go where the page did not see it.
-    if (event.buttons === 0) return finish(true);
+    // The button was let go where the page did not see it, or while another button is held, which is no pointerup.
+    if (!(event.buttons & 1)) return finish(true);
     const all = event.getCoalescedEvents?.() ?? [];
     for (const e of all.length ? all : [event]) if (!draw(e)) return;
     on.drew();

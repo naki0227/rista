@@ -1,7 +1,7 @@
 import { openPage } from "./browser-engine.mjs";
 
-// The drawing panel (web/recognize/draw.mjs) for its two browser checks, check-draw-browser.mjs and
-// check-draw-care.mjs.
+// The drawing panel (web/recognize/draw.mjs) for its browser checks: check-draw-browser.mjs,
+// check-draw-care.mjs, check-draw-confirm.mjs and check-draw-pen.mjs.
 export const WASM = "**/rista-recognize.wasm";
 
 // openDraw opens the page of dist in browser and the panel, in a window of width by height. With finger the
@@ -19,7 +19,13 @@ export async function openDraw({ browser, engine, origin }, { width = 1200, heig
   await prepare(page);
   await page.goto(`${origin}/`);
   await page.waitForFunction(() => !document.querySelector("#draw-read").disabled);
-  await page.click("#draw summary");
+  // A tap returns before the page has its click: the panel is open when it says so.
+  const openPanel = async () => {
+    await page.click("#draw > summary");
+    await page.waitForFunction(() => document.querySelector("#draw").open, null, { timeout: 5000 })
+      .catch(async (error) => { throw new Error(`the panel did not open: ${JSON.stringify(await page.$eval("#draw", (e) => [e.open, e.getBoundingClientRect(), document.activeElement.localName]))}`, { cause: error }); });
+  };
+  await openPanel();
   const finger = touch && engine === "chromium" ? await page.context().newCDPSession(page) : null;
   const send = (type, points) => finger.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
 
@@ -36,7 +42,7 @@ export async function openDraw({ browser, engine, origin }, { width = 1200, heig
   const said = (selector, pattern) => page.waitForFunction(([s, p]) => new RegExp(p).test(document.querySelector(s).textContent), [selector, pattern.source], { timeout: 15000 })
     .catch(async (error) => { throw new Error(`${selector} did not say ${pattern}: ${JSON.stringify([await text(selector), await text("#draw-found")])}`, { cause: error }); });
   const at = {
-    page, seen, box, text, status, finger,
+    page, seen, box, text, status, finger, openPanel,
     told: (pattern) => said("#draw-status", pattern),
     confirmTold: (pattern) => said("#recognize-status", pattern),
     // down, move and up are the parts of a stroke, for what happens in the middle of one.
@@ -62,6 +68,10 @@ export async function openDraw({ browser, engine, origin }, { width = 1200, heig
       await page.click("#draw-read");
       await page.waitForFunction(() => !/読み取っています|（前の知らせ）/.test(document.querySelector("#draw-status").textContent));
     },
+    // fillAll types texts, by the ID of the element.
+    fillAll: async (texts) => { for (const [id, value] of Object.entries(texts)) await page.fill(at.field(id), value); },
+    paths: () => page.$$eval("#draw-canvas > .ink:first-child path", (l) => l.map((e) => e.getAttribute("d"))),
+    focused: () => page.evaluate(() => document.activeElement.id || document.activeElement.localName),
     count: () => page.locator("#draw-canvas > .ink:first-child path").count(),
     marks: () => page.$$eval("#draw-canvas .found text", (l) => l.map((e) => e.textContent)),
     field: (id) => `#draw-rows li[data-id="${id}"] input`,
