@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-  # Lets a maintainer run the experimental job cpp-macos on demand (docs/adr/0023-ci-browser-and-platforms.md).
+  # Lets a maintainer run the jobs on demand (docs/adr/0023-ci-browser-and-platforms.md).
   workflow_dispatch:
 
 permissions:
@@ -76,8 +76,8 @@ jobs:
       - run: sh scripts/check-browser.sh dist dist-go
 
   platforms:
-    # Go on the platforms other than the Linux x86-64 of the other jobs. This verifies; which
-    # platforms are supported is the owner's question D0019-4 (docs/adr/0023-ci-browser-and-platforms.md).
+    # Go on the platforms other than the Linux x86-64 of the other jobs. This verifies; only
+    # Linux x86-64 is supported (D0019-4, docs/building.md; docs/adr/0023-ci-browser-and-platforms.md).
     name: Go tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20

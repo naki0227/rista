@@ -1,6 +1,6 @@
 # Security policy
 
-Rista is an early prototype. **Nothing has been released**: there are no tagged releases and no supported versions yet. Where security fixes go, and who handles reports, are not decided either (ADR 0019, owner question 3). A release and compatibility policy is proposed in [ADR 0019](docs/adr/0019-release-and-compatibility.md) and is not decided.
+Rista is an early prototype. **Nothing has been released**: there are no tagged releases and no supported versions yet. Where security fixes go, and who handles reports, are not decided either (ADR 0019, owner question 3). The release and compatibility policy in [ADR 0019](docs/adr/0019-release-and-compatibility.md) is partly decided: how releases will be made and which platforms are supported are, the scope of compatibility and the first version are not.
 
 ## Reporting a vulnerability
 

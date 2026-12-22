@@ -6,13 +6,13 @@
 
 | 環境 | 状態 |
 |---|---|
-| Linux x86-64、Ubuntu 24.04（GitHub Actions の `ubuntu-24.04`） | CI で毎回すべての検査（`tools/check.sh`、race、生成 C++、ブラウザ）を確かめる（ブラウザの `browser` ジョブは 2026-12-08 に足した。最初の CI で通った（naki0227/rista#45 の CI、head 06620bf、2026-12-08）） |
+| Linux x86-64、Ubuntu 24.04（GitHub Actions の `ubuntu-24.04`） | **対応**（すべて）。CI で毎回すべての検査（`tools/check.sh`、race、生成 C++、ブラウザ）を確かめる（ブラウザの `browser` ジョブは 2026-12-08 に足した。最初の CI で通った（naki0227/rista#45 の CI、head 06620bf、2026-12-08）） |
 | Linux x86-64、Ubuntu 24.04.5 LTS（4 CPU、メモリ 15 GB） | この文書の手順を実行して確かめた |
-| macOS arm64（`macos-latest`）、Windows x86-64（`windows-latest`）、Linux arm64（`ubuntu-24.04-arm`） | CI の `platforms` で Go の部分だけ（`go vet ./...`・`go test ./...`・`go build ./...`）を確かめる（2026-12-08 に足し、最初の CI で 3 つとも通った（naki0227/rista#45 の CI、head 06620bf、2026-12-08））。Linux arm64 では生成 C++ も GCC で確かめ、macOS の Apple clang は実験のジョブ（失敗してもワークフローは通る。通るまでは PR では動かさず、`main` への push と手での実行だけ）。TinyGo・WASM・ページ・`scripts/*.sh` はこれらの OS では確かめていない（POSIX sh・`sha256sum`・`cmp`・TinyGo の deb を前提にしている） |
+| macOS arm64（`macos-latest`）、Windows x86-64（`windows-latest`）、Linux arm64（`ubuntu-24.04-arm`） | **CLI を CI で確かめている**。`platforms` で Go の部分だけ（`go vet ./...`・`go test ./...`・`go build ./...`）を確かめる（2026-12-08 に足し、最初の CI で 3 つとも通った（naki0227/rista#45 の CI、head 06620bf、2026-12-08））。生成 C++ も、Linux arm64 では GCC、macOS では Apple clang（`cpp-macos`、2026-12-16 から普通のジョブ）で確かめる。Windows の生成 C++ は確かめていない。TinyGo・WASM・ページ・`scripts/*.sh` はこれらの OS では確かめていない（POSIX sh・`sha256sum`・`cmp`・TinyGo の deb を前提にしている） |
 | 他のディストリビューション、macOS x86-64、Windows arm64 | **確かめていない** |
-| ブラウザ | CI の `browser` で、Playwright 1.63.0 の Chromium（headless shell）を使い自動で確かめる（2026-12-08 に足した。最初の CI で通った（naki0227/rista#45 の CI、head 06620bf、2026-12-08））。他のブラウザでの自動の確認は無い |
+| ブラウザ | **最新の Chromium 系で確かめている。Firefox・Safari などほかのブラウザは未確認**（Phase 3 の作業で確かめるまで）。CI の `browser` で、Playwright 1.63.0 の Chromium（headless shell）を使い自動で確かめる（2026-12-08 に足した。最初の CI で通った（naki0227/rista#45 の CI、head 06620bf、2026-12-08））。他のブラウザでの自動の確認は無い |
 
-CI で確かめていることは「対応」の約束ではない。どのプラットフォームとブラウザを対応とするかはオーナーの判断待ち（[ADR 0019](adr/0019-release-and-compatibility.md) の D0019-4）。CI の範囲の決め方は [ADR 0023](adr/0023-ci-browser-and-platforms.md)（提案）。
+「対応」の意味は、オーナーが答えた問い D0019-4 の説明文のとおり「その環境で動くことを約束し、動かなければ直す」（答え A、2026-12-22、[ADR 0019](adr/0019-release-and-compatibility.md) 問い 4 に引用）。直す期限や、セキュリティの報告への応答は約束していない（D0019-3 は未回答）。約束するのは Linux x86-64 だけで、「CI で確かめている」は約束ではない。どの環境でも Go 1.27 以降が要る（`go.mod` の `go 1.27.0`）。CI の範囲の決め方は [ADR 0023](adr/0023-ci-browser-and-platforms.md)（提案）。
 
 ## ツールの版
 
@@ -20,7 +20,7 @@ CI の版は [.github/workflows/ci.yml](../.github/workflows/ci.yml) が正本�
 
 | ツール | CI | 確かめた版 | 備考 |
 |---|---|---|---|
-| Go | `1.27.x`（最新のパッチ） | go1.27.4 linux/amd64 | `go.mod` は `go 1.23.0` だが、1.27 より前は確かめていない |
+| Go | `1.27.x`（最新のパッチ） | go1.27.4 linux/amd64 | 1.27 以降が要る（`go.mod` は `go 1.27.0`。2026-12-22 に 1.23.0 から上げた）。それより古い Go（1.21 以降）は、既定の `GOTOOLCHAIN=auto` なら `go1.27.0` を自動で取りに行く |
 | TinyGo | 0.45.0 | 0.45.0（LLVM 22.1.4、go1.27.4 を使う） | 公式の `tinygo_0.45.0_amd64.deb` を SHA-256 で照合する |
 | Node.js | 24 | v24.23.0 | ルートに npm のパッケージは要らない。ブラウザの確認だけ `tools/e2e` の Playwright を使う |
 | C++ | ランナーの `c++`（GCC 13）、続けて `clang++` | g++ 13.3.0、clang 18.1.3 | C++20。サニタイザに `libclang-rt-dev` が要る（clang） |
@@ -96,7 +96,7 @@ go test ./...
 go build ./...
 ```
 
-`go test ./...` は、例を同じプロセスで動かす `TestExamples` に加えて、テストのバイナリ自身を `rista` として別プロセスで動かす `TestExamplesProcess`・`TestExitStatusProcess`（`cmd/rista/process_test.go`）を含み、OS の標準入出力と終了コードを通す。Linux arm64 では続けて `sh scripts/check-cpp.sh` と、`TestCPPSpeed` を除いた差分テスト（`RISTA_CPP_DIFF=200 go test -run 'TestCPP(Input|Float|Builtin|Text|Heap|Set|Map|MapRef|Elem|Class)?Differential' -v ./internal/compiler`）を動かす。macOS の Apple clang では同じものを `CXX=clang++`・`MallocNanoZone=0` で実験として動かす（`cpp-macos`、失敗してもワークフローは通る。通るまでは `main` への push と手での実行だけ。libc++ の `double` の `std::from_chars` が無ければ失敗する見込みで、扱いは D0023-6）。`TestCPPSpeed` の時間の上限は Linux x86-64 で測った値なので、他の CPU では動かさない。
+`go test ./...` は、例を同じプロセスで動かす `TestExamples` に加えて、テストのバイナリ自身を `rista` として別プロセスで動かす `TestExamplesProcess`・`TestExitStatusProcess`（`cmd/rista/process_test.go`）を含み、OS の標準入出力と終了コードを通す。Linux arm64 では続けて `sh scripts/check-cpp.sh` と、`TestCPPSpeed` を除いた差分テスト（`RISTA_CPP_DIFF=200 go test -run 'TestCPP(Input|Float|Builtin|Text|Heap|Set|Map|MapRef|Elem|Class)?Differential' -v ./internal/compiler`）を動かす。macOS の Apple clang では同じものを `CXX=clang++`・`MallocNanoZone=0`・`go test -timeout 50m` で動かす（`cpp-macos`。2026-12-15 に初めて通り、2026-12-16 から普通のジョブ）。`TestCPPSpeed` の時間の上限は Linux x86-64 で測った値なので、他の CPU では動かさない。
 
 - 取り出しの改行は `.gitattributes`（`* text=auto eol=lf`）で LF に固定している。テストは `.out` やゴールデンをバイトで比べるので、Windows で `core.autocrlf=true` でも LF で取り出される必要がある。わざと CRLF を含む `internal/compiler/testdata/input.in` は `-text`。
 - macOS・Windows はこの文書の書き手の環境では動かせない。クロスコンパイル（`GOOS=windows`・`darwin`）の `go vet`・`go build`・`go test -c` が通ることだけを確かめた。実行の結果は GitHub の CI で初めてわかる。
@@ -113,6 +113,7 @@ WASM の標準は TinyGo（[ADR 0003](adr/0003-tinygo-wasm-distribution.md)）�
 
 - どちらも、ビルドしたツールチェーンの `wasm_exec.js`、`web/` のスクリプトとスタイル、`tools/packgen` が `packs/*.tsv` から作る辞書 `packs/<id>.json`、版の名前を埋めた `index.html` を同じディレクトリに置く。
 - **標準 Go 版の大きさは、置き場所と VCS の刻印で変わる。** 既定の `go build` は、ビルドしたディレクトリのパスと git のリビジョン・変更の有無を埋める。版どうしを比べるときは `-trimpath -buildvcs=false`（または `GOFLAGS="-buildvcs=false -trimpath"`）で作る。実測（2026-12-08 17:56 UTC）: 同じソースを git の外の別のパスに写してビルドすると、既定の標準 Go 版は 3,071,434 バイト（作業ツリーでは 3,071,159）、`-trimpath -buildvcs=false` では両方 3,057,709 バイトで `cmp` も一致した。TinyGo 版は別のパスでも 432,809 バイトで `cmp` が一致した（他の版の TinyGo・Go では確かめていない）。
+- **公開用のビルド**は `sh scripts/build-wasm.sh --release`（標準 Go 版は `--release go`）。コミットしていない変更があるか（`+dirty`）、リビジョンが分からなければ（`unknown`）、終了コード 1 で失敗し、出力先を空にしてから作る。既定のビルドは印を付けるだけで失敗しない。リリースの手順は [release-checklist.md](release-checklist.md)。
 - `tools/check.sh` は TinyGo 版の大きさを表示するだけで、上限で落とさない（予算はオーナーが決めていない）。大きさの変化は作業報告に記録する。
 - TinyGo の goroutine のスタックは伸びない（wasm の既定 64 KB）。パーサ・型検査・コンパイラは構文木を再帰する。入れ子の上限（`internal/syntax` の `maxDepth` 200）ちょうどのプログラムで最大約 616 KB（615,792 バイト、魔法陣 1 つの中の 200 段の呼び出し）を使うので、`-stack-size 2MB`（`scripts/build-wasm.sh` の `stack_size`）はその 3.41 倍。あふれはその場で捕まらないため、`tools/check.sh` がタグ `ristastack` のビルド（`sh scripts/build-wasm.sh stack`、`dist-stack/`）で使う量を測り、2 倍を切ると失敗する（`scripts/check-wasm-stack.mjs`）。実行中のプログラムは再帰しない（[ADR 0011](adr/0011-stack-machine.md) の「スタックの大きさの見直し」）。
 
