@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { clickText, launch, openPage, options } from "./browser-engine.mjs";
+import { hitsOf, lettersOf } from "./arc-page.mjs";
+import { clickText, launch, openPage, options, toMiddle } from "./browser-engine.mjs";
 import { serveDist } from "./serve-dist.mjs";
 
 // The texts along the rings in a browser (web/arc.mjs, web/circle.mjs; docs/adr/0017-spatial-editor.md, 2026-12-22,
@@ -25,6 +26,7 @@ const { origin, close: closeServer } = await serveDist(dist);
 const browser = await launch(engine);
 const failures = [];
 const seen = {};
+let noFont = ""; // the letters that this machine has no font for
 try {
   const page = await openPage(browser, { touch, viewport: { width: 390, height: 844 } });
   page.on("pageerror", (error) => failures.push(`page error: ${error.message}`));
@@ -33,82 +35,8 @@ try {
   await page.waitForFunction(() => /実行可能まで/.test(document.querySelector("#status").textContent));
   const text = (selector) => page.textContent(selector);
 
-  // letters measures the drawing in svg, in the units of the drawing: what is wrong, and how many letters there are.
-  const letters = (svg) => page.$eval(svg, (root) => {
-    const wrong = [];
-    let count = 0;
-    for (const g of root.querySelectorAll("g.circle")) {
-      const [line, outer] = g.querySelectorAll(":scope > .ring");
-      const n = (e, k) => Number(e.getAttribute(k));
-      const [cx, cy, r, far] = [n(line, "cx"), n(line, "cy"), n(line, "r"), n(outer, "r")];
-      const angle = (x, y) => (Math.atan2(x - cx, cy - y) * 180) / Math.PI;
-      const start = g.querySelector(".start");
-      const at = angle(...["x", "y"].map((k) => n(start, k) * (start.transform.baseVal.consolidate()?.matrix.a ?? 1)));
-      const from = (deg) => (((deg - at) % 360) + 360) % 360;
-      const anchors = [...g.querySelectorAll(":scope > .anchor")].map((a) => from(angle(n(a, "cx"), n(a, "cy")))).sort((a, b) => a - b);
-      for (const s of g.querySelectorAll(":scope > g.text")) {
-        const a = [...g.querySelectorAll(":scope > .anchor")].find((e) => e.dataset.id === s.dataset.id);
-        const mine = from(angle(n(a, "cx"), n(a, "cy")));
-        const next = anchors.find((x) => x > mine + 1e-6) ?? 360;
-        const all = [...s.querySelectorAll("text")];
-        const said = all.map((l) => l.textContent).join("");
-        const bad = (what) => wrong.push(`${g.dataset.id} ${s.dataset.id} ${s.getAttribute("aria-label")}: ${what}`);
-        if (said !== s.getAttribute("aria-label").replace(/\s/g, "")) bad(`the letters are ${said}`);
-        if (s.querySelector("title").textContent !== s.getAttribute("aria-label")) bad("the tooltip is another text");
-        let last = mine;
-        let before = null;
-        for (const l of all) {
-          count++;
-          const m = l.transform.baseVal.consolidate().matrix;
-          const deg = from(angle(m.e, m.f));
-          const k = Math.hypot(m.a, m.b);
-          const half = (parseFloat(getComputedStyle(l).fontSize) / 2) * k; // half a letter, as it is drawn
-          // Fonts differ in width: two letters may share a third of one at most.
-          const width = l.getComputedTextLength() * k;
-          const apart = before ? Math.hypot(m.e - before.x, m.f - before.y) - (width + before.width) / 2 : 0;
-          if (apart < -0.35 * 2 * half) bad(`${l.textContent} is ${-apart} into the letter before, of ${2 * half}`);
-          before = { x: m.e, y: m.f, width };
-          const d = Math.hypot(m.e - cx, m.f - cy);
-          if (!(deg > last && deg < next)) bad(`${l.textContent} is at ${deg}°, after ${last}° and before ${next}°`);
-          if (d - half < r || d + half > far) bad(`${l.textContent} is at ${d} ± ${half}, the band from ${r} to ${far}`);
-          // The up of the letter is (b, -a)/k in the drawing: it points away from the centre.
-          const up = (m.b * (m.e - cx) - m.a * (m.f - cy)) / (Math.hypot(m.a, m.b) * d);
-          if (up < 0.999) bad(`${l.textContent} is turned by ${(Math.acos(up) * 180) / Math.PI}° from outward`);
-          last = deg;
-        }
-        const box = s.getBBox();
-        if (all.length && !(box.width > 0 && box.height > 0)) bad(`its box is ${box.width} × ${box.height}`);
-      }
-    }
-    return { count, wrong: wrong.slice(0, 5) };
-  });
-
-  // hits is what the browser finds at the middle of every statement and of every ᛭, each circle brought close in turn
-  // (a press on the smallest needs the zoom, as on the page), where that is not the statement or the ᛭.
-  const hits = (svg) => page.$eval(svg, (root) => {
-    const view = root.getAttribute("viewBox");
-    root.scrollIntoView({ block: "center" });
-    const wrong = [];
-    let count = 0;
-    for (const g of root.querySelectorAll("g.circle")) {
-      const [cx, cy, r] = ["cx", "cy", "r"].map((k) => Number(g.querySelector(".ring").getAttribute(k)));
-      root.setAttribute("viewBox", `${cx - 1.4 * r} ${cy - 1.4 * r} ${2.8 * r} ${2.8 * r}`);
-      const at = (e, x, y) => {
-        count++;
-        const p = new DOMPoint(x, y).matrixTransform(e.getScreenCTM());
-        const hit = document.elementFromPoint(p.x, p.y);
-        if (hit !== e) wrong.push(`${g.dataset.id} ${e.parentNode.dataset.id} .${e.getAttribute("class")} at ${p.x},${p.y}: ${hit?.outerHTML.slice(0, 120)}`);
-      };
-      for (const e of g.querySelectorAll(":scope > g.text > .hit")) {
-        const m = e.getPointAtLength(e.getTotalLength() / 2);
-        at(e, m.x, m.y);
-      }
-      const start = g.querySelector(":scope > .start");
-      at(start, Number(start.getAttribute("x")), Number(start.getAttribute("y")));
-    }
-    root.setAttribute("viewBox", view);
-    return { count, wrong: wrong.slice(0, 5) };
-  });
+  const letters = (svg) => lettersOf(page, svg);
+  const hits = (svg) => hitsOf(page, svg);
 
   const bst = await readFile(new URL("examples/bst.rist", root), "utf8");
   for (const [name, pack, code] of [["hello", "latin"], ["fizzbuzz", "latin"], ["fizzbuzz", "younger"], ["classes", "younger"], ["bst", "latin", bst]]) {
@@ -122,6 +50,7 @@ try {
     assert.deepEqual(got.wrong, [], `${name} ${pack}`);
     assert.ok(got.count > 20, `${name} ${pack}: ${got.count} letters`);
     seen[`${name} ${pack}`] = got.count;
+    noFont += got.boxes;
     const pressed = await hits("#circle-preview");
     assert.deepEqual(pressed.wrong, [], `${name} ${pack}: presses`);
     assert.ok(pressed.count > 4, `${name} ${pack}: ${pressed.count} presses`);
@@ -200,7 +129,7 @@ try {
   await page.fill("#circle-source", JSON.stringify({ circles: [{ id: "c1", center: { x: 0, y: 0 }, radius: 100, start: { x: 0, y: -100 }, segments: [] }] }));
   await page.click("#edit-from-json");
   const press = async (id, name = `円 ${id}`) => {
-    await page.$eval("#edit-canvas", (svg) => svg.scrollIntoView({ block: "center" }));
+    await toMiddle(page, "#edit-canvas");
     await page.pointAt(...(await page.$eval(`#edit-canvas g.circle[data-id="${id}"] > .ring`, (e) => {
       const p = new DOMPoint(Number(e.getAttribute("cx")), Number(e.getAttribute("cy")) + 0.9 * Number(e.getAttribute("r"))).matrixTransform(e.getScreenCTM());
       return [p.x, p.y];
@@ -221,8 +150,8 @@ try {
   assert.equal(await run(), "0\n1\n2\nᛖᚾᛞ");
 
   // The band of c2 between its texts chooses c2, not the circle around it.
+  await toMiddle(page, "#edit-canvas");
   const band = await page.$eval('#edit-canvas g.circle[data-id="c2"]', (g) => {
-    g.ownerSVGElement.scrollIntoView({ block: "center" });
     const [line, outer] = g.querySelectorAll(":scope > .ring");
     const n = (e, k) => Number(e.getAttribute(k));
     const r = (n(line, "r") + n(outer, "r")) / 2;
@@ -306,4 +235,4 @@ try {
   await browser.close();
   await closeServer();
 }
-console.log(JSON.stringify({ arc: "ok", dist: given.dist, [engine]: browser.version(), touch, letters: seen }));
+console.log(JSON.stringify({ arc: "ok", dist: given.dist, [engine]: browser.version(), touch, letters: seen, noFont: [...new Set(noFont)].join("") }));

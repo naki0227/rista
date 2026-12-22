@@ -31,14 +31,21 @@ export async function openPage(browser, { touch = false, ...context } = {}) {
   return page;
 }
 
+// toMiddle brings the drawing svg to the middle of the window. It scrolls by the box of the drawing: in WebKit
+// scrollIntoView of an svg can leave it below the window (CI, 2026-12-22).
+export const toMiddle = (page, svg) => page.$eval(svg, (el) => {
+  const box = (el.ownerSVGElement ?? el).getBoundingClientRect();
+  scrollBy({ top: box.y + box.height / 2 - innerHeight / 2, behavior: "instant" });
+});
+
 // clickText clicks or taps the middle of a text of a drawing: of its own box, or for a statement along a ring
 // (g.text of web/circle.mjs) of the arc under its letters. The point goes through the drawing's matrix and is not
 // Playwright's box of the element: in WebKit that box was 110 to 450 px
 // from the text, while the browser's own box and hit test were right, so page.click missed it (CI, 2026-12-22). The browser must find the text at that point, or the click is not made and the
 // error says what is there and which boxes the browser and Playwright give.
 export async function clickText(page, selector) {
+  await toMiddle(page, selector);
   const seen = await page.$eval(selector, (el) => {
-    el.ownerSVGElement.scrollIntoView({ block: "center" });
     const arc = el.querySelector(":scope > .hit");
     const b = el.getBBox();
     const middle = arc ? arc.getPointAtLength(arc.getTotalLength() / 2) : { x: b.x + b.width / 2, y: b.y + b.height / 2 };
