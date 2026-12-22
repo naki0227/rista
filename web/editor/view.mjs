@@ -12,13 +12,13 @@
 // chosen, rewritten, removed and scaled with the same buttons, and a drag moves the rectangle; chosen.mjs
 // has their operations and the buttons that only they have (add a rectangle or a field, move a field).
 import { renderCircle } from "../circle.mjs";
-import { close, inputAt, item, open } from "../examples.mjs";
 import { clockwiseDeg } from "../geometry.mjs";
 import { History } from "./history.mjs";
 import * as ops from "./ops.mjs";
 import { moveRect } from "./rects.mjs";
 import { attachRectButtons, describe, edits, textOf } from "./chosen.mjs";
 import { EditError, structure } from "./structure.mjs";
+import { attachPalette } from "./palette.mjs";
 import { added, asDiagram, find, freeAngle } from "./place.mjs";
 import { EXTENSION, MAX_BYTES, parseCircleFile, serializeCircleFile } from "./file.mjs";
 import { refusal } from "./words.mjs";
@@ -36,6 +36,7 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
   const svg = $("canvas");
   const message = $("message");
   const text = $("text");
+  const palette = attachPalette($, text);
   let history = null;
   let options = {}; // the pack the drawing is written in
   let header; // its IF/ELSE/FOR pattern; latin when undefined
@@ -115,6 +116,7 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
     loads++;
     options = how;
     header = pattern;
+    palette.show(options.pack ?? "latin");
     chosen = null;
     view = null;
     tell(`${label}を読み込みました`);
@@ -156,7 +158,7 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
     a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
     a.download = `circle${EXTENSION}`;
     a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 0);
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000); // not at once: a browser may still be reading it
     tell(`ファイル circle${EXTENSION} に保存しました（パック ${pack}）`);
   });
   $("open").addEventListener("change", async () => {
@@ -284,11 +286,10 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
     }
     render();
   };
-  svg.addEventListener("pointerup", () => drop(true));
+  // The focus is given again when the button is let go, for the keys: the press redraws the drawing, and WebKit
+  // then takes the focus away, since the mousedown goes to the text that is no longer there (CI, 2026-12-22).
+  svg.addEventListener("pointerup", () => (svg.focus({ preventScroll: true }), drop(true)));
   svg.addEventListener("pointercancel", () => drop(false));
-  // The rune marks that a statement needs and a keyboard lacks, as the code panel has them.
-  $("insert-item").addEventListener("click", () => inputAt(text, item));
-  $("insert-string").addEventListener("click", () => inputAt(text, open, close));
   $("from-code").disabled = false;
   $("from-json").disabled = false;
   render();

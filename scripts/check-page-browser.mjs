@@ -1,22 +1,22 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { hasGC, launch, openPage, options } from "./browser-engine.mjs";
 import { serveDist } from "./serve-dist.mjs";
 
 // A smoke test of the page in a browser (ADR 0016, 段階 3): it serves a built DIST, opens it in
-// Chromium with Playwright and checks what scripts/check-page.mjs cannot see without the DOM:
+// a browser of Playwright and checks what scripts/check-page.mjs cannot see without the DOM:
 // - the 辞書 panel shows hostile data as text (the dictionary JSON is replaced in flight),
 // - running, the circle tree and the run from the circle use the selected pack,
 // - a refused switch keeps the text, the pack and the selector, and says why in its own line,
 // - the IF/ELSE/FOR headers of the circle follow the pack,
 // - examples, written in latin, load converted into the pack,
 // - after a heavy run a fresh WASM instance replaces the large one, runs answer as before, and the
-//   memory of the large one is freed.
-// Usage: node scripts/check-page-browser.mjs [DIST]   (tools/check.sh runs it when Playwright is installed)
-const dist = resolve(process.argv[2] ?? "dist");
-const { chromium } = createRequire(import.meta.url)("playwright");
+//   memory of the large one is freed (only in Chromium, which can be asked to collect).
+// Usage: node scripts/check-page-browser.mjs [DIST] [ENGINE] [touch]   (browser-engine.mjs; tools/check.sh runs it when Playwright is installed)
+const { engine, touch, ...given } = options();
+const dist = resolve(given.dist);
 const packs = await import(pathToFileURL(`${dist}/packs.mjs`));
 const urlCases = (await readFile(new URL("../internal/lexicon/packdata/testdata/source-urls.tsv", import.meta.url), "utf8"))
   .replace(/\n$/, "").split("\n").filter((line) => !line.startsWith("#")).map((line) => line.split("\t"));
@@ -29,11 +29,10 @@ const linked = "https://example.com/zoega/a.html";
 let draft; // the dictionary of the draft as the page got it
 let recycledBytes; // the WASM memory after the instance was replaced
 
-// --expose-gc lets the check see that the memory of the replaced WASM instance is freed.
-const browser = await chromium.launch({ args: ["--js-flags=--expose-gc"] });
+const browser = await launch(engine, { gc: true });
 const failures = [];
 try {
-  const page = await browser.newPage();
+  const page = await openPage(browser, { touch });
   page.on("pageerror", (error) => failures.push(`page error: ${error.message}`));
   page.on("console", (message) => message.type() === "error" && failures.push(`console: ${message.text()}`));
   page.on("dialog", (dialog) => {
@@ -101,14 +100,14 @@ try {
   await page.fill("#source", latinText);
   assert.equal(await run(), latinRun, "a run after the instance was replaced");
   // Nothing keeps the replaced instance: its memory is freed (the fresh one stays).
-  const live = await page.evaluate(async () => {
+  const live = hasGC(engine) && await page.evaluate(async () => {
     for (let i = 0; i < 10 && window.wasmMemories[0].deref() !== undefined; i++) {
       await new Promise((done) => setTimeout(done, 20));
       window.gc();
     }
     return window.wasmMemories.map((weak) => weak.deref() !== undefined);
   });
-  assert.deepEqual(live, [false, true], "the memories of the first and the fresh instance");
+  if (hasGC(engine)) assert.deepEqual(live, [false, true], "the memories of the first and the fresh instance");
   assert.equal(await page.inputValue("#pack"), "latin");
 
   // A refused switch: the text, the pack and the selector stay; the warning stays too.
@@ -179,4 +178,4 @@ try {
   await browser.close();
   closeServer();
 }
-console.log(JSON.stringify({ browser: dist, chromium: browser.version(), sourceURLs: urlCases.length, recycledBytes }));
+console.log(JSON.stringify({ browser: dist, [engine]: browser.version(), touch, memoryFreed: hasGC(engine) ? "ok" : "not checked", sourceURLs: urlCases.length, recycledBytes }));

@@ -42,17 +42,33 @@ jobs:
       - run: sh tools/check.sh
 
   browser:
-    # The page in Chromium (scripts/check-page-browser.mjs, and the step debugger's panel in
-    # scripts/check-debug-browser.mjs) on both WASM builds, with the Playwright
-    # pinned in tools/e2e/package-lock.json (docs/adr/0023-ci-browser-and-platforms.md).
-    name: Browser E2E (Playwright, Chromium)
+    # The page, the step debugger, the editor and its rune palette (scripts/check-browser.sh), with the
+    # mouse and with a touch screen, on both WASM builds, with the Playwright pinned in
+    # tools/e2e/package-lock.json (docs/adr/0023-ci-browser-and-platforms.md). One job a browser; the
+    # name of the Chromium job is as before. WebKit is Playwright's build of the engine, not Safari.
+    name: Browser E2E (Playwright, ${{ matrix.name }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Chromium
+            browser: chromium
+            install: --only-shell chromium
+          - name: Firefox
+            browser: firefox
+            install: firefox
+          - name: WebKit
+            browser: webkit
+            install: webkit
     env:
       # check-page-browser.mjs and tools/check.sh load playwright with require(): NODE_PATH points them
-      # at tools/e2e, and RISTA_REQUIRE_BROWSER=1 fails the job when it cannot be loaded.
+      # at tools/e2e, and RISTA_REQUIRE_BROWSER=1 fails the job when it cannot be loaded. A browser of
+      # RISTA_BROWSERS that is not installed fails the job too.
       NODE_PATH: ${{ github.workspace }}/tools/e2e/node_modules
       RISTA_REQUIRE_BROWSER: "1"
+      RISTA_BROWSERS: ${{ matrix.browser }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-go@v6
@@ -65,10 +81,10 @@ jobs:
         with:
           version: ${{ env.TINYGO_VERSION }}
           sha256: ${{ env.TINYGO_DEB_SHA256 }}
-      - name: Install Playwright and Chromium (headless shell)
+      - name: Install Playwright and ${{ matrix.name }}
         run: |
           npm ci --prefix tools/e2e --ignore-scripts --no-audit --no-fund
-          tools/e2e/node_modules/.bin/playwright install --with-deps --only-shell chromium
+          tools/e2e/node_modules/.bin/playwright install --with-deps ${{ matrix.install }}
       - name: Build both WASM editions
         run: |
           sh scripts/build-wasm.sh

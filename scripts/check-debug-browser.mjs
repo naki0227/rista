@@ -1,17 +1,17 @@
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { resolve } from "node:path";
+import { hasGC, launch, openPage, options } from "./browser-engine.mjs";
 import { serveDist } from "./serve-dist.mjs";
 
 // The ステップ実行 panel in a browser (docs/adr/0018-step-debugger.md, 段階 3). It serves a built DIST,
-// opens it in Chromium with Playwright and checks that:
+// opens it in a browser of Playwright and checks that:
 // - the page fetches rista-debug.wasm only when a session starts, and once for all sessions,
 // - a session of the code stops before the first statement, steps, shows the position, the calls and
 //   the variables (fact of the example functions, recursively), and 続ける ends with the output of 実行,
 // - a session of the magic circle marks the current segment of the drawing, the mark moves as it steps,
 //   and its output equals 魔法陣から実行,
 // - 続ける can be paused, and 止める ends the session, takes the mark off and frees the debug instance's
-//   memory (the page's own instance stays),
+//   memory (the page's own instance stays; only in Chromium, which can be asked to collect),
 // - 一時停止 and 続ける at once leave one loop of CHUNK steps a frame,
 // - ステップオーバー and ステップアウト (段階 4) run CHUNK steps a frame, can be paused and finished by the same
 //   button, step out of one call of a recursion, run to the end at the top level, and can be stopped,
@@ -19,16 +19,16 @@ import { serveDist } from "./serve-dist.mjs";
 // - a change of the code, the input, the pack or the example stops the session, a syntax error is
 //   shown, and the page still runs as before,
 // - there are no page or console errors.
-// Usage: node scripts/check-debug-browser.mjs [DIST]   (scripts/check-browser.sh runs it with Playwright)
-const dist = resolve(process.argv[2] ?? "dist");
-const { chromium } = createRequire(import.meta.url)("playwright");
+// Usage: node scripts/check-debug-browser.mjs [DIST] [ENGINE] [touch]   (scripts/check-browser.sh runs it with Playwright)
+const { engine, touch, ...given } = options();
+const dist = resolve(given.dist);
 const { origin, close: closeServer } = await serveDist(dist);
 
-const browser = await chromium.launch({ args: ["--js-flags=--expose-gc"] });
+const browser = await launch(engine, { gc: true });
 const failures = [];
 const seen = {};
 try {
-  const page = await browser.newPage();
+  const page = await openPage(browser, { touch });
   page.on("pageerror", (error) => failures.push(`page error: ${error.message}`));
   page.on("console", (message) => message.type() === "error" && failures.push(`console: ${message.text()}`));
   let debugFetches = 0;
@@ -181,7 +181,7 @@ try {
   assert.equal(await text("#debug-pos"), "—");
 
   // Every debug instance is freed; the page's first instance stays (no heavy run replaced it).
-  const live = await page.evaluate(async () => {
+  const live = hasGC(engine) && await page.evaluate(async () => {
     const alive = () => window.wasmMemories.map((weak) => weak.deref() !== undefined);
     for (let i = 0; i < 20 && alive().slice(1).some(Boolean); i++) {
       await new Promise((done) => setTimeout(done, 20));
@@ -189,7 +189,7 @@ try {
     }
     return alive();
   });
-  assert.deepEqual(live, [true, false, false, false, false, false], "the memories of the page's instance and of the five sessions");
+  if (hasGC(engine)) assert.deepEqual(live, [true, false, false, false, false, false], "the memories of the page's instance and of the five sessions");
 
   // ステップオーバー and ステップアウト (段階 4) on a recursion 30,000 deep: CHUNK steps a frame at most,
   // 一時停止 keeps the step over, which the same button finishes, and step out at the top level ends.
@@ -306,4 +306,4 @@ try {
   await browser.close();
   closeServer();
 }
-console.log(JSON.stringify({ debugBrowser: dist, chromium: browser.version(), ...seen }));
+console.log(JSON.stringify({ debugBrowser: dist, [engine]: browser.version(), touch, memoryFreed: hasGC(engine) ? "ok" : "not checked", ...seen }));

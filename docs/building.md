@@ -10,7 +10,7 @@
 | Linux x86-64、Ubuntu 24.04.5 LTS（4 CPU、メモリ 15 GB） | この文書の手順を実行して確かめた |
 | macOS arm64（`macos-latest`）、Windows x86-64（`windows-latest`）、Linux arm64（`ubuntu-24.04-arm`） | **CLI を CI で確かめている**。`platforms` で Go の部分だけ（`go vet ./...`・`go test ./...`・`go build ./...`）を確かめる（2026-12-08 に足し、最初の CI で 3 つとも通った（naki0227/rista#45 の CI、head 06620bf、2026-12-08））。生成 C++ も、Linux arm64 では GCC、macOS では Apple clang（`cpp-macos`、2026-12-16 から普通のジョブ）で確かめる。Windows の生成 C++ は確かめていない。TinyGo・WASM・ページ・`scripts/*.sh` はこれらの OS では確かめていない（POSIX sh・`sha256sum`・`cmp`・TinyGo の deb を前提にしている） |
 | 他のディストリビューション、macOS x86-64、Windows arm64 | **確かめていない** |
-| ブラウザ | **最新の Chromium 系で確かめている。Firefox・Safari などほかのブラウザは未確認**（Phase 3 の作業で確かめるまで）。CI の `browser` で、Playwright 1.63.0 の Chromium（headless shell）を使い自動で確かめる（2026-12-08 に足した。最初の CI で通った（naki0227/rista#45 の CI、head 06620bf、2026-12-08））。他のブラウザでの自動の確認は無い |
+| ブラウザ | **最新の Chromium 系で確かめている。Firefox と WebKit も CI で毎回確かめている。Safari そのものは未確認**。CI の `browser` で、Playwright 1.63.0 の Chromium（headless shell）を使い自動で確かめる（2026-12-08 に足した。最初の CI で通った（naki0227/rista#45 の CI、head 06620bf、2026-12-08））。2026-12-22 に Firefox と WebKit のジョブとタッチの確認を足した（同じ日の CI で通った、head 315cd73）。Playwright の WebKit は Safari そのものではなく、Safari では確かめていない |
 
 「対応」の意味は、オーナーが答えた問い D0019-4 の説明文のとおり「その環境で動くことを約束し、動かなければ直す」（答え A、2026-12-22、[ADR 0019](adr/0019-release-and-compatibility.md) 問い 4 に引用）。直す期限や、セキュリティの報告への応答は約束していない（D0019-3 は未回答）。約束するのは Linux x86-64 だけで、「CI で確かめている」は約束ではない。どの環境でも Go 1.27 以降が要る（`go.mod` の `go 1.27.0`）。CI の範囲の決め方は [ADR 0023](adr/0023-ci-browser-and-platforms.md)（提案）。
 
@@ -24,7 +24,7 @@ CI の版は [.github/workflows/ci.yml](../.github/workflows/ci.yml) が正本�
 | TinyGo | 0.45.0 | 0.45.0（LLVM 22.1.4、go1.27.4 を使う） | 公式の `tinygo_0.45.0_amd64.deb` を SHA-256 で照合する |
 | Node.js | 24 | v24.23.0 | ルートに npm のパッケージは要らない。ブラウザの確認だけ `tools/e2e` の Playwright を使う |
 | C++ | ランナーの `c++`（GCC 13）、続けて `clang++` | g++ 13.3.0、clang 18.1.3 | C++20。サニタイザに `libclang-rt-dev` が要る（clang） |
-| Playwright + Chromium | `browser` だけ: `tools/e2e/package-lock.json` の Playwright 1.63.0 と、その版の Chromium headless shell | Playwright 1.63.0、Chromium 158.0.8127.88 | `check` には入れない（ブラウザの確認は「skipped」と出る）。手元では任意 |
+| Playwright + ブラウザ | `browser` だけ: `tools/e2e/package-lock.json` の Playwright 1.63.0 と、その版の Chromium headless shell・Firefox・WebKit（ジョブごとに1つ。Firefox と WebKit は 2026-12-22 の CI で通った） | Playwright 1.63.0、Chromium 158.0.8127.88（Firefox・WebKit は動かしていない） | `check` には入れない（ブラウザの確認は「skipped」と出る）。手元では任意 |
 | Python 3 | 使わない | 3.13 | ローカルで `dist/` を配信するときだけ |
 
 ## 準備（Ubuntu 24.04 x86-64）
@@ -77,12 +77,12 @@ CXX=clang++ RISTA_CPP_DIFF=200 RISTA_CPP_DIFF_SEED=100000 go test -run 'TestCPP(
 
 ```sh
 npm ci --prefix tools/e2e --ignore-scripts --no-audit --no-fund       # Playwright 1.63.0（lockfile の sha512 で照合）
-tools/e2e/node_modules/.bin/playwright install --with-deps --only-shell chromium   # headless shell と apt の依存（sudo を使う）
+tools/e2e/node_modules/.bin/playwright install --with-deps --only-shell chromium   # headless shell と apt の依存（sudo を使う）。ほかは firefox、webkit
 sh scripts/build-wasm.sh && sh scripts/build-wasm.sh go
-NODE_PATH=$PWD/tools/e2e/node_modules RISTA_REQUIRE_BROWSER=1 sh scripts/check-browser.sh dist dist-go
+NODE_PATH=$PWD/tools/e2e/node_modules RISTA_REQUIRE_BROWSER=1 sh scripts/check-browser.sh dist dist-go   # RISTA_BROWSERS="chromium firefox webkit" で 3 つとも
 ```
 
-- `scripts/check-browser.sh DIST...` は、DIST ごとに `node scripts/check-page-browser.mjs DIST` を動かす。DIST と相対の `NODE_PATH` は、呼んだ所のディレクトリから見たもの。Playwright を読めないと `browser check: skipped (no playwright)` と出して 0 で終わるが、`RISTA_REQUIRE_BROWSER=1` なら 1 で失敗する。`DIST/index.html` が無いときも失敗する。
+- `scripts/check-browser.sh DIST...` は、DIST とブラウザ（`RISTA_BROWSERS`、既定は `chromium`）ごとに、ページ・デバッガ・エディタ・文字盤の確認を動かす（ページとエディタはタッチでも）。挙げたブラウザが入っていなければ失敗する。DIST と相対の `NODE_PATH` は、呼んだ所のディレクトリから見たもの。Playwright を読めないと `browser check: skipped (no playwright)` と出して 0 で終わるが、`RISTA_REQUIRE_BROWSER=1` なら 1 で失敗する。`DIST/index.html` が無いときも失敗する。
 - `NODE_PATH` は、ルートの外（`tools/e2e/node_modules`）の Playwright を `check-page-browser.mjs` の `require` に見つけさせるため。リポジトリのルートには `package.json` を置かない。
 - 実測（この環境、ブラウザは入れ済み）は [作業報告](work-logs/2026-12-08-ci-platforms.md)。
 

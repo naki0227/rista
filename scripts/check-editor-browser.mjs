@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { clickText, drag as dragTo, launch, openPage, options } from "./browser-engine.mjs";
 import { serveDist } from "./serve-dist.mjs";
 
 // The editor screen of magic circles in a browser (docs/adr/0017-spatial-editor.md, 段階 6, 試案). It serves
-// a built DIST, opens it in Chromium with Playwright and checks that:
+// a built DIST, opens it in a browser of Playwright and checks that:
 // - the drawing of the code, read into the editor, runs as 魔法陣から実行 does,
 // - a single circle from the JSON field (without an ID) is read, and its statements can be rewritten and added,
 //   with the run following the edit,
@@ -23,15 +23,16 @@ import { serveDist } from "./serve-dist.mjs";
 // - the rune buttons write ᛫ and ᚛᚜ into the field, text that looks like markup stays text, and the JSON field gets the edited drawing back,
 // - a field of a STRUCT rectangle is rewritten and moved up, a field is added to the rectangle and undone, the run following each,
 // - there are no page or console errors.
-// Usage: node scripts/check-editor-browser.mjs [DIST]   (scripts/check-browser.sh runs it with Playwright)
-const dist = resolve(process.argv[2] ?? "dist");
-const { chromium } = createRequire(import.meta.url)("playwright");
+// Usage: node scripts/check-editor-browser.mjs [DIST] [ENGINE] [touch]   (scripts/check-browser.sh runs it with Playwright)
+const { engine, touch, ...given } = options();
+const dist = resolve(given.dist);
+const finger = touch && engine === "chromium"; // the other engines are dragged with the mouse
 const { origin, close: closeServer } = await serveDist(dist);
 
-const browser = await chromium.launch();
+const browser = await launch(engine);
 const failures = [];
 try {
-  const page = await browser.newPage({ viewport: { width: 1200, height: 1400 } });
+  const page = await openPage(browser, { touch, viewport: { width: 1200, height: 1400 } });
   page.on("pageerror", (error) => failures.push(`page error: ${error.message}`));
   page.on("console", (message) => message.type() === "error" && failures.push(`console: ${message.text()}`));
   await page.goto(`${origin}/`);
@@ -53,12 +54,7 @@ try {
       const a = document.querySelector(`#edit-canvas circle.anchor[data-id="${id}"]`);
       return { x: Number(a.getAttribute("cx")), y: Number(a.getAttribute("cy")) };
     }, id);
-  const drag = async (from, to, steps = 8) => {
-    await page.mouse.move(from.x, from.y);
-    await page.mouse.down();
-    await page.mouse.move(to.x, to.y, { steps });
-    await page.mouse.up();
-  };
+  const drag = (from, to, steps = 8) => dragTo(page, from, to, { steps, finger });
   const write = async (value, button = "#edit-set-text") => (await page.fill("#edit-text", value), page.click(button));
   const run = async () => {
     await page.click("#edit-run");
@@ -80,7 +76,7 @@ try {
   await page.click("#edit-from-json");
   assert.match(await message(), /JSON の魔法陣を読み込みました/);
   assert.equal(await run(), "4\ntrue");
-  await page.click('#edit-canvas text[data-id="s3"]');
+  await clickText(page, '#edit-canvas text[data-id="s3"]');
   assert.equal(await text("#edit-chosen"), "文 s3");
   assert.equal(await page.inputValue("#edit-text"), "print(x)");
   // The rune buttons write into the field at the caret; ᚛᚜ leaves the caret between the marks.
@@ -98,7 +94,7 @@ try {
     const r = document.querySelector('#edit-canvas g.circle[data-id="c1"] .ring');
     return { x: Number(r.getAttribute("cx")) + Number(r.getAttribute("r")) * 0.5, y: Number(r.getAttribute("cy")) };
   });
-  await page.mouse.click(...Object.values(await at(ring.x, ring.y)));
+  await page.pointAt(...Object.values(await at(ring.x, ring.y)));
   assert.equal(await text("#edit-chosen"), "円 c1");
   await write("print(1)", "#edit-add-segment");
   assert.equal(await text("#edit-chosen"), "文 c1-1", "the new statement is chosen");
@@ -135,11 +131,15 @@ try {
 
   // Onto the start marker: refused with the amount, and the redo stays.
   await drag(await at(before.x, before.y), await at(120, 30), 1);
-  assert.match(await message(), /できません — too close to the start marker of circle c1（角度 0(\.0\d)?°。4\.5° 以上あけてください）/);
+  // The angle is 0 but for the pointer's place, which WebKit gives in whole pixels: at most the angle of one.
+  const refused = /できません — too close to the start marker of circle c1（角度 (\d+(?:\.\d+)?)°。4\.5° 以上あけてください）/.exec(await message());
+  const pixel = (Math.atan(1 / ((await at(120, 120)).y - (await at(120, 30)).y)) * 180) / Math.PI;
+  assert.ok(refused && Number(refused[1]) <= pixel, `${await message()}, at most ${pixel}°`);
   assert.deepEqual(await anchorOf("s4"), before, "a refused drag leaves s4");
   assert.ok(!(await page.isDisabled("#edit-redo")), "a refused drag keeps the redo");
   // Keys: s1 is at 30°; 5° to the left five times reaches 5°, the sixth (0°) is refused.
-  await page.click('#edit-canvas text[data-id="s1"]');
+  await clickText(page, '#edit-canvas text[data-id="s1"]');
+  assert.equal(await page.evaluate(() => document.activeElement.id), "edit-canvas", "a press leaves the focus on the drawing");
   for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowLeft");
   assert.match(await message(), /start marker of circle c1（角度 0(\.0\d)?°。4\.5° 以上あけてください）/);
   await page.keyboard.press("Control+z"); // the five accepted presses are one step
@@ -168,7 +168,7 @@ try {
   assert.equal(json.circles[0].segments.length, 5);
 
   // Markup is text.
-  await page.click('#edit-canvas text[data-id="c1-1"]');
+  await clickText(page, '#edit-canvas text[data-id="c1-1"]');
   await write('<img src=x onerror="window.hacked=1">');
   assert.equal(await page.locator("#edit-canvas img, img[src=x]").count(), 0);
   assert.equal(await page.evaluate(() => window.hacked), undefined);
@@ -260,7 +260,7 @@ try {
   assert.ok(near, "a place that rounding changes");
   await page.fill("#circle-source", JSON.stringify(unit(near)));
   await page.click("#edit-from-json");
-  await page.click('#edit-canvas text[data-id="b"]');
+  await clickText(page, '#edit-canvas text[data-id="b"]');
   await write("print(3)");
   await page.click("#edit-to-json");
   const written = await page.inputValue("#circle-source");
@@ -279,21 +279,21 @@ try {
   // A STRUCT rectangle (試案 2026-12-11): the heap orders Edge by its fields from the top down.
   await page.fill("#source", "STRUCT Edge { to Int᛬ cost Int }᛬ FUNC w(e Edge) Int { RETURN e.cost }᛬ VAR h Heap[Edge]᛬ push(h᛫ Edge(2᛫ 5))᛬ push(h᛫ Edge(1᛫ 9))᛬ print(w(top(h)))");
   await page.click("#edit-from-code");
-  await page.click('#edit-canvas text[data-id="c2-1"]');
+  await clickText(page, '#edit-canvas text[data-id="c2-1"]');
   assert.equal(await text("#edit-chosen"), "欄 c2-1（四角形 c2）");
   await write("dest Int");
   assert.equal(await run(), "9");
-  await page.click('#edit-canvas text[data-id="c2-2"]');
+  await clickText(page, '#edit-canvas text[data-id="c2-2"]');
   await page.click("#edit-field-up");
   assert.equal(await run(), "1", "cost comes first now");
-  await page.click('#edit-canvas g.rect[data-id="c2"] text.label'); // the label chooses the rectangle
+  await clickText(page, '#edit-canvas g.rect[data-id="c2"] text.label'); // the label chooses the rectangle
   assert.equal(await text("#edit-chosen"), "四角形 c2（STRUCT Edge）");
   await write("w Int", "#edit-add-field");
   assert.match(await run(), /診断 — .*Edge has 3 field/);
   await page.click("#edit-undo");
   assert.equal(await run(), "1");
   assert.equal(failures.length, 0, failures.join("\n"));
-  console.log(JSON.stringify({ editor: "ok", dist }));
+  console.log(JSON.stringify({ editor: "ok", dist, [engine]: browser.version(), touch, drag: finger ? "finger" : "mouse" }));
 } finally {
   await browser.close();
   await closeServer();

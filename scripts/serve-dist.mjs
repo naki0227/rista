@@ -9,6 +9,8 @@ const types = { ".html": "text/html", ".mjs": "text/javascript", ".js": "text/ja
   ".json": "application/json", ".wasm": "application/wasm" };
 export async function serveDist(dist) {
   const server = createServer(async (request, response) => {
+    // Some browsers ask for an icon, and a 404 of it would be an error in their console.
+    if (request.url === "/favicon.ico") return response.writeHead(204).end();
     const path = resolve(dist, "." + decodeURIComponent(new URL(request.url, "http://x").pathname).replace(/\/$/, "/index.html"));
     try {
       if (!path.startsWith(dist + sep)) throw new Error("outside");

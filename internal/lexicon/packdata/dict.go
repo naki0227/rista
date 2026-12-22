@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+
+	"github.com/naki0227/rista/internal/lexicon"
 )
 
 // DictPack and DictRow are the shape of the dictionary of the page,
@@ -13,14 +15,22 @@ import (
 // A row has every column of the pack file, keyed by its header, and
 // source_url: the source when the whole column is one https URL, else "".
 // The page links only source_url, so text in the data never becomes a
-// link of another scheme.
+// link of another scheme. Letters is the alphabet of the pack's script, which
+// the page makes its rune palette from (ADR 0017, 段階 7c); [] for Latin.
 type DictPack struct {
 	ID      string              `json:"id"`
 	Script  string              `json:"script"`
 	Status  string              `json:"status"`
 	TitleJa string              `json:"title_ja"`
 	TitleEn string              `json:"title_en"`
+	Letters []DictLetter        `json:"letters"`
 	Rows    []map[string]string `json:"rows"`
+}
+
+// DictLetter is a rune of an alphabet and its Latin key (lexicon.Translit).
+type DictLetter struct {
+	Rune string `json:"rune"`
+	Key  string `json:"key"`
 }
 
 // Dictionary returns the JSON dictionary of p, which Load has checked.
@@ -28,7 +38,11 @@ type DictPack struct {
 // into the WASM.
 func Dictionary(p Pack) ([]byte, error) {
 	d := DictPack{ID: p.ID, Script: p.Script, Status: p.Status, TitleJa: p.TitleJa, TitleEn: p.TitleEn,
-		Rows: make([]map[string]string, 0, len(p.Rows))}
+		Letters: []DictLetter{}, Rows: make([]map[string]string, 0, len(p.Rows))}
+	script, _ := ScriptOf(p.Script)
+	for _, r := range (&lexicon.Pack{Script: script}).Alphabet() {
+		d.Letters = append(d.Letters, DictLetter{Rune: string(r), Key: lexicon.Translit(string(r))})
+	}
 	for _, r := range p.Rows {
 		row := make(map[string]string, len(RowColumns)+1)
 		for _, c := range RowColumns {

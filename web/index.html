@@ -149,7 +149,7 @@ print(len(᚛ᚱᛁᛊᛏᚨ᚜))</textarea>
 
   <details class="advanced" id="circle-editor">
     <summary>魔法陣を図のまま編集する（試案）</summary>
-    <p>コードの魔法陣か、下の魔法陣データ（JSON）を読み込んで、図のまま編集します。文と ᛭ はドラッグで円周に沿って動き、円はドラッグで中身ごと動きます。重なる・近すぎるなど、ページが読めなくなる操作は断り、理由と外れた量を示します。図を選んで ← → で文を 5° ずつ動かし、Delete で消せます。ファイルの形式（.ristc）は試案で、オーナーの判断の前なので互換を約束しません（version 0）。ファイルのパックが、ページで選んだパックより優先します。</p>
+    <p>コードの魔法陣か、下の魔法陣データ（JSON）を読み込んで、図のまま編集します。文と ᛭ はドラッグで円周に沿って動き、円はドラッグで中身ごと動きます。重なる・近すぎるなど、ページが読めなくなる操作は断り、理由と外れた量を示します。図を選んで ← → で文を 5° ずつ動かし、Delete で消せます。ルーンのパック（<code>younger</code>）を選んでコードの魔法陣を読み込むと、そのパックの字母の文字盤が欄の下に出ます。押した字は欄のカーソルの位置に入り、選んだ範囲があれば置き換えます（文字盤の中は ← → で動けます）。キーボードのローマ字をルーンに変える入力はまだありません。ファイルの形式（.ristc）は試案で、オーナーの判断の前なので互換を約束しません（version 0）。開けるのは、ページで選んだパックと同じパックのファイルだけです。</p>
     <div class="actions">
       <button type="button" id="edit-from-code" disabled>コードの魔法陣を読み込む</button>
       <button type="button" id="edit-from-json" disabled>JSON 欄から読み込む</button>
@@ -165,8 +165,6 @@ print(len(᚛ᚱᛁᛊᛏᚨ᚜))</textarea>
     <p class="note">選んでいるもの: <output id="edit-chosen"></output></p>
     <div class="actions">
       <input id="edit-text" aria-label="文、関数の円の署名、四角形の見出し、または欄" placeholder="print(1)" spellcheck="false">
-      <button type="button" id="edit-insert-item" title="引数の区切り ᛫ を欄に入れる">᛫</button>
-      <button type="button" id="edit-insert-string" title="文字列の印 ᚛ ᚜ を欄に入れる（カーソルは間に）">᚛᚜</button>
       <button type="button" id="edit-set-text" disabled title="選んだ文・欄、選んだ円の関数の署名（空にすると普通のブロック）、または選んだ四角形の見出しを書き換えます">書き換える</button>
       <button type="button" id="edit-add-segment" disabled title="選んだ円のいちばん広い隙間に、左の欄の文を足します">文を足す</button>
       <button type="button" id="edit-add-child" disabled title="選んだ円のいちばん広い隙間に、子の円（ブロック）を足します">子の円を足す</button>
@@ -174,6 +172,14 @@ print(len(᚛ᚱᛁᛊᛏᚨ᚜))</textarea>
       <button type="button" id="edit-grow" disabled title="選んだ円か四角形を、中のものと一緒に大きくします">大きく</button>
       <button type="button" id="edit-shrink" disabled title="選んだ円か四角形を、中のものと一緒に小さくします">小さく</button>
     </div>
+    <div id="edit-palette" class="palette" role="toolbar" aria-label="文字盤（上の欄に入れる）">
+      <button type="button" id="edit-insert-item" aria-label="᛫ 引数の区切り" title="引数の区切り ᛫ を欄に入れる">᛫</button>
+      <button type="button" id="edit-insert-string" aria-label="᚛᚜ 文字列の印" title="文字列の印 ᚛ ᚜ を欄に入れる（カーソルは間に）">᚛᚜</button>
+      <button type="button" id="edit-insert-space" title="語の間の空白を欄に入れる">空白</button>
+      <span id="edit-letters"></span>
+    </div>
+    <p id="edit-palette-note" class="note" role="status"></p>
+    <p id="edit-palette-said" class="visually-hidden" role="status"></p>
     <div class="actions">
       <button type="button" id="edit-add-rect" disabled title="選んだ円のいちばん広い隙間に、レコード（STRUCT）の四角形を足します。左の欄が STRUCT で始まればそれを見出しにします">四角形を足す</button>
       <button type="button" id="edit-add-field" disabled title="選んだ四角形のいちばん下に、左の欄の欄（名前 型）を足します。四角形は1行ぶん伸びます">欄を足す</button>

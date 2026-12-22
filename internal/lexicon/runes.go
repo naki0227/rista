@@ -61,8 +61,8 @@ func IsASCIIIdent(r rune) bool {
 	return 'a' <= r && r <= 'z' || 'A' <= r && r <= 'Z' || '0' <= r && r <= '9' || r == '_'
 }
 
-// alphabet returns the runes of p's script, "" for the Latin script.
-func (p *Pack) alphabet() string {
+// Alphabet returns the runes of p's script, "" for the Latin script.
+func (p *Pack) Alphabet() string {
 	switch p.Script {
 	case ScriptYounger:
 		return youngerRunes
@@ -78,7 +78,7 @@ func (p *Pack) IdentRune(r rune) bool {
 	if IsASCIIIdent(r) {
 		return true
 	}
-	for _, a := range p.alphabet() {
+	for _, a := range p.Alphabet() {
 		if a == r {
 			return true
 		}

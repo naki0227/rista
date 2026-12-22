@@ -30,7 +30,7 @@
 | 2026-12-16 | D0023-6（と見直しの条件） | `cpp-macos` が通ったので普通のジョブにする（「普通のジョブに書いてもらっていい」）。libc++ だけの失敗は出なかった | [ADR 0023](adr/0023-ci-browser-and-platforms.md) 見直しの条件、`.github/workflows/ci.yml` |
 | 2026-12-16 | 標準 Go 版の WASM で作り終えた後の GC を検査で求めるか | 開発側の推奨どおり（「どっちでもいいよ、推奨で」）: 求めない | TODO.md、[作業報告](work-logs/2026-12-16-macos-ordinary.md) |
 | 2026-12-22 | W-3 | A（「全部おすすめで」）: Phase 4 の終了条件の「ADR」は、中心の決定が採用されていれば足りる。残りの問いは開いたまま追う | [phase4-report.md](phase4-report.md) の 2026-12-22 の追記（Phase 4 は達成）、TODO.md、roadmap.md |
-| 2026-12-22 | D0017-8 | B（「全部おすすめで」）: 段階 6 に、パックの字母から作るルーンの文字盤（最小限）を足して Phase 3 を終える | [ADR 0017](adr/0017-spatial-editor.md) 問い 8（文字盤の実装は別の PR で） |
+| 2026-12-22 | D0017-8 | B（「全部おすすめで」）: 段階 6 に、パックの字母から作るルーンの文字盤（最小限）を足して Phase 3 を終える | [ADR 0017](adr/0017-spatial-editor.md) 問い 8（文字盤は 2026-12-22 に実装した。CI で 3 つのブラウザが通り、Phase 3 を達成とした） |
 | 2026-12-22 | D0019-2 | C（「全部おすすめで」）: タグを打ち、GitHub Releases に TinyGo 版のページ一式と SHA-256 を置く。公開ドメインはタグのコミットから配信。標準 Go 版は比較用のページとして残す。公開用のビルドは `+dirty` なら失敗 | [ADR 0019](adr/0019-release-and-compatibility.md) 問い 2、[release-checklist.md](release-checklist.md)、`scripts/build-wasm.sh --release`。タグ・公開・配信・最初の版の番号（D0019-5）はオーナーの操作・判断のまま |
 | 2026-12-22 | D0019-4 | A（「全部おすすめで」）: 段階を分けて書く。Linux x86-64 はすべて対応、ほかの OS は CLI を CI で確かめている、ブラウザは最新の Chromium 系で確かめている（ほかは未確認）。`go.mod` は 1.27 | [ADR 0019](adr/0019-release-and-compatibility.md) 問い 4、[building.md](building.md#対応する環境)、`go.mod` |
 | 2026-12-22 | D0020-3 | A（「全部おすすめで」）: 筆跡が先、写真は後（やめない）。文字は最初は人が打つかパレットから選ぶ。ラテン文字の手書きは最初は対象外 | [ADR 0020](adr/0020-recognition.md) 問い 3 |
@@ -289,7 +289,7 @@ ID の番号は ADR の「決定（提案）」の節の番号と同じです。
 | D0023-1 | 新しいジョブ（`browser`、`platforms` の macOS・Windows・Linux arm64、`cpp-macos`）をブランチ保護の必須の確認にするか | `browser`・`platforms` は数回続けて通ったら必須。`cpp-macos` は実験の間は必須にしない | — | [0023](adr/0023-ci-browser-and-platforms.md#オーナーに決めてほしいこと) |
 | D0023-2 | CI の分の使い方: 他の OS のジョブを毎回の PR で動かすか、`main` への push と定期実行だけか | 公開リポジトリで無料の間は毎回の PR（答えが出るまでの仮の既定として、すでに毎回の PR で動かしている） | — | 同上 |
 | D0023-3 | Windows で生成 C++ を試すか（MSVC・MinGW・clang-cl） | 試さない | — | 同上 |
-| D0023-4 | ブラウザの確認を Firefox・WebKit にも広げるか（対応するブラウザは D0019-4） | 今は Chromium だけ | — | 同上 |
+| D0023-4 | ブラウザの確認を Firefox・WebKit にも広げるか（対応するブラウザは D0019-4） | 2026-12-22 から Chromium・Firefox・WebKit の3つを CI で動かす（仮の形。ずっと続けるかは未決定） | — | 同上 |
 | D0023-5 | Playwright の版の上げ方（あわせて action をコミットの SHA で固定するか） | 手で上げる（自動化は別に判断） | — | 同上 |
 | D0023-6（**答え済み** 2026-12-16） | Apple clang の libc++ で生成 C++ が通らないとき（`double` の `std::from_chars` など）: 意味を変えずに書き直す・Homebrew の LLVM・macOS では試さない | 最初の `cpp-macos` の結果を見てから | — | 同上 |
 

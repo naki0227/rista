@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/naki0227/rista/internal/lexicon"
 )
 
 // readSourceURLCases reads testdata/source-urls.tsv, which
@@ -88,5 +90,45 @@ func TestDictionary(t *testing.T) {
 	// The markup stays text in the JSON, escaped as <.
 	if strings.Contains(string(src), "<img") {
 		t.Errorf("dictionary has raw markup:\n%s", src)
+	}
+}
+
+// The letters of a dictionary are what an identifier of the pack may use
+// besides ASCII, each once, with its transliteration; Latin has none.
+func TestDictionaryLetters(t *testing.T) {
+	for name, count := range map[string]int{"latin": 0, "younger": 16, "elder": 23} {
+		src, err := Dictionary(Pack{ID: "x", Script: name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if name == "latin" && !strings.Contains(string(src), `"letters": []`) {
+			t.Errorf("latin: letters is not an empty list:\n%s", src)
+		}
+		var d DictPack
+		if err := json.Unmarshal(src, &d); err != nil {
+			t.Fatal(err)
+		}
+		script, ok := ScriptOf(name)
+		if !ok {
+			t.Fatalf("no script %s", name)
+		}
+		pack := lexicon.Pack{Script: script}
+		seen := map[rune]bool{}
+		for _, l := range d.Letters {
+			r := []rune(l.Rune)
+			if len(r) != 1 || seen[r[0]] || !lexicon.IsRuneLetter(r[0]) || !pack.IdentRune(r[0]) || l.Key == "" || l.Key != lexicon.Translit(l.Rune) {
+				t.Errorf("%s: letter %+v", name, l)
+				continue
+			}
+			seen[r[0]] = true
+		}
+		for r := rune(0x16A0); r <= 0x16FF; r++ {
+			if pack.IdentRune(r) != seen[r] {
+				t.Errorf("%s: %c (%U) in identifiers %v, in the letters %v", name, r, r, pack.IdentRune(r), seen[r])
+			}
+		}
+		if len(d.Letters) != count {
+			t.Errorf("%s has %d letters, want %d", name, len(d.Letters), count)
+		}
 	}
 }
