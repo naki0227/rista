@@ -139,6 +139,7 @@ try {
   assert.ok(!(await page.isDisabled("#edit-redo")), "a refused drag keeps the redo");
   // Keys: s1 is at 30°; 5° to the left five times reaches 5°, the sixth (0°) is refused.
   await clickText(page, '#edit-canvas text[data-id="s1"]');
+  assert.equal(await page.evaluate(() => document.activeElement.id), "edit-canvas", "a press leaves the focus on the drawing");
   for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowLeft");
   assert.match(await message(), /start marker of circle c1（角度 0(\.0\d)?°。4\.5° 以上あけてください）/);
   await page.keyboard.press("Control+z"); // the five accepted presses are one step

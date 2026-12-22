@@ -256,6 +256,8 @@ export function attachEditor({ root, rista, stdin, codeDiagram, codeOptions, cod
     svg.setPointerCapture(event.pointerId);
     svg.focus({ preventScroll: true });
   });
+  // The press leaves the focus on the drawing, for its keys: WebKit took it away again after pointerdown.
+  svg.addEventListener("mousedown", (event) => (event.preventDefault(), svg.focus({ preventScroll: true })));
   svg.addEventListener("pointermove", (event) => {
     if (!drag || (!drag.next && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 3)) return;
     const p = point(event);

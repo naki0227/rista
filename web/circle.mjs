@@ -64,6 +64,16 @@ function element(name, attributes, text) {
   return node;
 }
 
+// label is a text of the drawing. Small letters are written at 16 units and scaled down: WebKit lays text
+// out in 1/64 of a unit and finds the text under the pointer in whole units, so in a drawing of radius 1 a
+// press on a statement met the start marker instead (CI, 2026-12-22).
+const SMALL = 4;
+function label({ x, y, "font-size": size, ...attributes }, text) {
+  if (!(size < SMALL)) return element("text", { x, y, "font-size": size, ...attributes }, text);
+  const k = size / 16;
+  return element("text", { x: x / k, y: y / k, "font-size": 16, transform: `scale(${k})`, ...attributes }, text);
+}
+
 function validCircle(circle) {
   const { center, radius, start, segments } = circle ?? {};
   return [center?.x, center?.y, radius, start?.x, start?.y].every(Number.isFinite) && radius > 0 && Array.isArray(segments);
@@ -95,12 +105,12 @@ export function renderCircle(svg, data, header = HEADER) {
     // The whole disc takes the click, so a circle can be chosen for zooming.
     g.append(element("circle", { class: "ring", cx: circle.center.x, cy: circle.center.y, r: circle.radius }));
     g.append(element("circle", { class: "ring inner", cx: circle.center.x, cy: circle.center.y, r: circle.radius * 0.94 }));
-    g.append(element("text", { class: "start", x: circle.start.x, y: circle.start.y, "font-size": size * 1.5 }, "᛭"));
+    g.append(label({ class: "start", x: circle.start.x, y: circle.start.y, "font-size": size * 1.5 }, "᛭"));
     if (circle.label) {
       // Shrink a long signature so it stays inside the inner ring.
-      const label = String(circle.label);
-      const fit = (1.7 * circle.radius) / (0.62 * Math.max(1, label.length));
-      g.append(element("text", { class: "label", x: circle.center.x, y: circle.center.y, "font-size": Math.min(size * 1.1, fit) }, label));
+      const signature = String(circle.label);
+      const fit = (1.7 * circle.radius) / (0.62 * Math.max(1, signature.length));
+      g.append(label({ class: "label", x: circle.center.x, y: circle.center.y, "font-size": Math.min(size * 1.1, fit) }, signature));
     }
     // Reading order: segments and child circles by clockwise angle.
     const children = circles.filter((c) => parents.get(c) === circle);
@@ -122,7 +132,7 @@ export function renderCircle(svg, data, header = HEADER) {
       const tx = s.x + (dx / len) * size * 0.9;
       const ty = s.y + (dy / len) * size * 0.9;
       const anchor = Math.abs(dx / len) < 0.3 ? "middle" : dx > 0 ? "start" : "end";
-      g.append(element("text", { class: isHeader ? "text header" : "text", x: tx, y: ty, "font-size": size, "text-anchor": anchor, ...seg }, String(s.text)));
+      g.append(label({ class: isHeader ? "text header" : "text", x: tx, y: ty, "font-size": size, "text-anchor": anchor, ...seg }, String(s.text)));
       const next = items[i + 1];
       if (isHeader && next?.c) {
         // Stop the line at the child's ring.
@@ -154,12 +164,12 @@ function drawRect(svg, rect, outerRadius) {
   // The label sits on the top line, like the first field above the others.
   const across = { x: (b.x - a.x) / 2, y: (b.y - a.y) / 2 };
   const step = { x: (d.x - a.x) / (rect.fields.length + 1), y: (d.y - a.y) / (rect.fields.length + 1) };
-  g.append(element("text", { class: "label", x: a.x + across.x + step.x / 2, y: a.y + across.y + step.y / 2, "font-size": size, "text-anchor": "middle" }, String(rect.label ?? "")));
+  g.append(label({ class: "label", x: a.x + across.x + step.x / 2, y: a.y + across.y + step.y / 2, "font-size": size, "text-anchor": "middle" }, String(rect.label ?? "")));
   for (const f of rect.fields) {
     if (!Number.isFinite(f?.x) || !Number.isFinite(f?.y)) continue;
     const seg = { "data-id": String(f.id ?? "") };
     g.append(element("circle", { class: "anchor", cx: f.x, cy: f.y, r: size * 0.2, ...seg }));
-    g.append(element("text", { class: "text", x: f.x + size * 0.5, y: f.y, "font-size": size, "text-anchor": "start", ...seg }, String(f.text)));
+    g.append(label({ class: "text", x: f.x + size * 0.5, y: f.y, "font-size": size, "text-anchor": "start", ...seg }, String(f.text)));
   }
 }
 
