@@ -74,6 +74,11 @@ type Verdict struct {
 	// Reason says why, in words for a person. It never holds image data
 	// or file names; texts from the reading are cleaned by clean.
 	Reason string
+	// Reasons says why each element is in IDs, by its ID in the reading
+	// ("" is the circle of a one-circle diagram without an ID, "(circle)"
+	// in IDs). The gate stops looking at an element once it has a reason,
+	// so there may be more than these.
+	Reasons map[string][]string
 }
 
 // maxReason bounds the reason in runes, since it may quote recognized text.

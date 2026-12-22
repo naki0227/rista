@@ -14,7 +14,7 @@ func newGate(t *testing.T, r Reading) *gate {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &gate{r: r, pk: lexicon.Latin(), base: base, flags: map[string]bool{}}
+	return &gate{r: r, pk: lexicon.Latin(), base: base, flags: map[string]bool{}, why: map[string][]string{}}
 }
 
 // TestGateTangentialMove: an anchor whose tangent lies between two of the
