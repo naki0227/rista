@@ -12,7 +12,7 @@
 | 他のディストリビューション、macOS x86-64、Windows arm64 | **確かめていない** |
 | ブラウザ | **最新の Chromium 系で確かめている。Firefox・Safari などほかのブラウザは未確認**（Phase 3 の作業で確かめるまで）。CI の `browser` で、Playwright 1.63.0 の Chromium（headless shell）を使い自動で確かめる（2026-12-08 に足した。最初の CI で通った（naki0227/rista#45 の CI、head 06620bf、2026-12-08））。他のブラウザでの自動の確認は無い |
 
-「対応」は、動くことを約束し、動かなければ直すという意味（オーナーの答え 2026-12-22、[ADR 0019](adr/0019-release-and-compatibility.md) の D0019-4 = A）。約束するのは Linux x86-64 だけで、「CI で確かめている」は約束ではない。どの環境でも Go 1.27 以降が要る（`go.mod` の `go 1.27.0`）。CI の範囲の決め方は [ADR 0023](adr/0023-ci-browser-and-platforms.md)（提案）。
+「対応」の意味は、オーナーが答えた問い D0019-4 の説明文のとおり「その環境で動くことを約束し、動かなければ直す」（答え A、2026-12-22、[ADR 0019](adr/0019-release-and-compatibility.md) 問い 4 に引用）。直す期限や、セキュリティの報告への応答は約束していない（D0019-3 は未回答）。約束するのは Linux x86-64 だけで、「CI で確かめている」は約束ではない。どの環境でも Go 1.27 以降が要る（`go.mod` の `go 1.27.0`）。CI の範囲の決め方は [ADR 0023](adr/0023-ci-browser-and-platforms.md)（提案）。
 
 ## ツールの版
 

@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-  # Lets a maintainer run the experimental job cpp-macos on demand (docs/adr/0023-ci-browser-and-platforms.md).
+  # Lets a maintainer run the jobs on demand (docs/adr/0023-ci-browser-and-platforms.md).
   workflow_dispatch:
 
 permissions:

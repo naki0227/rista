@@ -33,7 +33,7 @@ go version && tinygo version && node --version
 
 ## Checks
 
-CI runs these jobs on every pull request and on pushes to `main`: `check`, `race`, `cpp` (below), `browser`, `platforms` (one job per OS) and `cpp-macos`. The experimental `cpp-macos` runs only on pushes to `main` and by hand (`workflow_dispatch`) until it has passed once. `browser`, `platforms` and `cpp-macos` were added on 2026-12-08 and their first results on GitHub are still to come; running `platforms` on every pull request is a provisional default until the owner answers D0023-2. Run the first three, and the browser check if you can, locally before opening a pull request.
+CI runs these jobs on every pull request and on pushes to `main`: `check`, `race`, `cpp` (below), `browser`, `platforms` (one job per OS) and `cpp-macos`. They can also be started by hand (`workflow_dispatch`). `browser`, `platforms` and `cpp-macos` were added on 2026-12-08; all of them have passed on GitHub, and `cpp-macos` has been an ordinary job since 2026-12-16. Running `platforms` on every pull request is a provisional default until the owner answers D0023-2. Run the first three, and the browser check if you can, locally before opening a pull request.
 
 ### 1. `sh tools/check.sh` (job `check`)
 

@@ -24,22 +24,29 @@
 
 ## 3. タグのコミットから公開用にビルドする
 
-新しく clone した作業ツリーで行う。`version` には決めた版を入れる。
+**新しく clone した作業ツリーで行う。** `--release` だけでは足りない: git が報告しないもの（`.gitignore`・`.git/info/exclude` で無視したファイル、`assume-unchanged`・`skip-worktree` の印を付けたファイル）は見つけられず、ビルドに混ざりうる。`version` には決めた版を入れる。全体を `( )` と `set -eu` で囲んであるので、どれかが失敗すればそこで止まる。
 
 ```sh
+(
+set -eu
 version=v0.y.z
-git describe --exact-match --tags HEAD      # $version と出ること
+[ "$(git describe --exact-match --tags HEAD)" = "$version" ]      # HEAD がタグのコミットか
 sh scripts/build-wasm.sh --release          # dist/（TinyGo 版）。+dirty・unknown なら終了コード 1
 out=$(mktemp -d)
 tar --sort=name --mtime="@$(git log -1 --format=%ct)" --owner=0 --group=0 --numeric-owner --mode=u=rwX,go=rX \
-    -cf - -C dist . | gzip -n > "$out/rista-web-$version.tar.gz"      # GNU tar
+    -cf "$out/rista-web-$version.tar" -C dist .      # GNU tar
+gzip -n "$out/rista-web-$version.tar"
 (cd "$out" && sha256sum "rista-web-$version.tar.gz" > SHA256SUMS && sha256sum -c SHA256SUMS)
+go build -o "$out/rista" ./cmd/rista
+"$out/rista" version      # rista v0.y.z と出ること
+echo "できたもの: $out"
+)
 ```
 
-- [ ] `--release` は、コミットしていない変更（追跡していないファイルを含む）があるか、リビジョンが分からなければ、何も書かずに失敗する。ビルドの間に変更されたときも失敗する。通れば `dist/` は空から作り直されている。タグの有無は見ないので、上の `git describe` で確かめる。
+- [ ] `--release` は、コミットしていない変更（追跡していないファイルを含む）があるか、リビジョンが分からなければ、何も書かずに失敗する。ビルドの間にファイルかコミットが変わったときも失敗する（このときは途中の出力が残るので使わない）。通れば `dist/` は空から作り直されている。タグの有無は見ないので、上の `git describe` の行で確かめる。
 - [ ] `dist/index.html` の `<code id="revision">` が、タグのコミットの先頭 12 桁と同じ。
 - [ ] 別の場所でもう一度作り、`SHA256SUMS` が同じになる。
-- [ ] `go build -o "$out/rista" ./cmd/rista && "$out/rista" version` が `rista v0.y.z` と出る（タグからのビルドはまだ確かめたことがない）。
+- [ ] `rista version` が `rista v0.y.z` と出る（手元の一時的なタグでは確かめた。公開したタグと `go install …@版` はまだ）。
 
 ## 4. 公開する（オーナーの操作）
 

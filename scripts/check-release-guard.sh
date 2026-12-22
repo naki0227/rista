@@ -15,25 +15,33 @@ GIT_CEILING_DIRECTORIES=$tmp
 export GIT_CEILING_DIRECTORIES
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 
-mkdir -p "$tmp/bin" "$tmp/tinygoroot/targets" "$tmp/repo/scripts"
-echo shim > "$tmp/tinygoroot/targets/wasm_exec.js"
+mkdir -p "$tmp/bin" "$tmp/TINYGOROOT/targets" "$tmp/GOROOT/lib/wasm" "$tmp/repo/scripts"
+echo shim > "$tmp/TINYGOROOT/targets/wasm_exec.js"
+echo shim > "$tmp/GOROOT/lib/wasm/wasm_exec.js"
 cat > "$tmp/bin/tinygo" <<'EOF'
 #!/bin/sh
-# "tinygo env TINYGOROOT" and "tinygo build ... -o FILE ...". CHANGE_DURING_BUILD names a file to write.
+# "tinygo env TINYGOROOT" and "tinygo build ... -o FILE ..."; the stand-in for go comes here too.
+# CHANGE_DURING_BUILD names a file to write; COMMIT_DURING_BUILD=yes makes a commit.
 if [ "$1" = env ]; then
-    echo "$STUB_ROOT/tinygoroot"
+    echo "$STUB_ROOT/$2"
     exit 0
 fi
 while [ "$1" != -o ]; do shift; done
 echo wasm > "$2"
 if [ -n "${CHANGE_DURING_BUILD-}" ]; then echo late > "$CHANGE_DURING_BUILD"; fi
+if [ "${COMMIT_DURING_BUILD-}" = yes ]; then test-commit; fi
 EOF
 cat > "$tmp/bin/go" <<'EOF'
 #!/bin/sh
-# Only "go run ./tools/packgen ..." is reached in the TinyGo build; it needs no output here.
-[ "$1" = run ]
+# "go run ./tools/packgen ..." needs no output here; "go env GOROOT" and "go build ... -o FILE" do.
+if [ "$1" = run ]; then exit 0; fi
+exec tinygo "$@"
 EOF
-chmod +x "$tmp/bin/tinygo" "$tmp/bin/go"
+cat > "$tmp/bin/test-commit" <<'EOF'
+#!/bin/sh
+git -c user.name=test -c user.email= -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -q --allow-empty -m test
+EOF
+chmod +x "$tmp/bin/tinygo" "$tmp/bin/go" "$tmp/bin/test-commit"
 STUB_ROOT=$tmp
 PATH=$tmp/bin:$PATH
 export STUB_ROOT PATH
@@ -48,60 +56,75 @@ fail() {
     cat "$tmp/log" >&2
     exit 1
 }
-# refused NAME REVISION: the release build must exit with 1 and name the revision.
+# refused NAME MESSAGE [MODE]: the release build must exit with 1 and say MESSAGE.
 refused() {
     status=0
-    sh scripts/build-wasm.sh --release > "$tmp/log" 2>&1 || status=$?
+    sh scripts/build-wasm.sh --release "${3-tinygo}" > "$tmp/log" 2>&1 || status=$?
     [ "$status" -eq 1 ] || fail "$1: exit status $status, want 1"
-    grep -qF "the revision is $2;" "$tmp/log" || fail "$1: the message does not name $2"
+    grep -qF "$2" "$tmp/log" || fail "$1: the message does not say: $2"
 }
-# built REVISION [ARG]: the build must pass and the page must show the revision.
+# built DIR REVISION [ARG...]: the build must pass and the page in DIR must show the revision.
 built() {
-    want=$1
-    shift
+    dir=$1
+    want=$2
+    shift 2
     sh scripts/build-wasm.sh "$@" > "$tmp/log" 2>&1 || fail "build $*: failed"
-    grep -qF "<code id=\"revision\">$want</code>" dist/index.html || fail "build $*: the page does not show $want"
+    grep -qF "<code id=\"revision\">$want</code>" "$dir/index.html" || fail "build $*: the page does not show $want"
 }
 
 # Outside git: no revision to name.
-refused 'outside git' unknown
+refused 'outside git' 'the revision is unknown;'
 [ ! -e dist ] || fail 'outside git: a refused build wrote dist'
-built unknown
+built dist unknown
 
 git init -q .
 git add .
-git -c user.name=test -c user.email= -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -q -m test
+test-commit
 rev=$(git rev-parse --short=12 HEAD)
 
-# A clean commit; files of an older build do not stay.
+# A clean commit, in both editions; files of an older build do not stay.
+mkdir dist-go
 echo old > dist/old.mjs
-built "$rev" --release
+echo old > dist-go/old.mjs
+built dist "$rev" --release
 [ ! -e dist/old.mjs ] || fail 'clean: a file of an older build stayed in dist'
-built "$rev" --release tinygo
-built "$rev"
+built dist "$rev" --release tinygo
+built dist-go "$rev" --release go
+[ ! -e dist-go/old.mjs ] || fail 'clean: a file of an older build stayed in dist-go'
+built dist "$rev"
 
-# An untracked file, then a changed file.
+# An untracked file, also when the git configuration hides them, then a changed file.
 rm -rf dist
+git config status.showUntrackedFiles no
 echo new > web/untracked.mjs
-refused 'untracked file' "$rev+dirty"
+refused 'untracked file' "the revision is $rev+dirty;"
 [ ! -e dist ] || fail 'untracked file: a refused build wrote dist'
 rm web/untracked.mjs
 echo '/* change */' >> web/style.css
-refused 'changed file' "$rev+dirty"
-built "$rev+dirty"
+refused 'changed file' "the revision is $rev+dirty;"
+built dist "$rev+dirty"
 git checkout -q -- web/style.css
 
-# A change while the build runs, and a git status that fails.
-rm -rf dist
-CHANGE_DURING_BUILD=web/late.mjs
-export CHANGE_DURING_BUILD
-refused 'change during the build' "$rev+dirty"
-[ ! -e dist/index.html ] || fail 'change during the build: index.html was written'
-unset CHANGE_DURING_BUILD
-rm web/late.mjs
+# A new file, then a new commit, while the build runs, in both editions.
+rm -rf dist dist-go
+for mode in tinygo go; do
+    export CHANGE_DURING_BUILD=web/late.mjs
+    refused "change during the build ($mode)" "the revision is $rev+dirty;" "$mode"
+    unset CHANGE_DURING_BUILD
+    rm web/late.mjs
+    export COMMIT_DURING_BUILD=yes
+    refused "commit during the build ($mode)" "the commit changed during the build from $rev to " "$mode"
+    unset COMMIT_DURING_BUILD
+    rev=$(git rev-parse --short=12 HEAD)
+done
+if [ -e dist/index.html ] || [ -e dist-go/index.html ]; then
+    fail 'change during the build: index.html was written'
+fi
+
+# A git status that fails.
 cp .git/index "$tmp/index"
 echo broken > .git/index
-refused 'git status fails' unknown
+refused 'git status fails' 'the revision is unknown;'
 cp "$tmp/index" .git/index
 
 # The build that measures the stack is never published.

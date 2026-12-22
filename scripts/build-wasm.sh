@@ -31,12 +31,13 @@ tinygo_flags='-target wasm -opt z -no-debug'
 
 # The commit the page is built from (ADR 0019: the version goes into index.html at build time, not
 # into the WASM, so its size does not change). It is the commit itself, not a tag; "+dirty" marks
-# uncommitted changes, untracked files included. Only [0-9a-f+dirty] reaches sed.
+# uncommitted changes, untracked files included whatever status.showUntrackedFiles says. git does not
+# report ignored files, so a build to publish also needs a fresh clone. Only [0-9a-f+dirty] reaches sed.
 page_revision() {
     revision=$(git rev-parse --short=12 HEAD 2>/dev/null || true)
     if [ -z "$revision" ]; then
         revision=unknown
-    elif ! changes=$(git status --porcelain 2>/dev/null); then
+    elif ! changes=$(git status --porcelain --untracked-files=all 2>/dev/null); then
         # Whether there are changes is not known: a build to publish must not pass for a clean one.
         if [ "$release" = yes ]; then
             revision=unknown
@@ -55,6 +56,7 @@ page_revision() {
 }
 # Before the build, so that a refused release build writes nothing.
 page_revision
+started=$revision
 
 mode=${1-tinygo}
 if [ "$release" = yes ]; then
@@ -121,8 +123,12 @@ cp web/editor/structure.mjs web/editor/ops.mjs web/editor/history.mjs web/editor
 # The dictionaries stay out of the WASM.
 rm -rf "$out/packs"
 go run ./tools/packgen -data packs -dict "$out/packs"
-# Again after the build: the sources may have changed while it ran.
+# Again after the build: the sources, or the commit itself, may have changed while it ran.
 page_revision
+if [ "$release" = yes ] && [ "$revision" != "$started" ]; then
+    echo "build-wasm.sh --release: the commit changed during the build from $started to $revision; build again" >&2
+    exit 1
+fi
 sed -e "s/@EDITION@/$edition/g" \
     -e "s/@REVISION@/$revision/g" \
     -e "s/@OTHER_EDITION@/$other_edition/g" \
