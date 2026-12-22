@@ -8,11 +8,11 @@ Before you start, read the [development rules](AGENTS.md), the [roadmap](docs/ro
 
 ## Toolchain
 
-The versions are pinned in [.github/workflows/ci.yml](.github/workflows/ci.yml). Every check runs on GitHub's `ubuntu-24.04` runners (Linux x86-64). The job `platforms` also runs the Go tests on macOS (arm64), Windows (x86-64) and Linux arm64. Running there is verification, not a promise of support: which platforms are supported is still the owner's decision (D0019-4 in [ADR 0019](docs/adr/0019-release-and-compatibility.md); [ADR 0023](docs/adr/0023-ci-browser-and-platforms.md)).
+The versions are pinned in [.github/workflows/ci.yml](.github/workflows/ci.yml). Every check runs on GitHub's `ubuntu-24.04` runners (Linux x86-64). The job `platforms` also runs the Go tests on macOS (arm64), Windows (x86-64) and Linux arm64. Linux x86-64 is supported; running on the others is verification, not a promise of support (the owner's answer to D0019-4 on 2026-12-22, see [docs/building.md](docs/building.md#対応する環境), [ADR 0019](docs/adr/0019-release-and-compatibility.md); [ADR 0023](docs/adr/0023-ci-browser-and-platforms.md)).
 
 | Tool | CI | Notes |
 |---|---|---|
-| Go | `1.27.x` (latest patch) | `go.mod` says `go 1.23.0`, but only 1.27 is tested. |
+| Go | `1.27.x` (latest patch) | 1.27 or later is required (`go.mod` says `go 1.27.0`). |
 | TinyGo | `0.45.0` | The official `tinygo_0.45.0_amd64.deb`, checked against SHA-256 `f34269122b1dc0982f80d6a95483cffeecdb661f49e81b4307729dd7a33e96ce`. |
 | Node.js | `24` | Runs the WASM and page checks. The repository root needs no npm packages. |
 | C++ compiler | `c++` of the runner (GCC 13), then `clang++` with `libclang-rt-dev` | Only for `scripts/check-cpp.sh` and the differential tests. |
