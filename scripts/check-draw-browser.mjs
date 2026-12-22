@@ -54,8 +54,10 @@ async function wholeWay(how) {
   await at.show();
   const b = await at.box();
   const [[x, y]] = at.toWindow(b, word(cx, cy, r, 64, 1)[0]);
+  await page.evaluate(() => addEventListener("click", (e) => (window.clicked = [e.clientX, e.clientY, e.target.id || e.target.localName]), { capture: true, once: true }));
   await page.pointAt(x, y);
-  await page.waitForFunction(() => document.activeElement?.closest("li")?.dataset.id === "r1-s1");
+  await page.waitForFunction(() => document.activeElement?.closest("li")?.dataset.id === "r1-s1", null, { timeout: 10000 })
+    .catch(async (error) => { throw new Error(`the press did not go to the field: ${JSON.stringify([[x, y], b, await at.box(), await page.evaluate(() => [window.clicked, scrollY, document.activeElement.outerHTML.slice(0, 120)])])}`, { cause: error }); });
   assert.equal(await page.$eval("#draw-canvas .chosen", (e) => e.dataset.id), "r1-s1");
   assert.equal(await at.count(), 10, "the press drew nothing");
   await page.keyboard.press("Enter");

@@ -50,8 +50,19 @@ export async function openDraw({ browser, engine, origin }, { width = 1200, heig
     move: ([x, y]) => (finger ? send("touchMove", [[x, y]]) : page.mouse.move(x, y)),
     up: () => (finger ? send("touchEnd", []) : page.mouse.up()),
     send, toWindow,
-    // show brings the whole paper into the window.
-    show: () => page.$eval("#draw-paper", (e) => e.scrollIntoView({ block: "center" })),
+    // show brings the whole paper into the window and waits until it rests there for five frames: a browser may still
+    // move the page for a field that was focused just before, and a point measured before that is not on the paper's place.
+    show: () => page.$eval("#draw-paper", async (e) => {
+      const seen = [];
+      for (let rest = 0; rest < 5; ) {
+        if (seen.length > 20) throw new Error(`the paper does not rest: ${seen}`);
+        if (rest === 0) e.scrollIntoView({ block: "center" });
+        const { top } = e.getBoundingClientRect();
+        await new Promise(requestAnimationFrame);
+        rest = e.getBoundingClientRect().top === top ? rest + 1 : 0;
+        if (rest === 0) seen.push(top);
+      }
+    }),
     async draw(...strokes) {
       await at.show();
       const b = await box();
