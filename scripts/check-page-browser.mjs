@@ -180,6 +180,9 @@ try {
   await page.setViewportSize({ width: 320, height: 740 });
   const wide = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
   assert.ok(wide[0] <= wide[1], `the page is ${wide[0]}px wide in a window of ${wide[1]}px`);
+  // Opening the panels may read the dictionary again: let that end before the browser is closed.
+  await page.waitForLoadState("networkidle");
+  await page.unrouteAll({ behavior: "wait" });
   assert.deepEqual(failures, []);
 } finally {
   await browser.close();
