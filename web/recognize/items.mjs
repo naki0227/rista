@@ -15,8 +15,8 @@ function button(text, press, attributes = {}) {
   return node;
 }
 
-// note is something to see: kind "stop" for what must be mended first, "look" for what may be right.
-export const note = (text, kind) => element("li", { class: kind }, `${kind === "stop" ? "✕ " : "? "}${text}`);
+// note is something to see: kind "stop" for what must be mended first, "look" for what may be right, "plain" for how it was read.
+export const note = (text, kind) => element("li", { class: kind }, `${{ stop: "✕ ", look: "? ", plain: "" }[kind]}${text}`);
 
 // leftoverItem shows a line that was not read, and offers to take it away.
 export const leftoverItem = (name, why, picture, erase) =>

@@ -29,10 +29,18 @@ async function wholeWay(how) {
   await at.draw(...nestedBand());
   await at.read();
   assert.equal(await at.text("#draw-title"), "円 3 個と文 5 個を見つけました", `the notes: ${await at.notes()}`);
-  assert.deepEqual(await at.notes(), ["1", "1.2", "1.5"].map((n) => `? 円 ${n} は、二重の線で描いた 1 つの円と読みました。`));
+  assert.deepEqual(await at.notes(), ["円 1、円 1.2、円 1.5 は、二重の線で描いた 1 つの円と読みました。"]);
   const rings = await page.$$eval('#draw-canvas .ring-found[data-id="r1"]', (l) => l.map((e) => e.r.baseVal.value));
   assert.ok(rings.length === 2 && rings.every((n, i) => Math.abs(n - [440, 339][i]) < 5), `both lines are marked: ${rings}`);
   assert.deepEqual(await at.fields(), ["r1-s1", "r2-s1", "r1-s2", "r1-s3", "r3-s1"].map((id) => [id, ""]));
+
+  // No name on the paper lies on another. Their size and places are read and not their boxes, which are wrong in
+  // WebKit. A name is taken for 0.6 of its height a letter wide, as paper.mjs does.
+  const names = await page.$$eval("#draw-canvas .found text", (l) => l.map((e) => [e.textContent, ...["x", "y", "font-size"].map((a) => Number(e.getAttribute(a)))]));
+  assert.equal(names.length, 8);
+  for (const [i, [a, x, y, size]] of names.entries()) for (const [b, u, v] of names.slice(i + 1)) {
+    assert.ok(Math.abs(x - u) >= 0.29 * size * (a.length + b.length) || Math.abs(y - v) >= 0.85 * size, `${a} at ${[x, y]} lies on ${b} at ${[u, v]}, ${size} high`);
+  }
 
   // A press on the inner line marks both lines. The outer circle has no field, so its item gets the focus.
   await at.show();
@@ -45,7 +53,7 @@ async function wholeWay(how) {
   await page.click("#draw-next");
   await at.confirmTold(/残り 8 個を確かめてください/);
   await at.told(/に進みました/);
-  assert.match(await at.text("#recognize-notes"), /1 円 r1 は、二重の線で描いた 1 つの円と読みました/);
+  assert.match(await at.text("#recognize-notes"), /1 円 r1、1\.2 円 r2、1\.5 円 r3 は、二重の線で描いた 1 つの円と読みました/);
   assert.equal(await page.locator("#recognize-canvas g.circle").count(), 3, "one circle for two lines");
   assert.equal(await page.isDisabled("#recognize-run"), true, "nothing runs before every element is confirmed");
   await at.confirmAll();
