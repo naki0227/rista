@@ -1,16 +1,15 @@
-// Package recogeval measures misrecognition of magic circles and holds the
-// reference gate that stands between a recognizer and a run
-// (docs/adr/0020-recognition.md, 段階 1). It is host-only: the WASM of the
-// page never imports it (tools/check.sh), and it uses only the standard
-// library and the packages of this module.
+// Package recoggate is the gate between a recognizer of magic circles and
+// the person who confirms its reading (docs/adr/0020-recognition.md, 段階 1
+// and 2). The page has it in a WASM of its own, dist/rista-recognize.wasm;
+// the main WASM never imports it (tools/check.sh). Package recogeval, which
+// is host-only, measures it.
 //
 // A recognizer reports a Reading: its best diagram, how far each point may
 // be from where it was really drawn, other texts it could have read, and
-// where it doubts its own boundaries.
-// Gate says whether that reading lowers to one program whatever the truth
-// within those bounds is. Noise makes readings from a diagram whose program
-// is known, and Evaluate counts what the gate lets through.
-package recogeval
+// where it doubts its own boundaries. Gate says whether that reading lowers
+// to one program whatever the truth within those bounds is. Check is the
+// same for a reading that comes from outside as untrusted data.
+package recoggate
 
 import (
 	"strings"
@@ -75,15 +74,20 @@ type Verdict struct {
 	// Reason says why, in words for a person. It never holds image data
 	// or file names; texts from the reading are cleaned by clean.
 	Reason string
+	// Reasons says why each element is in IDs, by its ID in the reading
+	// ("" is the circle of a one-circle diagram without an ID, "(circle)"
+	// in IDs). The gate stops looking at an element once it has a reason,
+	// so there may be more than these.
+	Reasons map[string][]string
 }
 
 // maxReason bounds the reason in runes, since it may quote recognized text.
 const maxReason = 300
 
-// clean replaces control characters, which could reorder or hide what a
+// Clean replaces control characters, which could reorder or hide what a
 // person sees, and bounds the length. Showing the reason safely (HTML
 // escaping) is the page's job (ADR 0020, 段階 2).
-func clean(s string) string {
+func Clean(s string) string {
 	s = strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) || r == utf8.RuneError {
 			return '�'
@@ -96,9 +100,9 @@ func clean(s string) string {
 	return s
 }
 
-// clone copies a diagram deeply, so that changing the copy leaves the
+// Clone copies a diagram deeply, so that changing the copy leaves the
 // recognizer's reading as it was.
-func clone(d spatial.Diagram) spatial.Diagram {
+func Clone(d spatial.Diagram) spatial.Diagram {
 	c := spatial.Diagram{Circles: make([]spatial.Circle, len(d.Circles))}
 	for i, ci := range d.Circles {
 		ci.Segments = append([]spatial.Segment(nil), ci.Segments...)

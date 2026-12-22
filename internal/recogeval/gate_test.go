@@ -1,34 +1,25 @@
 package recogeval
 
 import (
-	"encoding/json"
 	"math"
-	"os"
 	"reflect"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/naki0227/rista/internal/lexicon"
+	"github.com/naki0227/rista/internal/recoggate"
+	"github.com/naki0227/rista/internal/recoggate/drawtest"
 	"github.com/naki0227/rista/internal/spatial"
 	"github.com/naki0227/rista/internal/syntax"
 )
 
-// at is the point at deg degrees clockwise from the top of a circle.
-func at(c spatial.Point, r, deg float64) spatial.Point {
-	a := deg * math.Pi / 180
-	return spatial.Point{X: c.X + r*math.Sin(a), Y: c.Y - r*math.Cos(a)}
-}
-
-// ring is a circle of radius 100 at the origin with texts at the angles.
-func ring(texts []string, degs ...float64) spatial.Diagram {
-	o := spatial.Point{}
-	c := spatial.Circle{ID: "c", Center: o, Radius: 100, Start: at(o, 100, 0)}
-	for i, t := range texts {
-		c.Segments = append(c.Segments, spatial.Segment{ID: "s" + strconv.Itoa(i+1), At: at(o, 100, degs[i]), Text: t})
-	}
-	return spatial.Diagram{Circles: []spatial.Circle{c}}
-}
+// The drawings of these tests, shared with package recoggate.
+var (
+	at       = drawtest.At
+	ring     = drawtest.Ring
+	rectRing = drawtest.RectRing
+)
 
 func expect(t *testing.T, r Reading, pk *lexicon.Pack, want Kind, ids ...string) Verdict {
 	t.Helper()
@@ -42,41 +33,6 @@ func expect(t *testing.T, r Reading, pk *lexicon.Pack, want Kind, ids ...string)
 	return v
 }
 
-func TestGateAngleBoundary(t *testing.T) {
-	two := []string{"print(1)", "print(2)"}
-	expect(t, Reading{Diagram: ring(two, 2.99, 90)}, nil, Reject, "s1")
-	v := expect(t, Reading{Diagram: ring(two, 3.01, 90)}, nil, Accept)
-	if want, _ := syntax.Parse("print(1)᛬ print(2)"); v.Program != syntax.Format(want) {
-		t.Errorf("program %q", v.Program)
-	}
-	// 0.01 of the radius turns an anchor by 0.57°, past the 3° of the marker.
-	expect(t, Reading{Diagram: ring(two, 3.01, 90), Sigma: 0.01}, nil, Confirm, "c", "s1")
-	expect(t, Reading{Diagram: ring(two, 10, 90), Sigma: 0.01}, nil, Accept)
-	// Between two anchors: 3.01° apart.
-	expect(t, Reading{Diagram: ring(two, 90, 93.01)}, nil, Accept)
-	expect(t, Reading{Diagram: ring(two, 90, 92.99)}, nil, Reject, "s2")
-	expect(t, Reading{Diagram: ring(two, 90, 93.01), Sigma: 0.001}, nil, Confirm)
-}
-
-// TestGateSwappedSegments: two anchors 4° apart could have been drawn the
-// other way round within the uncertainty, which is another valid program.
-func TestGateSwappedSegments(t *testing.T) {
-	d := ring([]string{"print(1)", "print(2)"}, 100, 104)
-	swapped := ring([]string{"print(1)", "print(2)"}, 104, 100)
-	a, _ := lowerProgram(d, lexicon.Latin())
-	b, err := lowerProgram(swapped, lexicon.Latin())
-	if err != nil || a == b {
-		t.Fatalf("swap should give another valid program: %q %q %v", a, b, err)
-	}
-	expect(t, Reading{Diagram: d}, nil, Accept)
-	v := expect(t, Reading{Diagram: d, Sigma: 0.04}, nil, Confirm)
-	for _, id := range []string{"s1", "s2"} {
-		if !contains(v.IDs, id) {
-			t.Errorf("IDs %v lack %s", v.IDs, id)
-		}
-	}
-}
-
 func contains(ids []string, id string) bool {
 	for _, x := range ids {
 		if x == id {
@@ -84,124 +40,6 @@ func contains(ids []string, id string) bool {
 		}
 	}
 	return false
-}
-
-// TestGateRelationCases reuses the containment cases of internal/spatial:
-// with δ = 0 the gate answers as lowering does, and a case 1e-9 inside a
-// margin needs confirmation as soon as δ > 0.
-func TestGateRelationCases(t *testing.T) {
-	b, err := os.ReadFile("../spatial/testdata/relation-cases.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var cases struct {
-		Relations []struct {
-			Name string
-			A, B struct {
-				Center jsPoint
-				Radius float64
-			}
-			Want string
-		}
-	}
-	if err := json.Unmarshal(b, &cases); err != nil {
-		t.Fatal(err)
-	}
-	for _, c := range cases.Relations {
-		circle := func(id string, p jsPoint, r float64) spatial.Circle {
-			o := spatial.Point(p)
-			return spatial.Circle{ID: id, Center: o, Radius: r, Start: at(o, r, 0),
-				Segments: []spatial.Segment{{ID: id + "-1", At: at(o, r, 200), Text: "print(1)"}}}
-		}
-		d := spatial.Diagram{Circles: []spatial.Circle{circle("a", c.A.Center, c.A.Radius), circle("b", c.B.Center, c.B.Radius)}}
-		_, lowerErr := lowerProgram(d, lexicon.Latin())
-		v := Gate(Reading{Diagram: d}, nil)
-		if (lowerErr != nil) != (v.Kind == Reject) || v.Kind == Confirm {
-			t.Errorf("%s: verdict %v, lowering error %v", c.Name, v.Kind, lowerErr)
-		}
-		switch c.Want {
-		case "ambiguous":
-			if v.Kind != Reject {
-				t.Errorf("%s: ambiguous circles must be refused, got %v", c.Name, v.Kind)
-			}
-		case "apart":
-			if v.Kind != Reject || !strings.Contains(v.Reason, "exactly one outermost") {
-				t.Errorf("%s: two outermost circles: %v %s", c.Name, v.Kind, v.Reason)
-			}
-		}
-		if v.Kind == Accept && strings.Contains(c.Name, "1e-9") {
-			expect(t, Reading{Diagram: d, Sigma: 0.001}, nil, Confirm)
-		}
-	}
-}
-
-func TestGateRejectsBadReadings(t *testing.T) {
-	ok := ring([]string{"print(1)"}, 90)
-	nan := ring([]string{"print(1)"}, 90)
-	nan.Circles[0].Segments[0].At.X = math.NaN()
-	marker := ring([]string{"print(1)"}, 90)
-	marker.Circles[0].Start = spatial.Point{X: 0, Y: -116}
-	dup := ring([]string{"print(1)", "print(2)"}, 90, 180)
-	dup.Circles[0].Segments[1].ID = "s1"
-	bad := ring([]string{"print(1)"}, 90)
-	bad.Circles[0].Segments[0].ID = "s 1"
-	many := spatial.Diagram{Circles: make([]spatial.Circle, 1001)}
-	for i := range many.Circles {
-		many.Circles[i] = spatial.Circle{ID: "c" + strconv.Itoa(i), Radius: 1, Start: spatial.Point{Y: -1}}
-	}
-	for _, c := range []struct {
-		name string
-		r    Reading
-		ids  []string
-	}{
-		{"empty diagram", Reading{}, nil},
-		{"no statements", Reading{Diagram: ring(nil)}, []string{"c"}},
-		{"NaN anchor", Reading{Diagram: nan}, []string{"s1"}},
-		{"start marker outside the band", Reading{Diagram: marker}, []string{"c"}},
-		{"duplicate ID", Reading{Diagram: dup}, []string{"s1"}},
-		{"invalid ID", Reading{Diagram: bad}, nil},
-		{"1001 circles", Reading{Diagram: many}, nil},
-		{"NaN sigma", Reading{Diagram: ok, Sigma: math.NaN()}, nil},
-		{"infinite sigma", Reading{Diagram: ok, Sigma: math.Inf(1)}, nil},
-		{"negative sigma", Reading{Diagram: ok, Sigma: -0.01}, nil},
-		{"sigma too large", Reading{Diagram: ok, Sigma: MaxSigma * 1.01}, nil},
-		{"alternative for an unknown element", Reading{Diagram: ok, Alternatives: map[string][]string{"s9": {"print(2)"}}}, []string{"s9"}},
-		{"type error", Reading{Diagram: ring([]string{"print(y)"}, 90), Alternatives: map[string][]string{"s1": {"print(z)"}}}, []string{"s1"}},
-		{"syntax error", Reading{Diagram: ring([]string{"print(1"}, 90)}, []string{"s1"}},
-	} {
-		v := Gate(c.r, nil)
-		if v.Kind != Reject || v.Program != "" || c.ids != nil && !reflect.DeepEqual(v.IDs, c.ids) || v.Reason == "" {
-			t.Errorf("%s: %+v", c.name, v)
-		}
-		t.Logf("%s: %v %s", c.name, v.IDs, v.Reason)
-	}
-}
-
-func TestGateAlternatives(t *testing.T) {
-	young, _ := lexicon.Get("younger")
-	// TRUE ᛋᛅᛏ read where FALSE ᚢᛋᛅᛏ was perhaps written: the two
-	// differ by one rune (ADR 0016, 段階 4), and both readings run.
-	d := ring([]string{"x := ᚢᛋᛅᛏ", "print(ᛋᛅᛏ)"}, 90, 180)
-	expect(t, Reading{Diagram: d}, young, Accept)
-	expect(t, Reading{Diagram: d, Alternatives: map[string][]string{"s2": {"print(ᚢᛋᛅᛏ)"}}}, young, Confirm, "s2")
-	// An alternative that is invalid, the same text, or the same program
-	// after formatting asks nothing.
-	alt := map[string][]string{"s2": {"print(ᛋᛅᛏ)", "print( ᛋᛅᛏ )", "print(ᚢᛋᛅᛏᛅ)"}}
-	expect(t, Reading{Diagram: d, Alternatives: alt}, young, Accept)
-	// Two misreadings that are each invalid alone but valid together.
-	two := ring([]string{"b := 1", "print(b)"}, 90, 180)
-	expect(t, Reading{Diagram: two, Alternatives: map[string][]string{"s1": {"a := 1"}, "s2": {"print(a)"}}}, nil, Confirm, "s1", "s2")
-	// A centre text: f could have been g.
-	fn := spatial.Diagram{Circles: []spatial.Circle{
-		{ID: "o", Radius: 100, Start: at(spatial.Point{}, 100, 0), Segments: []spatial.Segment{{ID: "s", At: at(spatial.Point{}, 100, 270), Text: "print(f())"}}},
-		{ID: "f", Label: "FUNC f() Int", Center: at(spatial.Point{}, 50, 90), Radius: 20, Start: at(at(spatial.Point{}, 50, 90), 20, 0),
-			Segments: []spatial.Segment{{ID: "r", At: at(at(spatial.Point{}, 50, 90), 20, 180), Text: "RETURN 1"}}},
-		{ID: "g", Label: "FUNC g() Int", Center: at(spatial.Point{}, 50, 180), Radius: 20, Start: at(at(spatial.Point{}, 50, 180), 20, 0),
-			Segments: []spatial.Segment{{ID: "q", At: at(at(spatial.Point{}, 50, 180), 20, 180), Text: "RETURN 2"}}},
-	}}
-	expect(t, Reading{Diagram: fn}, nil, Accept)
-	expect(t, Reading{Diagram: fn, Alternatives: map[string][]string{"s": {"print(g())"}}}, nil, Confirm, "s")
-	expect(t, Reading{Diagram: fn, Alternatives: map[string][]string{"f": {"FUNC h() Int"}}}, nil, Accept)
 }
 
 // TestGateZeroSigmaIsLowering: with δ = 0 and no alternatives the gate
@@ -217,46 +55,9 @@ func TestGateZeroSigmaIsLowering(t *testing.T) {
 		}
 		d.Circles[0].Start.Y *= 2 // off the circumference
 		v = expect(t, Reading{Diagram: d}, p.Pack, Reject)
-		if _, err := spatial.LowerDiagramIn(d, p.Pack); err == nil || v.Reason != clean(err.Error()) {
+		if _, err := spatial.LowerDiagramIn(d, p.Pack); err == nil || v.Reason != recoggate.Clean(err.Error()) {
 			t.Errorf("%s: reason %q, lowering %v", p.Name, v.Reason, err)
 		}
-	}
-}
-
-func TestGateOneCircleWithoutID(t *testing.T) {
-	d := ring([]string{"print(1)"}, 3.2)
-	d.Circles[0].ID = ""
-	expect(t, Reading{Diagram: d, Sigma: 0.01}, nil, Confirm, "(circle)", "s1")
-}
-
-func TestGateKeepsReadingAndIsDeterministic(t *testing.T) {
-	d := ring([]string{"print(1)", "print(2)"}, 100, 104)
-	r := Reading{Diagram: d, Sigma: 0.04, Alternatives: map[string][]string{"s1": {"print(7)"}}}
-	before := clone(d)
-	v1, v2 := Gate(r, nil), Gate(r, nil)
-	if !reflect.DeepEqual(v1, v2) {
-		t.Errorf("two verdicts: %+v %+v", v1, v2)
-	}
-	if !reflect.DeepEqual(before, r.Diagram) {
-		t.Error("Gate changed the reading")
-	}
-}
-
-func TestCleanReason(t *testing.T) {
-	in := "a\x1b[31mb‮c\nd\xff" + strings.Repeat("x", 400)
-	got := clean(in)
-	for _, r := range got {
-		if r == '\x1b' || r == '‮' || r == '\n' {
-			t.Fatalf("control character kept: %q", got)
-		}
-	}
-	if n := len([]rune(got)); n != maxReason+1 {
-		t.Errorf("length %d", n)
-	}
-	// A reason that quotes a recognized text is cleaned too.
-	v := Gate(Reading{Diagram: ring([]string{"print(᚛\x1b[2J\u202e᚜)"}, 90)}, nil)
-	if v.Kind != Reject || strings.ContainsAny(v.Reason, "\x1b‮") {
-		t.Errorf("%+v", v)
 	}
 }
 
@@ -282,12 +83,145 @@ func TestGateTooManyPoints(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := Layout(spatial.FromProgram(prog))
-	if n := countPoints(d); n <= 500 || n > 600 {
+	if n := recoggate.CountPoints(d); n <= 500 || n > 600 {
 		t.Fatalf("%d points; the case needs a few more than 500", n)
 	}
 	v := expect(t, Reading{Diagram: d, Sigma: 0.01}, nil, Confirm)
-	if len(v.IDs) != len(d.Circles)+countPoints(d)-3*len(d.Circles) || !strings.Contains(v.Reason, "points to check one by one") {
+	if len(v.IDs) != len(d.Circles)+recoggate.CountPoints(d)-3*len(d.Circles) || !strings.Contains(v.Reason, "points to check one by one") {
 		t.Errorf("%d IDs: %s", len(v.IDs), v.Reason)
 	}
 	expect(t, Reading{Diagram: d}, nil, Accept) // δ = 0: nothing to move
+}
+
+// TestGateRecordsLaidOut: the page's layout of a program with STRUCTs passes
+// the gate at a small honest uncertainty, in every pack, and every element of
+// a rectangle is counted.
+func TestGateRecordsLaidOut(t *testing.T) {
+	src := `STRUCT Edge { to Int᛬ cost Int }᛬ STRUCT P { e Edge᛬ ok Bool }᛬
+VAR h Heap[Edge]᛬ push(h᛫ Edge(1᛫ 2))᛬ p := P(top(h)᛫ TRUE)᛬ IF p.ok { print(p.e.cost) }`
+	for _, pk := range lexicon.All() {
+		prog, err := syntax.Parse(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := Layout(spatial.FromProgramIn(prog, pk))
+		n := recoggate.CountPoints(spatial.Diagram{Circles: d.Circles})
+		if got := recoggate.CountPoints(d); got != n+2*4+2+2 {
+			t.Errorf("%s: %d points, want %d", pk.ID, got, n+12)
+		}
+		for _, sigma := range []float64{0, 0.005} {
+			expect(t, Reading{Diagram: d, Sigma: sigma}, pk, Accept)
+		}
+	}
+}
+
+// TestGateWideRect measures a review question: δ is relative to the circle
+// around a rectangle, so a rectangle much wider than high shakes its fields
+// by more than its line gap sooner. In the page's layout (lines 18 apart,
+// radius about 300 here) the gate accepts at Sigma 0.01 (δ ≈ 3) and asks at
+// 0.05 (δ ≈ 15): it errs on the side of asking, never of a silent error.
+func TestGateWideRect(t *testing.T) {
+	src := `STRUCT P { e Int᛬ ok Bool᛬ aVeryLongFieldNameThatMakesTheRectangleMuchWiderThanItsLabel Int }᛬ p := P(1᛫ TRUE᛫ 7)᛬ IF p.ok { print(p.e) }`
+	for _, pk := range lexicon.All() {
+		prog, err := syntax.Parse(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := Layout(spatial.FromProgramIn(prog, pk))
+		if r := recoggate.RectRadius(d.Rects[0]); r < 10*boxLine {
+			t.Fatalf("%s: radius %v; the rectangle is not wide", pk.ID, r)
+		}
+		expect(t, Reading{Diagram: d, Sigma: 0.01}, pk, Accept)
+		if v := Gate(Reading{Diagram: d, Sigma: 0.05}, pk); v.Kind != Confirm {
+			t.Errorf("%s: Sigma 0.05 gives %v, want confirm", pk.ID, v.Kind)
+		}
+	}
+}
+
+// TestApplyRects: the simulated recognizer moves every corner and field
+// anchor of a rectangle within Sigma × its radius, can misread its label and
+// fields and report the truth as an alternative the gate takes, and leaves a
+// drawing without rectangles exactly as before.
+func TestApplyRects(t *testing.T) {
+	d := rectRing(10, 30)
+	const sigma = 0.05
+	bound := sigma * recoggate.RectRadius(d.Rects[0])
+	table := []Confusion{{From: "Int", To: "Bool", Source: "mechanical", Note: "test"}}
+	r := Apply(d, Noise{Seed: 7, Sigma: sigma, TextRate: 1, Reported: 1, AltRate: 1, Confusions: table})
+	got := r.Diagram.Rects[0]
+	for k, p := range got.Corners {
+		q := d.Rects[0].Corners[k]
+		if m := math.Hypot(p.X-q.X, p.Y-q.Y); m > bound+1e-9 || m == 0 {
+			t.Errorf("corner %d moved %v, want in (0, %v]", k, m, bound)
+		}
+	}
+	for k, f := range got.Fields {
+		if f.Text != "b Bool" && f.Text != "a Bool" {
+			t.Errorf("field %d reads %q, want it misread", k, f.Text)
+		}
+		if alt := r.Alternatives[f.ID]; len(alt) != 1 || alt[0] != d.Rects[0].Fields[k].Text {
+			t.Errorf("field %d alternatives %v", k, alt)
+		}
+	}
+	if d.Rects[0].Fields[0].Text != "a Int" {
+		t.Fatal("Apply changed its input")
+	}
+	// The alternatives name fields, which the gate knows: it asks rather
+	// than refusing the reading.
+	if v := Gate(r, nil); v.Kind == Reject && strings.Contains(v.Reason, "does not have") {
+		t.Errorf("gate refused the fields' alternatives: %v", v)
+	}
+	// Same Noise, same reading.
+	if again := Apply(d, Noise{Seed: 7, Sigma: sigma, TextRate: 1, Reported: 1, AltRate: 1, Confusions: table}); !reflect.DeepEqual(again, r) {
+		t.Error("Apply is not deterministic with rectangles")
+	}
+	// Without rectangles the random numbers are drawn as before.
+	plain := rectRing(10, 30)
+	plain.Rects = nil
+	withRects := Apply(d, Noise{Seed: 3, Sigma: sigma, Reported: 1})
+	without := Apply(plain, Noise{Seed: 3, Sigma: sigma, Reported: 1})
+	if !reflect.DeepEqual(withRects.Diagram.Circles, without.Diagram.Circles) {
+		t.Error("adding a rectangle changed how the circles are disturbed")
+	}
+}
+
+// structDiagram is a drawing with circles and one rectangle.
+func structDiagram(t testing.TB) (spatial.Diagram, *lexicon.Pack) {
+	t.Helper()
+	progs, _ := programs(t, false)
+	for _, p := range progs {
+		if p.Name == "record 0" && p.Pack.ID == "latin" {
+			prog, err := syntax.ParseIn(p.Source, p.Pack)
+			if err != nil {
+				t.Fatal(err)
+			}
+			d := Layout(spatial.FromProgramIn(prog, p.Pack))
+			if len(d.Rects) == 1 {
+				return d, p.Pack
+			}
+		}
+	}
+	t.Fatal("no drawing with one rectangle")
+	return spatial.Diagram{}, nil
+}
+
+// boundaries counts the segments and fields of d.
+func boundaries(d spatial.Diagram) (n int) {
+	for _, c := range d.Circles {
+		n += len(c.Segments)
+	}
+	for _, r := range d.Rects {
+		n += len(r.Fields)
+	}
+	return n
+}
+
+func TestGateDoubtsInRectangle(t *testing.T) {
+	d, pk := structDiagram(t)
+	r := d.Rects[0]
+	expect(t, Reading{Diagram: d}, pk, Accept)
+	expect(t, Reading{Diagram: d, Doubts: []Doubt{{Kind: Missing, ID: r.ID, At: 0.5}}}, pk, Confirm, r.ID)
+	expect(t, Reading{Diagram: d, Doubts: []Doubt{{Kind: Extra, ID: r.Fields[0].ID, At: 0}}}, pk, Confirm, r.Fields[0].ID)
+	expect(t, Reading{Diagram: d, Doubts: []Doubt{{Kind: Extra, ID: r.ID, At: 0}}}, pk, Reject, r.ID)
+	expect(t, Reading{Diagram: d, Doubts: []Doubt{{Kind: Missing, ID: r.Fields[0].ID, At: 0.5}}}, pk, Reject, r.Fields[0].ID)
 }

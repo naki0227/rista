@@ -60,16 +60,21 @@ export function stackCases(sep) {
   // 0.55 times its parent and 0.16 of the parent's radius below its centre.
   // One circle holding 200 nested calls is the deepest path of all (615,792 bytes): the circle's
   // own frames come on top of the deepest expression. More circles leave less room for it.
-  const circles = {
+  for (const [name, circle] of Object.entries(deepCircles())) {
+    cases.push([`circle ${name}`, (rista) => strip(rista.runCircle(circle))]);
+  }
+  return cases;
+}
+
+// deepCircles are the drawings of stackCases; scripts/check-recognize-wasm.mjs gives them to the gate.
+export function deepCircles() {
+  const n = 200;
+  return {
     calls: nestedCircles(1, "", `print(${"abs(".repeat(n)}1${")".repeat(n)})`),
     deep: nestedCircles(50, "IF TRUE", `print(${"abs(".repeat(CIRCLE_EXPR)}1${")".repeat(CIRCLE_EXPR)})`),
     unary: nestedCircles(50, "IF TRUE", `print(${"-".repeat(CIRCLE_EXPR)}1)`),
     tooDeep: nestedCircles(51, "IF TRUE", "print(1)"),
   };
-  for (const [name, circle] of Object.entries(circles)) {
-    cases.push([`circle ${name}`, (rista) => strip(rista.runCircle(circle))]);
-  }
-  return cases;
 }
 
 // CIRCLE_EXPR is the deepest expression that fits inside 49 IF blocks.

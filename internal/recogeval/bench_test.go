@@ -6,12 +6,13 @@ import (
 	"time"
 
 	"github.com/naki0227/rista/internal/lexicon"
+	"github.com/naki0227/rista/internal/recoggate"
 )
 
 // lowerOnly is a gate without the gate: it accepts whatever lowers and
 // type-checks. The tests use it to show that the thresholds would fail.
 func lowerOnly(r Reading, pk *lexicon.Pack) Verdict {
-	text, err := lowerProgram(r.Diagram, pk)
+	text, err := recoggate.LowerProgram(r.Diagram, pk)
 	if err != nil {
 		return Verdict{Kind: Reject, Reason: err.Error()}
 	}

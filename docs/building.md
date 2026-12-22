@@ -82,7 +82,7 @@ sh scripts/build-wasm.sh && sh scripts/build-wasm.sh go
 NODE_PATH=$PWD/tools/e2e/node_modules RISTA_REQUIRE_BROWSER=1 sh scripts/check-browser.sh dist dist-go   # RISTA_BROWSERS="chromium firefox webkit" で 3 つとも
 ```
 
-- `scripts/check-browser.sh DIST...` は、DIST とブラウザ（`RISTA_BROWSERS`、既定は `chromium`）ごとに、ページ・デバッガ・エディタ・文字盤の確認を動かす（ページとエディタはタッチでも）。挙げたブラウザが入っていなければ失敗する。DIST と相対の `NODE_PATH` は、呼んだ所のディレクトリから見たもの。Playwright を読めないと `browser check: skipped (no playwright)` と出して 0 で終わるが、`RISTA_REQUIRE_BROWSER=1` なら 1 で失敗する。`DIST/index.html` が無いときも失敗する。
+- `scripts/check-browser.sh DIST...` は、DIST とブラウザ（`RISTA_BROWSERS`、既定は `chromium`）ごとに、ページ・デバッガ・エディタ・文字盤・読み取りの確認の画面（`scripts/check-recognize-browser.mjs` と、うっかり確認にならないことの `scripts/check-recognize-care.mjs`）の確認を動かす（ページ・エディタ・文字盤・確認の画面はタッチでも）。挙げたブラウザが入っていなければ失敗する。DIST と相対の `NODE_PATH` は、呼んだ所のディレクトリから見たもの。Playwright を読めないと `browser check: skipped (no playwright)` と出して 0 で終わるが、`RISTA_REQUIRE_BROWSER=1` なら 1 で失敗する。`DIST/index.html` が無いときも失敗する。
 - `NODE_PATH` は、ルートの外（`tools/e2e/node_modules`）の Playwright を `check-page-browser.mjs` の `require` に見つけさせるため。リポジトリのルートには `package.json` を置かない。
 - 実測（この環境、ブラウザは入れ済み）は [作業報告](work-logs/2026-12-08-ci-platforms.md)。
 
@@ -114,6 +114,7 @@ WASM の標準は TinyGo（[ADR 0003](adr/0003-tinygo-wasm-distribution.md)）�
 - どちらも、ビルドしたツールチェーンの `wasm_exec.js`、`web/` のスクリプトとスタイル、`tools/packgen` が `packs/*.tsv` から作る辞書 `packs/<id>.json`、版の名前を埋めた `index.html` を同じディレクトリに置く。
 - **標準 Go 版の大きさは、置き場所と VCS の刻印で変わる。** 既定の `go build` は、ビルドしたディレクトリのパスと git のリビジョン・変更の有無を埋める。版どうしを比べるときは `-trimpath -buildvcs=false`（または `GOFLAGS="-buildvcs=false -trimpath"`）で作る。実測（2026-12-08 17:56 UTC）: 同じソースを git の外の別のパスに写してビルドすると、既定の標準 Go 版は 3,071,434 バイト（作業ツリーでは 3,071,159）、`-trimpath -buildvcs=false` では両方 3,057,709 バイトで `cmp` も一致した。TinyGo 版は別のパスでも 432,809 バイトで `cmp` が一致した（他の版の TinyGo・Go では確かめていない）。
 - **公開用のビルド**は `sh scripts/build-wasm.sh --release`（標準 Go 版は `--release go`）。コミットしていない変更があるか（`+dirty`）、リビジョンが分からなければ（`unknown`）、終了コード 1 で失敗し、出力先を空にしてから作る。既定のビルドは印を付けるだけで失敗しない。リリースの手順は [release-checklist.md](release-checklist.md)。
+- 主の `rista.wasm` のほかに、使うときだけ読み込む WASM を 2 つ、どちらの版でも作る: デバッガの `rista-debug.wasm`（タグ `ristadebug`、[ADR 0018](adr/0018-step-debugger.md)）と、認識の関門の `rista-recognize.wasm`（タグ `ristarecognize`、[ADR 0020](adr/0020-recognition.md)。TinyGo 503,967 バイト、`-stack-size 3MB`、2026-12-22）。後者は、ページの「読み取った魔法陣を確かめてから実行する」で最初に読み取りを確かめるときに取得する。
 - `tools/check.sh` は TinyGo 版の大きさを表示するだけで、上限で落とさない（予算はオーナーが決めていない）。大きさの変化は作業報告に記録する。
 - TinyGo の goroutine のスタックは伸びない（wasm の既定 64 KB）。パーサ・型検査・コンパイラは構文木を再帰する。入れ子の上限（`internal/syntax` の `maxDepth` 200）ちょうどのプログラムで最大約 616 KB（615,792 バイト、魔法陣 1 つの中の 200 段の呼び出し）を使うので、`-stack-size 2MB`（`scripts/build-wasm.sh` の `stack_size`）はその 3.41 倍。あふれはその場で捕まらないため、`tools/check.sh` がタグ `ristastack` のビルド（`sh scripts/build-wasm.sh stack`、`dist-stack/`）で使う量を測り、2 倍を切ると失敗する（`scripts/check-wasm-stack.mjs`）。実行中のプログラムは再帰しない（[ADR 0011](adr/0011-stack-machine.md) の「スタックの大きさの見直し」）。
 

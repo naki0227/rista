@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/naki0227/rista/internal/recoggate"
 	"github.com/naki0227/rista/internal/spatial"
 )
 
@@ -17,7 +18,7 @@ func TestDoubtPlaces(t *testing.T) {
 	for _, turned := range []float64{0, 77, 200} {
 		c := spatial.Circle{Center: o, Radius: 40, Start: at(o, 40, turned)}
 		for _, deg := range []float64{0, 4, 90, 180, 270, 359} {
-			if got := turnOf(c, at(o, 40, turned+deg)); math.Abs(got-deg/360) > 1e-9 && math.Abs(got-deg/360) < 1-1e-9 || got < 0 || got >= 1 {
+			if got := recoggate.TurnOf(c, at(o, 40, turned+deg)); math.Abs(got-deg/360) > 1e-9 && math.Abs(got-deg/360) < 1-1e-9 || got < 0 || got >= 1 {
 				t.Errorf("turned %v: %v° is at %v", turned, deg, got)
 			}
 		}
@@ -28,7 +29,7 @@ func TestDoubtPlaces(t *testing.T) {
 		p    spatial.Point
 		want float64
 	}{{spatial.Point{X: 75, Y: 9}, 0.25}, {spatial.Point{X: 104, Y: 9}, 0}, {spatial.Point{X: -4, Y: 9}, math.Nextafter(1, 0)}} {
-		if got := downOf(r, c.p); got != c.want {
+		if got := recoggate.DownOf(r, c.p); got != c.want {
 			t.Errorf("%v is at %v, want %v", c.p, got, c.want)
 		}
 	}
@@ -44,7 +45,7 @@ func TestApplyDoubtPlaces(t *testing.T) {
 		for i, deg := range degs {
 			s := spatial.Segment{ID: id + "-" + strconv.Itoa(i+1), At: at(o, r, turned+deg), Text: "print(1)"}
 			c.Segments = append(c.Segments, s)
-			want[s.ID] = Doubt{Missing, id, deg / 360}
+			want[s.ID] = Doubt{Kind: Missing, ID: id, At: deg / 360}
 		}
 		return c
 	}
@@ -57,7 +58,7 @@ func TestApplyDoubtPlaces(t *testing.T) {
 	for i, down := range []float64{0.25, 0.75} {
 		f := spatial.Segment{ID: "r-" + strconv.Itoa(i+1), At: spatial.Point{X: 400 - 80*down, Y: 6}, Text: "x Int"}
 		box.Fields = append(box.Fields, f)
-		want[f.ID] = Doubt{Missing, "r", down}
+		want[f.ID] = Doubt{Kind: Missing, ID: "r", At: down}
 	}
 	d.Rects = []spatial.Rect{box}
 
@@ -109,7 +110,7 @@ func TestDoubter(t *testing.T) {
 	d.dropped("b", 0)
 	d.dropped("b", 0.5)
 	d.dropped("a", 0.75)
-	want := []Doubt{{Missing, "a", 0.75}, {Missing, "b", 0}, {Missing, "b", 0.5}, {Extra, "b", 0}}
+	want := []Doubt{{Kind: Missing, ID: "a", At: 0.75}, {Kind: Missing, ID: "b", At: 0}, {Kind: Missing, ID: "b", At: 0.5}, {Kind: Extra, ID: "b", At: 0}}
 	if got := d.doubts(); !reflect.DeepEqual(got, want) {
 		t.Errorf("%+v, want %+v", got, want)
 	}

@@ -8,6 +8,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/naki0227/rista/internal/recoggate"
 	"github.com/naki0227/rista/internal/spatial"
 )
 
@@ -81,7 +82,7 @@ func Apply(d spatial.Diagram, n Noise) Reading {
 	if math.IsNaN(n.Sigma) {
 		sigma = 0
 	}
-	out := clone(d)
+	out := recoggate.Clone(d)
 	alts := map[string][]string{}
 	doubts := newDoubter(n)
 	for ci := range out.Circles {
@@ -117,7 +118,7 @@ func Apply(d spatial.Diagram, n Noise) Reading {
 				if rng.Float64() >= n.DropRate {
 					kept = append(kept, s)
 				} else {
-					doubts.dropped(c.ID, turnOf(*c, s.At))
+					doubts.dropped(c.ID, recoggate.TurnOf(*c, s.At))
 					delete(alts, s.ID)
 				}
 			}
@@ -131,7 +132,7 @@ func Apply(d spatial.Diagram, n Noise) Reading {
 	// draws the same random numbers as before they existed.
 	for ri := range out.Rects {
 		r := &out.Rects[ri]
-		delta := sigma * rectRadius(*r)
+		delta := sigma * recoggate.RectRadius(*r)
 		for k := range r.Corners {
 			jitter(rng, &r.Corners[k], delta)
 		}
@@ -147,7 +148,7 @@ func Apply(d spatial.Diagram, n Noise) Reading {
 				if rng.Float64() >= n.DropRate {
 					kept = append(kept, f)
 				} else {
-					doubts.dropped(r.ID, downOf(*r, f.At))
+					doubts.dropped(r.ID, recoggate.DownOf(*r, f.At))
 					delete(alts, f.ID)
 				}
 			}

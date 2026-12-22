@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/naki0227/rista/internal/lexicon"
+	"github.com/naki0227/rista/internal/recoggate"
 	"github.com/naki0227/rista/internal/spatial"
 )
 
@@ -131,7 +132,7 @@ func TestHonestGeometry(t *testing.T) {
 			degs = append(degs, 20+float64(i)*gap)
 		}
 		d := ring(texts, degs...)
-		truth, err := lowerProgram(d, lexicon.Latin())
+		truth, err := recoggate.LowerProgram(d, lexicon.Latin())
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -41,13 +41,15 @@ In order, it runs:
 
 - `gofmt -l cmd internal` (must print nothing), `go vet ./...`, `go test ./...`, `go build ./...`;
 - the step debugger core behind the build tag `ristadebug` (ADR 0018): `go vet -tags ristadebug ./...`, `go test -timeout 5m -tags ristadebug ./internal/...` and `CGO_ENABLED=1 go test -timeout 5m -race -tags ristadebug ./internal/interp/...`;
-- `GOOS=js GOARCH=wasm go vet ./...`, with and without `-tags ristadebug`;
+- `GOOS=js GOARCH=wasm go vet ./...`, with and without `-tags ristadebug`, and `./cmd/rista-wasm` with `-tags ristarecognize`;
 - TinyGo tests in the runtime they are for: `tinygo test -target wasm -opt z -stack-size 2MB ./internal/pace` and a list of debugger tests in `./internal/interp` with `-tags ristadebug`;
 - `sh -n` on the shell scripts and `node --check` on the page and check scripts, then `node scripts/check-page.mjs` (page logic without the WASM, including `web/recycle.mjs`);
 - both WASM builds (`sh scripts/build-wasm.sh` into `dist/`, `sh scripts/build-wasm.sh go` into `dist-go/`), then `node scripts/check-wasm.mjs`, which runs the same programs on both builds in separate Node.js processes and compares output and diagnostics (it also checks, in `scripts/check-wasm-recycle.mjs`, that after a heavy run a fresh instance replaces the large one, answers the same, and that the old memory is freed: ADR 0021);
 - prints the size of `dist/rista.wasm` (reported, not checked: there is no size budget yet);
+- `node scripts/check-recognize-wasm.mjs dist dist-go`: the gate for recognized drawings (`rista-recognize.wasm`, ADR 0020) answers the shared readings as the host does, refuses what is not a reading, and is not in the other WASM files; its goroutine stack is measured like that of the main build;
+- `node scripts/check-recognize-screen.mjs dist`: the state of the confirmation screen (ADR 0020): nothing comes out to run before every element is confirmed, and its rows are in the compiler's reading order;
 - `node scripts/check-dictionary.mjs dist dist-go` and `node scripts/check-circle-invariance.mjs dist dist-go` (every page example and `examples/*.rist`, drawn as a circle, moved, scaled and turned, must run the same);
-- the browser check `sh scripts/check-browser.sh dist dist-go` (the page, the step debugger, the editor and its rune palette, for each build), **only if** `node -e "require('playwright')"` succeeds; otherwise it prints `browser check: skipped (no playwright)` (with `RISTA_REQUIRE_BROWSER=1` it fails instead). A skipped check is not a passed check: say so in your pull request. In CI the job `browser` runs it with Playwright installed;
+- the browser check `sh scripts/check-browser.sh dist dist-go` (the page, the step debugger, the editor and its rune palette, and the confirmation screen for recognized drawings, for each build), **only if** `node -e "require('playwright')"` succeeds; otherwise it prints `browser check: skipped (no playwright)` (with `RISTA_REQUIRE_BROWSER=1` it fails instead). A skipped check is not a passed check: say so in your pull request. In CI the job `browser` runs it with Playwright installed;
 - that `dist/rista.wasm` contains no C++ helper text, that each `wasm_exec.js` is the one of the toolchain that built it, and the page titles and links.
 
 `tools/check.sh` exits non-zero on the first failure.
@@ -94,7 +96,8 @@ Checkouts must keep LF line endings on every OS, because the tests compare bytes
 - **Compiler goldens** live in `internal/compiler/testdata/`: `<name>.rist`, the expected interpreter output `<name>.out`, the runtime error `<name>.err` (if any), standard input `<name>.in` (if any) and the generated C++ `<name>.cpp.golden`. Write `.out` and `.err` by hand and check them by reasoning; regenerate only the C++ with `go test ./internal/compiler -run TestGolden -update`, and review the diff.
 - **Language pack goldens** live in `internal/syntax/testdata/packs/<pack>/<example>.rist`: every example converted to every pack. Regenerate with `go test ./internal/syntax -run TestPackGolden -update` after adding or changing an example, and review the diff.
 - **Examples** live in `examples/` (index: [examples/README.md](examples/README.md)). `TestExamples` in `cmd/rista` requires each `<name>.rist` to be canonically formatted (`go run ./cmd/rista fmt`), to exit 0 with nothing on standard error, and to print exactly `<name>.out` with `<name>.in` (if any) as standard input. `scripts/check-cpp.sh` (job `cpp`) checks the same of each example's generated C++ with GCC and Clang. Other tests read every example too: pack round trips (`cmd/rista`, `internal/syntax`, `internal/compiler`), circle equivalence and the step debugger (`internal/interp`, partly with `-tags ristadebug`) and `scripts/check-circle-invariance.mjs`.
-- `-update` is defined only in those two packages; do not pass it to `go test ./...`.
+- **Recognition verdicts** live in `internal/recoggate/testdata/verdicts.json`: readings and the answers of the host's gate, which both WASM builds must repeat. Regenerate with `go test ./internal/recogeval -run TestVerdictCases -update`, and review the diff.
+- `-update` is defined only in those three packages; do not pass it to `go test ./...`.
 
 ## Design rules
 

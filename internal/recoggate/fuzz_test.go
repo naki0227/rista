@@ -1,4 +1,4 @@
-package recogeval
+package recoggate
 
 import (
 	"math"
@@ -42,7 +42,7 @@ func FuzzGate(f *testing.F) {
 				t.Fatalf("duplicate ID: %v", v.IDs)
 			}
 		}
-		text, err := lowerProgram(d, pk)
+		text, err := LowerProgram(d, pk)
 		if v.Kind == Reject {
 			if v.Program != "" {
 				t.Fatalf("rejected with a program: %+v", v)
@@ -55,7 +55,7 @@ func FuzzGate(f *testing.F) {
 		if v.Kind != Accept || math.IsNaN(dir) || math.IsInf(dir, 0) || !(frac >= 0 && frac <= 1) {
 			return
 		}
-		m := clone(d)
+		m := Clone(d)
 		c := &m.Circles[int(which)%2]
 		delta := frac * sigma * c.Radius
 		u := spatial.Point{X: delta * math.Cos(dir), Y: delta * math.Sin(dir)}
@@ -70,7 +70,7 @@ func FuzzGate(f *testing.F) {
 		default:
 			move(&c.Segments[0].At)
 		}
-		if got, err := lowerProgram(m, pk); err != nil || got != v.Program {
+		if got, err := LowerProgram(m, pk); err != nil || got != v.Program {
 			t.Fatalf("accepted, but a move within δ gives %q %v (was %q)", got, err, v.Program)
 		}
 	})

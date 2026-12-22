@@ -1,4 +1,4 @@
-package recogeval
+package recoggate
 
 import (
 	"math"
@@ -6,42 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-
-	"github.com/naki0227/rista/internal/lexicon"
-	"github.com/naki0227/rista/internal/spatial"
-	"github.com/naki0227/rista/internal/syntax"
 )
-
-// structDiagram is a drawing with circles and one rectangle.
-func structDiagram(t testing.TB) (spatial.Diagram, *lexicon.Pack) {
-	t.Helper()
-	progs, _ := programs(t, false)
-	for _, p := range progs {
-		if p.Name == "record 0" && p.Pack.ID == "latin" {
-			prog, err := syntax.ParseIn(p.Source, p.Pack)
-			if err != nil {
-				t.Fatal(err)
-			}
-			d := Layout(spatial.FromProgramIn(prog, p.Pack))
-			if len(d.Rects) == 1 {
-				return d, p.Pack
-			}
-		}
-	}
-	t.Fatal("no drawing with one rectangle")
-	return spatial.Diagram{}, nil
-}
-
-// boundaries counts the segments and fields of d.
-func boundaries(d spatial.Diagram) (n int) {
-	for _, c := range d.Circles {
-		n += len(c.Segments)
-	}
-	for _, r := range d.Rects {
-		n += len(r.Fields)
-	}
-	return n
-}
 
 // TestGateDoubts: a doubt always sends the reading to a person and names its
 // element, whatever the program; without the field nothing changes.
@@ -106,16 +71,6 @@ func TestGateDoubtReasons(t *testing.T) {
 			}
 		}
 	}
-}
-
-func TestGateDoubtsInRectangle(t *testing.T) {
-	d, pk := structDiagram(t)
-	r := d.Rects[0]
-	expect(t, Reading{Diagram: d}, pk, Accept)
-	expect(t, Reading{Diagram: d, Doubts: []Doubt{{Missing, r.ID, 0.5}}}, pk, Confirm, r.ID)
-	expect(t, Reading{Diagram: d, Doubts: []Doubt{{Extra, r.Fields[0].ID, 0}}}, pk, Confirm, r.Fields[0].ID)
-	expect(t, Reading{Diagram: d, Doubts: []Doubt{{Extra, r.ID, 0}}}, pk, Reject, r.ID)
-	expect(t, Reading{Diagram: d, Doubts: []Doubt{{Missing, r.Fields[0].ID, 0.5}}}, pk, Reject, r.Fields[0].ID)
 }
 
 func TestGateRejectsBadDoubts(t *testing.T) {
