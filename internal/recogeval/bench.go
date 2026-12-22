@@ -27,17 +27,21 @@ type Condition struct {
 	// Layout is "" for the page's layout (Layout) or "dense" for
 	// LayoutDense, whose anchors are close enough for honest position
 	// noise to swap them into another valid program.
-	Layout            string
-	Sigma, TextRate   float64
-	DropRate          float64 // chance that a segment is missed (Noise.DropRate)
-	Calibration       string  // "honest" or "overconfident"
-	Reported, AltRate float64
+	Layout          string
+	Sigma, TextRate float64
+	DropRate        float64 // chance that a segment is missed (Noise.DropRate)
+	// Assumed chances of a doubt about a missed and about a read segment.
+	DoubtRate, FalseDoubtRate float64
+	Calibration               string // "honest" or "overconfident"
+	Reported, AltRate         float64
 }
 
 // Honest says whether the recognizer reports its uncertainty truthfully.
-// A missed segment cannot be reported in a Reading (it has no field for
-// it), so a condition that drops segments is never honest.
-func (c Condition) Honest() bool { return c.Reported >= 1 && c.AltRate >= 1 && c.DropRate == 0 }
+// A condition that drops segments is honest only when every missed one is
+// reported as a doubt.
+func (c Condition) Honest() bool {
+	return c.Reported >= 1 && c.AltRate >= 1 && (c.DropRate == 0 || c.DoubtRate >= 1)
+}
 
 // denseGap is the angle between neighbouring anchors of LayoutDense, in
 // degrees: above the 3° that lowering asks for, so that the truth lowers.
@@ -49,7 +53,7 @@ const denseGap = 3.5
 
 // Conditions returns the grid of ADR 0020, 段階 1: the page's layout with
 // position and text noise, the dense layout with position noise alone, and
-// missed segments, which the reading cannot report.
+// missed segments that no doubt reports (DoubtConditions varies that).
 func Conditions() []Condition {
 	var cs []Condition
 	cals := []Condition{{Calibration: "honest", Reported: 1, AltRate: 1}, {Calibration: "overconfident", Reported: 0.5, AltRate: 0.5}}
@@ -243,6 +247,7 @@ func evaluateOne(p Program, sm sample, conds []Condition, seeds int, confusions 
 				d = sm.dense
 			}
 			r := Apply(d, Noise{Seed: seedFor(p, s), Sigma: cond.Sigma, TextRate: cond.TextRate, DropRate: cond.DropRate,
+				DoubtRate: cond.DoubtRate, FalseDoubtRate: cond.FalseDoubtRate,
 				Reported: cond.Reported, AltRate: cond.AltRate, Confusions: confusions})
 			out[c][s] = Classify(gate(r, p.Pack), sm.truth)
 		}
@@ -255,6 +260,9 @@ func (c Condition) String() string {
 	s := "sigma=" + f(c.Sigma) + " text=" + f(c.TextRate) + " " + c.Calibration
 	if c.DropRate > 0 {
 		s += " drop=" + f(c.DropRate)
+	}
+	if c.DoubtRate > 0 || c.FalseDoubtRate > 0 {
+		s += " doubt=" + f(c.DoubtRate) + " false=" + f(c.FalseDoubtRate)
 	}
 	if c.Layout != "" {
 		s += " " + c.Layout
